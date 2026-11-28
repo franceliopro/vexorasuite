@@ -9,7 +9,7 @@ import { ArrowRight, CalendarDays, Clock3, Music2, Sparkles, X } from "lucide-re
  * com ícone à esquerda e sombra sutil, no desktop. Um único modal por vez.
  */
 export const schoolTw = {
-  shell: "mx-auto grid w-full max-w-[1400px] gap-4 px-4 pb-28 pt-4 sm:px-6",
+  shell: "mx-auto grid w-full max-w-[1400px] gap-4 px-4 pb-28 pt-4 sm:px-6 lg:pb-4",
   hero: "grid gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-token-sm sm:grid-cols-[1fr_auto] sm:items-center",
   heroTitle: "m-0 text-2xl font-extrabold tracking-tight text-slate-950",
   heroCopy: "mt-1 max-w-2xl text-sm leading-relaxed text-slate-600",
@@ -24,6 +24,14 @@ export const schoolTw = {
   tile: "grid min-h-24 place-items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token",
   tileIcon: "grid size-12 place-items-center rounded-2xl bg-amber-100 text-amber-600",
   tileLabel: "text-[11px] font-bold leading-tight text-slate-950 sm:text-xs",
+  /** Botões de ação do card de saudação: apenas ícone, com rótulo acessível. */
+  iconButton: "grid size-11 flex-none place-items-center rounded-xl border border-gray-200 bg-white text-slate-700 shadow-token-sm transition-control duration-control ease-token hover:border-amber-600 hover:text-amber-600",
+  /** Os cinco destinos principais sobem para o topo no desktop, em blocos grandes. */
+  navTiles: "hidden grid-cols-5 gap-4 lg:grid",
+  navTile: "grid min-h-48 place-items-center gap-4 rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token",
+  navTileActive: "grid min-h-48 place-items-center gap-4 rounded-2xl border border-amber-600 bg-amber-50 p-6 text-center shadow-token transition-control duration-control ease-token",
+  navTileIcon: "grid size-24 place-items-center rounded-2xl bg-amber-100 text-amber-600",
+  navTileLabel: "text-lg font-extrabold text-slate-950",
   metricGrid: "grid grid-cols-2 gap-3 lg:grid-cols-4",
   metric: "grid min-w-0 gap-1 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm",
   metricIcon: "grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-700",
@@ -53,7 +61,7 @@ export const schoolTw = {
   empty: "rounded-xl border border-dashed border-gray-300 bg-zinc-100 px-4 py-6 text-center text-sm text-slate-600",
   note: "m-0 text-xs leading-relaxed text-slate-500",
   badge: "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-extrabold uppercase tracking-wide",
-  nav: "fixed inset-x-0 bottom-0 z-[70] grid grid-cols-5 border-t border-gray-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,.08)]",
+  nav: "fixed inset-x-0 bottom-0 z-[70] grid grid-cols-5 border-t border-gray-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,.08)] lg:hidden",
   navCompact: "mx-auto w-fit gap-0.5 rounded-t-2xl px-1.5 [grid-template-columns:repeat(5,auto)]!",
   navButtonCompact: "whitespace-nowrap px-1.5 text-[10px]! leading-none",
   navButton: "grid min-h-16 place-items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-bold text-slate-600 transition-colors hover:bg-zinc-100",

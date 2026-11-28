@@ -15,12 +15,45 @@ const webPackage = read("../package.json");
 
 test("a Visão geral do perfil escolar abre o app em vez do painel genérico", () => {
   assert.ok(page.includes('import { SchoolExperience } from "./school-experience"'));
-  assert.match(page, /schoolProfile \? <SchoolExperience userName=/);
+  assert.match(page, /schoolProfile \? <SchoolExperience\s+userName=\{session\?\.user\?\.name \|\| ""\}\s+canConfigureAppearance=\{canConfigure\}\s+canOpenInbox=\{inboxVisible\}\s+onOpenAppearance=\{/);
   assert.ok(page.includes('const isOverview = active === "Visão geral";'));
   assert.ok(page.includes('"Matrículas":()=>import("./school-enrollments-workspace")'));
   assert.match(page, /'Matrículas':'SCHOOL'/);
   assert.ok(policy.includes('if (/^school(?:\\/|$)/.test(p)) return ["SCHOOL"];'));
   assert.ok(policy.includes('if (/^school-enrollments(?:\\/|$)/.test(p)) return ["SCHOOL"];'));
+});
+
+test("a Visão geral escolar concentra saudação, ações por ícone e cinco blocos grandes no desktop", () => {
+  assert.ok(!page.includes('schoolProfile ? "Visão geral da escola"'), "o título Visão geral da escola ainda existe");
+  assert.match(page, /isOverview && !schoolProfile \? <section className=\{pageHeadingTw\}/);
+  assert.match(page, /canConfigureAppearance=\{canConfigure\}/);
+  assert.match(page, /canOpenInbox=\{inboxVisible\}/);
+  assert.match(page, /onOpenAppearance=\{\(\{ right, bottom \}\) => openBrandPanel\(right - 320, bottom \+ 8\)\}/);
+  assert.match(page, /onOpenInbox=\{\(\) => setActive\("Atendimento"\)\}/);
+
+  assert.ok(experience.includes("Fermato Music"), "a escola não exibe Fermato Music");
+  assert.match(experience, /<h2 className=\{schoolTw\.heroTitle\}>Olá, \{shortName\(userName \|\| "professor"\)\}\.<\/h2>/);
+  assert.ok(!experience.includes("Escola · mobile first"), "o rótulo mobile first ainda existe");
+  assert.ok(!experience.includes("Atualizar</button>"), "o botão atualizar ainda existe");
+  assert.ok(!experience.includes("Atalhos</h3>"), "o título Atalhos ainda existe");
+  assert.ok(!experience.includes("Botões grandes, um toque só"), "a explicação dos atalhos ainda existe");
+  assert.ok(!experience.includes("school-tile-lesson"), "os antigos blocos de atalhos ainda existem");
+
+  assert.match(experience, /aria-label="Aparência"/);
+  assert.match(experience, /aria-label="Abrir atendimento"/);
+  assert.match(experience, /<Palette size=\{18\} aria-hidden="true" \/>/);
+  assert.match(experience, /<MessageSquare size=\{18\} aria-hidden="true" \/>/);
+
+  assert.match(experience, /<nav className=\{schoolTw\.navTiles\} aria-label="Navegação principal">/);
+  for (const label of ["Início", "Aula", "Aulas", "Financeiro", "Matrículas"]) {
+    assert.ok(experience.includes(`label: "${label}"`), `destino ausente: ${label}`);
+  }
+  assert.match(experience, /data-testid=\{`school-nav-tile-\$\{item\.id\}`\}/);
+
+  assert.match(ui, /navTiles: "[^"]*hidden grid-cols-5 gap-4 lg:grid"/);
+  assert.match(ui, /navTile: "[^"]*min-h-48[^"]*"/);
+  assert.match(ui, /navTileActive: "[^"]*min-h-48[^"]*"/);
+  assert.match(ui, /nav: "[^"]*lg:hidden"/);
 });
 
 test("o perfil music-school não expõe Atendimento, CRM nem agentes de IA", () => {

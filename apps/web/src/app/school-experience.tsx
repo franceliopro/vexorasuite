@@ -10,7 +10,9 @@ import {
   GraduationCap,
   LayoutDashboard,
   Link2,
+  MessageSquare,
   Music2,
+  Palette,
   RefreshCw,
   Search,
   Send,
@@ -81,7 +83,19 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 const nameOf = (people: Person[], id?: string | null) => people.find((person) => person.id === id)?.name || "—";
 const shortName = (value: string) => value.trim().split(/\s+/)[0] || value;
 
-export function SchoolExperience({ userName = "" }: { userName?: string }) {
+export function SchoolExperience({
+  userName = "",
+  canConfigureAppearance = false,
+  canOpenInbox = false,
+  onOpenAppearance,
+  onOpenInbox,
+}: {
+  userName?: string;
+  canConfigureAppearance?: boolean;
+  canOpenInbox?: boolean;
+  onOpenAppearance?: (anchor: { right: number; bottom: number }) => void;
+  onOpenInbox?: () => void;
+}) {
   const [tab, setTab] = useState<Tab>("home");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
@@ -272,6 +286,27 @@ export function SchoolExperience({ userName = "" }: { userName?: string }) {
     { id: "enrollments", label: "Matrículas", icon: Link2 },
   ];
 
+  const navTiles = (
+    <nav className={schoolTw.navTiles} aria-label="Navegação principal">
+      {navigation.map((item) => {
+        const Icon = item.icon;
+        return (
+          <button
+            key={item.id}
+            type="button"
+            className={tab === item.id ? schoolTw.navTileActive : schoolTw.navTile}
+            onClick={() => { setTab(item.id); setSheet(null); }}
+            aria-current={tab === item.id ? "page" : undefined}
+            data-testid={`school-nav-tile-${item.id}`}
+          >
+            <span className={schoolTw.navTileIcon} aria-hidden="true"><Icon size={30} /></span>
+            <span className={schoolTw.navTileLabel}>{item.label}</span>
+          </button>
+        );
+      })}
+    </nav>
+  );
+
   return (
     <section className={schoolTw.shell} aria-label="Sistema escolar móvel">
       {error ? <p role="status" className="rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600">{error}</p> : null}
@@ -284,25 +319,31 @@ export function SchoolExperience({ userName = "" }: { userName?: string }) {
         <>
           <div className={schoolTw.hero}>
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">Escola · mobile first</p>
-              <h2 className={schoolTw.heroTitle}>Olá, {shortName(userName || "professor")} 👋</h2>
-              <p className={schoolTw.heroCopy}>Registre a aula do dia, marque presença e acompanhe contrato, faltas e mensalidades em um só lugar.</p>
+              <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">Fermato Music</p>
+              <h2 className={schoolTw.heroTitle}>Olá, {shortName(userName || "professor")}.</h2>
             </div>
-            <button type="button" className={schoolTw.buttonSoft} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
+            <div className="flex items-center gap-2">
+              {canConfigureAppearance && onOpenAppearance ? (
+                <button
+                  type="button"
+                  data-testid="quick-brand-button"
+                  className={schoolTw.iconButton}
+                  aria-label="Aparência"
+                  title="Aparência"
+                  onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); onOpenAppearance({ right: rect.right, bottom: rect.bottom }); }}
+                >
+                  <Palette size={18} aria-hidden="true" />
+                </button>
+              ) : null}
+              {canOpenInbox && onOpenInbox ? (
+                <button type="button" className={schoolTw.iconButton} aria-label="Abrir atendimento" title="Abrir atendimento" onClick={onOpenInbox}>
+                  <MessageSquare size={18} aria-hidden="true" />
+                </button>
+              ) : null}
+            </div>
           </div>
 
-          <div className={schoolTw.section}>
-            <div className={schoolTw.sectionHead}>
-              <h3 className={schoolTw.sectionTitle}><ClipboardCheck size={18} aria-hidden="true" /> Atalhos</h3>
-              <p className={schoolTw.sectionHint}>Botões grandes, um toque só — o mesmo padrão no celular e no desktop.</p>
-            </div>
-            <div className={schoolTw.tileGrid}>
-              <ActionTile icon={<BookOpen size={24} />} label="Registrar aula" onClick={() => setTab("lesson")} testId="school-tile-lesson" />
-              <ActionTile icon={<CalendarDays size={24} />} label="Aulas e faltas" onClick={() => setTab("history")} testId="school-tile-history" />
-              <ActionTile icon={<Wallet size={24} />} label="Financeiro" onClick={() => setTab("finance")} testId="school-tile-finance" />
-              <ActionTile icon={<Link2 size={24} />} label="Matrículas" onClick={() => setTab("enrollments")} testId="school-tile-enrollments" />
-            </div>
-          </div>
+          {navTiles}
 
           <div className={schoolTw.metricGrid}>
             <MetricTile icon={<ClipboardCheck size={20} />} label="Aulas restantes" value={remaining} hint="Saldo somado dos contratos" testId="metric-remaining" tone="amber" />
@@ -352,6 +393,8 @@ export function SchoolExperience({ userName = "" }: { userName?: string }) {
           </div>
         </>
       ) : null}
+
+      {tab !== "home" ? navTiles : null}
 
       {tab === "lesson" ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">

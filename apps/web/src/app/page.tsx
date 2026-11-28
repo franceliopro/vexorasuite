@@ -684,8 +684,8 @@ export default function HomePage() {
 
         {currentWorkspaceTab && currentWorkspaceTab !== "automation" ? <nav className="persistent-module-tabs" aria-label="Seção atual">{workspaceTabs[currentWorkspaceTab!]!.map((tab) => <button key={tab.target} type="button" className={moduleTabClass(active === tab.target)} onClick={() => { preloadWorkspace(tab.target); setActive(tab.target); setExpandedModules([]); }}>{tab.label}</button>)}</nav> : null}
         <div className={pageContentClass(active === "Atendimento")}><WorkspaceAlerts admin={session?.role==='OWNER'||session?.role==='ADMIN'}/>
-          {isOverview ? <section className={pageHeadingTw}>
-            <div className="bg-transparent"><h1>{schoolProfile ? "Visão geral da escola" : greeting+", "+((session?.user?.name||"").trim().split(/\s+/)[0]||"você")+"! 👋"}</h1></div>
+          {isOverview && !schoolProfile ? <section className={pageHeadingTw}>
+            <div className="bg-transparent"><h1>{greeting+", "+((session?.user?.name||"").trim().split(/\s+/)[0]||"você")+"! 👋"}</h1></div>
             <div className="flex flex-wrap items-center gap-2">
               {canConfigure ? <button type="button" data-testid="quick-brand-button" className={secondaryButton} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); openBrandPanel(rect.right - 320, rect.bottom + 8); }}><Palette size={16} aria-hidden="true" /> Aparência</button> : null}
               {inboxVisible ? <button className={primaryButton} onClick={() => setActive("Atendimento")}><Plus size={16} aria-hidden="true" /> Abrir atendimento</button> : null}
@@ -703,7 +703,13 @@ export default function HomePage() {
           </div> : null}
 
           {!moduleVisible(active)||!providerVisible(active)?<section className={cardTw}><h2>Acesso não permitido</h2><p>Este módulo não está habilitado para sua empresa.</p><button type="button" className={secondaryButton} onClick={() => setActive("Visão geral")}>Ir para Visão geral</button></section>:isOverview ? (
-            schoolProfile ? <SchoolExperience userName={session?.user?.name || ""} /> : (
+            schoolProfile ? <SchoolExperience
+              userName={session?.user?.name || ""}
+              canConfigureAppearance={canConfigure}
+              canOpenInbox={inboxVisible}
+              onOpenAppearance={({ right, bottom }) => openBrandPanel(right - 320, bottom + 8)}
+              onOpenInbox={() => setActive("Atendimento")}
+            /> : (
               <>
                 {overviewError&&!overview&&<p role="status">{overviewError}</p>}
                 <OverviewIntelligence data={overview} onOpenQueue={() => setActive("Atendimento")} />

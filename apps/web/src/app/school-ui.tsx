@@ -54,6 +54,8 @@ export const schoolTw = {
   note: "m-0 text-xs leading-relaxed text-slate-500",
   badge: "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-extrabold uppercase tracking-wide",
   nav: "fixed inset-x-0 bottom-0 z-[70] grid grid-cols-5 border-t border-gray-200 bg-white px-2 pb-[env(safe-area-inset-bottom)] shadow-[0_-8px_24px_rgba(15,23,42,.08)]",
+  navCompact: "mx-auto w-fit gap-0.5 rounded-t-2xl px-1.5 [grid-template-columns:repeat(5,auto)]!",
+  navButtonCompact: "whitespace-nowrap px-1.5 text-[10px] leading-none",
   navButton: "grid min-h-16 place-items-center gap-1 rounded-xl px-1 py-2 text-[11px] font-bold text-slate-600 transition-colors hover:bg-zinc-100",
   navButtonActive: "grid min-h-16 place-items-center gap-1 rounded-xl bg-amber-100 px-1 py-2 text-[11px] font-bold text-amber-600",
   backdrop: "fixed inset-0 z-[80] bg-slate-950/60 backdrop-blur-sm",
@@ -183,7 +185,7 @@ export function CourseCard({ course, classInfo, onOpen, onEnroll }: {
 }) {
   return (
     <article className={schoolTw.card} data-testid={`course-card-${course.id}`}>
-      <div className="grid aspect-video w-full place-items-center overflow-hidden rounded-xl border border-gray-100 bg-gradient-to-br from-amber-100 via-blue-50 to-slate-100">
+      <div className="grid h-36 place-items-center overflow-hidden rounded-xl border border-gray-100 bg-gradient-to-br from-amber-100 via-blue-50 to-slate-100">
         {course.imageUrl ? (
           <img src={course.imageUrl} alt={`Foto do curso ${course.name}`} className="size-full object-cover" />
         ) : (

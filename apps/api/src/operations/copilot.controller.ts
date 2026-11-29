@@ -51,8 +51,9 @@ export class CopilotController{
   const tenant=await this.prisma.tenant.findUniqueOrThrow({where:{id:tenantId},select:{integrations:true}});
   const root=object(tenant.integrations),assistant=object(root.assistant);
   if(assistant.enabled!==true)throw new ForbiddenException("Ative a IA para esta empresa antes de usar a assistente de escrita.");
-  const providers=economicalProviders(assistant,assistant.llm,root,tenantId);
-  if(!providers.length)throw new ServiceUnavailableException("Configure um modelo e sua conexão em Agentes de IA.");
+  const copilotModel = assistant.copilotLlm?.model ? assistant.copilotLlm : assistant.llm;
+  const providers=economicalProviders(assistant,copilotModel,root,tenantId);
+  if(!providers.length)throw new ServiceUnavailableException("Configure um modelo para a correção de texto em Agentes de IA > Configuração geral, ou defina o modelo principal da assistente.");
   const history=action==="translate"?[]:await this.prisma.message.findMany({where:{tenantId,conversationId:id,direction:{in:["INBOUND","OUTBOUND"]},contentType:"text"},orderBy:{occurredAt:"desc"},take:12,select:{direction:true,content:true}});
   if(["suggest","summarize"].includes(action)&&!history.length)throw new BadRequestException("Este atendimento ainda não tem mensagens para analisar.");
   const prohibitions=typeof assistant.companyProhibitions==="string"&&assistant.companyProhibitions.trim()?"\nRegras gerais do que a IA nunca faz:\n"+assistant.companyProhibitions.trim().slice(0,1500):"";

@@ -1,4 +1,4 @@
-﻿-- Cadastro escolar próprio do tenant: professores, separado de contatos/usuários genéricos.
+-- Cadastro escolar próprio do tenant: professores, separado de contatos/usuários genéricos.
 
 CREATE TABLE IF NOT EXISTS "school_registry_teachers" (
   "id" UUID NOT NULL DEFAULT gen_random_uuid(),

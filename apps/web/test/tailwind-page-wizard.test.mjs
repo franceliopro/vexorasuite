@@ -96,7 +96,7 @@ test("os contratos funcionais da home permanecem", () => {
     'aria-label="Instalar Véxora"',
     'className="sidebar-collapse"',
     'className="persistent-module-tabs"',
-    'className="mobile-menu"',
+    'className="mobile-menu ml-1.5"',
     'closest(".sidebar")',
     'closest(".mobile-menu")',
     'closest(\'[data-testid="sidebar-color-popover"]\')',

@@ -31,7 +31,7 @@ test("a Visão geral escolar concentra saudação, ações por ícone e cinco bl
   assert.match(page, /onOpenAppearance=\{\(\{ right, bottom \}\) => openBrandPanel\(right - 320, bottom \+ 8\)\}/);
   assert.match(page, /onOpenInbox=\{\(\) => setActive\("Atendimento"\)\}/);
 
-  assert.ok(!experience.includes("Fermato Music"), "a escola não pode exibir nome de cliente fixo");
+  assert.ok(!experience.includes("Fermata"), "a escola não pode exibir nome de cliente fixo");
   assert.ok(experience.includes('schoolName || "Sua escola"'), "a escola precisa mostrar o nome real do tenant");
   assert.match(experience, /<h2 className=\{schoolTw\.heroTitle\}>Olá, \{shortName\(userName \|\| "professor"\)\}\.<\/h2>/);
   assert.ok(!experience.includes("Escola · mobile first"), "o rótulo mobile first ainda existe");

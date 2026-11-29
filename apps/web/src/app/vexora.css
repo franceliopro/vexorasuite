@@ -3847,10 +3847,11 @@ input[type=tel]{letter-spacing:.02em}
   .topbar .mobile-menu svg{width:20px!important;height:20px!important;display:block!important}
 }
 
-/* ===== 103. Dock: sem fundo, ativo azul como sidebar; botões compactos alinhados ===== */
+/* ===== 103. Dock: cor da sidebar desktop, ativo azul; botões compactos alinhados ===== */
 @media (max-width:760px){
-  .mobile-bottom-nav{background:var(--sb-bg)!important;border-top:1px solid var(--sb-ln)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;padding:4px 6px calc(6px + env(safe-area-inset-bottom))!important;display:grid!important;grid-auto-flow:column!important;grid-auto-columns:1fr!important;column-gap:0!important;justify-content:stretch!important;height:auto!important;min-height:56px!important}
-  .mobile-bottom-nav button{min-height:var(--dock-btn)!important;height:auto!important;padding:4px 2px!important;border:0!important;border-radius:12px!important;background:transparent!important;color:var(--sb-mut)!important;font-size:10.5px!important;gap:2px!important;display:grid!important;place-items:center!important;grid-template-rows:auto auto!important}
+  .mobile-bottom-nav{background:var(--sb-bg)!important;border-top:1px solid var(--sb-ln)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;padding:4px 6px calc(6px + env(safe-area-inset-bottom))!important;display:grid!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important;column-gap:0!important;justify-content:stretch!important;height:auto!important;min-height:var(--dock)!important;max-width:100vw!important}
+  .mobile-bottom-nav button{min-width:0!important;min-height:var(--dock-btn)!important;height:auto!important;padding:4px 2px!important;border:0!important;border-radius:12px!important;background:transparent!important;color:var(--sb-mut)!important;font-size:10.5px!important;gap:2px!important;display:grid!important;place-items:center!important;grid-template-rows:auto auto!important}
+  .mobile-bottom-nav button span{max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
   .mobile-bottom-nav button.active{background:color-mix(in srgb,var(--primary) 14%,transparent)!important;color:var(--primary)!important;border-bottom:0!important;box-shadow:none!important}
   .mobile-bottom-nav button.active svg{color:var(--primary)!important}
   /* Ícones de ação alinhados dentro da caixinha (sem padding esquerdo solto) */

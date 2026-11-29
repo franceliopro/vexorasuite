@@ -24,7 +24,6 @@ import { SchoolHomeWorkspace } from "./school-home-workspace";
 import {
   ActionTile,
   BarChart,
-  CourseCard,
   MetricTile,
   QuickAction,
   SchoolSheet,
@@ -91,6 +90,7 @@ export function SchoolExperience({
   onOpenAppearance,
   onOpenInbox,
   onOpenTeam,
+  onNavigate,
 }: {
   userName?: string;
   canConfigureAppearance?: boolean;
@@ -98,13 +98,14 @@ export function SchoolExperience({
   onOpenAppearance?: (anchor: { right: number; bottom: number }) => void;
   onOpenInbox?: () => void;
   onOpenTeam?: () => void;
+  onNavigate?: (target: string) => void;
 }) {
   const [tab, setTab] = useState<Tab>("home");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [query, setQuery] = useState("");
+
   const [sheet, setSheet] = useState<Sheet>(null);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
   const [payment, setPayment] = useState({ enrollmentId: "", amountCents: "", paidAt: today(), source: "CASH", externalReference: "" });
@@ -193,8 +194,6 @@ export function SchoolExperience({
       .filter((item) => item.studentId === student.id)
       .reduce((sum, item) => sum + Number(item.paidCents || 0), 0) / 100),
   }));
-
-  const catalog = courses.filter((course) => course.name.toLowerCase().includes(query.trim().toLowerCase()));
 
   const submitLesson = async (event: FormEvent) => {
     event.preventDefault();
@@ -302,7 +301,7 @@ export function SchoolExperience({
             aria-current={tab === item.id ? "page" : undefined}
             data-testid={`school-nav-tile-${item.id}`}
           >
-            <span className={schoolTw.navTileIcon + " " + item.tone} aria-hidden="true"><Icon size={40} strokeWidth={2.2} /></span>
+            <span className={schoolTw.navTileIcon + " " + item.tone} aria-hidden="true"><Icon size={28} strokeWidth={2.2} /></span>
             <span className={schoolTw.navTileLabel}>{item.label}</span>
           </button>
         );
@@ -363,29 +362,13 @@ export function SchoolExperience({
           </div>
 
           <div className={schoolTw.section}>
-            <div className={schoolTw.sectionHead}>
-              <h3 className={schoolTw.sectionTitle}><Music2 size={18} aria-hidden="true" /> Catálogo de cursos</h3>
-              <label className="relative w-full max-w-xs">
-                <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
-                <input className={`${schoolTw.input} pl-9`} placeholder="Buscar curso" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar curso" />
-              </label>
+            <h3 className={schoolTw.sectionTitle}><UsersRound size={18} aria-hidden="true" /> Acesso rápido</h3>
+            <div className="flex flex-wrap gap-2">
+              <QuickAction icon={<ClipboardCheck size={20} />} label="Cadastros" hint="Alunos e cursos em janelas próprias" onClick={() => onNavigate?.("Cadastros")} testId="school-quick-registry" />
+              <QuickAction icon={<BookOpen size={20} />} label="Nova aula" hint="Aluno, curso, conteúdo e presença" onClick={() => setTab("lesson")} testId="school-quick-lesson" />
+              <QuickAction icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => setTab("history")} testId="school-quick-history" />
+              <QuickAction icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => setTab("finance")} testId="school-quick-finance" />
             </div>
-            {catalog.length === 0 ? <p className={schoolTw.empty}>Nenhum curso encontrado. Cadastre cursos em Gestão escolar.</p> : (
-              <div className={schoolTw.grid}>
-                {catalog.map((course) => {
-                  const courseStudents = enrollments.filter((item) => classes.some((row) => row.id === item.classId && row.courseId === course.id));
-                  return (
-                    <CourseCard
-                      key={course.id}
-                      course={course}
-                      classInfo={courseStudents.length ? `${courseStudents.length} aluno(s)` : null}
-                      onOpen={() => { setSelectedCourse(course); setSheet("course"); }}
-                      onEnroll={() => setTab("enrollments")}
-                    />
-                  );
-                })}
-              </div>
-            )}
           </div>
 
           <div className={schoolTw.section}>

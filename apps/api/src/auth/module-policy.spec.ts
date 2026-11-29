@@ -35,6 +35,8 @@ it('uses calendar permission for Google calendar actions in the inbox',()=>{expe
 it('aplica SCHOOL à gestão escolar sem herdar CALENDAR e sem ignorar negação individual',()=>{
  expect(routeModules('/api/school/snapshot','GET')).toEqual(['SCHOOL']);
  expect(routeModules('/api/school/records','POST')).toEqual(['SCHOOL']);
+ expect(routeModules('/api/school-registry/students','GET')).toEqual(['SCHOOL']);
+ expect(routeModules('/api/school-registry/courses/123','PATCH')).toEqual(['SCHOOL']);
  expect(routeModules('/api/music-school/students','GET')).toEqual(['SCHOOL']);
  expect(routeModules('/api/calendar/events','GET')).toEqual(['CALENDAR']);
  expect(effectiveModules('AGENT',['SCHOOL'],[{modules:['SCHOOL']}],[],['SCHOOL'])).toEqual([]);

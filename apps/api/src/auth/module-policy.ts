@@ -89,6 +89,8 @@ export function routeModules(path: string, method: string): string[] {
   if (/^music-school(?:\/|$)/.test(p)) return ["SCHOOL"];
   // Gestão escolar é módulo à parte: empresas sem SCHOOL não veem nem chamam estas rotas.
   if (/^school(?:\/|$)/.test(p)) return ["SCHOOL"];
+  // Cadastro escolar dedicado: alunos e cursos próprios do tenant, sem contatos genéricos.
+  if (/^school-registry(?:\/|$)/.test(p)) return ["SCHOOL"];
   // Configuração de links/modelos de matrícula também exige SCHOOL e é tenant-scoped.
   if (/^school-enrollments(?:\/|$)/.test(p)) return ["SCHOOL"];
   if (/^calendar|^google-calendar/.test(p)) return ["CALENDAR"];

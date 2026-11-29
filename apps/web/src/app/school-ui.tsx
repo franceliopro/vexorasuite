@@ -28,10 +28,10 @@ export const schoolTw = {
   /** Botões de ação do card de saudação: apenas ícone, com rótulo acessível. */
   iconButton: "grid size-11 flex-none place-items-center rounded-xl border border-gray-200 bg-white text-slate-700 shadow-token-sm transition-control duration-control ease-token hover:border-amber-600 hover:text-amber-600",
   /** Os cinco destinos principais sobem para o topo no desktop, em blocos grandes. */
-  navTiles: "hidden grid-cols-5 gap-4 lg:grid",
-  navTile: "grid min-h-48 place-items-center gap-4 rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token",
-  navTileActive: "grid min-h-48 place-items-center gap-4 rounded-2xl border border-amber-600 bg-amber-50 p-6 text-center shadow-token transition-control duration-control ease-token",
-  navTileIcon: "grid size-28 place-items-center rounded-2xl sm:size-32",
+  navTiles: "hidden grid-cols-5 gap-3 lg:grid",
+  navTile: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-gray-200 bg-white p-2 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token",
+  navTileActive: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-amber-600 bg-amber-50 p-2 text-center shadow-token transition-control duration-control ease-token",
+  navTileIcon: "grid size-14 place-items-center rounded-xl sm:size-16",
   navTileLabel: "text-lg font-extrabold text-slate-950",
   metricGrid: "grid grid-cols-2 gap-3 lg:grid-cols-4",
   metric: "grid min-w-0 gap-1 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm",
@@ -51,6 +51,10 @@ export const schoolTw = {
   buttonGhost: "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold text-blue-700 transition-colors hover:bg-blue-50",
   buttonDanger: "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-100 px-4 text-sm font-bold text-red-600",
   actions: "flex flex-wrap gap-2",
+  /** No mobile, "Ver detalhes" e "Matricular" ocupam a mesma linha sem estourar o card. */
+  cardActions: "flex min-w-0 flex-nowrap items-stretch gap-1 sm:flex-wrap sm:gap-1.5",
+  cardActionSoft: "inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white px-2 text-[11px] font-bold text-slate-700 transition-colors hover:border-amber-600 hover:text-amber-600 sm:min-h-12 sm:rounded-xl sm:px-4 sm:text-xs",
+  cardActionPrimary: "inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg bg-amber-600 px-2 text-[11px] font-extrabold uppercase tracking-wide text-white shadow-token-sm transition-colors hover:bg-amber-700 sm:min-h-14 sm:rounded-2xl sm:px-5 sm:text-sm",
   label: "grid gap-1.5 text-xs font-bold text-slate-600",
   input: "min-h-12 w-full rounded-xl border border-gray-200 bg-zinc-100 px-3.5 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-blue-600",
   textarea: "min-h-28 w-full rounded-xl border border-gray-200 bg-zinc-100 px-3.5 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-blue-600",
@@ -217,9 +221,9 @@ export function CourseCard({ course, classInfo, onOpen, onEnroll }: {
         <span className={schoolTw.chip}>{money(course.tuitionAmountCents)}</span>
       </div>
       {onOpen || onEnroll ? (
-        <div className={schoolTw.actions}>
-          {onOpen ? <button type="button" className={schoolTw.buttonSoft} onClick={onOpen}>Ver detalhes <ArrowRight size={16} aria-hidden="true" /></button> : null}
-          {onEnroll ? <button type="button" className={schoolTw.buttonPrimary} onClick={onEnroll}>Matricular</button> : null}
+        <div className={schoolTw.cardActions} data-testid="school-course-actions">
+          {onOpen ? <button type="button" className={schoolTw.cardActionSoft} onClick={onOpen}>Ver detalhes <ArrowRight size={14} aria-hidden="true" /></button> : null}
+          {onEnroll ? <button type="button" className={schoolTw.cardActionPrimary} onClick={onEnroll}>Matricular</button> : null}
         </div>
       ) : null}
     </article>
@@ -227,8 +231,8 @@ export function CourseCard({ course, classInfo, onOpen, onEnroll }: {
 }
 
 /** Modal único: o pai garante no máximo um `activeSheet` por vez. */
-export function SchoolSheet({ title, subtitle, onClose, children, footer, testId }: {
-  title: string; subtitle?: string; onClose: () => void; children: ReactNode; footer?: ReactNode; testId?: string;
+export function SchoolSheet({ title, subtitle, logo, onClose, children, footer, testId }: {
+  title: string; subtitle?: string; logo?: string | null; onClose: () => void; children: ReactNode; footer?: ReactNode; testId?: string;
 }) {
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
@@ -258,9 +262,12 @@ export function SchoolSheet({ title, subtitle, onClose, children, footer, testId
         data-testid={testId || "sheet"}
       >
         <header className={schoolTw.panelHead}>
-          <div className="grid min-w-0 gap-0.5">
-            <h2 className="m-0 truncate text-lg font-extrabold text-slate-950">{title}</h2>
-            {subtitle ? <p className="m-0 text-xs text-slate-500">{subtitle}</p> : null}
+          <div className="flex min-w-0 items-center gap-3">
+            {logo ? <img src={logo} alt="Logo da empresa" className="h-9 max-w-24 flex-none object-contain" /> : null}
+            <div className="grid min-w-0 gap-0.5">
+              <h2 className="m-0 truncate text-lg font-extrabold text-slate-950">{title}</h2>
+              {subtitle ? <p className="m-0 text-xs text-slate-500">{subtitle}</p> : null}
+            </div>
           </div>
           <button type="button" className={schoolTw.buttonSoft} onClick={onClose} aria-label="Fechar janela" data-testid="school-sheet-close">
             <X size={18} aria-hidden="true" /> Fechar

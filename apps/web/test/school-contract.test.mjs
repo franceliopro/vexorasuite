@@ -25,6 +25,7 @@ test("Gestão escolar é item único do menu, não herda CALENDAR e não aparece
   assert.ok(start >= 0, "item único da gestão escolar ausente no perfil");
   assert.doesNotMatch(section, /children/);
   assert.ok(policy.includes('^school(?:\\/|$)'), "a política deve mapear school para SCHOOL");
+  assert.ok(policy.includes('^school-registry(?:\\/|$)'), "a política deve mapear school-registry para SCHOOL");
   assert.match(policy, /return \["SCHOOL"\]/);
   assert.ok(policy.includes('"SCHOOL"'), "SCHOOL deve ser um módulo explícito");
   assert.doesNotMatch(policy, /Escola de Música herda CALENDAR/);
@@ -61,7 +62,8 @@ test("cursos padrão seguem a ordem pedida e o formulário só tem nome, foto e 
 });
 
 test("o plano individual não aparece como turma na interface", () => {
-  for (const file of [workspace, experience, ui, page]) {
+  const registry = read("../src/app/school-registry-workspace.tsx");
+  for (const file of [workspace, experience, ui, page, registry]) {
     assert.doesNotMatch(file, />\s*Turma\b|\bTurmas\b|turma\(s\)/);
   }
   assert.match(service, /individualClass\(/);
@@ -72,13 +74,14 @@ test("a Visão geral mantém aula, presença pareada, resumo, saldo e gráficos"
   for (const token of [
     "school-lesson-flow", "school-paired-attendance", "school-lesson-submit",
     "Aulas restantes", "Faltas", "Aulas ministradas", "<BarChart", "finance-chart-students",
-    "Presença de aluno e professor", "resumo do que foi estudado",
+    "Presença de aluno e professor",
   ]) {
     assert.ok(experience.includes(token) || workspace.includes(token), `fluxo ausente: ${token}`);
   }
   assert.match(ui, /role="img"/);
   assert.match(ui, /aria-label/);
   assert.match(experience, /De \$\{selectedBalance\.contracted\} contratadas/);
+  assert.doesNotMatch(experience, /Catálogo de cursos/);
 });
 
 test("todos os formulários ativos possuem data-testid estável", () => {

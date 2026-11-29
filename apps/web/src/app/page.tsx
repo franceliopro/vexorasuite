@@ -30,6 +30,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AuthScreen, type AuthSession, type SegmentNavigationItem } from "./auth-screen";
 import { SchoolExperience } from "./school-experience";
+const SchoolRegistryWorkspace=dynamic(()=>import("./school-registry-workspace").then(module=>module.SchoolRegistryWorkspace),{loading:()=> <p role="status">Carregando cadastros…</p>});
 const SchoolEnrollmentsWorkspace=dynamic(()=>import("./school-enrollments-workspace").then(module=>module.SchoolEnrollmentsWorkspace),{loading:()=> <p role="status">Carregando matrículas…</p>});
 import { QuickBrandPanel } from "./quick-brand-panel";
 const InboxWorkspace=dynamic(()=>import("./inbox-workspace").then(module=>module.InboxWorkspace),{loading:()=> <p role="status">Carregando módulo…</p>});
@@ -51,6 +52,9 @@ const workspacePreloaders:Partial<Record<string,()=>Promise<unknown>>>={
   "Calendários":()=>import("./calendar-workspace"),
   "Agenda":()=>import("./calendar-workspace"),
   "Gestão escolar":()=>import("./school-workspace"),
+  "Cadastros":()=>import("./school-registry-workspace"),
+  "Alunos":()=>import("./school-registry-workspace"),
+  "Cursos":()=>import("./school-registry-workspace"),
   "Matrículas":()=>import("./school-enrollments-workspace"),
   "Tarefas":()=>import("./tasks-workspace"),
   "Chatbots":()=>import("./chatbot-workspace"),
@@ -516,7 +520,7 @@ export default function HomePage() {
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
-  const moduleForLabel:Record<string,string>={'Visão geral':'INBOX','Atendentes':'SETTINGS','Atendimento':'INBOX','CRM':'CRM','Calendários':'CALENDAR','Agenda':'CALENDAR','Gestão escolar':'SCHOOL','Matrículas':'SCHOOL','Tarefas':'TASKS','Automação':'AUTOMATION','Chatbots':'AUTOMATION','Workflows':'AUTOMATION','Agentes de IA':'AUTOMATION','Relatórios':'INBOX','Clientes':'SETTINGS','Canais e integrações':'CHANNELS','E-mails':'EMAIL','Biblioteca de referências':'SETTINGS','Referências criativas':'SETTINGS','Google Drive':'SETTINGS','Planos e preços':'PLANS','Financeiro':'FINANCE','Asaas':'FINANCE','Stripe':'FINANCE','InfinitePay':'FINANCE','Documentos':'CRM','Conexões':'CHANNELS','Catálogo':'SETTINGS','Configurações':'SETTINGS'};
+  const moduleForLabel:Record<string,string>={'Visão geral':'INBOX','Atendentes':'SETTINGS','Atendimento':'INBOX','CRM':'CRM','Calendários':'CALENDAR','Agenda':'CALENDAR','Gestão escolar':'SCHOOL','Cadastros':'SCHOOL','Alunos':'SCHOOL','Cursos':'SCHOOL','Matrículas':'SCHOOL','Tarefas':'TASKS','Automação':'AUTOMATION','Chatbots':'AUTOMATION','Workflows':'AUTOMATION','Agentes de IA':'AUTOMATION','Relatórios':'INBOX','Clientes':'SETTINGS','Canais e integrações':'CHANNELS','E-mails':'EMAIL','Biblioteca de referências':'SETTINGS','Referências criativas':'SETTINGS','Google Drive':'SETTINGS','Planos e preços':'PLANS','Financeiro':'FINANCE','Asaas':'FINANCE','Stripe':'FINANCE','InfinitePay':'FINANCE','Documentos':'CRM','Conexões':'CHANNELS','Catálogo':'SETTINGS','Configurações':'SETTINGS'};
   const moduleVisible=(label:string)=>{
     if(label==="Visão geral")return true;
     const required=moduleForLabel[label];
@@ -706,6 +710,7 @@ export default function HomePage() {
               onOpenAppearance={({ right, bottom }) => openBrandPanel(right - 320, bottom + 8)}
               onOpenInbox={() => setActive("Atendimento")}
               onOpenTeam={() => { preloadWorkspace("Atendentes"); setActive("Atendentes"); setMenuOpen(false); }}
+              onNavigate={(target) => { preloadWorkspace(target); setActive(target); setMenuOpen(false); }}
             /> : (
               <>
                 {overviewError&&!overview&&<p role="status">{overviewError}</p>}
@@ -718,6 +723,8 @@ export default function HomePage() {
             <CalendarWorkspace />
           ) : active === "Gestão escolar" ? (
             canConfigure ? <SchoolWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela empresa podem operar a Gestão escolar.</p></section>
+          ) : active === "Cadastros" || active === "Alunos" || active === "Cursos" ? (
+            canConfigure ? <SchoolRegistryWorkspace initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela empresa podem gerenciar cadastros escolares.</p></section>
           ) : active === "Matrículas" ? (
             canConfigure ? <SchoolEnrollmentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela empresa podem gerenciar matrículas.</p></section>
           ) : active === "CRM" ? (

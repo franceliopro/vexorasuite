@@ -18,9 +18,13 @@ const MEMBERSHIP = {
 
 function setup(options: { membership?: any; rotate?: () => Promise<any> } = {}) {
   const userUpdate = jest.fn().mockResolvedValue({});
+  const membershipUpdateMany = jest.fn().mockResolvedValue({ count: 1 });
   const prisma: any = {
     user: { findFirst: jest.fn(), findUnique: jest.fn(), update: userUpdate },
-    membership: { findFirst: jest.fn(async () => (options.membership === undefined ? MEMBERSHIP : options.membership)) },
+    membership: {
+      findFirst: jest.fn(async () => (options.membership === undefined ? MEMBERSHIP : options.membership)),
+      updateMany: membershipUpdateMany,
+    },
     refreshToken: { create: jest.fn(), updateMany: jest.fn(), findUnique: jest.fn() },
   };
   const jwt: any = {
@@ -44,11 +48,12 @@ function setup(options: { membership?: any; rotate?: () => Promise<any> } = {}) 
         })),
     ),
     revokeAll: jest.fn().mockResolvedValue(1),
+    revokeAllForTenant: jest.fn().mockResolvedValue(1),
     revokeFamily: jest.fn().mockResolvedValue(1),
-    ownerOf: jest.fn().mockResolvedValue({ userId: "user-1", familyId: "family-1" }),
+    ownerOf: jest.fn().mockResolvedValue({ userId: "user-1", tenantId: "tenant-1", familyId: "family-1" }),
   };
   const service = new AuthService(prisma, jwt, new AuthThrottle(1000, 60_000), undefined, sessions);
-  return { service, prisma, jwt, sessions, userUpdate };
+  return { service, prisma, jwt, sessions, userUpdate, membershipUpdateMany };
 }
 
 describe("refresh", () => {
@@ -84,10 +89,12 @@ describe("refresh", () => {
     await expect(service.refresh("token")).rejects.toBeInstanceOf(UnauthorizedException);
   });
 
-  it("revokes everything when the tenant link is gone", async () => {
-    const { service, sessions } = setup({ membership: null });
+  it("revokes only the lost tenant when the tenant link is gone", async () => {
+    const { service, sessions, userUpdate } = setup({ membership: null });
     await expect(service.refresh("token")).rejects.toThrow(/revogado/);
-    expect(sessions.revokeAll).toHaveBeenCalledWith("user-1");
+    expect(sessions.revokeAllForTenant).toHaveBeenCalledWith("user-1", "tenant-1");
+    expect(sessions.revokeAll).not.toHaveBeenCalled();
+    expect(userUpdate).not.toHaveBeenCalled();
   });
 
   it("lets an internal non-admin member of the PLATFORM workspace renew the session", async () => {
@@ -107,19 +114,25 @@ describe("refresh", () => {
 
 
 describe("logout", () => {
-  it("ends the session from the refresh token even with an expired access token", async () => {
-    const { service, sessions, userUpdate } = setup();
+  it("ends only this tenant from the refresh token, preserving the other companies", async () => {
+    const { service, sessions, userUpdate, membershipUpdateMany } = setup();
     await expect(service.logoutFrom({ refreshToken: "token", accessToken: "expirado" })).resolves.toEqual({ ok: true });
     expect(sessions.revokeFamily).toHaveBeenCalledWith("family-1");
-    expect(userUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: { authVersion: { increment: 1 } } }));
-    expect(sessions.revokeAll).toHaveBeenCalledWith("user-1");
+    expect(membershipUpdateMany).toHaveBeenCalledWith({
+      where: { userId: "user-1", tenantId: "tenant-1" },
+      data: { authVersion: { increment: 1 } },
+    });
+    expect(sessions.revokeAllForTenant).toHaveBeenCalledWith("user-1", "tenant-1");
+    expect(sessions.revokeAll).not.toHaveBeenCalled();
+    expect(userUpdate).not.toHaveBeenCalled();
   });
 
-  it("still ends the session when only a valid access token is presented", async () => {
-    const { service, sessions } = setup();
+  it("still ends the whole account when only an access token without tenant is presented", async () => {
+    const { service, sessions, userUpdate } = setup();
     await expect(service.logoutFrom({ accessToken: "valido" })).resolves.toEqual({ ok: true });
     expect(sessions.revokeFamily).not.toHaveBeenCalled();
     expect(sessions.revokeAll).toHaveBeenCalledWith("user-1");
+    expect(userUpdate).toHaveBeenCalledWith(expect.objectContaining({ data: { authVersion: { increment: 1 } } }));
   });
 
   it("answers ok for an unknown credential without touching the account", async () => {

@@ -49,7 +49,7 @@ export function SchoolWorkspace() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [courseForm, setCourseForm] = useState({ name: "", summary: "" });
+  const [courseForm, setCourseForm] = useState({ name: "", summary: "", whatWillBeTaught: "" });
   const [coursePhoto, setCoursePhoto] = useState<File | null>(null);
   const [teacherForm, setTeacherForm] = useState({ name: "", formation: "" });
   const [studentForm, setStudentForm] = useState({ name: "" });
@@ -113,10 +113,11 @@ export function SchoolWorkspace() {
           name: courseForm.name,
           imageUrl,
           summary: courseForm.summary || null,
+          whatWillBeTaught: courseForm.whatWillBeTaught || null,
         }),
       });
       setNotice("Curso cadastrado nesta empresa.");
-      setCourseForm({ name: "", summary: "" });
+      setCourseForm({ name: "", summary: "", whatWillBeTaught: "" });
       setCoursePhoto(null);
       await load(false);
     } catch (courseError) {
@@ -177,7 +178,8 @@ export function SchoolWorkspace() {
               />
             </label>
             {coursePhoto ? <p className={schoolTw.note}>Arquivo selecionado: {coursePhoto.name}. A foto é enviada e salva nesta empresa ao cadastrar.</p> : null}
-            <label className={schoolTw.label}>Descrição / detalhes<textarea className={schoolTw.textarea} rows={3} maxLength={2000} placeholder="O que o aluno aprende neste curso" value={courseForm.summary} onChange={(event) => setCourseForm({ ...courseForm, summary: event.target.value })} /></label>
+            <label className={schoolTw.label}>Descrição / detalhes<textarea className={schoolTw.textarea} rows={3} maxLength={2000} placeholder="Resumo do curso" value={courseForm.summary} onChange={(event) => setCourseForm({ ...courseForm, summary: event.target.value })} /></label>
+            <label className={schoolTw.label}>O que será Ensinado?<textarea className={schoolTw.textarea} rows={4} maxLength={5000} placeholder="Listagem do conteúdo programático, habilidades e objetivos" value={courseForm.whatWillBeTaught} onChange={(event) => setCourseForm({ ...courseForm, whatWillBeTaught: event.target.value })} /></label>
             <button className={schoolTw.buttonPrimary} type="submit" disabled={busy}>Cadastrar curso</button>
           </form>
         </details>

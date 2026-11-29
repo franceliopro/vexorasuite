@@ -6,9 +6,10 @@ import { AuthService } from "./auth.service";
 const sha256 = (value: string) => createHash("sha256").update(value, "utf8").digest("hex");
 
 interface Options {
-  user?: { id: string; email: string; name: string } | null;
+  user?: { id: string; email: string; name: string; memberships?: Array<{ tenantId: string }> } | null;
   record?: any;
   consumeCount?: number;
+  memberships?: any[];
 }
 
 function setup(options: Options = {}) {
@@ -25,6 +26,9 @@ function setup(options: Options = {}) {
         created.push(args.data);
         return { id: "token-id", ...args.data };
       }),
+    },
+    membership: {
+      findMany: jest.fn(async () => options.memberships ?? [{ tenantId: "tenant-1", user: { isPlatformAdmin: false } }]),
     },
     user: { update: userUpdate },
   };
@@ -44,7 +48,7 @@ function setup(options: Options = {}) {
   return { service, prisma, mail, tx, created, userUpdate };
 }
 
-const USER = { id: "user-1", email: "ana@exemplo.com", name: "Ana" };
+const USER = { id: "user-1", email: "ana@exemplo.com", name: "Ana", memberships: [{ tenantId: "tenant-1" }] };
 
 beforeAll(() => {
   process.env.JWT_ACCESS_SECRET = "x".repeat(40);
@@ -71,6 +75,7 @@ describe("password reset — request", () => {
     // The database never holds the raw token, only its hash.
     expect(stored.tokenHash).toBe(sha256(rawToken));
     expect(JSON.stringify(stored)).not.toContain(rawToken);
+    expect(stored.tenantId).toBe("tenant-1");
     // 30 minutes by default.
     const ttl = stored.expiresAt.getTime() - Date.now();
     expect(ttl).toBeGreaterThan(29 * 60_000);
@@ -78,11 +83,22 @@ describe("password reset — request", () => {
     expect(mail.send.mock.calls[0][0].to).toBe("ana@exemplo.com");
   });
 
+  it("never issues a link when the account belongs to more than one company", async () => {
+    const { service, mail, created } = setup({
+      user: { ...USER, memberships: [{ tenantId: "tenant-1" }, { tenantId: "tenant-2" }] },
+    });
+    await expect(service.requestPasswordReset({ email: "ana@exemplo.com" })).resolves.toEqual({ accepted: true });
+    expect(created).toHaveLength(0);
+    expect(mail.send).not.toHaveBeenCalled();
+  });
+
   it("keeps a still-valid previous link usable when a new one is requested", async () => {
     const { service, tx } = setup({ user: USER });
     await service.requestPasswordReset({ email: "ana@exemplo.com" });
     expect(tx.passwordResetToken.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: "user-1", usedAt: null, expiresAt: { lte: expect.any(Date) } } }),
+      expect.objectContaining({
+        where: { userId: "user-1", tenantId: "tenant-1", usedAt: null, expiresAt: { lte: expect.any(Date) } },
+      }),
     );
   });
 
@@ -106,6 +122,7 @@ describe("password reset — completion", () => {
   const record = (overrides: any = {}) => ({
     id: "token-id",
     userId: "user-1",
+    tenantId: "tenant-1",
     tokenHash: sha256("segredo"),
     usedAt: null,
     expiresAt: new Date(Date.now() + 10 * 60_000),
@@ -126,6 +143,39 @@ describe("password reset — completion", () => {
     expect(tx.passwordResetToken.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: "token-id", usedAt: null } }),
     );
+  });
+
+  it("rejects a token bound to a company the account no longer belongs to", async () => {
+    const { service, userUpdate } = setup({
+      record: record({ tenantId: "tenant-2" }),
+      memberships: [{ tenantId: "tenant-1", user: { isPlatformAdmin: false } }],
+    });
+    await expect(service.resetPassword({ token: "segredo", password: "Abc1234@" })).rejects.toBeInstanceOf(BadRequestException);
+    expect(userUpdate).not.toHaveBeenCalled();
+  });
+
+  it("rejects a token when the account now belongs to two companies", async () => {
+    const { service, userUpdate } = setup({
+      record: record(),
+      memberships: [
+        { tenantId: "tenant-1", user: { isPlatformAdmin: false } },
+        { tenantId: "tenant-2", user: { isPlatformAdmin: false } },
+      ],
+    });
+    await expect(service.resetPassword({ token: "segredo", password: "Abc1234@" })).rejects.toBeInstanceOf(BadRequestException);
+    expect(userUpdate).not.toHaveBeenCalled();
+  });
+
+  it("rejects a legacy token of an account that is not unambiguously single-company", async () => {
+    const { service, userUpdate } = setup({
+      record: record({ tenantId: null }),
+      memberships: [
+        { tenantId: "tenant-1", user: { isPlatformAdmin: false } },
+        { tenantId: "tenant-2", user: { isPlatformAdmin: false } },
+      ],
+    });
+    await expect(service.resetPassword({ token: "segredo", password: "Abc1234@" })).rejects.toBeInstanceOf(BadRequestException);
+    expect(userUpdate).not.toHaveBeenCalled();
   });
 
   it.each(["abc1234@", "ABC1234@", "Abcdefg@", "Abc12345", "Abc1234~", "Ab123@"])("rejects a password that misses a policy requirement", async password => {

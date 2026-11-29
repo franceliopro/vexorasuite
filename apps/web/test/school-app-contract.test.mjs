@@ -157,3 +157,24 @@ test("baixas e atrasos permanecem como ações humanas, sem cobrança automátic
   assert.match(service, /confirmed: false/);
   assert.match(service, /notified: false/);
 });
+
+test("a área escolar unificada reúne cadastros, drive e documentos do tenant", () => {
+  const wahaSource = read("../../api/src/operations/waha-webhook.controller.ts");
+  const home = read("../src/app/school-home-workspace.tsx");
+  const teamWorkspace = read("../src/app/team-workspace.tsx");
+  assert.ok(experience.includes('<SchoolHomeWorkspace onOpenTeam={onOpenTeam} />'));
+  for (const token of ["school-home-workspace", "school/records", "channels/waha", "documents/recent", "FileManager", "O que será Ensinado?", "Dar acesso ao sistema"]) {
+    assert.ok(home.includes(token), "recurso ausente na área unificada: " + token);
+  }
+  assert.ok(teamWorkspace.includes("Perfil professor"), "o atalho de perfil professor não existe");
+  assert.ok(teamWorkspace.includes("Somente escola"), "o atalho somente escola não existe");
+  assert.ok(page.includes('onOpenTeam={() => { preloadWorkspace("Atendentes"); setActive("Atendentes"); setMenuOpen(false); }}'));
+  assert.ok(!page.includes("isOverview ? <div className={welcomeExpanded || schoolProfile ?"), "o bloco vazio acima da saudação voltou");
+  assert.ok(!wahaSource.includes("Ceeb Vision"), "menu fixo Ceeb Vision ainda existe");
+  assert.ok(!wahaSource.includes("Rastreabem"), "menu fixo Rastreabem ainda existe");
+  assert.match(ui, /navTileIcon: "[^"]*size-28[^"]*sm:size-32"/);
+  assert.ok(experience.includes('<Icon size={40} strokeWidth={2.2} />'), "o ícone dos cinco destinos não foi ampliado");
+  for (const tone of ["bg-blue-100", "bg-amber-100", "bg-emerald-100", "bg-violet-100", "bg-sky-100"]) {
+    assert.ok(experience.includes(tone), "cor do ícone ausente: " + tone);
+  }
+});

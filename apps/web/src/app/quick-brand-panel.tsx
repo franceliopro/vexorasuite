@@ -11,7 +11,7 @@ import {
 import { brandTextColor } from "../lib/tenant-cache";
 import { TailwindColorPicker } from "./tailwind-color-picker";
 
-const panelTw = "fixed z-50 grid max-h-screen w-80 gap-3 overflow-auto rounded-xl border border-gray-200 bg-zinc-100 p-3.5 text-slate-950 shadow-lg";
+const panelTw = "fixed z-[260] grid w-80 gap-3 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-zinc-100 p-3.5 text-slate-950 shadow-lg";
 const headerTw = "flex items-start justify-between gap-2.5";
 const titleTw = "m-0 font-sans text-sm font-extrabold tracking-normal";
 const copyTw = "mb-0 mt-0.5 text-xs leading-relaxed text-slate-600";
@@ -25,7 +25,7 @@ const fallbackLogoTw = "grid h-9 w-9 place-items-center rounded-lg bg-blue-600 t
 const okTw = "inline-flex self-start rounded-full border border-emerald-600 bg-emerald-100 px-3 py-1 text-xs font-bold text-emerald-600";
 const warnTw = "inline-flex self-start rounded-full border border-amber-600 bg-amber-100 px-3 py-1 text-xs font-bold text-amber-600";
 const errorTw = "m-0 text-xs font-bold text-red-700";
-const footerTw = "flex items-center justify-between gap-2 border-t border-gray-200 pt-2.5";
+const footerTw = "sticky bottom-0 z-10 flex items-center justify-between gap-2 border-t border-gray-200 bg-zinc-100 pt-2.5";
 const actionsTw = "flex items-center gap-2";
 const textButtonTw = "inline-flex min-h-8 items-center justify-center px-1.5 text-xs font-bold text-blue-700";
 const mutedButtonTw = "inline-flex min-h-8 items-center justify-center px-1.5 text-xs font-bold text-slate-600";
@@ -167,6 +167,9 @@ export function QuickBrandPanel({
   const clean = sanitizeHex(draft.primaryColor);
   const readable = brandIsReadable(draft.primaryColor);
   const textColor = brandTextColor(clean || "#000000");
+  const top = typeof window === "undefined"
+    ? anchor.y
+    : Math.max(8, Math.min(anchor.y, Math.max(8, window.innerHeight - 480)));
 
   return (
     <div
@@ -174,7 +177,7 @@ export function QuickBrandPanel({
       className={panelTw}
       role="dialog"
       aria-labelledby="quick-brand-title"
-      style={{ left: anchor.x, top: anchor.y }}
+      style={{ left: anchor.x, top, maxHeight: `calc(100dvh - ${top}px - 16px)` }}
     >
       <header className={headerTw}>
         <div>
@@ -209,9 +212,13 @@ export function QuickBrandPanel({
         <span className={buttonPreviewTw} style={{ backgroundColor: draft.primaryColor, color: textColor }}>
           Botão
         </span>
-        {draft.logoLight
-          ? <img src={draft.logoLight} alt="Prévia do logo" className={logoPreviewTw} />
-          : <span className={fallbackLogoTw} aria-hidden="true"><Palette size={18} /></span>}
+        {(theme === "light" ? draft.logoLight : draft.logoDark) ? (
+          <img src={theme === "light" ? draft.logoLight : draft.logoDark} alt="Prévia do logo" className={logoPreviewTw} />
+        ) : draft.logoLight || draft.logoDark ? (
+          <img src={draft.logoLight || draft.logoDark} alt="Prévia do logo" className={logoPreviewTw} />
+        ) : (
+          <span className={fallbackLogoTw} aria-hidden="true"><Palette size={18} /></span>
+        )}
       </div>
 
       <p className={readable ? okTw : warnTw} role="status">

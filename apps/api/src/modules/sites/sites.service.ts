@@ -7,6 +7,8 @@ import { promptDocument } from "./prompt-template";
 import { buildSiteIllustrations } from "./site-images";
 import { analyzeLayoutImage, parseLayoutImage } from "./layout-image";
 import { SiteLayoutVisionService } from "./site-layout-vision.service";
+import sharp from "sharp";
+import type { Response } from "express";
 
 /**
  * Sites: registros raiz do criador de sites.
@@ -32,6 +34,49 @@ type CreateSiteInput = {
 type UpdateSiteInput = Partial<CreateSiteInput>;
 
 const HEX_COLOR = /^#[0-9a-fA-F]{6}$/;
+
+const ASSET_MAX_BYTES = 10 * 1024 * 1024;
+const ASSET_MIME_EXTENSION: Record<string, string> = {
+  "image/jpeg": ".jpg",
+  "image/png": ".png",
+  "image/webp": ".webp",
+  "image/gif": ".gif",
+  "application/pdf": ".pdf",
+};
+const ASSET_MIMES = new Set(Object.keys(ASSET_MIME_EXTENSION));
+
+function normalizeAssetFolder(input: unknown): string {
+  const raw = typeof input === "string" ? input : "/";
+  const parts = raw
+    .replace(/\\/g, "/")
+    .split("/")
+    .map((part) => part.trim())
+    .filter(Boolean)
+    .filter((part) => part !== "." && part !== "..")
+    .map((part) => part.replace(/[^\p{L}\p{N}._ -]/gu, "-").replace(/\s+/g, " ").slice(0, 80))
+    .filter(Boolean);
+  return "/" + parts.join("/");
+}
+
+function parentAssetFolder(path: string): string {
+  const index = path.lastIndexOf("/");
+  return index <= 0 ? "/" : path.slice(0, index);
+}
+
+function assetLabel(path: string): string {
+  if (path === "/") return "Raiz";
+  return path.split("/").filter(Boolean).at(-1) || path;
+}
+
+function safeAssetName(input: unknown, mimetype: string): string {
+  const raw = typeof input === "string" ? input.replace(/^.*[\\/]/, "") : "";
+  const base = raw
+    .replace(/[\u0000-\u001f]/g, "")
+    .trim()
+    .slice(0, 140) || "arquivo";
+  const extension = ASSET_MIME_EXTENSION[mimetype] || "";
+  return base.toLowerCase().endsWith(extension) ? base : base + extension;
+}
 
 function text(value: unknown, field: string, min: number, max: number): string {
   if (typeof value !== "string") throw new BadRequestException(`${field} deve ser texto.`);
@@ -316,5 +361,220 @@ export class SitesService {
     await this.ownedSite(siteId, tenantId);
     await this.prisma.site.delete({ where: { id: siteId } });
     return { deleted: true, siteId };
+  }
+
+  private async ensureAssetFolderChain(tenantId: string, folder: string) {
+    if (folder === "/") return;
+    let current = "";
+    for (const part of folder.split("/").filter(Boolean)) {
+      current += "/" + part;
+      const existing = await this.prisma.siteFolder.findFirst({
+        where: { tenantId, path: current },
+        select: { id: true },
+      });
+      if (!existing) await this.prisma.siteFolder.create({ data: { tenantId, path: current } });
+    }
+  }
+
+  private assetDto(asset: { id: string; name: string; kind: string; folder: string; mimeType: string; width: number; height: number; createdAt: Date }) {
+    return {
+      id: asset.id,
+      name: asset.name,
+      kind: asset.kind,
+      folder: asset.folder,
+      mimeType: asset.mimeType,
+      width: asset.width,
+      height: asset.height,
+      url: "/api/backend/sites/assets/" + asset.id + "/content",
+      createdAt: asset.createdAt.toISOString(),
+    };
+  }
+
+  private async ownedAsset(tenantId: string, id: string) {
+    const asset = await this.prisma.siteAsset.findFirst({ where: { id, tenantId } });
+    if (!asset) throw new NotFoundException("Arquivo não encontrado.");
+    return asset;
+  }
+
+  async listAssets(tenantId: string, folderRaw: string) {
+    const folder = normalizeAssetFolder(folderRaw || "/");
+    const [folderRows, assets] = await Promise.all([
+      this.prisma.siteFolder.findMany({
+        where: {
+          tenantId,
+          ...(folder === "/" ? {} : { OR: [{ path: folder }, { path: { startsWith: folder + "/" } }] }),
+        },
+        select: { path: true },
+        orderBy: { path: "asc" },
+        take: 1000,
+      }),
+      this.prisma.siteAsset.findMany({
+        where: { tenantId, folder },
+        orderBy: { createdAt: "desc" },
+        take: 500,
+      }),
+    ]);
+    const depth = folder === "/" ? 1 : folder.split("/").filter(Boolean).length + 1;
+    const folders = folderRows
+      .map((row) => row.path)
+      .filter((path) => path !== folder && path.split("/").filter(Boolean).length === depth)
+      .map((path) => ({ path, name: assetLabel(path) }));
+    return {
+      folder,
+      parent: parentAssetFolder(folder),
+      folders,
+      assets: assets.map((asset) => this.assetDto(asset)),
+    };
+  }
+
+  async listAllAssetFolders(tenantId: string) {
+    const rows = await this.prisma.siteFolder.findMany({
+      where: { tenantId },
+      select: { path: true },
+      orderBy: { path: "asc" },
+      take: 1000,
+    });
+    const paths = [...new Set(["/", ...rows.map((row) => normalizeAssetFolder(row.path))])].sort();
+    return { folders: paths.map((path) => ({ path, name: assetLabel(path) })) };
+  }
+
+  async uploadAsset(tenantId: string, role: string, file: { buffer: Buffer; size: number; mimetype: string; originalname: string }, folderRaw: string) {
+    this.assertManager(role);
+    const mimetype = String(file.mimetype || "").toLowerCase().split(";")[0] || "";
+    if (!ASSET_MIMES.has(mimetype)) {
+      throw new BadRequestException("Envie uma imagem JPEG, PNG, WebP, GIF ou um PDF.");
+    }
+    if (!file.buffer?.length || file.size > ASSET_MAX_BYTES) {
+      throw new BadRequestException("O arquivo está vazio ou ultrapassa 10 MB.");
+    }
+    const folder = normalizeAssetFolder(folderRaw || "/");
+    let width = 0;
+    let height = 0;
+    if (mimetype.startsWith("image/")) {
+      try {
+        const metadata = await sharp(file.buffer).metadata();
+        width = metadata.width || 0;
+        height = metadata.height || 0;
+      } catch {
+        throw new BadRequestException("Não foi possível ler esta imagem.");
+      }
+    }
+    await this.ensureAssetFolderChain(tenantId, folder);
+    const asset = await this.prisma.siteAsset.create({
+      data: {
+        tenantId,
+        name: safeAssetName(file.originalname, mimetype),
+        kind: mimetype === "application/pdf" ? "file" : "image",
+        folder,
+        mimeType: mimetype,
+        width,
+        height,
+        bytes: Uint8Array.from(file.buffer),
+      },
+    });
+    return this.assetDto(asset);
+  }
+
+  async serveAsset(tenantId: string, id: string, res: Response) {
+    const asset = await this.prisma.siteAsset.findFirst({
+      where: { id, tenantId },
+      select: { mimeType: true, bytes: true },
+    });
+    if (!asset) throw new NotFoundException("Arquivo não encontrado.");
+    const bytes = Buffer.from(asset.bytes);
+    res.setHeader("Content-Type", asset.mimeType);
+    res.setHeader("Content-Length", String(bytes.length));
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(bytes);
+  }
+
+  async renameAsset(tenantId: string, role: string, id: string, nameRaw: string) {
+    this.assertManager(role);
+    const asset = await this.ownedAsset(tenantId, id);
+    const extension = asset.name.match(/\.[a-z0-9]{2,6}$/i)?.[0] || ASSET_MIME_EXTENSION[asset.mimeType] || "";
+    const name = safeAssetName(nameRaw, "").replace(/\.[a-z0-9]{2,6}$/i, "") + extension;
+    const updated = await this.prisma.siteAsset.update({ where: { id: asset.id }, data: { name } });
+    return this.assetDto(updated);
+  }
+
+  async moveAsset(tenantId: string, role: string, id: string, folderRaw: string) {
+    this.assertManager(role);
+    const asset = await this.ownedAsset(tenantId, id);
+    const folder = normalizeAssetFolder(folderRaw || "/");
+    await this.ensureAssetFolderChain(tenantId, folder);
+    const updated = await this.prisma.siteAsset.update({ where: { id: asset.id }, data: { folder } });
+    return this.assetDto(updated);
+  }
+
+  async removeAsset(tenantId: string, role: string, id: string) {
+    this.assertManager(role);
+    await this.ownedAsset(tenantId, id);
+    await this.prisma.siteAsset.delete({ where: { id } });
+    return { deleted: true, id };
+  }
+
+  async createAssetFolder(tenantId: string, role: string, pathRaw: string) {
+    this.assertManager(role);
+    const path = normalizeAssetFolder(pathRaw);
+    if (path === "/") throw new BadRequestException("Informe o nome da pasta.");
+    await this.ensureAssetFolderChain(tenantId, path);
+    return { path, name: assetLabel(path) };
+  }
+
+  async renameAssetFolder(tenantId: string, role: string, pathRaw: string, newPathRaw: string) {
+    this.assertManager(role);
+    const path = normalizeAssetFolder(pathRaw);
+    const newPath = normalizeAssetFolder(newPathRaw);
+    if (path === "/" || newPath === "/" || path === newPath) {
+      throw new BadRequestException("Informe um novo nome válido para a pasta.");
+    }
+    const existing = await this.prisma.siteFolder.findFirst({ where: { tenantId, path }, select: { id: true } });
+    if (!existing) throw new NotFoundException("Pasta não encontrada.");
+    const descendants = await this.prisma.siteFolder.findMany({
+      where: { tenantId, OR: [{ path }, { path: { startsWith: path + "/" } }] },
+      select: { path: true },
+    });
+    const renames = descendants.map((row) => ({ from: row.path, to: newPath + row.path.slice(path.length) }));
+    const clashes = await this.prisma.siteFolder.findMany({
+      where: { tenantId, path: { in: renames.map((row) => row.to) } },
+      select: { path: true },
+    });
+    if (clashes.some((row) => !descendants.some((item) => item.path === row.path))) {
+      throw new BadRequestException("Já existe uma pasta com esse nome.");
+    }
+    await this.prisma.$transaction(async (tx) => {
+      for (const row of renames.slice().sort((a, b) => b.from.length - a.from.length)) {
+        await tx.siteFolder.updateMany({ where: { tenantId, path: row.from }, data: { path: row.to } });
+      }
+      const assets = await tx.siteAsset.findMany({
+        where: { tenantId, OR: [{ folder: path }, { folder: { startsWith: path + "/" } }] },
+        select: { id: true, folder: true },
+      });
+      for (const asset of assets) {
+        await tx.siteAsset.update({
+          where: { id: asset.id },
+          data: { folder: newPath + asset.folder.slice(path.length) },
+        });
+      }
+    });
+    return { path: newPath, name: assetLabel(newPath) };
+  }
+
+  async deleteAssetFolder(tenantId: string, role: string, pathRaw: string) {
+    this.assertManager(role);
+    const path = normalizeAssetFolder(pathRaw);
+    if (path === "/") throw new BadRequestException("A raiz não pode ser excluída.");
+    const existing = await this.prisma.siteFolder.findFirst({ where: { tenantId, path }, select: { id: true } });
+    if (!existing) throw new NotFoundException("Pasta não encontrada.");
+    return this.prisma.$transaction(async (tx) => {
+      const removed = await tx.siteAsset.deleteMany({
+        where: { tenantId, OR: [{ folder: path }, { folder: { startsWith: path + "/" } }] },
+      });
+      await tx.siteFolder.deleteMany({
+        where: { tenantId, OR: [{ path }, { path: { startsWith: path + "/" } }] },
+      });
+      return { deleted: true, assetsDeleted: removed.count };
+    });
   }
 }

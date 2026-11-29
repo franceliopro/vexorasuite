@@ -435,6 +435,18 @@ export function TeamWorkspace({platformAdmin=false,canManageAdmin}:{platformAdmi
                   ))}
                 </div>
               </fieldset>
+              <div className={formActionsTw}>
+                <button type="button" className={secondaryTw} onClick={() => setForm((v) => {
+                  const teacherDepartment = departments.find((d) => /professor/i.test(d.name || ""));
+                  const modules = ["SCHOOL", "CALENDAR"];
+                  return { ...v, role: "AGENT", departmentIds: teacherDepartment ? [teacherDepartment.id] : v.departmentIds, modules, deniedModules: Object.keys(moduleLabels).filter((id) => !modules.includes(id)) };
+                })}>Perfil professor</button>
+                <button type="button" className={secondaryTw} onClick={() => setForm((v) => {
+                  const modules = ["SCHOOL"];
+                  return { ...v, modules, deniedModules: Object.keys(moduleLabels).filter((id) => !modules.includes(id)) };
+                })}>Somente escola</button>
+                <small>Negações individuais prevalecem sobre padrões herdados.</small>
+              </div>
               <ModuleChoices
                 value={form.modules}
                 allowed={

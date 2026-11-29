@@ -83,7 +83,7 @@ export class AuthController {
   @UseGuards(AuthGuard) @Post("users")
   createUser(@Req() req:AuthenticatedRequest,@Body() body:any){return this.auth.createUser(req.user.tenantId,req.user.role,!!req.user.isPlatformAdmin,body);}
   @UseGuards(AuthGuard) @Patch("users/me")
-  updateMyProfile(@Req() req:AuthenticatedRequest,@Body() body:any){return this.auth.updateUserProfile(req.user.sub,req.user.tenantId,body);}
+  updateMyProfile(@Req() req:AuthenticatedRequest,@Body() body:any){return this.auth.updateUserProfile(req.user.sub,req.user.tenantId,req.user.isPlatformAdmin,body);}
   @UseGuards(AuthGuard) @Patch("users/:id/reset-password")
   resetUserPassword(@Req() req:AuthenticatedRequest,@Param("id") id:string){return this.auth.resetUserPassword(req.user.tenantId,req.user.role,req.user.isPlatformAdmin,id);}
 

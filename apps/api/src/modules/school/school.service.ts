@@ -177,12 +177,13 @@ export class SchoolService {
           const imageUrlRaw = optionalText(body?.imageUrl, 3_000_000, "Foto do curso");
           const imageUrl = imageUrlRaw ? courseImageUrl(imageUrlRaw, "Foto do curso") : null;
           const summary = optionalText(body?.summary, 2000, "Descrição do curso");
-          // Cadastro enxuto: somente nome, foto e descrição. Valores padrão entram só no seed do segmento.
+          const whatWillBeTaught = optionalText(body?.whatWillBeTaught, 5000, "O que será ensinado");
+          // Cadastro enxuto: nome, foto, descrição e conteúdo programático. Valores padrão entram só no seed.
           const row = await tx.schoolCourse.create({
             data: {
               tenantId, kind, name, parentId,
               active: body?.active !== false,
-              imageUrl, summary, level: null, durationLabel: null, tuitionAmountCents: null,
+              imageUrl, summary, whatWillBeTaught, level: null, durationLabel: null, tuitionAmountCents: null,
               createdById: userId,
             },
           });
@@ -668,6 +669,117 @@ export class SchoolService {
     }
   }
 
+  /** Edita cadastro escolar do tenant. Nunca aceita tenantId, kind ou autoria. */
+  async updateRecord(body: Record<string, unknown>, tenantId: string, role: string, userId: string) {
+    if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem gerenciar a escola.");
+    try {
+      const kind = inList(body?.kind, RECORD_KINDS, "Tipo de registro");
+      const id = this.optionalUuid(body?.id, "Registro");
+      if (!id) throw new Error("Informe o registro a editar.");
+      if (body?.tenantId !== undefined || body?.tenant_id !== undefined || body?.createdById !== undefined) {
+        throw new Error("A identidade e a empresa do registro não podem ser alteradas.");
+      }
+      return await this.prisma.$transaction(async (tx: any) => {
+        await this.lockTenant(tx, tenantId);
+
+        if (kind === "COURSE" || kind === "SUBJECT") {
+          const existing = await this.find(tx, "schoolCourse", { id, tenantId, kind }, "Curso");
+          const data: Record<string, unknown> = {};
+          if (body.name !== undefined) {
+            const name = text(body.name, 80, "Nome");
+            if (name.length < 2) throw new Error("Informe um nome com pelo menos 2 caracteres.");
+            data.name = name;
+          }
+          if (body.active !== undefined) data.active = body.active !== false;
+          if (body.imageUrl !== undefined) {
+            const imageUrlRaw = optionalText(body.imageUrl, 3_000_000, "Foto do curso");
+            data.imageUrl = imageUrlRaw ? courseImageUrl(imageUrlRaw, "Foto do curso") : null;
+          }
+          if (body.summary !== undefined) data.summary = optionalText(body.summary, 2000, "Descrição do curso");
+          if (body.whatWillBeTaught !== undefined) data.whatWillBeTaught = optionalText(body.whatWillBeTaught, 5000, "O que será ensinado");
+          if (kind === "SUBJECT" && body.parentId !== undefined) {
+            const parentId = this.optionalUuid(body.parentId, "Curso");
+            if (!parentId) throw new Error("Informe o curso da matéria.");
+            await this.find(tx, "schoolCourse", { id: parentId, tenantId, kind: "COURSE" }, "Curso");
+            data.parentId = parentId;
+          }
+          if (!Object.keys(data).length) throw new Error("Informe ao menos um campo para atualizar.");
+          return tx.schoolCourse.update({ where: { id: existing.id }, data });
+        }
+
+        if (kind === "STUDENT" || kind === "TEACHER" || kind === "RESPONSIBLE") {
+          const existing = await this.find(tx, "schoolPerson", { id, tenantId, kind }, "Pessoa");
+          const data: Record<string, unknown> = {};
+          if (body.name !== undefined) data.name = text(body.name, 120, "Nome");
+          if (body.email !== undefined) {
+            const email = optionalText(body.email, 160, "E-mail");
+            if (email && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) throw new Error("E-mail inválido.");
+            data.email = email;
+          }
+          if (body.phone !== undefined) data.phone = optionalText(body.phone, 40, "Telefone");
+          if (body.cpf !== undefined) data.cpf = optionalText(body.cpf, 20, "CPF");
+          if (body.addressLine !== undefined) data.addressLine = optionalText(body.addressLine, 300, "Endereço");
+          if (kind === "TEACHER" && body.formation !== undefined) data.formation = optionalText(body.formation, 240, "Formação");
+          if (body.active !== undefined) data.active = body.active !== false;
+          const metadata: Record<string, unknown> = { ...(existing.metadata || {}) };
+          if (body.instrument !== undefined) metadata.instrument = optionalText(body.instrument, 80, "Instrumento");
+          if (body.level !== undefined) metadata.level = optionalText(body.level, 80, "Nível");
+          if (body.startDate !== undefined) metadata.startDate = isoDate(body.startDate);
+          if (body.weekday !== undefined) metadata.weekday = optionalInteger(body.weekday, 1, 7, "Dia da semana");
+          if (body.startTime !== undefined && body.startTime !== "") metadata.startTime = classTime(body.startTime);
+          if (body.paymentMethod !== undefined) metadata.paymentMethod = optionalText(body.paymentMethod, 40, "Forma de pagamento");
+          if (Object.keys(metadata).length !== Object.keys(existing.metadata || {}).length) data.metadata = metadata;
+          if (!Object.keys(data).length) throw new Error("Informe ao menos um campo para atualizar.");
+          return tx.schoolPerson.update({ where: { id: existing.id }, data });
+        }
+
+        if (kind === "ROOM") {
+          const existing = await this.find(tx, "schoolRoom", { id, tenantId }, "Sala");
+          const data: Record<string, unknown> = {};
+          if (body.name !== undefined) data.name = text(body.name, 80, "Nome da sala");
+          if (body.capacity !== undefined) data.capacity = integer(body.capacity, 1, 500, "Capacidade");
+          if (body.active !== undefined) data.active = body.active !== false;
+          if (!Object.keys(data).length) throw new Error("Informe ao menos um campo para atualizar.");
+          return tx.schoolRoom.update({ where: { id: existing.id }, data });
+        }
+
+        if (kind === "CLASS") {
+          const existing = await this.find(tx, "schoolClass", { id, tenantId }, "Plano individual");
+          const data: Record<string, unknown> = {};
+          if (body.courseId !== undefined) {
+            const courseId = this.optionalUuid(body.courseId, "Matéria/curso");
+            if (!courseId) throw new Error("Informe o curso do plano individual.");
+            await this.find(tx, "schoolCourse", { id: courseId, tenantId }, "Matéria/curso");
+            data.courseId = courseId;
+          }
+          if (body.teacherId !== undefined) {
+            const teacherId = this.optionalUuid(body.teacherId, "Professor");
+            if (!teacherId) throw new Error("Informe o professor do plano individual.");
+            await this.find(tx, "schoolPerson", { id: teacherId, tenantId, kind: "TEACHER", active: true }, "Professor");
+            data.teacherId = teacherId;
+          }
+          if (body.roomId !== undefined) {
+            const roomId = this.optionalUuid(body.roomId, "Sala");
+            if (roomId) await this.find(tx, "schoolRoom", { id: roomId, tenantId, active: true }, "Sala");
+            data.roomId = roomId;
+          }
+          if (body.name !== undefined) data.name = text(body.name, 120, "Nome do plano individual");
+          if (body.weekday !== undefined) data.weekday = weekday(body.weekday);
+          if (body.startTime !== undefined) data.startTime = classTime(body.startTime);
+          if (body.durationMinutes !== undefined) data.durationMinutes = integer(body.durationMinutes, 30, 240, "Duração");
+          if (body.period !== undefined) data.period = body.period === "" || body.period === null ? null : inList(body.period, CLASS_PERIODS, "Período do curso");
+          if (body.active !== undefined) data.active = body.active !== false;
+          if (!Object.keys(data).length) throw new Error("Informe ao menos um campo para atualizar.");
+          return tx.schoolClass.update({ where: { id: existing.id }, data });
+        }
+
+        throw new Error("Edição não suportada para este tipo de registro.");
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
+  }
+
   private async balanceFor(tx: any, tenantId: string, enrollmentId: string) {
     const enrollment = await tx.schoolEnrollment.findFirst({ where: { id: enrollmentId, tenantId } });
     if (!enrollment) return null;
@@ -817,6 +929,7 @@ export class SchoolService {
             tuitionAmountCents: item.tuitionAmountCents,
             imageUrl: item.imageUrl,
             summary: item.summary,
+            whatWillBeTaught: (item as { whatWillBeTaught?: string | null }).whatWillBeTaught ?? null,
             createdById: userId,
           },
         });

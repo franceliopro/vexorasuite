@@ -34,9 +34,9 @@ const hash = (token: string): string => createHash("sha256").update(token, "utf8
  *   used token shows up again, two clients hold the same secret: the whole family is revoked
  *   instead of silently continuing.
  *
- * `sessionVersion` mirrors `User.authVersion`. Every place that ends sessions (logout, password
- * change, password reset, admin reset) already increments it, so those tokens die without having to
- * remember to touch this table.
+ * `sessionVersion` mirrors the effective version of the session: `User.authVersion` plus
+ * `Membership.authVersion`. Password changes increment the global part; tenant logout increments only
+ * the membership part, so a company never revokes sessions belonging to another company.
  */
 @Injectable()
 export class RefreshSessionService {
@@ -98,11 +98,12 @@ export class RefreshSessionService {
       throw new SessionExpiredError();
     }
 
-    const user = await this.prisma.user.findUnique({
-      where: { id: row.userId },
-      select: { isActive: true, authVersion: true },
+    const membership = await this.prisma.membership.findUnique({
+      where: { tenantId_userId: { tenantId: row.tenantId, userId: row.userId } },
+      select: { authVersion: true, user: { select: { isActive: true, authVersion: true } } },
     });
-    if (!user?.isActive || user.authVersion !== row.sessionVersion) {
+    const effectiveVersion = (membership?.user?.authVersion ?? 0) + (membership?.authVersion ?? 0);
+    if (!membership?.user?.isActive || effectiveVersion !== row.sessionVersion) {
       await this.revokeFamily(row.familyId);
       throw new SessionExpiredError();
     }
@@ -134,13 +135,13 @@ export class RefreshSessionService {
   }
 
   /** Resolves the owner of a token even if it is already used, so logout can end the session. */
-  async ownerOf(token: string): Promise<{ userId: string; familyId: string } | null> {
+  async ownerOf(token: string): Promise<{ userId: string; tenantId: string; familyId: string } | null> {
     if (typeof token !== "string" || token.length < 20) return null;
     const row = await this.prisma.refreshToken.findUnique({
       where: { tokenHash: hash(token) },
-      select: { userId: true, familyId: true },
+      select: { userId: true, tenantId: true, familyId: true },
     });
-    return row ? { userId: row.userId, familyId: row.familyId } : null;
+    return row ? { userId: row.userId, tenantId: row.tenantId, familyId: row.familyId } : null;
   }
 
   async revokeFamily(familyId: string): Promise<number> {
@@ -154,6 +155,15 @@ export class RefreshSessionService {
   async revokeAll(userId: string): Promise<number> {
     const result = await this.prisma.refreshToken.updateMany({
       where: { userId, revokedAt: null },
+      data: { revokedAt: new Date() },
+    });
+    return result.count;
+  }
+
+  /** Revoga somente os tokens da empresa informada; as demais continuam válidas. */
+  async revokeAllForTenant(userId: string, tenantId: string): Promise<number> {
+    const result = await this.prisma.refreshToken.updateMany({
+      where: { userId, tenantId, revokedAt: null },
       data: { revokedAt: new Date() },
     });
     return result.count;

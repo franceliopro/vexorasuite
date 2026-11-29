@@ -1,4 +1,5 @@
 import { compare } from "bcryptjs";
+import { ForbiddenException } from "@nestjs/common";
 import { AuthService } from "./auth.service";
 
 describe("temporary administrative passwords", () => {
@@ -26,17 +27,43 @@ describe("temporary administrative passwords", () => {
     await expect(compare(result.temporaryPassword, userCreate.mock.calls[0][0].data.passwordHash)).resolves.toBe(true);
   }, 15000);
 
-  it("generates a new temporary password when resetting a user", async () => {
+  function resetSetup(options: { targetIsPlatformAdmin?: boolean; otherTenants?: number } = {}) {
     const userUpdate = jest.fn().mockResolvedValue({});
+    const targetFindUnique = jest.fn().mockResolvedValue({ isPlatformAdmin: options.targetIsPlatformAdmin === true });
+    const membershipCount = jest.fn().mockResolvedValue(options.otherTenants ?? 0);
     const prisma: any = {
-      membership: { findUnique: jest.fn().mockResolvedValue({ id: "membership-1" }) },
-      user: { update: userUpdate },
+      $transaction: jest.fn(async (callback: any) => callback({
+        $queryRaw: jest.fn(),
+        membership: {
+          findUnique: jest.fn().mockResolvedValue({ id: "membership-1", user: { isPlatformAdmin: options.targetIsPlatformAdmin === true } }),
+          count: membershipCount,
+        },
+        user: { findUnique: targetFindUnique, update: userUpdate },
+      })),
     };
     const service = new AuthService(prisma, jwt, throttle as any);
+    return { service, userUpdate, targetFindUnique, membershipCount };
+  }
+
+  it("generates a new temporary password when resetting a user of this company", async () => {
+    const { service, userUpdate, membershipCount } = resetSetup();
     const result = await service.resetUserPassword("tenant-1", "ADMIN", false, "user-1");
 
     expect(result.temporaryPassword).toMatch(/^Vx![A-Za-z0-9_-]{32}$/);
     expect(result.temporaryPassword).not.toBe("Senha@123");
+    expect(membershipCount).toHaveBeenCalledWith({ where: { userId: "user-1", tenantId: { not: "tenant-1" } } });
     await expect(compare(result.temporaryPassword, userUpdate.mock.calls[0][0].data.passwordHash)).resolves.toBe(true);
   }, 15000);
+
+  it("never resets a user that also belongs to another company", async () => {
+    const { service, userUpdate } = resetSetup({ otherTenants: 1 });
+    await expect(service.resetUserPassword("tenant-1", "ADMIN", false, "user-1")).rejects.toBeInstanceOf(ForbiddenException);
+    expect(userUpdate).not.toHaveBeenCalled();
+  });
+
+  it("never resets a platform administrator from a company context", async () => {
+    const { service, userUpdate } = resetSetup({ targetIsPlatformAdmin: true });
+    await expect(service.resetUserPassword("tenant-1", "ADMIN", false, "user-1")).rejects.toBeInstanceOf(ForbiddenException);
+    expect(userUpdate).not.toHaveBeenCalled();
+  });
 });

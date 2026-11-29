@@ -8,7 +8,7 @@ describe('company module policy',()=>{
   it('keeps public form submission anonymous but protects response reading with SITES',()=>{expect(routeModules('/api/public/sites/123/forms/bloco/submit','POST')).toEqual([]);expect(routeModules('/api/sites/123/forms/submissions','GET')).toEqual(['SITES']);});
   it('keeps the signed temporary preview link outside the SITES module gate',()=>{expect(routeModules('/api/public/sites/preview/token','GET')).toEqual([]);expect(routeModules('/api/sites/123/document/preview','POST')).toEqual(['SITES']);});
   it('keeps the public storefront anonymous and lets attendants read the share text',()=>{expect(routeModules('/api/public/storefront/vx_store_token','GET')).toEqual([]);expect(routeModules('/api/storefront/share','GET')).toEqual(['INBOX','SETTINGS']);expect(routeModules('/api/storefront/tokens','GET')).toEqual(['SETTINGS']);});
- it('rejects direct requests even when the old token contains an administrative role',async()=>{const prior=process.env.JWT_ACCESS_SECRET;process.env.JWT_ACCESS_SECRET='test-value-that-has-more-than-thirty-two-bytes';const prisma:any={membership:{findFirst:jest.fn().mockResolvedValue({role:'AGENT',modules:['CRM']})},departmentMember:{findMany:jest.fn().mockResolvedValue([{department:{id:'department',modules:['INBOX'],isActive:true}}])}};const jwt:any={verifyAsync:jest.fn().mockResolvedValue({sub:'user',tenantId:'company',tenantSlug:'company',role:'OWNER'})},req:any={headers:{authorization:'Bearer test'},path:'/api/crm/pipelines',method:'GET'},context:any={switchToHttp:()=>({getRequest:()=>req})};try{await expect(new AuthGuard(jwt,prisma).canActivate(context)).rejects.toThrow('não está habilitado');}finally{if(prior===undefined)delete process.env.JWT_ACCESS_SECRET;else process.env.JWT_ACCESS_SECRET=prior;}});
+ it('rejects direct requests even when the old token contains an administrative role',async()=>{const prior=process.env.JWT_ACCESS_SECRET;process.env.JWT_ACCESS_SECRET='test-value-that-has-more-than-thirty-two-bytes';const prisma:any={membership:{findFirst:jest.fn().mockResolvedValue({role:'AGENT',modules:['CRM'],authVersion:0,user:{isPlatformAdmin:false,mustChangePassword:false,authVersion:0},tenant:{slug:'company',kind:'CLIENT',integrations:{}}})},departmentMember:{findMany:jest.fn().mockResolvedValue([{department:{id:'department',modules:['INBOX'],isActive:true}}])}};const jwt:any={verifyAsync:jest.fn().mockResolvedValue({sub:'user',tenantId:'company',tenantSlug:'company',role:'OWNER'})},req:any={headers:{authorization:'Bearer test'},path:'/api/crm/pipelines',method:'GET'},context:any={switchToHttp:()=>({getRequest:()=>req})};try{await expect(new AuthGuard(jwt,prisma).canActivate(context)).rejects.toThrow('não está habilitado');}finally{if(prior===undefined)delete process.env.JWT_ACCESS_SECRET;else process.env.JWT_ACCESS_SECRET=prior;}});
 });
 
 describe('modules inherited from department patterns',()=>{
@@ -39,6 +39,14 @@ it('aplica SCHOOL à gestão escolar sem herdar CALENDAR e sem ignorar negação
  expect(routeModules('/api/calendar/events','GET')).toEqual(['CALENDAR']);
  expect(effectiveModules('AGENT',['SCHOOL'],[{modules:['SCHOOL']}],[],['SCHOOL'])).toEqual([]);
  expect(effectiveModules('OWNER',[],[],[],['SCHOOL'])).not.toContain('SCHOOL');
+});
+
+it('mantém os atalhos escolares dentro do módulo SCHOOL sem herdar CRM ou canais gerais',()=>{
+ expect(routeModules('/api/sites/assets','GET')).toEqual(['SCHOOL','SITES','SETTINGS']);
+ expect(routeModules('/api/sites/assets/123/content','GET')).toEqual(['SCHOOL','SITES','SETTINGS']);
+ expect(routeModules('/api/documents/recent','GET')).toEqual(['CRM','SCHOOL']);
+ expect(routeModules('/api/channels/waha','POST')).toEqual(['SCHOOL','CHANNELS']);
+ expect(routeModules('/api/channels/123/qr','GET')).toEqual(['SCHOOL','CHANNELS']);
 });
 
 it('mantém WORDPRESS apenas como chave de negação e EMAIL como módulo ativo',()=>{

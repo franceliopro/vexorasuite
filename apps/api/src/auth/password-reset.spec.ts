@@ -96,7 +96,9 @@ describe("password reset — request", () => {
     const { service, tx } = setup({ user: USER });
     await service.requestPasswordReset({ email: "ana@exemplo.com" });
     expect(tx.passwordResetToken.updateMany).toHaveBeenCalledWith(
-      expect.objectContaining({ where: { userId: "user-1", usedAt: null, expiresAt: { lte: expect.any(Date) } } }),
+      expect.objectContaining({
+        where: { userId: "user-1", tenantId: "tenant-1", usedAt: null, expiresAt: { lte: expect.any(Date) } },
+      }),
     );
   });
 

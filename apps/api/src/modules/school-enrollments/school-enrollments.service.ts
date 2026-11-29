@@ -283,6 +283,23 @@ export class SchoolEnrollmentsService {
     return { companyCnpj: "", companyPhone: "", companyAddress: "", teacherName: tenantName, teacherCpf: "", teacherFormation: "" };
   }
 
+  private parseAvailableSlots(value: unknown): Array<{ weekday: number; startTime: string; durationMinutes: number }> {
+    if (!Array.isArray(value)) return [];
+    const slots: Array<{ weekday: number; startTime: string; durationMinutes: number }> = [];
+    for (const item of value) {
+      if (!item || typeof item !== "object" || Array.isArray(item)) continue;
+      const row = item as Record<string, unknown>;
+      const weekday = typeof row.weekday === "number" ? row.weekday : Number(row.weekday);
+      const startTime = typeof row.startTime === "string" ? row.startTime.trim() : "";
+      const durationMinutes = typeof row.durationMinutes === "number" ? row.durationMinutes : Number(row.durationMinutes);
+      if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) continue;
+      if (!/^\\d{2}:\\d{2}$/.test(startTime)) continue;
+      if (!Number.isInteger(durationMinutes) || durationMinutes < 30 || durationMinutes > 240) continue;
+      slots.push({ weekday, startTime, durationMinutes });
+    }
+    return slots;
+  }
+
   private brandOf(integrations: unknown) {
     const root = integrations && typeof integrations === "object" && !Array.isArray(integrations)
       ? integrations as Record<string, any>
@@ -379,6 +396,7 @@ export class SchoolEnrollmentsService {
         period: item.period,
         contractPeriod: item.contractPeriod,
         contractedSessions: item.contractedSessions,
+        availableSlots: Array.isArray(item.availableSlots) ? item.availableSlots : [],
         expiresAt: item.expiresAt,
         createdAt: item.createdAt,
       })),
@@ -478,6 +496,7 @@ export class SchoolEnrollmentsService {
     const contractedSessions = integer(body?.contractedSessions, 1, 1000, "Aulas contratadas");
     const expiresAt = isoDate(body?.expiresAt, "Validade do link");
     if (expiresAt && expiresAt.getTime() <= Date.now()) throw new NotFoundException("A validade do link deve ser futura.");
+    const availableSlots = this.parseAvailableSlots(body?.availableSlots);
     const row = await this.prisma.schoolEnrollmentLink.create({
       data: {
         tenantId,
@@ -488,6 +507,7 @@ export class SchoolEnrollmentsService {
         weekday: weekdayValue,
         startTime,
         durationMinutes,
+        availableSlots,
         period: this.periodOf(startTime),
         contractPeriod,
         contractedSessions,
@@ -557,6 +577,7 @@ export class SchoolEnrollmentsService {
         period: link.period ?? this.periodOf(link.startTime),
         contractPeriod: link.contractPeriod,
         contractedSessions: link.contractedSessions,
+        availableSlots: Array.isArray(link.availableSlots) ? link.availableSlots : [],
       },
       templateStatus: {
         contract: templates.some((item) => item.kind === "CONTRACT" && item.configuredAt),
@@ -588,7 +609,11 @@ export class SchoolEnrollmentsService {
     const weekday = optionalInteger(body?.weekday, 1, 7, "Dia da semana") ?? link.weekday;
     const startTime = hhmm(body?.startTime, "Horário") ?? link.startTime;
     const durationMinutes = optionalInteger(body?.durationMinutes, 30, 240, "Duração da aula") ?? link.durationMinutes;
-    const contractPeriod = optionalInList(body?.contractPeriod, CONTRACT_PERIODS, "Período contratual") ?? link.contractPeriod;
+    const slots = Array.isArray(link.availableSlots) ? link.availableSlots : [];
+    if (slots.length > 0 && (body?.weekday != null || body?.startTime != null)) {
+      const ok = slots.some((slot: any) => slot?.weekday === weekday && slot?.startTime === startTime && (slot?.durationMinutes == null || slot?.durationMinutes === durationMinutes));
+      if (!ok) throw new BadRequestException("Horário indisponível. Escolha um dos horários oferecidos pela escola.");
+    }    const contractPeriod = optionalInList(body?.contractPeriod, CONTRACT_PERIODS, "Período contratual") ?? link.contractPeriod;
     const contractedSessions = optionalInteger(body?.contractedSessions, 1, 1000, "Aulas contratadas") ?? link.contractedSessions;
     const period = link.period ?? this.periodOf(startTime);
     const paymentMethod = optionalInList(body?.paymentMethod, ["BOLETO", "PIX", "CASH", "TRANSFER"], "Forma de pagamento");
@@ -640,6 +665,13 @@ export class SchoolEnrollmentsService {
           period,
           contractPeriod,
           contractedSessions,
+          birthDate: body?.birthDate ?? null,
+          ageGroup: body?.ageGroup ?? null,
+          cep: body?.cep ?? null,
+          city: body?.city ?? null,
+          addressNumber: body?.addressNumber ?? null,
+          attendanceLocation: body?.attendanceLocation ?? null,
+          guardianCpf: body?.guardianCpf ?? null,
         },
         status: "PREPARED",
       },
@@ -813,6 +845,13 @@ export class SchoolEnrollmentsService {
       guardianPhone: submission.guardianPhone,
       guardianEmail: submission.guardianEmail,
       addressLine: submission.addressLine,
+      birthDate: typeof schedule.birthDate === "string" ? schedule.birthDate : null,
+      ageGroup: typeof schedule.ageGroup === "string" ? schedule.ageGroup : null,
+      cep: typeof schedule.cep === "string" ? schedule.cep : null,
+      city: typeof schedule.city === "string" ? schedule.city : null,
+      addressNumber: typeof schedule.addressNumber === "string" ? schedule.addressNumber : null,
+      attendanceLocation: typeof schedule.attendanceLocation === "string" ? schedule.attendanceLocation : null,
+      guardianCpf: typeof schedule.guardianCpf === "string" ? schedule.guardianCpf : submission.studentCpf ?? null,
       courseName: course?.name ?? null,
       courseLevel: submission.level ?? course?.level ?? null,
       teacherName: defaults.teacherName || submission.link.ownerName,

@@ -39,7 +39,7 @@ const emptyTemplate = { kind: "CONTRACT", name: "Contrato de matrícula", bodyHt
 const emptyLink = {
   courseId: "", teacherId: "", weekday: "", startTime: "", durationMinutes: "50",
   period: "MANHA", contractPeriod: "MONTHLY", contractedSessions: "12",
-  welcomeMessage: "", expiresAt: "",
+  welcomeMessage: "", expiresAt: "", availableSlots: [] as Array<{ weekday: number; startTime: string; durationMinutes: number }>,
 };
 const weekdays = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"];
 
@@ -50,6 +50,7 @@ export function SchoolEnrollmentsWorkspace() {
   const [busy, setBusy] = useState(false);
   const [templateForm, setTemplateForm] = useState({ ...emptyTemplate });
   const [linkForm, setLinkForm] = useState({ ...emptyLink });
+  const [slotDraft, setSlotDraft] = useState({ weekday: "", startTime: "", durationMinutes: "50" });
 
   const load = useCallback(async () => {
     try {
@@ -189,6 +190,32 @@ export function SchoolEnrollmentsWorkspace() {
                 </select>
               </label>
               <label className={schoolTw.label}>Aulas contratadas<input className={schoolTw.input} type="number" min={1} max={1000} required value={linkForm.contractedSessions} onChange={(event) => setLinkForm({ ...linkForm, contractedSessions: event.target.value })} /></label>
+            </div>
+            <div className="grid gap-2 rounded-xl border border-line p-3">
+              <p className="text-xs font-bold text-slate-600">Horários disponíveis para o cliente escolher (opcional)</p>
+              <div className="grid gap-2 sm:grid-cols-3">
+                <select className={schoolTw.select} value={slotDraft.weekday} onChange={(e) => setSlotDraft({ ...slotDraft, weekday: e.target.value })}>
+                  <option value="">Dia</option>
+                  {weekdays.map((label, index) => <option key={label} value={index + 1}>{label}</option>)}
+                </select>
+                <input className={schoolTw.input} type="time" value={slotDraft.startTime} onChange={(e) => setSlotDraft({ ...slotDraft, startTime: e.target.value })} />
+                <input className={schoolTw.input} type="number" min={30} max={240} value={slotDraft.durationMinutes} onChange={(e) => setSlotDraft({ ...slotDraft, durationMinutes: e.target.value })} />
+              </div>
+              <button type="button" className={schoolTw.buttonSoft} onClick={() => {
+                if (!slotDraft.weekday || !slotDraft.startTime) return;
+                setLinkForm({ ...linkForm, availableSlots: [...linkForm.availableSlots, { weekday: Number(slotDraft.weekday), startTime: slotDraft.startTime, durationMinutes: Number(slotDraft.durationMinutes) || 50 }] });
+                setSlotDraft({ weekday: "", startTime: "", durationMinutes: "50" });
+              }}>+ Adicionar horário</button>
+              {linkForm.availableSlots.length > 0 ? (
+                <ul className="grid gap-1 text-sm">
+                  {linkForm.availableSlots.map((s, i) => (
+                    <li key={i} className="flex items-center justify-between rounded-lg bg-zinc-50 px-2 py-1">
+                      <span>{weekdays[s.weekday-1]} às {s.startTime} ({s.durationMinutes} min)</span>
+                      <button type="button" className="text-red-600" onClick={() => setLinkForm({ ...linkForm, availableSlots: linkForm.availableSlots.filter((_, j) => j !== i) })}>remover</button>
+                    </li>
+                  ))}
+                </ul>
+              ) : <p className="muted">Nenhum horário extra; o cliente usará o horário principal.</p>}
             </div>
             <label className={schoolTw.label}>Mensagem de boas-vindas<textarea className={schoolTw.textarea} rows={3} value={linkForm.welcomeMessage} onChange={(event) => setLinkForm({ ...linkForm, welcomeMessage: event.target.value })} /></label>
             <button className={schoolTw.button} type="submit" disabled={busy}><Link2 size={16} aria-hidden="true" /> Criar link</button>

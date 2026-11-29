@@ -31,6 +31,7 @@ import { teamPasswordMessage } from "./team-password-message";
 import { assertPasswordResetTargetAllowed } from "../auth/password-reset-policy";
 import { mutateTenantSetting } from "../prisma/tenant-settings";
 import { sanitizeTransferScope, readTransferScopeFromIntegrations } from "./transfer-policy";
+import { assertTenantScopedUserMutation } from "../auth/user-tenant-scope";
 @AuditCovered()
 @Controller("team")
 @UseGuards(AuthGuard)
@@ -64,9 +65,11 @@ export class TeamController {
     const temporaryPassword = generateTemporaryPassword();
     const passwordHash = await hash(temporaryPassword, 12);
     const result = await this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({ where: { email }, select: { id: true, name: true, isActive: true } });
+      const user = await tx.user.findUnique({ where: { email }, select: { id: true, name: true, isActive: true, isPlatformAdmin: true } });
       if (!user) throw new BadRequestException("Não existe conta com este e-mail.");
       if (user.isActive) throw new ForbiddenException("Esta conta está ativa em outra empresa da Véxora. Peça ao administrador da plataforma para transferir a conta para esta empresa.");
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
+      await assertTenantScopedUserMutation(tx, req.user, user.id);
       const existing = await tx.membership.findFirst({ where: { tenantId: req.user.tenantId, userId: user.id }, select: { id: true } });
       if (existing) throw new BadRequestException("Esta conta já está vinculada a esta empresa. Use o botão Reativar na lista.");
       await tx.user.update({ where: { id: user.id }, data: { isActive: true, mustChangePassword: true, passwordHash } });
@@ -274,6 +277,7 @@ export class TeamController {
     const member=await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:id},include:{user:{select:{isPlatformAdmin:true}}}});
     if(!member)throw new BadRequestException('Usuário não encontrado nesta empresa.');
     if(member.user.isPlatformAdmin&&!req.user.isPlatformAdmin)throw new ForbiddenException('Os dados da administração Véxora não podem ser alterados pela empresa.');
+    await assertTenantScopedUserMutation(tx, req.user, id);
     const conflict=await tx.user.findFirst({where:{email,id:{not:id}},select:{id:true}});
     if(conflict)throw new BadRequestException('Este e-mail já pertence a outro usuário.');
     await tx.user.update({where:{id},data:{name,email}});
@@ -290,6 +294,7 @@ export class TeamController {
     const member=await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:id},include:{user:{select:{isPlatformAdmin:true}}}});
     if(!member)throw new BadRequestException('Usuário não encontrado nesta empresa.');
     if(member.user.isPlatformAdmin&&!req.user.isPlatformAdmin)throw new ForbiddenException('A administração Véxora não pode ser desativada pela empresa.');
+    await assertTenantScopedUserMutation(tx, req.user, id);
     await tx.user.update({where:{id},data:{isActive:false,authVersion:{increment:1}}});
     await tx.auditLog.create({data:{tenantId:req.user.tenantId,userId:req.user.sub,action:'team.user.deactivated',entityType:'user',entityId:id}});
   });
@@ -307,12 +312,14 @@ export class TeamController {
         if (member.user.isPlatformAdmin && !req.user.isPlatformAdmin) throw new ForbiddenException('A administração Véxora não pode ser excluída pela empresa.');
         await tx.departmentMember.deleteMany({ where: { tenantId: req.user.tenantId, userId: id } });
         try { await tx.calendarAssignment.deleteMany({ where: { tenantId: req.user.tenantId, userId: id } }); } catch { /* agenda opcional */ }
-        await tx.pushSubscription.deleteMany({ where: { userId: id } });
-        await tx.refreshToken.deleteMany({ where: { userId: id } });
-        await tx.passwordResetToken.deleteMany({ where: { userId: id } });
+        await tx.pushSubscription.deleteMany({ where: { tenantId: req.user.tenantId, userId: id } });
+        await tx.refreshToken.deleteMany({ where: { tenantId: req.user.tenantId, userId: id } });
         await tx.membership.deleteMany({ where: { tenantId: req.user.tenantId, userId: id } });
         const left = await tx.membership.count({ where: { userId: id } });
-        if (left === 0) await tx.user.delete({ where: { id } });
+        if (left === 0) {
+          await tx.passwordResetToken.deleteMany({ where: { userId: id } });
+          await tx.user.delete({ where: { id } });
+        }
         await tx.auditLog.create({ data: { tenantId: req.user.tenantId, userId: req.user.sub, action: 'team.user.deleted', entityType: 'user', entityId: id } });
         return left;
       });
@@ -326,14 +333,15 @@ export class TeamController {
   }
   @Patch(':id/reactivate') async reactivate(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     this.admin(req);
-    const member = await this.prisma.membership.findFirst({ where: { tenantId: req.user.tenantId, userId: id }, include: { user: { select: { isPlatformAdmin: true, isActive: true } } } });
-    if (!member) throw new BadRequestException('Usuário não encontrado nesta empresa.');
-    if (member.user.isPlatformAdmin && !req.user.isPlatformAdmin) throw new ForbiddenException('A administração Véxora não pode ser reativada pela empresa.');
-    if (member.user.isActive) throw new BadRequestException('Este atendente já está ativo.');
     const password = generateTemporaryPassword();
     const passwordHash = await hash(password, 12);
     await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
+      const member = await this.prisma.membership.findFirst({ where: { tenantId: req.user.tenantId, userId: id }, include: { user: { select: { isPlatformAdmin: true, isActive: true } } } });
+      if (!member) throw new BadRequestException('Usuário não encontrado nesta empresa.');
+      if (member.user.isPlatformAdmin && !req.user.isPlatformAdmin) throw new ForbiddenException('A administração Véxora não pode ser reativada pela empresa.');
+      if (member.user.isActive) throw new BadRequestException('Este atendente já está ativo.');
+      await assertTenantScopedUserMutation(tx, req.user, id);
       await tx.user.update({ where: { id }, data: { isActive: true, passwordHash, mustChangePassword: true, authVersion: { increment: 1 } } });
       await tx.auditLog.create({ data: { tenantId: req.user.tenantId, userId: req.user.sub, action: 'team.user.reactivated', entityType: 'user', entityId: id } });
     });
@@ -346,13 +354,17 @@ export class TeamController {
  async photo(@Req() req:AuthenticatedRequest,@Param('id',ParseUUIDPipe) id:string,@UploadedFile() file?:{buffer:Buffer}){
   this.admin(req);
   if(!file?.buffer?.length)throw new BadRequestException('Envie uma imagem de até 2 MB.');
-  const member=await this.prisma.membership.findFirst({where:{tenantId:req.user.tenantId,userId:id},include:{user:{select:{isPlatformAdmin:true}}}});
-  if(!member)throw new BadRequestException('Usuário não encontrado nesta empresa.');
-  if(member.user.isPlatformAdmin&&!req.user.isPlatformAdmin)throw new ForbiddenException('A foto da administração Véxora não pode ser alterada pela empresa.');
   let buffer:Buffer;
   try{buffer=await sharp(file.buffer,{limitInputPixels:16000000}).rotate().resize(160,160,{fit:'cover'}).webp({quality:85}).toBuffer();}
   catch{throw new BadRequestException('Imagem inválida.');}
-  await this.prisma.user.update({where:{id},data:{avatarUrl:'data:image/webp;base64,'+buffer.toString('base64'),avatarSource:'UPLOAD',avatarCheckedAt:new Date()}});
+  await this.prisma.$transaction(async tx=>{
+    await tx.$queryRaw`SELECT id FROM users WHERE id=${id}::uuid FOR UPDATE`;
+    const member=await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:id},include:{user:{select:{isPlatformAdmin:true}}}});
+    if(!member)throw new BadRequestException('Usuário não encontrado nesta empresa.');
+    if(member.user.isPlatformAdmin&&!req.user.isPlatformAdmin)throw new ForbiddenException('A foto da administração Véxora não pode ser alterada pela empresa.');
+    await assertTenantScopedUserMutation(tx, req.user, id);
+    await tx.user.update({where:{id},data:{avatarUrl:'data:image/webp;base64,'+buffer.toString('base64'),avatarSource:'UPLOAD',avatarCheckedAt:new Date()}});
+  });
   this.events.publish(req.user.tenantId,'team.updated',{id});
   return {updated:true};
  }
@@ -376,8 +388,9 @@ export class TeamController {
    const member=await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:id},select:{id:true,knownBy:true,user:{select:{isPlatformAdmin:true,name:true,email:true}}}});
    if(!member)throw new BadRequestException('Usuário não pertence a esta empresa.');
    assertPasswordResetTargetAllowed(req.user.isPlatformAdmin,member.user?.isPlatformAdmin);
+   await assertTenantScopedUserMutation(tx, req.user, id);
    await tx.user.update({where:{id},data:{passwordHash,mustChangePassword:true,authVersion:{increment:1}}});
-   await tx.pushSubscription.deleteMany({where:{userId:id}});
+   await tx.pushSubscription.deleteMany({where:{tenantId:req.user.tenantId,userId:id}});
    await tx.auditLog.create({data:{tenantId:req.user.tenantId,userId:req.user.sub,action:'user.password.reset',entityType:'user',entityId:id}});
    return { name: attendantName({ name: member.user.name, knownBy: member.knownBy }), email: member.user.email };
   });

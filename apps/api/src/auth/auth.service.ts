@@ -19,6 +19,7 @@ import { RefreshSessionService, SessionReuseError } from "./refresh-session.serv
 import { renderEmail } from "../mail/mail.template";
 import { assertPasswordResetTargetAllowed } from "./password-reset-policy";
 import { generateTemporaryPassword, newPasswordProblem } from "./password-policy";
+import { assertTenantScopedUserMutation } from "./user-tenant-scope";
 
 @Injectable()
 export class AuthService {
@@ -79,11 +80,25 @@ export class AuthService {
         isActive: true,
         ...(slug
           ? { memberships: { some: { tenant: { slug, status: "ACTIVE" } } } }
-          : {}),
+          : { memberships: { some: { tenant: { status: "ACTIVE" } } } }),
       },
-      select: { id: true, email: true, name: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        memberships: {
+          where: { tenant: { status: "ACTIVE", ...(slug ? { slug } : {}) } },
+          select: { tenantId: true },
+          take: 2,
+        },
+      },
     });
     if (!user) return { accepted: true };
+
+    // A password is global, so a reset link must be bound to one unambiguous company context.
+    // Accounts that belong to several companies need the company slug; the public response stays anonymous.
+    const tenantId = user.memberships.length === 1 ? user.memberships[0]?.tenantId : undefined;
+    if (!tenantId) return { accepted: true };
 
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
@@ -92,8 +107,8 @@ export class AuthService {
       // Do not invalidate a still-valid link merely because another request was made. This keeps
       // a legitimate e-mail usable even if someone repeatedly knows the address. Expired links
       // are harmless and are marked consumed here to keep the token table bounded.
-      await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null, expiresAt: { lte: new Date() } }, data: { usedAt: new Date() } });
-      await tx.passwordResetToken.create({ data: { userId: user.id, tokenHash, expiresAt } });
+      await tx.passwordResetToken.updateMany({ where: { userId: user.id, tenantId, usedAt: null, expiresAt: { lte: new Date() } }, data: { usedAt: new Date() } });
+      await tx.passwordResetToken.create({ data: { userId: user.id, tenantId, tokenHash, expiresAt } });
     });
 
     const origin = (process.env.PUBLIC_APP_URL || process.env.WEB_PUBLIC_URL || "http://localhost:3000").replace(/\/+$/, "");
@@ -120,7 +135,7 @@ export class AuthService {
     const tokenHash = createHash("sha256").update(input.token, "utf8").digest("hex");
     const record = await this.prisma.passwordResetToken.findUnique({
       where: { tokenHash },
-      include: { user: { select: { id: true, isActive: true } } },
+      select: { id: true, userId: true, tenantId: true, usedAt: true, expiresAt: true, user: { select: { id: true, isActive: true } } },
     });
     if (!record || record.usedAt || record.expiresAt.getTime() <= Date.now() || !record.user.isActive) throw invalid;
 
@@ -134,6 +149,20 @@ export class AuthService {
       });
       // Losing the race means another request already consumed this token.
       if (claimed.count !== 1) throw invalid;
+
+      const activeMemberships = await tx.membership.findMany({
+        where: { userId: record.userId, tenant: { status: "ACTIVE" } },
+        select: { tenantId: true, user: { select: { isPlatformAdmin: true } } },
+        take: 2,
+      });
+      if (record.tenantId) {
+        if (!activeMemberships.some((row) => row.tenantId === record.tenantId)) throw invalid;
+        if (activeMemberships.length > 1 || activeMemberships[0]?.user.isPlatformAdmin) throw invalid;
+      } else {
+        // Legacy token: only a single-company account may consume it.
+        if (activeMemberships.length !== 1 || activeMemberships[0]?.user.isPlatformAdmin) throw invalid;
+      }
+
       await tx.passwordResetToken.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt: new Date() } });
       await tx.user.update({
         where: { id: record.userId },
@@ -194,13 +223,13 @@ export class AuthService {
         tenantId: result.tenant.id,
         tenantSlug: result.tenant.slug,
         role: result.membership.role,
-        sessionVersion:result.user.authVersion,
+        sessionVersion:result.user.authVersion + result.membership.authVersion,
       });
       return {
         accessToken,
         tokenType: "Bearer",
         expiresIn: this.accessTtlSeconds,
-        ...(await this.refreshFields(result.user.id, result.tenant.id, result.user.authVersion, userAgent)),
+        ...(await this.refreshFields(result.user.id, result.tenant.id, result.user.authVersion + result.membership.authVersion, userAgent)),
         user: { id: result.user.id, name: result.user.name, email: result.user.email,isPlatformAdmin:result.user.isPlatformAdmin,mustChangePassword:result.user.mustChangePassword },
         tenant: { id: result.tenant.id, name: result.tenant.name, slug: result.tenant.slug,kind:result.tenant.kind },
         role: result.membership.role,
@@ -257,14 +286,14 @@ export class AuthService {
       tenantId: membership.tenantId,
       tenantSlug: membership.tenant.slug,
       role: membership.role,
-      sessionVersion:user.authVersion,
+      sessionVersion:user.authVersion + membership.authVersion,
     });
 
     return {
       accessToken,
       tokenType: "Bearer",
       expiresIn: this.accessTtlSeconds,
-      ...(await this.refreshFields(user.id, membership.tenantId, user.authVersion, userAgent)),
+      ...(await this.refreshFields(user.id, membership.tenantId, user.authVersion + membership.authVersion, userAgent)),
       user: { id: user.id, name: membership.knownBy?.trim()||user.name, email: user.email,isPlatformAdmin:user.isPlatformAdmin,mustChangePassword:user.mustChangePassword },
       tenant: { id: membership.tenant.id, name: membership.tenant.name, slug: membership.tenant.slug,kind:membership.tenant.kind },
       role: membership.role,
@@ -273,18 +302,25 @@ export class AuthService {
 
 
   /**
-   * Invalidate every access token issued to this user.
-   * AuthGuard compares the token sessionVersion with authVersion on each request,
-   * so this takes effect immediately without waiting for the JWT expiry.
+   * Invalida todas as sessões da conta. Usado apenas por operações globais legítimas
+   * (troca ou redefinição de senha), nunca por "sair" de uma empresa específica.
    */
   async logout(userId: string) {
     await this.prisma.user.update({
       where: { id: userId },
       data: { authVersion: { increment: 1 } },
     });
-    // Rows are already unusable through sessionVersion, but leaving them behind would keep a usable
-    // secret in the database for the rest of its lifetime.
     await this.sessions?.revokeAll(userId);
+    return { ok: true };
+  }
+
+  /** Encerra apenas a sessão desta empresa, preservando as demais memberships. */
+  async logoutTenant(userId: string, tenantId: string) {
+    await this.prisma.membership.updateMany({
+      where: { userId, tenantId },
+      data: { authVersion: { increment: 1 } },
+    });
+    await this.sessions?.revokeAllForTenant(userId, tenantId);
     return { ok: true };
   }
 
@@ -302,12 +338,14 @@ export class AuthService {
       if (owner) {
         userId = owner.userId;
         await this.sessions.revokeFamily(owner.familyId);
+        return this.logoutTenant(owner.userId, owner.tenantId);
       }
     }
     if (!userId && input.accessToken) {
       try {
         const payload = await this.jwt.verifyAsync<AuthPayload>(input.accessToken, { secret: this.secret() });
         userId = payload.sub;
+        if (payload.tenantId) return this.logoutTenant(payload.sub, payload.tenantId);
       } catch {
         // Expired or invalid: there is nothing to end, and the caller still gets a clean logout.
       }
@@ -351,19 +389,20 @@ export class AuthService {
       },
     });
     if (!membership) {
-      await sessions.revokeAll(rotated.userId);
+      await sessions.revokeAllForTenant(rotated.userId, rotated.tenantId);
       throw new UnauthorizedException("Acesso à empresa revogado.");
     }
     // Membros não-admin do workspace PLATFORM (staff interno da Véxora) renovam a sessão normalmente;
     // as rotas administrativas continuam protegidas individualmente por isPlatformAdmin.
 
     const { authVersion, ...user } = membership.user;
+    const sessionVersion = (authVersion ?? 0) + (membership.authVersion ?? 0);
     const accessToken = await this.issueToken({
       sub: rotated.userId,
       tenantId: membership.tenant.id,
       tenantSlug: membership.tenant.slug,
       role: membership.role,
-      sessionVersion: authVersion ?? 0,
+      sessionVersion,
     });
     return {
       accessToken,
@@ -388,7 +427,8 @@ export class AuthService {
     // do workspace PLATFORM. O bloqueio de PLATFORM só vale para o "switch de empresa" (ownerOnly=true).
     if(!member||ownerOnly&&member.tenant.kind==='PLATFORM'&&!member.user?.isPlatformAdmin)throw new ForbiddenException('Esta empresa não está vinculada à sua conta proprietária.');
     const {authVersion,...user}=member.user;
-    return {accessToken:await this.issueToken({sub:userId,tenantId:member.tenant.id,tenantSlug:member.tenant.slug,role:member.role,sessionVersion:authVersion??0}),tokenType:'Bearer',expiresIn:this.accessTtlSeconds,...(await this.refreshFields(userId,member.tenant.id,authVersion??0,userAgent)),user:{...user,name:member.knownBy?.trim()||user.name},tenant:member.tenant,role:member.role};
+    const sessionVersion=(authVersion??0)+(member.authVersion??0);
+    return {accessToken:await this.issueToken({sub:userId,tenantId:member.tenant.id,tenantSlug:member.tenant.slug,role:member.role,sessionVersion}),tokenType:'Bearer',expiresIn:this.accessTtlSeconds,...(await this.refreshFields(userId,member.tenant.id,sessionVersion,userAgent)),user:{...user,name:member.knownBy?.trim()||user.name},tenant:member.tenant,role:member.role};
   }
   async changePassword(userId:string,tenantId:string,input:any){
     if (typeof input?.currentPassword !== "string") throw new BadRequestException("Informe a senha atual.");
@@ -401,7 +441,7 @@ export class AuthService {
       const user=await tx.user.findUnique({where:{id:userId}});
       if(!user?.isActive||!await compare(input.currentPassword,user.passwordHash))throw new UnauthorizedException('A senha atual não confere.');
       await tx.user.update({where:{id:userId},data:{passwordHash:nextHash,mustChangePassword:false,authVersion:{increment:1}}});
-      await tx.pushSubscription.deleteMany({where:{userId}});
+      await tx.pushSubscription.deleteMany({where:{tenantId,userId}});
       await tx.auditLog.create({data:{tenantId,userId,action:'user.password.changed',entityType:'user',entityId:userId}});
     });
     return this.memberSession(userId,tenantId,false);
@@ -429,7 +469,7 @@ export class AuthService {
       return {id:created.id,name:created.name,email:created.email,role:memberRole,avatarUrl:created.avatarUrl,mustChangePassword:true,temporaryPassword};
     }catch(error:any){if(error?.code==="P2002")throw new ConflictException("Já existe um usuário com este e-mail.");throw error;}
   }
-  async updateUserProfile(userId:string,tenantId:string,input:any){
+  async updateUserProfile(userId:string,tenantId:string,isPlatformAdmin:boolean|undefined,input:any){
     const name=typeof input?.name==="string"?input.name.trim():undefined;
     const email=typeof input?.email==="string"?input.email.trim().toLowerCase():undefined;
     const avatarUrl=input?.avatarUrl===null?"":typeof input?.avatarUrl==="string"?input.avatarUrl.trim():undefined;
@@ -439,6 +479,7 @@ export class AuthService {
       const user=await this.prisma.$transaction(async tx=>{
         const membership=await tx.membership.findUnique({where:{tenantId_userId:{tenantId,userId}},select:{id:true}});
         if(!membership)throw new ForbiddenException("Usuário não pertence a esta empresa.");
+        await assertTenantScopedUserMutation(tx,{tenantId,isPlatformAdmin},userId);
         return tx.user.update({where:{id:userId},data:{...(name!==undefined?{name}:{}),...(email!==undefined?{email}:{}),...(avatarUrl!==undefined?{avatarUrl:avatarUrl||null,avatarSource:"profile"}:{})},select:{id:true,name:true,email:true,avatarUrl:true,mustChangePassword:true}});
       });
       return user;
@@ -446,12 +487,16 @@ export class AuthService {
   }
   async resetUserPassword(actorTenantId:string,actorRole:string,actorPlatformAdmin:boolean|undefined,userId:string){
     this.assertUserAdministration(actorRole,actorPlatformAdmin);
-    const membership=await this.prisma.membership.findUnique({where:{tenantId_userId:{tenantId:actorTenantId,userId}},select:{id:true,user:{select:{isPlatformAdmin:true}}}});
-    if(!membership)throw new ForbiddenException("Usuário não pertence a esta empresa.");
-    assertPasswordResetTargetAllowed(actorPlatformAdmin,membership.user?.isPlatformAdmin);
     const temporaryPassword=generateTemporaryPassword();
     const passwordHash=await hash(temporaryPassword,12);
-    await this.prisma.user.update({where:{id:userId},data:{passwordHash,mustChangePassword:true,authVersion:{increment:1}}});
+    await this.prisma.$transaction(async tx=>{
+      await tx.$queryRaw`SELECT id FROM users WHERE id=${userId}::uuid FOR UPDATE`;
+      const membership=await tx.membership.findUnique({where:{tenantId_userId:{tenantId:actorTenantId,userId}},select:{id:true,user:{select:{isPlatformAdmin:true}}}});
+      if(!membership)throw new ForbiddenException("Usuário não pertence a esta empresa.");
+      assertPasswordResetTargetAllowed(actorPlatformAdmin,membership.user?.isPlatformAdmin);
+      await assertTenantScopedUserMutation(tx,{tenantId:actorTenantId,isPlatformAdmin:actorPlatformAdmin},userId);
+      await tx.user.update({where:{id:userId},data:{passwordHash,mustChangePassword:true,authVersion:{increment:1}}});
+    });
     return {ok:true,temporaryPassword};
   }
 

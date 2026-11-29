@@ -66,7 +66,9 @@ export function routeModules(path: string, method: string): string[] {
   if (/^contacts\/(brand-settings|profile-config)/.test(p) && method === "GET")
     return ["INBOX", "CRM", "SETTINGS"];
   if(/^contacts\/[^/]+\/(profile|history)$/.test(p))return ['INBOX','CRM'];
-  if (/^contacts(?:\/|$)|^crm(?:\/|$)|^reports(?:\/|$)|^documents(?:\/|$)/.test(p)) return ["CRM"];
+  if (/^contacts(?:\/|$)|^crm(?:\/|$)|^reports(?:\/|$)/.test(p)) return ["CRM"];
+  // Fichas e contratos também são capacidade da escola, sem conceder o módulo CRM.
+  if (/^documents(?:\/|$)/.test(p)) return ["CRM", "SCHOOL"];
   if (/^track(?:\/|$)/.test(p)) return ["INBOX"];
   if (/^conversations(?:\/|$)|^events$|^overview$|^service-protocols/.test(p))
     return ["INBOX"];
@@ -76,6 +78,9 @@ export function routeModules(path: string, method: string): string[] {
   if (/^billing(?:\/|$)/.test(p)) return ["PLANS"];
   if (/^plans(?:\/|$)/.test(p)) return ["PLANS"];
   if (/^departments(?:\/|$)|^team(?:\/|$)/.test(p)) return ["SETTINGS"];
+  // O atalho escolar de WhatsApp usa apenas criação, QR Code e status desta conexão.
+  if (/^channels\/waha(?:\/|$)/.test(p) && method === "POST") return ["SCHOOL", "CHANNELS"];
+  if (/^channels\/[^/]+\/(?:qr|status)(?:\/|$)/.test(p) && method === "GET") return ["SCHOOL", "CHANNELS"];
   if (/^channels(?:\/|$)/.test(p) && method === "GET")
     return ["INBOX", "AUTOMATION", "MARKETING", "CHANNELS"];
   if (/^channels(?:\/|$)/.test(p)) return ["CHANNELS"];
@@ -91,6 +96,8 @@ export function routeModules(path: string, method: string): string[] {
   // Geração de imagem por bloco já existia sob MARKETING antes do módulo SITES; manter a
   // alternativa evita quebrar empresas que já usam esse endpoint.
   if (/^sites\/[^/]+\/blocks\/[^/]+\/ai-image$/.test(p)) return ["SITES", "MARKETING"];
+  // O Drive/file manager é usado pelo segmento escolar, por sites e por configurações.
+  if (/^sites\/assets(?:\/|$)/.test(p)) return ["SCHOOL", "SITES", "SETTINGS"];
   // Criador, editor, domínio e publicação exigem o módulo SITES (igual ao menu da UI).
   if (/^sites(?:\/|$)/.test(p)) return ["SITES"];
   if (/^mail(?:\/|$)/.test(p)) return ["EMAIL"];

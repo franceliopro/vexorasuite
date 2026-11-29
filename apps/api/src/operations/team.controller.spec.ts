@@ -15,7 +15,7 @@ describe("TeamController password reset authorization", () => {
     },
   } as any;
 
-  function createController(targetIsPlatformAdmin: boolean, actorIsPlatformAdmin = false) {
+  function createController(targetIsPlatformAdmin: boolean, actorIsPlatformAdmin = false, otherTenants = 0) {
     const tx = {
       $queryRaw: jest.fn(),
       membership: {
@@ -23,8 +23,12 @@ describe("TeamController password reset authorization", () => {
           id: "membership-1",
           user: { isPlatformAdmin: targetIsPlatformAdmin },
         }),
+        count: jest.fn().mockResolvedValue(otherTenants),
       },
-      user: { update: jest.fn().mockResolvedValue({}) },
+      user: {
+        findUnique: jest.fn().mockResolvedValue({ isPlatformAdmin: targetIsPlatformAdmin }),
+        update: jest.fn().mockResolvedValue({}),
+      },
       pushSubscription: { deleteMany: jest.fn().mockResolvedValue({ count: 0 }) },
       auditLog: { create: jest.fn().mockResolvedValue({}) },
     };
@@ -50,6 +54,19 @@ describe("TeamController password reset authorization", () => {
     expect(tx.pushSubscription.deleteMany).not.toHaveBeenCalled();
   });
 
+  it("blocks a company administrator from resetting a user linked to another company", async () => {
+    const { controller, request, tx } = createController(false, false, 1);
+
+    await expect(controller.resetPassword(request, targetId)).rejects.toBeInstanceOf(
+      ForbiddenException,
+    );
+    expect(tx.membership.count).toHaveBeenCalledWith({
+      where: { userId: targetId, tenantId: { not: "tenant-a" } },
+    });
+    expect(tx.user.update).not.toHaveBeenCalled();
+    expect(tx.pushSubscription.deleteMany).not.toHaveBeenCalled();
+  });
+
   it("allows a platform administrator to reset a platform administrator password", async () => {
     const { controller, request, tx } = createController(true, true);
 
@@ -58,6 +75,6 @@ describe("TeamController password reset authorization", () => {
       mustChangePassword: true,
     });
     expect(tx.user.update).toHaveBeenCalledTimes(1);
-    expect(tx.pushSubscription.deleteMany).toHaveBeenCalledWith({ where: { userId: targetId } });
+    expect(tx.pushSubscription.deleteMany).toHaveBeenCalledWith({ where: { tenantId: "tenant-a", userId: targetId } });
   });
 });

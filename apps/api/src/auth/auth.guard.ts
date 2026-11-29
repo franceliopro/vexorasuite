@@ -48,14 +48,20 @@ export class AuthGuard implements CanActivate {
         tenant: { status: "ACTIVE" },
         user: { isActive: true },
       },
-      select: { role: true, modules:true,deniedModules:true,user:{select:{isPlatformAdmin:true,mustChangePassword:true,authVersion:true}},tenant:{select:{kind:true,integrations:true,entitlements:true}} },
+      select: { role: true, modules:true,deniedModules:true,authVersion:true,user:{select:{isPlatformAdmin:true,mustChangePassword:true,authVersion:true}},tenant:{select:{slug:true,kind:true,integrations:true,entitlements:true}} },
     });
 
     if (!membership) {
       throw new UnauthorizedException("Acesso à empresa revogado.");
     }
+    if (membership.tenant.slug !== payload.tenantSlug) {
+      throw new UnauthorizedException("Token inválido para esta empresa.");
+    }
 
-    if ((payload.sessionVersion ?? 0) !== (membership.user?.authVersion ?? 0)) throw new UnauthorizedException("Sua sessão foi encerrada. Entre novamente.");
+    // A versão efetiva soma a versão global da conta com a versão da membership.
+    // Assim, trocar senha invalida todas as sessões, mas sair de uma empresa não afeta as outras.
+    const effectiveVersion = (membership.user?.authVersion ?? 0) + (membership.authVersion ?? 0);
+    if ((payload.sessionVersion ?? 0) !== effectiveVersion) throw new UnauthorizedException("Sua sessão foi encerrada. Entre novamente.");
     // Membros não-admin do workspace PLATFORM (ex.: atendentes internos da Véxora) usam o aplicativo
     // normalmente, com os mesmos limites de papel, setores e módulos de qualquer membro. As superfícies
     // administrativas verificam isPlatformAdmin individualmente (planos, e-mail, reset, etc.).

@@ -5,7 +5,7 @@ const sha256 = (value: string) => createHash("sha256").update(value, "utf8").dig
 
 const RAW = "token-de-atualizacao-com-mais-de-vinte-caracteres";
 
-function setup(options: { rows?: any[]; user?: any; claimCount?: number } = {}) {
+function setup(options: { rows?: any[]; user?: any; membership?: any; claimCount?: number } = {}) {
   const created: any[] = [];
   const prisma: any = {
     refreshToken: {
@@ -18,6 +18,19 @@ function setup(options: { rows?: any[]; user?: any; claimCount?: number } = {}) 
       create: jest.fn(async ({ data }: any) => {
         created.push(data);
         return data;
+      }),
+    },
+    // The membership is tenant-scoped: a token must never be renewed from a global user lookup.
+    membership: {
+      findUnique: jest.fn(async ({ where }: any) => {
+        if (options.membership === null) return null;
+        if (options.membership !== undefined) return options.membership;
+        const requested = where?.where?.tenantId_userId ?? where?.tenantId_userId;
+        if (requested && options.rows?.length && requested.tenantId !== options.rows[0].tenantId) return null;
+        return {
+          authVersion: 0,
+          user: { isActive: options.user?.isActive ?? true, authVersion: options.user?.authVersion ?? 0 },
+        };
       }),
     },
     user: { findUnique: jest.fn(async () => options.user ?? { isActive: true, authVersion: 0 }) },
@@ -59,6 +72,10 @@ describe("RefreshSessionService", () => {
     const { service, created, prisma } = setup({ rows: [current] });
     const rotated = await service.rotate(RAW);
 
+    expect(prisma.membership.findUnique).toHaveBeenCalledWith({
+      where: { tenantId_userId: { tenantId: current.tenantId, userId: current.userId } },
+      select: { authVersion: true, user: { select: { isActive: true, authVersion: true } } },
+    });
     expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(
       expect.objectContaining({ where: { id: current.id, usedAt: null, revokedAt: null } }),
     );
@@ -97,6 +114,15 @@ describe("RefreshSessionService", () => {
     await expect(service.rotate(RAW)).rejects.toBeInstanceOf(SessionExpiredError);
   });
 
+  it("refuses a token whose tenant membership is gone", async () => {
+    const current = row();
+    const { service, prisma } = setup({ rows: [current], membership: null });
+    await expect(service.rotate(RAW)).rejects.toBeInstanceOf(SessionExpiredError);
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith(
+      expect.objectContaining({ where: { familyId: current.familyId, revokedAt: null } }),
+    );
+  });
+
   it("treats a lost race as reuse instead of issuing two sessions", async () => {
     const { service } = setup({ rows: [row()], claimCount: 0 });
     await expect(service.rotate(RAW)).rejects.toBeInstanceOf(SessionReuseError);
@@ -120,10 +146,14 @@ describe("RefreshSessionService", () => {
     delete process.env.AUTH_REFRESH_TTL_DAYS;
   });
 
-  it("resolves the owner of an already used token so logout can end the session", async () => {
+  it("resolves the owner of an already used token with its tenant, so logout stays scoped", async () => {
     const current = row({ usedAt: new Date() });
     const { service } = setup({ rows: [current] });
-    await expect(service.ownerOf(RAW)).resolves.toEqual({ userId: current.userId, familyId: current.familyId });
+    await expect(service.ownerOf(RAW)).resolves.toEqual({
+      userId: current.userId,
+      tenantId: current.tenantId,
+      familyId: current.familyId,
+    });
     await expect(service.ownerOf("x")).resolves.toBeNull();
   });
 });

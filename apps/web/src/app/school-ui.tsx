@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ArrowRight, CalendarDays, Clock3, Music2, Sparkles, X } from "lucide-react";
 
 /**
@@ -30,7 +31,7 @@ export const schoolTw = {
   navTiles: "hidden grid-cols-5 gap-4 lg:grid",
   navTile: "grid min-h-48 place-items-center gap-4 rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token",
   navTileActive: "grid min-h-48 place-items-center gap-4 rounded-2xl border border-amber-600 bg-amber-50 p-6 text-center shadow-token transition-control duration-control ease-token",
-  navTileIcon: "grid size-24 place-items-center rounded-2xl bg-amber-100 text-amber-600",
+  navTileIcon: "grid size-28 place-items-center rounded-2xl sm:size-32",
   navTileLabel: "text-lg font-extrabold text-slate-950",
   metricGrid: "grid grid-cols-2 gap-3 lg:grid-cols-4",
   metric: "grid min-w-0 gap-1 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm",
@@ -83,6 +84,7 @@ export type Course = {
   parentId?: string | null;
   imageUrl?: string | null;
   summary?: string | null;
+  whatWillBeTaught?: string | null;
   level?: string | null;
   durationLabel?: string | null;
   tuitionAmountCents?: number | null;
@@ -206,6 +208,7 @@ export function CourseCard({ course, classInfo, onOpen, onEnroll }: {
       <div className="grid gap-1">
         <h3 className="m-0 text-base font-extrabold text-slate-950">{course.name}</h3>
         <p className="m-0 text-sm leading-snug text-slate-600">{course.summary || "Detalhes e materiais deste curso ficam disponíveis na aula."}</p>
+        {course.whatWillBeTaught ? <p className="m-0 line-clamp-2 text-xs leading-snug text-slate-500"><strong className="font-semibold text-slate-700">O que será ensinado:</strong> {course.whatWillBeTaught}</p> : null}
       </div>
       <div className="flex flex-wrap gap-1.5">
         {course.level ? <span className={schoolTw.chip}>{course.level}</span> : null}
@@ -232,14 +235,25 @@ export function SchoolSheet({ title, subtitle, onClose, children, footer, testId
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  return (
-    <div className={schoolTw.backdrop} onClick={onClose} data-testid={`${testId || "sheet"}-backdrop`}>
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div
+      className={schoolTw.backdrop}
+      style={{ zIndex: 260 }}
+      onClick={onClose}
+      data-testid={`${testId || "sheet"}-backdrop`}
+    >
       <section
         role="dialog"
         aria-modal="true"
         aria-label={title}
         className={schoolTw.panel}
-        style={{ isolation: "isolate" }}
+        style={{
+          isolation: "isolate",
+          zIndex: 261,
+          maxHeight: "calc(100vh - 16px)",
+          top: "calc(var(--top, 0px) + 8px)",
+        }}
         onClick={(event) => event.stopPropagation()}
         data-testid={testId || "sheet"}
       >
@@ -253,8 +267,13 @@ export function SchoolSheet({ title, subtitle, onClose, children, footer, testId
           </button>
         </header>
         <div className={schoolTw.panelBody}>{children}</div>
-        {footer ? <footer className={schoolTw.panelFoot}>{footer}</footer> : null}
+        {footer ? (
+          <footer className={schoolTw.panelFoot} style={{ position: "sticky", bottom: 0, zIndex: 1 }}>
+            {footer}
+          </footer>
+        ) : null}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

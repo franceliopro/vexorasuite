@@ -43,7 +43,7 @@ const emptyLink = {
 };
 const weekdays = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"];
 const EXTERNAL_FORM_BASE = (typeof window !== "undefined" ? window.location.origin : "") + "/matricula-fermata.html";
-function externalFormUrl(token) {
+function externalFormUrl(token: string) {
   const apiBase = (typeof window !== "undefined" ? window.location.origin : "") + "/api/backend";
   return `${EXTERNAL_FORM_BASE}?token=${encodeURIComponent(token)}&api=${encodeURIComponent(apiBase)}`;
 }

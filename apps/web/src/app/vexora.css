@@ -3665,7 +3665,7 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary)!important;bo
   .message-sender-line b{color:var(--tx)!important;font-weight:650!important}
   /* Bottom nav premium — hairline separator, app-like */
   .mobile-bottom-nav{display:grid!important;position:fixed!important;inset:auto 0 0!important;z-index:60!important;grid-auto-flow:column!important;grid-auto-columns:1fr!important;gap:0!important;height:auto!important;min-height:56px!important;padding:4px 6px calc(6px + env(safe-area-inset-bottom))!important;border-top:1px solid var(--sb-ln)!important;background:var(--sb-bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
-  .mobile-bottom-nav button{display:grid!important;place-items:center!important;grid-template-rows:auto auto!important;gap:2px!important;min-height:48px!important;font-size:10.5px!important;color:var(--sb-mut)!important;border-radius:12px!important;padding:4px 2px!important;border:0!important;background:transparent!important;font-weight:520!important;border-bottom:0!important;letter-spacing:.02em!important}
+  .mobile-bottom-nav button{display:grid!important;place-items:center!important;grid-template-rows:auto auto!important;gap:2px!important;min-height:var(--dock-btn)!important;font-size:10.5px!important;color:var(--sb-mut)!important;border-radius:12px!important;padding:4px 2px!important;border:0!important;background:transparent!important;font-weight:520!important;border-bottom:0!important;letter-spacing:.02em!important}
   .mobile-bottom-nav button.active{color:var(--primary)!important;background:color-mix(in srgb,var(--primary) 14%,transparent)!important;font-weight:700!important}
   .mobile-bottom-nav button svg{width:22px!important;height:22px!important}
   [data-fullscreen='true'] .mobile-bottom-nav,[data-fullscreen='true'] .topbar,[data-fullscreen='true'] .sidebar{display:none!important}
@@ -4873,5 +4873,5 @@ html[data-native-android]:has([data-testid="ov-dock"]) {
 }
 /* A Visão geral usa o mesmo menu inferior das outras telas, com só "Conversa". */
 @media (max-width:760px) {
-  .mobile-bottom-nav--overview{justify-content:stretch!important;grid-auto-columns:minmax(0,1fr)!important}
+  .mobile-bottom-nav--overview{justify-content:stretch!important;grid-auto-columns:minmax(0,1fr)!important;padding-left:6px!important;padding-right:6px!important}
 }

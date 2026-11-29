@@ -222,6 +222,6 @@ export function enrollmentValues(input: {
     assinante_nome: input.signerName || input.studentName,
     assinante_cpf: input.signerCpf || input.studentCpf || "",
   };
-  values.valor = values.mensalidade;
+  values.valor = values.mensalidade || "";
   return values;
 }

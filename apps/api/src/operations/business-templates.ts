@@ -80,6 +80,9 @@ const SCHOOL_PROFILE_OVERRIDES: Partial<SegmentProfile> = {
   navigation: [
     { section: 'ESCOLA', items: [
       { label: 'Visão geral', target: 'Visão geral', icon: 'layout-dashboard' },
+      { label: 'Cadastros', target: 'Cadastros', icon: 'folder' },
+      { label: 'Alunos', target: 'Alunos', icon: 'users' },
+      { label: 'Cursos', target: 'Cursos', icon: 'graduation-cap' },
       { label: 'Gestão escolar', target: 'Gestão escolar', icon: 'graduation-cap' },
       { label: 'Matrículas', target: 'Matrículas', icon: 'file-text' },
       { label: 'Agenda de aulas', target: 'Calendários', icon: 'calendar' },

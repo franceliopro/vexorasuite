@@ -1,0 +1,50 @@
+import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { AuthGuard } from "../../auth/auth.guard";
+import { AuthenticatedRequest } from "../../auth/auth.types";
+import { SchoolRegistryService } from "./school-registry.service";
+
+@UseGuards(AuthGuard)
+@Controller("school-registry")
+export class SchoolRegistryController {
+  constructor(private readonly service: SchoolRegistryService) {}
+
+  @Get("students")
+  listStudents(@Req() req: AuthenticatedRequest) {
+    return this.service.listStudents(req.user.tenantId);
+  }
+
+  @Post("students")
+  createStudent(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.service.createStudent(body, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
+  @Patch("students/:id")
+  updateStudent(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body() body: Record<string, unknown>) {
+    return this.service.updateStudent(id, body, req.user.tenantId, req.user.role);
+  }
+
+  @Delete("students/:id")
+  deleteStudent(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.service.deleteStudent(id, req.user.tenantId, req.user.role);
+  }
+
+  @Get("courses")
+  listCourses(@Req() req: AuthenticatedRequest) {
+    return this.service.listCourses(req.user.tenantId);
+  }
+
+  @Post("courses")
+  createCourse(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.service.createCourse(body, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
+  @Patch("courses/:id")
+  updateCourse(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body() body: Record<string, unknown>) {
+    return this.service.updateCourse(id, body, req.user.tenantId, req.user.role);
+  }
+
+  @Delete("courses/:id")
+  deleteCourse(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.service.deleteCourse(id, req.user.tenantId, req.user.role);
+  }
+}

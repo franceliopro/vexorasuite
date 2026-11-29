@@ -309,37 +309,20 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
 
       <details className={sectionTw}>
         <summary className={summaryTw}>
-          <span className="inline-flex items-center gap-2"><Palette size={18} aria-hidden="true" className="text-violet-600" /> Cursos e planos individuais</span>
-          <small className={summaryHintTw}>{courses.length} curso(s) · {classes.length} plano(s)</small>
+          <span className="inline-flex items-center gap-2"><Palette size={18} aria-hidden="true" className="text-violet-600" /> Planos individuais</span>
+          <small className={summaryHintTw}>{classes.length} plano(s) · cadastro de cursos fica no menu Cursos</small>
         </summary>
-        <div className="grid gap-3 lg:grid-cols-2">
-          <div className="grid gap-2">
-            <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-600">Cursos</strong>
-            {courses.length ? courses.map((course) => (
-              <article key={course.id} className={rowTw}>
-                <strong className="m-0 text-sm font-bold text-slate-950">{course.name}</strong>
-                <p className={metaTw}>{course.summary || "Sem descrição"}</p>
-                {course.whatWillBeTaught ? <p className={metaTw}><strong>O que será ensinado:</strong> {course.whatWillBeTaught}</p> : null}
-                <button type="button" className={tinyButtonTw} onClick={() => openEdit(
-                  { kind: "COURSE", id: course.id, title: `Editar ${course.name}` },
-                  { name: course.name, summary: course.summary || "", whatWillBeTaught: course.whatWillBeTaught || "", imageUrl: course.imageUrl || "", active: "true" },
-                )}>Ver e editar curso</button>
-              </article>
-            )) : <p className={schoolTw.empty}>Nenhum curso cadastrado nesta empresa.</p>}
-          </div>
-          <div className="grid gap-2">
-            <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-600">Planos individuais</strong>
-            {classes.length ? classes.map((item) => (
-              <article key={item.id} className={rowTw}>
-                <strong className="m-0 text-sm font-bold text-slate-950">{item.name}</strong>
-                <p className={metaTw}>{courses.find((course) => course.id === item.courseId)?.name || "Curso"} · {teachers.find((person) => person.id === item.teacherId)?.name || "Professor"} · {item.startTime}</p>
-                <button type="button" className={tinyButtonTw} onClick={() => openEdit(
-                  { kind: "CLASS", id: item.id, title: `Editar ${item.name}` },
-                  { name: item.name, courseId: item.courseId, teacherId: item.teacherId, weekday: String(item.weekday), startTime: item.startTime, durationMinutes: String(item.durationMinutes), period: item.period || "", active: String(item.active) },
-                )}>Ver e editar plano</button>
-              </article>
-            )) : <p className={schoolTw.empty}>Nenhum plano individual cadastrado.</p>}
-          </div>
+        <div className="grid gap-2">
+          {classes.length ? classes.map((item) => (
+            <article key={item.id} className={rowTw}>
+              <strong className="m-0 text-sm font-bold text-slate-950">{item.name}</strong>
+              <p className={metaTw}>{courses.find((course) => course.id === item.courseId)?.name || "Curso"} · {teachers.find((person) => person.id === item.teacherId)?.name || "Professor"} · {item.startTime}</p>
+              <button type="button" className={tinyButtonTw} onClick={() => openEdit(
+                { kind: "CLASS", id: item.id, title: `Editar ${item.name}` },
+                { name: item.name, courseId: item.courseId, teacherId: item.teacherId, weekday: String(item.weekday), startTime: item.startTime, durationMinutes: String(item.durationMinutes), period: item.period || "", active: String(item.active) },
+              )}>Ver e editar plano</button>
+            </article>
+          )) : <p className={schoolTw.empty}>Nenhum plano individual cadastrado.</p>}
         </div>
       </details>
 

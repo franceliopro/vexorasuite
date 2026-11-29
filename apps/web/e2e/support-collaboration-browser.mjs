@@ -244,7 +244,7 @@ try{
  await page.goto("http://127.0.0.1:3101/?module=Vis%C3%A3o+geral");
  const dock=page.locator("[data-testid='ov-dock'], .mobile-bottom-nav");
  await expect(dock.getByRole("button")).toHaveCount(1);
- const shortcut=dock.getByRole("button",{name:"Conversa",exact:true});
+ const shortcut=dock.getByRole("button",{name:"Conversas",exact:true});
  const position=await shortcut.boundingBox();
  assert(position && Math.abs(position.x+position.width/2-195)<2,"mobile conversation shortcut is centered: "+JSON.stringify(position));
  await shortcut.click();

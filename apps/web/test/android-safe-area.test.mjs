@@ -32,8 +32,8 @@ test("o topbar de todas as telas e a navegação inferior desviam das barras do 
   }
 });
 
-test("a Visão geral usa o menu inferior compartilhado com apenas Conversa", () => {
+test("a Visão geral usa o menu inferior compartilhado com apenas Conversas", () => {
   assert.ok(page.includes('dock:"mobile-bottom-nav mobile-bottom-nav--overview"'));
   assert.doesNotMatch(page, /max-md:pb-2/);
-  assert.match(page, /<span>Conversa<\/span><\/button>\s*\{active !== "Visão geral" && <>/);
+  assert.match(page, /<span>Conversas<\/span><\/button>\s*\{active !== "Visão geral" && <>/);
 });

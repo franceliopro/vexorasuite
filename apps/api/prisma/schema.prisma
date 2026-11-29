@@ -140,6 +140,8 @@ model Tenant {
   musicAttendances     MusicAttendance[]
   schoolCourses        SchoolCourse[]
   schoolPeople         SchoolPerson[]
+  schoolRegistryStudents SchoolRegistryStudent[]
+  schoolRegistryCourses  SchoolRegistryCourse[]
   schoolRooms          SchoolRoom[]
   schoolClasses        SchoolClass[]
   schoolEnrollments    SchoolEnrollment[]
@@ -1973,4 +1975,47 @@ model SchoolEnrollmentDelivery {
   @@index([tenantId, status])
   @@index([submissionId])
   @@map("school_enrollment_deliveries")
+}
+
+/// Cadastro escolar próprio do tenant: alunos individuais, sem reutilizar contatos genéricos.
+model SchoolRegistryStudent {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String
+  email       String?
+  phone       String?
+  cpf         String?
+  addressLine String?  @map("address_line") @db.Text
+  notes       String?  @db.Text
+  active      Boolean  @default(true)
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, active, name])
+  @@index([tenantId, createdAt])
+  @@map("school_registry_students")
+}
+
+/// Catálogo escolar próprio do tenant: cursos com dados apresentados na interface escolar.
+model SchoolRegistryCourse {
+  id                 String   @id @default(uuid()) @db.Uuid
+  tenantId           String   @map("tenant_id") @db.Uuid
+  name               String
+  summary            String?  @db.Text
+  whatWillBeTaught   String?  @map("what_will_be_taught") @db.Text
+  level              String?
+  durationLabel      String?  @map("duration_label")
+  tuitionAmountCents Int?     @map("tuition_amount_cents")
+  imageUrl           String?  @map("image_url")
+  active             Boolean  @default(true)
+  createdById        String   @map("created_by_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, active, name])
+  @@index([tenantId, createdAt])
+  @@map("school_registry_courses")
 }

@@ -50,9 +50,9 @@ test("a Visão geral escolar concentra saudação, ações por ícone e cinco bl
   }
   assert.match(experience, /data-testid=\{`school-nav-tile-\$\{item\.id\}`\}/);
 
-  assert.match(ui, /navTiles: "[^"]*hidden grid-cols-5 gap-4 lg:grid"/);
-  assert.match(ui, /navTile: "[^"]*min-h-48[^"]*"/);
-  assert.match(ui, /navTileActive: "[^"]*min-h-48[^"]*"/);
+  assert.match(ui, /navTiles: "[^"]*hidden grid-cols-5 gap-3 lg:grid"/);
+  assert.match(ui, /navTile: "[^"]*min-h-36[^"]*p-2[^"]*"/);
+  assert.match(ui, /navTileActive: "[^"]*min-h-36[^"]*p-2[^"]*"/);
   assert.match(ui, /nav: "[^"]*lg:hidden"/);
 });
 
@@ -99,8 +99,10 @@ test("o catálogo mostra foto, nome e detalhes com o mesmo padrão do formulári
   assert.match(ui, /<Music2/);
   assert.match(ui, /course\.summary/);
   assert.match(ui, /<h3/);
-  assert.match(experience, /<CourseCard/);
-  assert.match(experience, /onEnroll=\{\(\) =>/);
+  assert.match(ui, /cardActions/);
+  assert.match(ui, /data-testid="school-course-actions"/);
+  assert.match(ui, /cardActionSoft/);
+  assert.match(ui, /cardActionPrimary/);
   assert.match(experience, /school-course-sheet/);
   const publicForm = read("../src/app/m/[token]/page.tsx");
   for (const token of ["schoolTw.card", "schoolTw.tile", "schoolTw.buttonPrimary", "data.course?.imageUrl", "Foto do curso"]) {
@@ -172,8 +174,8 @@ test("a área escolar unificada reúne cadastros, drive e documentos do tenant",
   assert.ok(!page.includes("isOverview ? <div className={welcomeExpanded || schoolProfile ?"), "o bloco vazio acima da saudação voltou");
   assert.ok(!wahaSource.includes("Ceeb Vision"), "menu fixo Ceeb Vision ainda existe");
   assert.ok(!wahaSource.includes("Rastreabem"), "menu fixo Rastreabem ainda existe");
-  assert.match(ui, /navTileIcon: "[^"]*size-28[^"]*sm:size-32"/);
-  assert.ok(experience.includes('<Icon size={40} strokeWidth={2.2} />'), "o ícone dos cinco destinos não foi ampliado");
+  assert.match(ui, /navTileIcon: "[^"]*size-14[^"]*sm:size-16"/);
+  assert.ok(experience.includes('<Icon size={28} strokeWidth={2.2} />'), "o ícone dos cinco destinos não foi ajustado");
   for (const tone of ["bg-blue-100", "bg-amber-100", "bg-emerald-100", "bg-violet-100", "bg-sky-100"]) {
     assert.ok(experience.includes(tone), "cor do ícone ausente: " + tone);
   }

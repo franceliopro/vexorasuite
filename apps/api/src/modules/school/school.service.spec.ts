@@ -59,10 +59,20 @@ function fixture() {
         state.courses.push(row);
         return row;
       }),
+      update: jest.fn(async ({ where, data }: any) => {
+        const row = state.courses.find((item: any) => item.id === where.id);
+        if (row) Object.assign(row, data);
+        return row ?? null;
+      }),
     },
     schoolPerson: {
       findFirst: jest.fn(async ({ where }: any) => state.people.find((row: any) => matches(row, where)) ?? null),
       create: jest.fn(async ({ data }: any) => ({ id: NEW_COURSE, ...data })),
+      update: jest.fn(async ({ where, data }: any) => {
+        const row = state.people.find((item: any) => item.id === where.id);
+        if (row) Object.assign(row, data);
+        return row ?? null;
+      }),
     },
     schoolRoom: {
       findFirst: jest.fn(async ({ where }: any) => state.rooms.find((row: any) => matches(row, where)) ?? null),
@@ -242,6 +252,42 @@ describe("Gestão escolar — escrita tenant-scoped", () => {
     expect(tx.$queryRaw).toHaveBeenCalled();
     const second = await service.createRecord({ ...body, title: "Versão revisada" }, TENANT, "OWNER", USER);
     expect(second.version).toBe(2);
+  });
+
+  it("persiste O que será Ensinado e edita cursos somente do próprio tenant", async () => {
+    const { service, state } = fixture();
+    const created = await service.createRecord({
+      kind: "COURSE",
+      name: "Piano",
+      whatWillBeTaught: "Escala maior\nAcordes básicos",
+    }, TENANT, "OWNER", USER);
+    expect(created).toMatchObject({
+      tenantId: TENANT,
+      kind: "COURSE",
+      whatWillBeTaught: "Escala maior\nAcordes básicos",
+      createdById: USER,
+    });
+
+    const updated = await service.updateRecord({
+      id: created.id,
+      kind: "COURSE",
+      name: "Piano II",
+      whatWillBeTaught: "Improvisação e ritmo",
+    }, TENANT, "MANAGER", USER);
+    expect(updated).toMatchObject({ name: "Piano II", whatWillBeTaught: "Improvisação e ritmo" });
+    expect(state.courses.find((row: any) => row.id === created.id)).toMatchObject({
+      tenantId: TENANT,
+      whatWillBeTaught: "Improvisação e ritmo",
+    });
+
+    await expect(service.updateRecord({ id: created.id, kind: "COURSE", name: "Invasão" }, OTHER, "OWNER", USER))
+      .rejects.toThrow(/Registro não encontrado.*Curso/);
+    await expect(service.updateRecord({ id: created.id, kind: "COURSE", name: "Invasão", tenantId: OTHER }, TENANT, "OWNER", USER))
+      .rejects.toThrow(/empresa do registro/);
+    await expect(service.updateRecord({ id: created.id, kind: "COURSE", name: "Invasão", createdById: OTHER }, TENANT, "OWNER", USER))
+      .rejects.toThrow(/empresa do registro/);
+    await expect(service.updateRecord({ id: created.id, kind: "COURSE", name: "Invasão" }, TENANT, "AGENT", USER))
+      .rejects.toThrow(/responsáveis/);
   });
 
   it("registra presença de aluno e professor na mesma aula e recalcula saldo", async () => {

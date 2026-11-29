@@ -178,13 +178,13 @@ const placeholderIconTw="grid size-20 place-items-center rounded-2xl bg-blue-50 
 const eyebrowTw="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-blue-700";
 const placeholderStatusTw="flex items-center gap-2 text-xs text-slate-600";
 const pageHeadingTw="flex flex-wrap items-start justify-between gap-4 bg-transparent hover:bg-transparent";
-const colorPopoverTw="fixed z-50 grid max-h-screen w-80 gap-3 overflow-auto rounded-xl border border-gray-200 bg-zinc-100 p-3.5 text-slate-950 shadow-lg";
+const colorPopoverTw="fixed z-[260] grid w-80 gap-3 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-zinc-100 p-3.5 text-slate-950 shadow-lg";
 const colorPopoverHeaderTw="flex items-start justify-between gap-2.5";
 const colorPopoverTitleTw="m-0 font-sans text-sm font-extrabold tracking-normal";
 const colorPopoverCopyTw="mb-0 mt-0.5 text-xs leading-relaxed text-slate-600";
 const colorCloseTw="grid size-8 flex-none place-items-center rounded-lg border border-gray-200 bg-transparent text-slate-600 hover:bg-zinc-200 hover:text-slate-950";
 const colorWarningTw="m-0 rounded-lg border border-amber-600 bg-amber-100 p-2 text-xs leading-relaxed text-amber-600";
-const colorFooterTw="flex items-center justify-between gap-2.5 border-t border-gray-200 pt-2.5";
+const colorFooterTw="sticky bottom-0 z-10 flex items-center justify-between gap-2.5 border-t border-gray-200 bg-zinc-100 pt-2.5";
 const colorActionsTw="flex items-center gap-2";
 const colorErrorTw="m-0 text-xs text-red-600";
 
@@ -440,7 +440,7 @@ export default function HomePage() {
   const currentTheme = () => (typeof document !== "undefined" ? document.documentElement.dataset.theme || "hybrid" : "hybrid");
   const openBrandPanel = (x: number, y: number) => {
     if (!canConfigure) return;
-    setBrandPanelAnchor({ x: Math.max(8, Math.min(x, window.innerWidth - 320)), y: Math.max(8, Math.min(y, window.innerHeight - 440)) });
+    setBrandPanelAnchor({ x: Math.max(8, Math.min(x, window.innerWidth - 320)), y: Math.max(8, Math.min(y, window.innerHeight - 480)) });
   };
   const onBrandSaved = (saved: import("../lib/brand-theme").BrandAssets) => {
     const next = { ...defaultBrandAssets, ...saved } as BrandAssets;
@@ -462,7 +462,7 @@ export default function HomePage() {
   const openSidebarColorMenu = (x: number, y: number) => {
     setSidebarColorError("");
     setSidebarDraft({ sidebarBackground: brandAssets.sidebarBackground || "", sidebarForeground: brandAssets.sidebarForeground || "", sidebarHover: brandAssets.sidebarHover || "" });
-    setSidebarColorMenu({ x, y });
+    setSidebarColorMenu({ x, y: Math.max(8, Math.min(y, Math.max(8, window.innerHeight - 480))) });
   };
   const closeSidebarColorMenu = (revert: boolean) => {
     setSidebarColorMenu(null);
@@ -559,7 +559,7 @@ export default function HomePage() {
   if(session?.user.mustChangePassword)return <ChangePasswordScreen/>;
   return (
     <div className="suite-app">
-      <aside id="mobile-navigation-menu" className={sidebarClass(menuOpen, sidebarCollapsed)} onContextMenu={(event) => { const target = event.target as Element; if (target.closest("button,a,summary,input,select,textarea,img,details,[role=\"menuitem\"]")) return; event.preventDefault(); const padding = 300; openSidebarColorMenu(Math.max(8, Math.min(event.clientX, window.innerWidth - padding)), Math.max(8, Math.min(event.clientY, window.innerHeight - 340))); }}>
+      <aside id="mobile-navigation-menu" className={sidebarClass(menuOpen, sidebarCollapsed)} onContextMenu={(event) => { const target = event.target as Element; if (target.closest("button,a,summary,input,select,textarea,img,details,[role=\"menuitem\"]")) return; event.preventDefault(); const padding = 300; openSidebarColorMenu(Math.max(8, Math.min(event.clientX, window.innerWidth - padding)), Math.max(8, Math.min(event.clientY, window.innerHeight - 480))); }}>
         <div className="sidebar-brand-row"><a className="brand" href="/" aria-label="Página inicial" onClick={(event) => { event.preventDefault(); setActive("Visão geral");setMenuOpen(false); }}>
           {(theme==="light"?brandAssets.logoLight:brandAssets.logoDark)&&brandAssets.logoShape==="rectangular"?<img className={BRAND_LOGO_HORIZONTAL_IMG_TW} style={{maxWidth:brandAssets.logoMaxWidth||160,maxHeight:brandAssets.logoMaxHeight||40}} src={theme==="light"?brandAssets.logoLight:brandAssets.logoDark} alt={session?.tenant.name||"Logo da empresa"}/>:<><span className={brandMarkClass(Boolean(theme==="light"?brandAssets.logoLight:brandAssets.logoDark),brandAssets.logoShape||"")}>{(theme==="light"?brandAssets.logoLight:brandAssets.logoDark)?<img className={BRAND_LOGO_IMG_TW} src={theme==="light"?brandAssets.logoLight:brandAssets.logoDark} alt=""/>:"V"}</span>{(brandAssets.logoShape==="rectangular"||brandAssets.showCompanyName||!(theme==="light"?brandAssets.logoLight:brandAssets.logoDark))?<span className="brand-copy"><strong>{brandAssets.logoShape!=="rectangular"&&(theme==="light"?brandAssets.logoLight:brandAssets.logoDark)?session?.tenant.name||"Véxora":"véxora"}</strong><small>{brandAssets.logoShape==="rectangular"?"SUITE":""}</small></span>:null}</>}
         </a></div>
@@ -601,9 +601,15 @@ export default function HomePage() {
         </div>
       </aside>
       {sidebarColorMenu && sidebarDraft ? (
-        <div className={colorPopoverTw} data-testid="sidebar-color-popover" role="dialog" aria-labelledby="sidebar-color-title" style={{ left: sidebarColorMenu.x, top: sidebarColorMenu.y }}>
+        <div className={colorPopoverTw} data-testid="sidebar-color-popover" role="dialog" aria-labelledby="sidebar-color-title" style={{ left: sidebarColorMenu.x, top: sidebarColorMenu.y, maxHeight: `calc(100dvh - ${sidebarColorMenu.y}px - 16px)` }}>
           <header className={colorPopoverHeaderTw}>
-            <div><h3 id="sidebar-color-title" className={colorPopoverTitleTw}>Cor Modo Híbrido</h3><p className={colorPopoverCopyTw}>Fundo, texto e ícones e hover da sidebar. Vale no tema Híbrido; o item ativo segue a cor da marca.</p></div>
+            <div className="grid min-w-0 gap-1">
+              <h3 id="sidebar-color-title" className={colorPopoverTitleTw}>Cor Modo Híbrido</h3>
+              <p className={colorPopoverCopyTw}>Fundo, texto e ícones e hover da sidebar. Vale no tema Híbrido; o item ativo segue a cor da marca.</p>
+              {(theme === "light" ? brandAssets.logoLight : brandAssets.logoDark) ? (
+                <img src={theme === "light" ? brandAssets.logoLight : brandAssets.logoDark} alt="Logo da empresa" className="max-h-8 max-w-28 object-contain" />
+              ) : null}
+            </div>
             <button type="button" className={colorCloseTw} onClick={() => closeSidebarColorMenu(true)} aria-label="Fechar"><X size={16} aria-hidden="true" /></button>
           </header>
           {theme !== "hybrid" ? <p className={colorWarningTw}>Você está no tema {theme === "light" ? "Claro" : "Escuro"} — as cores valem para o Modo Híbrido (a prévia só aparece nele).</p> : null}

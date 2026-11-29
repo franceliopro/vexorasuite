@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, type ReactNode } from "react";
+import { createPortal } from "react-dom";
 import { ArrowRight, CalendarDays, Clock3, Music2, Sparkles, X } from "lucide-react";
 
 /**
@@ -234,14 +235,25 @@ export function SchoolSheet({ title, subtitle, onClose, children, footer, testId
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
   }, [onClose]);
-  return (
-    <div className={schoolTw.backdrop} onClick={onClose} data-testid={`${testId || "sheet"}-backdrop`}>
+  if (typeof document === "undefined") return null;
+  return createPortal(
+    <div
+      className={schoolTw.backdrop}
+      style={{ zIndex: 260 }}
+      onClick={onClose}
+      data-testid={`${testId || "sheet"}-backdrop`}
+    >
       <section
         role="dialog"
         aria-modal="true"
         aria-label={title}
         className={schoolTw.panel}
-        style={{ isolation: "isolate" }}
+        style={{
+          isolation: "isolate",
+          zIndex: 261,
+          maxHeight: "calc(100vh - 16px)",
+          top: "calc(var(--top, 0px) + 8px)",
+        }}
         onClick={(event) => event.stopPropagation()}
         data-testid={testId || "sheet"}
       >
@@ -255,8 +267,13 @@ export function SchoolSheet({ title, subtitle, onClose, children, footer, testId
           </button>
         </header>
         <div className={schoolTw.panelBody}>{children}</div>
-        {footer ? <footer className={schoolTw.panelFoot}>{footer}</footer> : null}
+        {footer ? (
+          <footer className={schoolTw.panelFoot} style={{ position: "sticky", bottom: 0, zIndex: 1 }}>
+            {footer}
+          </footer>
+        ) : null}
       </section>
-    </div>
+    </div>,
+    document.body,
   );
 }

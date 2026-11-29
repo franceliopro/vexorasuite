@@ -173,7 +173,7 @@ test("a área escolar unificada reúne cadastros, drive e documentos do tenant",
   assert.ok(!wahaSource.includes("Ceeb Vision"), "menu fixo Ceeb Vision ainda existe");
   assert.ok(!wahaSource.includes("Rastreabem"), "menu fixo Rastreabem ainda existe");
   assert.match(ui, /navTileIcon: "[^"]*size-28[^"]*sm:size-32"/);
-  assert.match(experience, /<Icon size={40} strokeWidth={2.2} />/);
+  assert.ok(experience.includes('<Icon size={40} strokeWidth={2.2} />'), "o ícone dos cinco destinos não foi ampliado");
   for (const tone of ["bg-blue-100", "bg-amber-100", "bg-emerald-100", "bg-violet-100", "bg-sky-100"]) {
     assert.ok(experience.includes(tone), "cor do ícone ausente: " + tone);
   }

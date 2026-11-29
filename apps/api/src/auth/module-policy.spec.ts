@@ -41,6 +41,14 @@ it('aplica SCHOOL à gestão escolar sem herdar CALENDAR e sem ignorar negação
  expect(effectiveModules('OWNER',[],[],[],['SCHOOL'])).not.toContain('SCHOOL');
 });
 
+it('mantém os atalhos escolares dentro do módulo SCHOOL sem herdar CRM ou canais gerais',()=>{
+ expect(routeModules('/api/sites/assets','GET')).toEqual(['SCHOOL','SITES','SETTINGS']);
+ expect(routeModules('/api/sites/assets/123/content','GET')).toEqual(['SCHOOL','SITES','SETTINGS']);
+ expect(routeModules('/api/documents/recent','GET')).toEqual(['CRM','SCHOOL']);
+ expect(routeModules('/api/channels/waha','POST')).toEqual(['SCHOOL','CHANNELS']);
+ expect(routeModules('/api/channels/123/qr','GET')).toEqual(['SCHOOL','CHANNELS']);
+});
+
 it('mantém WORDPRESS apenas como chave de negação e EMAIL como módulo ativo',()=>{
  expect(MODULES).toContain('WORDPRESS');
  expect(MODULES).toContain('EMAIL');

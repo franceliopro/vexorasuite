@@ -18,7 +18,7 @@ function fixture() {
   const prisma: any = {
     siteFolder: {
       findMany: jest.fn(async ({ where }: any) => folders.filter((row) =>
-        row.tenantId === where.tenantId && (!where.OR || where.OR.some((condition: any) => pathMatches(row.path, condition)))),
+        row.tenantId === where.tenantId && (!where.OR || where.OR.some((condition: any) => pathMatches(row.path, condition))))),
       findFirst: jest.fn(async ({ where }: any) =>
         folders.find((row) => row.tenantId === where.tenantId && row.path === where.path) ?? null),
       create: jest.fn(async ({ data }: any) => {
@@ -62,7 +62,7 @@ const pdf = (name = "ficha.pdf") => ({
 
 describe("Drive do tenant — sites/assets", () => {
   it("sempre filtra listagem e pastas pela empresa da sessão", async () => {
-    const { service, prisma, folders } = fixture();
+    const { service, prisma, assets, folders } = fixture();
     folders.push({ id: "f1", tenantId: TENANT, path: "/Cursos/Piano" });
     folders.push({ id: "f2", tenantId: OTHER, path: "/Cursos/Piano" });
     folders.push({ id: "f3", tenantId: OTHER, path: "/Outros/Piano" });

@@ -120,7 +120,7 @@ describe("Drive do tenant — sites/assets", () => {
     const { service, prisma, assets } = fixture();
     const upload = await service.uploadAsset(TENANT, "ADMIN", pdf(), "/");
     const renamed = await service.renameAsset(TENANT, "ADMIN", upload.id, "Contrato.pdf");
-    expect(renamed.name).toBe("Contrato.PDF");
+    expect(renamed.name).toBe("Contrato.pdf");
     const moved = await service.moveAsset(TENANT, "ADMIN", upload.id, "/Contratos/2026");
     expect(moved.folder).toBe("/Contratos/2026");
     await expect(service.renameAsset(OTHER, "ADMIN", upload.id, "Roubado.pdf")).rejects.toBeInstanceOf(NotFoundException);
@@ -132,9 +132,9 @@ describe("Drive do tenant — sites/assets", () => {
     expect(assets).toHaveLength(0);
   });
 
-  it("normaliza caminhos e não permite pasta raiz vazia", async () => {
+  it("normaliza caminhos sem traversal e não permite pasta raiz vazia", async () => {
     const { service } = fixture();
-    expect(await service.createAssetFolder(TENANT, "OWNER", "/Cursos/../Contratos/")).toMatchObject({ path: "/Contratos", name: "Contratos" });
+    expect(await service.createAssetFolder(TENANT, "OWNER", "/Cursos/../Contratos/")).toMatchObject({ path: "/Cursos/Contratos", name: "Contratos" });
     await expect(service.createAssetFolder(TENANT, "OWNER", "/")).rejects.toThrow(/nome da pasta/);
   });
 });

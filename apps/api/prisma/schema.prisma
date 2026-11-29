@@ -191,6 +191,7 @@ model User {
 }
 
 model Membership {
+  authVersion   Int            @default(0) @map("auth_version")
   knownBy       String         @default("") @map("known_by")
   deniedModules String[]       @default([]) @map("denied_modules")
   modules       String[]       @default([])

@@ -97,7 +97,7 @@ export class AuthService {
 
     // A password is global, so a reset link must be bound to one unambiguous company context.
     // Accounts that belong to several companies need the company slug; the public response stays anonymous.
-    const tenantId = user.memberships.length === 1 ? user.memberships[0].tenantId : undefined;
+    const tenantId = user.memberships.length === 1 ? user.memberships[0]?.tenantId : undefined;
     if (!tenantId) return { accepted: true };
 
     const token = randomBytes(32).toString("base64url");
@@ -157,10 +157,10 @@ export class AuthService {
       });
       if (record.tenantId) {
         if (!activeMemberships.some((row) => row.tenantId === record.tenantId)) throw invalid;
-        if (activeMemberships.length > 1 || activeMemberships[0].user.isPlatformAdmin) throw invalid;
+        if (activeMemberships.length > 1 || activeMemberships[0]?.user.isPlatformAdmin) throw invalid;
       } else {
         // Legacy token: only a single-company account may consume it.
-        if (activeMemberships.length !== 1 || activeMemberships[0].user.isPlatformAdmin) throw invalid;
+        if (activeMemberships.length !== 1 || activeMemberships[0]?.user.isPlatformAdmin) throw invalid;
       }
 
       await tx.passwordResetToken.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt: new Date() } });

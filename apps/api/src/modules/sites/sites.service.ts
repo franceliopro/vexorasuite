@@ -469,7 +469,7 @@ export class SitesService {
         mimeType: mimetype,
         width,
         height,
-        bytes: file.buffer,
+        bytes: Uint8Array.from(file.buffer),
       },
     });
     return this.assetDto(asset);

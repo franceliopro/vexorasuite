@@ -20,6 +20,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { SchoolEnrollmentsWorkspace } from "./school-enrollments-workspace";
+import { SchoolHomeWorkspace } from "./school-home-workspace";
 import {
   ActionTile,
   BarChart,
@@ -89,12 +90,14 @@ export function SchoolExperience({
   canOpenInbox = false,
   onOpenAppearance,
   onOpenInbox,
+  onOpenTeam,
 }: {
   userName?: string;
   canConfigureAppearance?: boolean;
   canOpenInbox?: boolean;
   onOpenAppearance?: (anchor: { right: number; bottom: number }) => void;
   onOpenInbox?: () => void;
+  onOpenTeam?: () => void;
 }) {
   const [tab, setTab] = useState<Tab>("home");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
@@ -278,12 +281,12 @@ export function SchoolExperience({
     setSheet("payment");
   };
 
-  const navigation: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard }> = [
-    { id: "home", label: "Início", icon: LayoutDashboard },
-    { id: "lesson", label: "Aula", icon: BookOpen },
-    { id: "history", label: "Aulas", icon: CalendarDays },
-    { id: "finance", label: "Financeiro", icon: Wallet },
-    { id: "enrollments", label: "Matrículas", icon: Link2 },
+  const navigation: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard; tone: string }> = [
+    { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
+    { id: "lesson", label: "Aula", icon: BookOpen, tone: "bg-amber-100 text-amber-600" },
+    { id: "history", label: "Aulas", icon: CalendarDays, tone: "bg-emerald-100 text-emerald-600" },
+    { id: "finance", label: "Financeiro", icon: Wallet, tone: "bg-violet-100 text-violet-600" },
+    { id: "enrollments", label: "Matrículas", icon: Link2, tone: "bg-sky-100 text-sky-600" },
   ];
 
   const navTiles = (
@@ -299,7 +302,7 @@ export function SchoolExperience({
             aria-current={tab === item.id ? "page" : undefined}
             data-testid={`school-nav-tile-${item.id}`}
           >
-            <span className={schoolTw.navTileIcon} aria-hidden="true"><Icon size={30} /></span>
+            <span className={schoolTw.navTileIcon + " " + item.tone} aria-hidden="true"><Icon size={40} strokeWidth={2.2} /></span>
             <span className={schoolTw.navTileLabel}>{item.label}</span>
           </button>
         );
@@ -344,6 +347,8 @@ export function SchoolExperience({
           </div>
 
           {navTiles}
+
+          <SchoolHomeWorkspace onOpenTeam={onOpenTeam} />
 
           <div className={schoolTw.metricGrid}>
             <MetricTile icon={<ClipboardCheck size={20} />} label="Aulas restantes" value={remaining} hint="Saldo somado dos contratos" testId="metric-remaining" tone="amber" />

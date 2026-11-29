@@ -228,23 +228,25 @@ export class WahaWebhookController {
       if (!sector) { await this.sendBotReply(channel, chatId, conversationId, "Escolha 1 Suporte, 2 Financeiro, 3 Comercial ou 4 Administrativo."); return true; }
       if (sector === "SALES") { await send("COMMERCIAL_TYPE", { sector }, "O atendimento Comercial é para:\n1. Pessoa Física\n2. Pessoa Jurídica"); return true; }
       if (sector === "ADMINISTRATION") { await this.handoffGuided(channel, conversationId, chatId, "ADMINISTRATION", null, "Administrativo"); return true; }
-      await send("PLATFORM", { sector }, "Qual plataforma?\n1. Ceeb Vision\n2. Link\n3. Rastreabem"); return true;
+      const sector = String(raw.sector || "");
+      const label = sector === "FINANCE" ? "Financeiro" : "Suporte";
+      if (sector === "FINANCE") { await send("FINANCE_ACTION", { sector, platform: null }, "Como deseja continuar?\n1. Falar com atendente financeira\n2. Pagar"); return true; }
+      await this.handoffGuided(channel, conversationId, chatId, "SUPPORT", null, label); return true;
     }
     if (step === "PLATFORM") {
-      const platforms: Record<number, string> = { 1: "CEEB_VISION", 2: "LINK", 3: "RASTREABEM" }; const platform = platforms[choice];
-      if (!platform) { await this.sendBotReply(channel, chatId, conversationId, "Escolha 1 Ceeb Vision, 2 Link ou 3 Rastreabem."); return true; }
       const sector = String(raw.sector || "");
-      if (sector === "FINANCE") { await send("FINANCE_ACTION", { sector, platform }, "Como deseja continuar?\n1. Falar com atendente financeira\n2. Pagar"); return true; }
-      await this.handoffGuided(channel, conversationId, chatId, "SUPPORT", platform, "Suporte · " + platform.replace("_", " ")); return true;
+      if (sector === "FINANCE") { await send("FINANCE_ACTION", { sector, platform: null }, "Como deseja continuar?\n1. Falar com atendente financeira\n2. Pagar"); return true; }
+      await this.handoffGuided(channel, conversationId, chatId, "SUPPORT", null, "Suporte"); return true;
     }
     if (step === "FINANCE_ACTION") {
       const platform = String(raw.platform || "");
+      const suffix = platform ? " · " + platform.replaceAll("_", " ") : "";
       if (choice !== 1 && choice !== 2) { await this.sendBotReply(channel, chatId, conversationId, "Responda 1 para atendente financeira ou 2 para pagar."); return true; }
       if (choice === 2) {
         const settings = await this.asaas.publicSettings(channel.tenantId);
         if (!settings.enabled || !settings.configured) {
           await this.sendBotReply(channel, chatId, conversationId, "A consulta financeira está temporariamente indisponível. Vou encaminhar você ao Financeiro.");
-          await this.handoffGuided(channel, conversationId, chatId, "FINANCE", platform, "Financeiro · pagamento · " + platform.replace("_", " "));
+          await this.handoffGuided(channel, conversationId, chatId, "FINANCE", platform || null, "Financeiro · pagamento" + suffix);
           return true;
         }
         await this.prisma.department.upsert({
@@ -259,7 +261,7 @@ export class WahaWebhookController {
         await this.sendBotReply(channel, chatId, conversationId, "Para consultar suas cobranças, envie o CPF ou CNPJ do titular. Pode enviar com pontos, traços ou espaços.\n\nDigite *cancelar* para sair.");
         return true;
       }
-      await this.handoffGuided(channel, conversationId, chatId, "FINANCE", platform, "Financeiro · " + platform.replace("_", " "));
+      await this.handoffGuided(channel, conversationId, chatId, "FINANCE", platform || null, "Financeiro" + suffix);
       return true;
     }
     if (step === "COMMERCIAL_TYPE") {

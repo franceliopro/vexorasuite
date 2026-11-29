@@ -30,7 +30,7 @@ export const schoolTw = {
   navTiles: "hidden grid-cols-5 gap-4 lg:grid",
   navTile: "grid min-h-48 place-items-center gap-4 rounded-2xl border border-gray-200 bg-white p-6 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token",
   navTileActive: "grid min-h-48 place-items-center gap-4 rounded-2xl border border-amber-600 bg-amber-50 p-6 text-center shadow-token transition-control duration-control ease-token",
-  navTileIcon: "grid size-24 place-items-center rounded-2xl bg-amber-100 text-amber-600",
+  navTileIcon: "grid size-28 place-items-center rounded-2xl sm:size-32",
   navTileLabel: "text-lg font-extrabold text-slate-950",
   metricGrid: "grid grid-cols-2 gap-3 lg:grid-cols-4",
   metric: "grid min-w-0 gap-1 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm",

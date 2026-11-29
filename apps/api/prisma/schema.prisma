@@ -1830,6 +1830,7 @@ model SchoolEnrollmentLink {
   weekday            Int?
   startTime          String?   @map("start_time")
   durationMinutes    Int?      @map("duration_minutes")
+  availableSlots     Json      @default("[]") @map("available_slots")
   period             String?
   contractPeriod     String?   @map("contract_period")
   contractedSessions Int?      @map("contracted_sessions")

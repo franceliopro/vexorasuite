@@ -26,7 +26,7 @@ test("o topbar de todas as telas e a navegação inferior desviam das barras do 
     "padding-top: var(--vx-system-top) !important",
     'html[data-native-android]:has([data-testid="ov-dock"])',
     "--dock: calc(var(--dock-btn) + 8px + var(--vx-system-bottom))",
-    ".mobile-bottom-nav--overview{justify-content:center!important;grid-auto-columns:minmax(84px,120px)!important}",
+    ".mobile-bottom-nav--overview{justify-content:stretch!important;grid-auto-columns:minmax(0,1fr)!important;padding-left:6px!important;padding-right:6px!important}",
   ]) {
     assert.ok(css.includes(marker), `perdeu ${marker}`);
   }

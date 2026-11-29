@@ -669,14 +669,13 @@ export default function HomePage() {
 
       <main className="main-area">
         <header className="topbar">
-          <button type="button" className="mobile-logo" aria-label={session?.tenant.name || "Empresa"} title={session?.tenant.name || "Empresa"} onClick={() => { setActive("Visão geral"); setMenuOpen(false); }}>
+          <button type="button" className="mobile-logo hidden ov-tablet:inline-grid size-11 flex-none overflow-hidden rounded-2xl p-0 mr-1.5" aria-label={session?.tenant.name || "Escola"} title={session?.tenant.name || "Escola"} onClick={() => { setActive("Visão geral"); setMenuOpen(false); }}>
             {(theme === "light" ? brandAssets.logoLight : brandAssets.logoDark) ? (
-              <img className="max-h-8 max-w-[88px] object-contain" src={theme === "light" ? brandAssets.logoLight : brandAssets.logoDark} alt="" />
+              <img className="max-h-full max-w-full object-contain rounded-2xl" src={theme === "light" ? brandAssets.logoLight : brandAssets.logoDark} alt="" />
             ) : (
-              <span aria-hidden="true">V</span>
+              <span aria-hidden="true" className="grid size-full place-items-center rounded-2xl bg-blue-600 text-sm font-extrabold text-blue-950">V</span>
             )}
           </button>
-          <button type="button" className="mobile-menu" onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Menu size={20} aria-hidden="true" /></button>
           <div className="breadcrumbs">
             <span>Véxora Suite</span>
             {active ? <><span className={crumbSlashTw} aria-hidden="true">/</span>{active === "Atendimento"
@@ -684,6 +683,7 @@ export default function HomePage() {
               : <strong>{active}</strong>}</> : null}
           </div>
           <div className="topbar-actions">
+            <button type="button" className="mobile-menu ml-1.5" onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Menu size={20} aria-hidden="true" /></button>
             {moduleVisible("Atendimento")&&session&&<MentionNotifications key={session.tenant.id+":"+session.user.id} tenantId={session.tenant.id} userId={session.user.id}/>}
             <PwaControls tenantId={session?.tenant.id||""} userId={session?.user.id||""}/>
             {/* ReminderCenter and AlarmCenter are rendered at the app root so their fixed overlays escape the topbar stacking context. */}

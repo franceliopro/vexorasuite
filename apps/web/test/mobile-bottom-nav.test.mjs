@@ -15,6 +15,10 @@ test("a barra inferior mobile é única, visível e com cor da sidebar", () => {
   assert.match(css, /\.mobile-bottom-nav\{[^}]*background:var\(--sb-bg\)!important/);
   assert.doesNotMatch(css, /\.mobile-bottom-nav\{[^}]*backdrop-filter:blur/);
   assert.match(css, /\.mobile-bottom-nav button span\{max-width:100%!important/);
+  assert.match(page, /<span>Conversas<\/span>/, "dock mobile deve exibir Conversas quando inbox visível");
+  assert.match(page, /setSchoolTab\("lesson"\)/, "dock Fermata deve abrir Aula");
+  assert.match(page, /setSchoolTab\("history"\)/, "dock Fermata deve abrir Aulas");
+  assert.match(page, /<span>Matrículas<\/span>/, "dock Fermata deve exibir Matrículas");
 });
 
 test("o dock escolar aparece em todas as telas e o atalho ativo usa a cor da marca", () => {

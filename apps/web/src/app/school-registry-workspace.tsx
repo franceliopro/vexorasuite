@@ -98,6 +98,7 @@ export function SchoolRegistryWorkspace({
   onOpenEnrollments?: () => void;
 }) {
   const [tab, setTab] = useState<RegistryTab>(initialTab);
+  const dedicated = initialTab === "alunos" || initialTab === "cursos";
   const [students, setStudents] = useState<Student[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [courses, setCourses] = useState<RegistryCourse[]>([]);
@@ -240,6 +241,7 @@ export function SchoolRegistryWorkspace({
         </div>
       </div>
 
+      {!dedicated ? (
       <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Menus de cadastro" data-testid="school-registry-tabs">
         {tabs.map((item) => {
           const Icon = item.icon;
@@ -257,6 +259,7 @@ export function SchoolRegistryWorkspace({
           );
         })}
       </nav>
+      ) : null}
 
       {tab === "cadastros" ? (
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="school-registry-overview">

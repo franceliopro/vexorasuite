@@ -94,6 +94,8 @@ export function SchoolExperience({
   onOpenInbox,
   onOpenTeam,
   onNavigate,
+  tab: controlledTab,
+  onTabChange,
 }: {
   userName?: string;
   schoolName?: string;
@@ -106,6 +108,7 @@ export function SchoolExperience({
   onOpenTeam?: () => void;
   onNavigate?: (target: string) => void;
 }) {
+
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");

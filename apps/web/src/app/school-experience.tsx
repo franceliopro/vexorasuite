@@ -94,8 +94,6 @@ export function SchoolExperience({
   onOpenInbox,
   onOpenTeam,
   onNavigate,
-  tab: controlledTab,
-  onTabChange,
 }: {
   userName?: string;
   schoolName?: string;

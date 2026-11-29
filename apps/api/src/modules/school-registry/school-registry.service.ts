@@ -4,13 +4,46 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { parseRegistryCourse, parseRegistryStudent, parseRegistryTeacher } from "./school-registry.rules";
 
 type RegistryRole = string;
+type RegistryPersonKind = "STUDENT" | "TEACHER";
+
+/** Campos comuns de aluno/professor já validados pelo cadastro escolar. */
+type RegistryPersonData = {
+  name: string;
+  email: string | null | undefined;
+  phone: string | null | undefined;
+  cpf: string | null | undefined;
+  addressLine?: string | null;
+  formation?: string | null;
+  notes: string | null | undefined;
+  active: boolean;
+};
+
+/**
+ * O cadastro escolar não tem banco paralelo: alunos e professores vivem em
+ * school_people e os cursos em school_courses, as mesmas tabelas que a
+ * experiência escolar e o financeiro usam. Assim, o que é criado aqui aparece
+ * em qualquer lista do sistema e o que já existe aparece aqui.
+ */
+const PERSON_SELECT = {
+  id: true,
+  name: true,
+  email: true,
+  phone: true,
+  cpf: true,
+  addressLine: true,
+  formation: true,
+  active: true,
+  metadata: true,
+  createdAt: true,
+  updatedAt: true,
+};
 
 function isManager(role: RegistryRole): boolean {
   return ["OWNER", "ADMIN", "MANAGER"].includes(role);
 }
 
 function assertManager(role: RegistryRole) {
-  if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem gerenciar cadastros escolares.");
+  if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela escola podem gerenciar cadastros escolares.");
 }
 
 function assertUuid(id: string, label: string) {
@@ -21,10 +54,35 @@ function assertUuid(id: string, label: string) {
 
 function rethrow(error: unknown): never {
   if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2002") {
-    throw new BadRequestException("Já existe um cadastro com esses dados nesta empresa.");
+    throw new BadRequestException("Já existe um cadastro com esses dados nesta escola.");
+  }
+  if (error instanceof Prisma.PrismaClientKnownRequestError && error.code === "P2003") {
+    throw new BadRequestException("Este cadastro possui vínculos na escola. Desative-o em vez de excluir.");
   }
   if (error instanceof BadRequestException || error instanceof ForbiddenException || error instanceof NotFoundException) throw error;
   throw new BadRequestException(error instanceof Error ? error.message : "Não foi possível concluir esta operação.");
+}
+
+/** Observações do cadastro ficam em metadata para não criar colunas paralelas. */
+function notesOf(metadata: Prisma.JsonValue | null | undefined): string | null {
+  if (!metadata || typeof metadata !== "object" || Array.isArray(metadata)) return null;
+  const notes = (metadata as Record<string, Prisma.JsonValue>).notes;
+  return typeof notes === "string" && notes.trim() ? notes : null;
+}
+
+function personMetadata(notes: string | null | undefined, current?: Prisma.JsonValue | null): Prisma.InputJsonValue {
+  const base: Record<string, Prisma.JsonValue> = current && typeof current === "object" && !Array.isArray(current)
+    ? { ...(current as Record<string, Prisma.JsonValue>) }
+    : {};
+  if (notes === undefined) return base as Prisma.InputJsonValue;
+  if (notes === null) delete base.notes;
+  else base.notes = notes;
+  return base as Prisma.InputJsonValue;
+}
+
+function withNotes<T extends { metadata: Prisma.JsonValue | null }>(person: T) {
+  const { metadata, ...rest } = person;
+  return { ...rest, notes: notesOf(metadata) };
 }
 
 @Injectable()
@@ -35,58 +93,97 @@ export class SchoolRegistryService {
     await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${tenantId}::uuid FOR UPDATE`;
   }
 
-  async listStudents(tenantId: string) {
-    const items = await this.prisma.schoolRegistryStudent.findMany({
-      where: { tenantId },
+  private async listPeople(tenantId: string, kind: RegistryPersonKind) {
+    const items = await this.prisma.schoolPerson.findMany({
+      where: { tenantId, kind },
       orderBy: [{ active: "desc" }, { name: "asc" }],
       take: 500,
+      select: PERSON_SELECT,
     });
-    return { items };
+    return { items: items.map(withNotes) };
   }
 
-  async createStudent(body: Record<string, unknown>, tenantId: string, role: RegistryRole, userId: string) {
+  private async createPerson(
+    body: Record<string, unknown>,
+    tenantId: string,
+    role: RegistryRole,
+    userId: string,
+    kind: RegistryPersonKind,
+    parse: (body: Record<string, unknown>) => RegistryPersonData,
+  ) {
     assertManager(role);
-    const data = parseRegistryStudent(body);
+    const { notes, addressLine, formation, ...rest } = parse(body);
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.lockTenant(tx, tenantId);
-        return tx.schoolRegistryStudent.create({
-          data: { tenantId, createdById: userId, ...data },
+        const person = await tx.schoolPerson.create({
+          data: {
+            tenantId,
+            createdById: userId,
+            kind,
+            ...rest,
+            addressLine: addressLine ?? null,
+            formation: formation ?? null,
+            metadata: personMetadata(notes),
+          },
+          select: PERSON_SELECT,
         });
+        return withNotes(person);
       });
     } catch (error) {
       rethrow(error);
     }
   }
 
-  async updateStudent(id: string, body: Record<string, unknown>, tenantId: string, role: RegistryRole) {
+  private async updatePerson(
+    id: string,
+    body: Record<string, unknown>,
+    tenantId: string,
+    role: RegistryRole,
+    kind: RegistryPersonKind,
+    label: string,
+    parse: (body: Record<string, unknown>) => RegistryPersonData,
+  ) {
     assertManager(role);
-    assertUuid(id, "Aluno");
+    assertUuid(id, label);
     if (body?.tenantId !== undefined || body?.tenant_id !== undefined || body?.createdById !== undefined || body?.created_by_id !== undefined) {
-      throw new BadRequestException("A identidade e a empresa do registro não podem ser alteradas.");
+      throw new BadRequestException("A identidade e a escola do registro não podem ser alteradas.");
     }
-    const data = parseRegistryStudent(body);
+    const { notes, addressLine, formation, ...rest } = parse(body);
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.lockTenant(tx, tenantId);
-        const existing = await tx.schoolRegistryStudent.findFirst({ where: { id, tenantId }, select: { id: true } });
-        if (!existing) throw new NotFoundException("Registro não encontrado nesta empresa: aluno.");
-        return tx.schoolRegistryStudent.update({ where: { id }, data });
+        const existing = await tx.schoolPerson.findFirst({
+          where: { id, tenantId, kind },
+          select: { id: true, metadata: true },
+        });
+        if (!existing) throw new NotFoundException(`Registro não encontrado nesta escola: ${label.toLowerCase()}.`);
+        const person = await tx.schoolPerson.update({
+          where: { id },
+          data: {
+            ...rest,
+            addressLine: addressLine ?? null,
+            formation: formation ?? null,
+            metadata: personMetadata(notes, existing.metadata),
+          },
+          select: PERSON_SELECT,
+        });
+        return withNotes(person);
       });
     } catch (error) {
       rethrow(error);
     }
   }
 
-  async deleteStudent(id: string, tenantId: string, role: RegistryRole) {
+  private async deletePerson(id: string, tenantId: string, role: RegistryRole, kind: RegistryPersonKind, label: string) {
     assertManager(role);
-    assertUuid(id, "Aluno");
+    assertUuid(id, label);
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.lockTenant(tx, tenantId);
-        const existing = await tx.schoolRegistryStudent.findFirst({ where: { id, tenantId }, select: { id: true } });
-        if (!existing) throw new NotFoundException("Registro não encontrado nesta empresa: aluno.");
-        await tx.schoolRegistryStudent.delete({ where: { id } });
+        const existing = await tx.schoolPerson.findFirst({ where: { id, tenantId, kind }, select: { id: true } });
+        if (!existing) throw new NotFoundException(`Registro não encontrado nesta escola: ${label.toLowerCase()}.`);
+        await tx.schoolPerson.delete({ where: { id } });
         return { id, removed: true };
       });
     } catch (error) {
@@ -94,9 +191,25 @@ export class SchoolRegistryService {
     }
   }
 
+  async listStudents(tenantId: string) {
+    return this.listPeople(tenantId, "STUDENT");
+  }
+
+  async createStudent(body: Record<string, unknown>, tenantId: string, role: RegistryRole, userId: string) {
+    return this.createPerson(body, tenantId, role, userId, "STUDENT", parseRegistryStudent);
+  }
+
+  async updateStudent(id: string, body: Record<string, unknown>, tenantId: string, role: RegistryRole) {
+    return this.updatePerson(id, body, tenantId, role, "STUDENT", "Aluno", parseRegistryStudent);
+  }
+
+  async deleteStudent(id: string, tenantId: string, role: RegistryRole) {
+    return this.deletePerson(id, tenantId, role, "STUDENT", "Aluno");
+  }
+
   async listCourses(tenantId: string) {
-    const items = await this.prisma.schoolRegistryCourse.findMany({
-      where: { tenantId },
+    const items = await this.prisma.schoolCourse.findMany({
+      where: { tenantId, kind: "COURSE" },
       orderBy: [{ active: "desc" }, { name: "asc" }],
       take: 500,
     });
@@ -109,8 +222,8 @@ export class SchoolRegistryService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.lockTenant(tx, tenantId);
-        return tx.schoolRegistryCourse.create({
-          data: { tenantId, createdById: userId, ...data },
+        return tx.schoolCourse.create({
+          data: { tenantId, createdById: userId, kind: "COURSE", ...data },
         });
       });
     } catch (error) {
@@ -122,15 +235,15 @@ export class SchoolRegistryService {
     assertManager(role);
     assertUuid(id, "Curso");
     if (body?.tenantId !== undefined || body?.tenant_id !== undefined || body?.createdById !== undefined || body?.created_by_id !== undefined) {
-      throw new BadRequestException("A identidade e a empresa do registro não podem ser alteradas.");
+      throw new BadRequestException("A identidade e a escola do registro não podem ser alteradas.");
     }
     const data = parseRegistryCourse(body);
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.lockTenant(tx, tenantId);
-        const existing = await tx.schoolRegistryCourse.findFirst({ where: { id, tenantId }, select: { id: true } });
-        if (!existing) throw new NotFoundException("Registro não encontrado nesta empresa: curso.");
-        return tx.schoolRegistryCourse.update({ where: { id }, data });
+        const existing = await tx.schoolCourse.findFirst({ where: { id, tenantId, kind: "COURSE" }, select: { id: true } });
+        if (!existing) throw new NotFoundException("Registro não encontrado nesta escola: curso.");
+        return tx.schoolCourse.update({ where: { id }, data });
       });
     } catch (error) {
       rethrow(error);
@@ -143,9 +256,9 @@ export class SchoolRegistryService {
     try {
       return await this.prisma.$transaction(async (tx) => {
         await this.lockTenant(tx, tenantId);
-        const existing = await tx.schoolRegistryCourse.findFirst({ where: { id, tenantId }, select: { id: true } });
-        if (!existing) throw new NotFoundException("Registro não encontrado nesta empresa: curso.");
-        await tx.schoolRegistryCourse.delete({ where: { id } });
+        const existing = await tx.schoolCourse.findFirst({ where: { id, tenantId, kind: "COURSE" }, select: { id: true } });
+        if (!existing) throw new NotFoundException("Registro não encontrado nesta escola: curso.");
+        await tx.schoolCourse.delete({ where: { id } });
         return { id, removed: true };
       });
     } catch (error) {
@@ -154,59 +267,18 @@ export class SchoolRegistryService {
   }
 
   async listTeachers(tenantId: string) {
-    const items = await this.prisma.schoolRegistryTeacher.findMany({
-      where: { tenantId },
-      orderBy: [{ active: "desc" }, { name: "asc" }],
-      take: 500,
-    });
-    return { items };
+    return this.listPeople(tenantId, "TEACHER");
   }
 
   async createTeacher(body: Record<string, unknown>, tenantId: string, role: RegistryRole, userId: string) {
-    assertManager(role);
-    const data = parseRegistryTeacher(body);
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        await this.lockTenant(tx, tenantId);
-        return tx.schoolRegistryTeacher.create({ data: { tenantId, createdById: userId, ...data } });
-      });
-    } catch (error) {
-      rethrow(error);
-    }
+    return this.createPerson(body, tenantId, role, userId, "TEACHER", parseRegistryTeacher);
   }
 
   async updateTeacher(id: string, body: Record<string, unknown>, tenantId: string, role: RegistryRole) {
-    assertManager(role);
-    assertUuid(id, "Professor");
-    if (body?.tenantId !== undefined || body?.tenant_id !== undefined || body?.createdById !== undefined || body?.created_by_id !== undefined) {
-      throw new BadRequestException("A identidade e a empresa do registro não podem ser alteradas.");
-    }
-    const data = parseRegistryTeacher(body);
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        await this.lockTenant(tx, tenantId);
-        const existing = await tx.schoolRegistryTeacher.findFirst({ where: { id, tenantId }, select: { id: true } });
-        if (!existing) throw new NotFoundException("Registro não encontrado nesta empresa: professor.");
-        return tx.schoolRegistryTeacher.update({ where: { id }, data });
-      });
-    } catch (error) {
-      rethrow(error);
-    }
+    return this.updatePerson(id, body, tenantId, role, "TEACHER", "Professor", parseRegistryTeacher);
   }
 
   async deleteTeacher(id: string, tenantId: string, role: RegistryRole) {
-    assertManager(role);
-    assertUuid(id, "Professor");
-    try {
-      return await this.prisma.$transaction(async (tx) => {
-        await this.lockTenant(tx, tenantId);
-        const existing = await tx.schoolRegistryTeacher.findFirst({ where: { id, tenantId }, select: { id: true } });
-        if (!existing) throw new NotFoundException("Registro não encontrado nesta empresa: professor.");
-        await tx.schoolRegistryTeacher.delete({ where: { id } });
-        return { id, removed: true };
-      });
-    } catch (error) {
-      rethrow(error);
-    }
+    return this.deletePerson(id, tenantId, role, "TEACHER", "Professor");
   }
 }

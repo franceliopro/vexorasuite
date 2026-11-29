@@ -15,7 +15,7 @@ const webPackage = read("../package.json");
 
 test("a Visão geral do perfil escolar abre o app em vez do painel genérico", () => {
   assert.ok(page.includes('import { SchoolExperience, type SchoolTab } from "./school-experience"'));
-  assert.match(page, /schoolProfile \? <SchoolExperience\s+userName=\{session\?\.user\?\.name \|\| ""\}\s+tab=\{schoolTab\}\s+onTabChange=\{setSchoolTab\}\s+canConfigureAppearance=\{canConfigure\}\s+canOpenInbox=\{inboxVisible\}\s+onOpenAppearance=\{/);
+  assert.match(page, /schoolProfile \? <SchoolExperience\s+userName=\{session\?\.user\?\.name \|\| ""\}\s+schoolName=\{session\?\.tenant\.name \|\| ""\}\s+tab=\{schoolTab\}\s+onTabChange=\{setSchoolTab\}\s+canConfigureAppearance=\{canConfigure\}\s+canOpenInbox=\{inboxVisible\}\s+onOpenAppearance=\{/);
   assert.ok(page.includes('const isOverview = active === "Visão geral";'));
   assert.ok(page.includes('"Matrículas":()=>import("./school-enrollments-workspace")'));
   assert.match(page, /'Matrículas':'SCHOOL'/);
@@ -31,7 +31,8 @@ test("a Visão geral escolar concentra saudação, ações por ícone e cinco bl
   assert.match(page, /onOpenAppearance=\{\(\{ right, bottom \}\) => openBrandPanel\(right - 320, bottom \+ 8\)\}/);
   assert.match(page, /onOpenInbox=\{\(\) => setActive\("Atendimento"\)\}/);
 
-  assert.ok(experience.includes("Fermato Music"), "a escola não exibe Fermato Music");
+  assert.ok(!experience.includes("Fermato Music"), "a escola não pode exibir nome de cliente fixo");
+  assert.ok(experience.includes('schoolName || "Sua escola"'), "a escola precisa mostrar o nome real do tenant");
   assert.match(experience, /<h2 className=\{schoolTw\.heroTitle\}>Olá, \{shortName\(userName \|\| "professor"\)\}\.<\/h2>/);
   assert.ok(!experience.includes("Escola · mobile first"), "o rótulo mobile first ainda existe");
   assert.ok(!experience.includes("Atualizar</button>"), "o botão atualizar ainda existe");

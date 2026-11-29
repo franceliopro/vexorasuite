@@ -87,11 +87,13 @@ const entityLabel = (entity: Entity) => entity === "student" ? "aluno" : entity 
 const entityLabelCap = (entity: Entity) => entity === "student" ? "Aluno" : entity === "teacher" ? "Professor" : "Curso";
 const entityPath = (entity: Entity) => entity === "student" ? "students" : entity === "teacher" ? "teachers" : "courses";
 
-/** Cadastros escolares próprios: cada janela abre, edita, visualiza ou exclui um registro do tenant. */
+/** Cadastros escolares únicos da escola: cada janela abre, edita, visualiza ou exclui um registro do tenant. */
 export function SchoolRegistryWorkspace({
+  schoolName = "",
   initialTab = "cadastros",
   onOpenEnrollments,
 }: {
+  schoolName?: string;
   initialTab?: RegistryTab;
   onOpenEnrollments?: () => void;
 }) {
@@ -181,7 +183,7 @@ export function SchoolRegistryWorkspace({
       const target = dialog.mode === "create" ? `school-registry/${path}` : `school-registry/${path}/${dialog.row?.id}`;
       await api(target, { method: dialog.mode === "create" ? "POST" : "PATCH", body: JSON.stringify(payload) });
       const label = entityLabelCap(dialog.entity);
-      setNotice(dialog.mode === "create" ? `${label} cadastrado nesta empresa.` : `Dados do ${entityLabel(dialog.entity)} atualizados nesta empresa.`);
+      setNotice(dialog.mode === "create" ? `${label} cadastrado nesta escola.` : `Dados do ${entityLabel(dialog.entity)} atualizados nesta escola.`);
       setDialog(null);
       await load();
     } catch (caught) {
@@ -197,7 +199,7 @@ export function SchoolRegistryWorkspace({
     setError("");
     try {
       await api(`school-registry/${entityPath(confirmDelete.entity)}/${confirmDelete.id}`, { method: "DELETE" });
-      setNotice(`${entityLabelCap(confirmDelete.entity)} excluído somente do cadastro escolar desta empresa.`);
+      setNotice(`${entityLabelCap(confirmDelete.entity)} excluído do cadastro da escola.`);
       setConfirmDelete(null);
       await load();
     } catch (caught) {
@@ -215,12 +217,12 @@ export function SchoolRegistryWorkspace({
   ];
   const title = tab === "cadastros" ? "Cadastros" : tab === "alunos" ? "Alunos" : tab === "cursos" ? "Cursos" : "Professores";
   const subtitle = tab === "cadastros"
-    ? "Cadastros próprios desta empresa: alunos, cursos e professores em janelas separadas."
+    ? "Cadastros da escola: alunos, cursos e professores em janelas separadas."
     : tab === "alunos"
-      ? "Lista de alunos desta empresa. Abra a ficha para ver todos os detalhes."
+      ? "Lista de alunos da escola. Abra a ficha para ver todos os detalhes."
       : tab === "cursos"
-        ? "Todos os cursos cadastrados nesta empresa, com ficha completa e gestão."
-        : "Professores cadastrados nesta empresa, com ficha completa e gestão.";
+        ? "Todos os cursos cadastrados na escola, com ficha completa e gestão."
+        : "Professores cadastrados na escola, com ficha completa e gestão.";
 
   return (
     <section className={schoolTw.shell} aria-label="Cadastros escolares" data-testid="school-registry-workspace">
@@ -229,12 +231,12 @@ export function SchoolRegistryWorkspace({
 
       <div className={schoolTw.hero}>
         <div className="grid min-w-0 gap-1">
-          <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">Fermato Music</p>
+          <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">{schoolName || "Sua escola"}</p>
           <h2 className={schoolTw.heroTitle}>{title}</h2>
           <p className={schoolTw.heroCopy}>{subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
-          {logo ? <img src={logo} alt="Logo da empresa" className="max-h-12 max-w-40 object-contain" /> : <span className="grid size-11 place-items-center rounded-xl bg-blue-600 text-sm font-extrabold text-white">V</span>}
+          {logo ? <img src={logo} alt="Logo da escola" className="max-h-12 max-w-40 object-contain" /> : <span className="grid size-11 place-items-center rounded-xl bg-blue-600 text-sm font-extrabold text-white">V</span>}
         </div>
       </div>
 
@@ -261,7 +263,7 @@ export function SchoolRegistryWorkspace({
           <article className={schoolTw.card}>
             <span className={schoolTw.metricIcon} aria-hidden="true"><UsersRound size={20} /></span>
             <h3 className={schoolTw.sectionTitle}>Alunos</h3>
-            <p className={schoolTw.note}>{students.length} aluno(s) cadastrado(s) nesta empresa.</p>
+            <p className={schoolTw.note}>{students.length} aluno(s) cadastrado(s) nesta escola.</p>
             <div className={schoolTw.actions}>
               <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("alunos")}>Abrir alunos</button>
               <button type="button" className={schoolTw.button} onClick={() => { setTab("alunos"); openDialog("student", "create"); }} data-testid="school-registry-overview-student-create">Novo aluno</button>
@@ -270,7 +272,7 @@ export function SchoolRegistryWorkspace({
           <article className={schoolTw.card}>
             <span className={schoolTw.metricIcon} aria-hidden="true"><BookOpen size={20} /></span>
             <h3 className={schoolTw.sectionTitle}>Cursos</h3>
-            <p className={schoolTw.note}>{courses.length} curso(s) cadastrado(s) nesta empresa.</p>
+            <p className={schoolTw.note}>{courses.length} curso(s) cadastrado(s) nesta escola.</p>
             <div className={schoolTw.actions}>
               <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("cursos")}>Abrir cursos</button>
               <button type="button" className={schoolTw.button} onClick={() => { setTab("cursos"); openDialog("course", "create"); }} data-testid="school-registry-overview-course-create">Novo curso</button>
@@ -279,7 +281,7 @@ export function SchoolRegistryWorkspace({
           <article className={schoolTw.card}>
             <span className={schoolTw.metricIcon} aria-hidden="true"><BriefcaseBusiness size={20} /></span>
             <h3 className={schoolTw.sectionTitle}>Professores</h3>
-            <p className={schoolTw.note}>{teachers.length} professor(es) cadastrado(s) nesta empresa.</p>
+            <p className={schoolTw.note}>{teachers.length} professor(es) cadastrado(s) nesta escola.</p>
             <div className={schoolTw.actions}>
               <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("professores")}>Abrir professores</button>
               <button type="button" className={schoolTw.button} onClick={() => { setTab("professores"); openDialog("teacher", "create"); }} data-testid="school-registry-overview-teacher-create">Novo professor</button>
@@ -299,7 +301,7 @@ export function SchoolRegistryWorkspace({
               <Plus size={16} aria-hidden="true" /> Novo aluno
             </button>
           </div>
-          {filteredStudents.length === 0 ? <p className={schoolTw.empty}>Nenhum aluno cadastrado nesta empresa.</p> : (
+          {filteredStudents.length === 0 ? <p className={schoolTw.empty}>Nenhum aluno cadastrado nesta escola.</p> : (
             <div className={schoolTw.list}>
               {filteredStudents.map((student) => (
                 <article key={student.id} className={schoolTw.row} data-testid={`school-registry-student-${student.id}`}>
@@ -331,7 +333,7 @@ export function SchoolRegistryWorkspace({
               <Plus size={16} aria-hidden="true" /> Novo curso
             </button>
           </div>
-          {filteredCourses.length === 0 ? <p className={schoolTw.empty}>Nenhum curso cadastrado nesta empresa.</p> : (
+          {filteredCourses.length === 0 ? <p className={schoolTw.empty}>Nenhum curso cadastrado nesta escola.</p> : (
             <div className={schoolTw.grid}>
               {filteredCourses.map((course) => (
                 <div className="grid min-w-0 gap-2" key={course.id} data-testid={`school-registry-course-${course.id}`}>
@@ -363,7 +365,7 @@ export function SchoolRegistryWorkspace({
               <Plus size={16} aria-hidden="true" /> Novo professor
             </button>
           </div>
-          {filteredTeachers.length === 0 ? <p className={schoolTw.empty}>Nenhum professor cadastrado nesta empresa.</p> : (
+          {filteredTeachers.length === 0 ? <p className={schoolTw.empty}>Nenhum professor cadastrado nesta escola.</p> : (
             <div className={schoolTw.list}>
               {filteredTeachers.map((teacher) => (
                 <article key={teacher.id} className={schoolTw.row} data-testid={`school-registry-teacher-${teacher.id}`}>
@@ -391,7 +393,7 @@ export function SchoolRegistryWorkspace({
             : dialog.mode === "edit"
               ? `Editar ${entityLabel(dialog.entity)}`
               : dialog.entity === "course" ? "Detalhes do curso" : `Ficha do ${entityLabel(dialog.entity)}`}
-          subtitle="Janela própria do cadastro escolar — somente esta empresa é afetada."
+          subtitle="Cadastro único da escola — o que você salvar aqui aparece em todas as listas."
           logo={logo}
           onClose={() => setDialog(null)}
           testId="school-registry-sheet"
@@ -480,7 +482,7 @@ export function SchoolRegistryWorkspace({
       {confirmDelete ? (
         <SchoolSheet
           title={`Excluir ${confirmDelete.name}?`}
-          subtitle="A exclusão remove apenas o registro escolar deste tenant."
+          subtitle="A exclusão remove o cadastro da escola e de todas as listas."
           logo={logo}
           onClose={() => setConfirmDelete(null)}
           testId="school-registry-delete-sheet"
@@ -489,7 +491,7 @@ export function SchoolRegistryWorkspace({
             <button type="button" className={schoolTw.buttonDanger} onClick={() => void remove()} disabled={busy} data-testid="school-registry-confirm-delete">{busy ? "Excluindo…" : "Excluir definitivamente"}</button>
           </>}
         >
-          <p className="text-sm leading-relaxed text-slate-600">Esta ação remove o cadastro do banco escolar desta empresa. Nenhum contato, documento ou sessão da Véxora é alterado.</p>
+          <p className="text-sm leading-relaxed text-slate-600">Esta ação remove o cadastro da escola. Registros com aulas, matrículas ou mensalidades vinculadas não podem ser excluídos — nesse caso, desative o cadastro.</p>
         </SchoolSheet>
       ) : null}
     </section>

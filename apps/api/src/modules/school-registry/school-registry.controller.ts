@@ -47,4 +47,24 @@ export class SchoolRegistryController {
   deleteCourse(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
     return this.service.deleteCourse(id, req.user.tenantId, req.user.role);
   }
+
+  @Get("teachers")
+  listTeachers(@Req() req: AuthenticatedRequest) {
+    return this.service.listTeachers(req.user.tenantId);
+  }
+
+  @Post("teachers")
+  createTeacher(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.service.createTeacher(body, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
+  @Patch("teachers/:id")
+  updateTeacher(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body() body: Record<string, unknown>) {
+    return this.service.updateTeacher(id, body, req.user.tenantId, req.user.role);
+  }
+
+  @Delete("teachers/:id")
+  deleteTeacher(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.service.deleteTeacher(id, req.user.tenantId, req.user.role);
+  }
 }

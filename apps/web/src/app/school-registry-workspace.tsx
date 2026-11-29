@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
 import {
   BookOpen,
+  BriefcaseBusiness,
   ClipboardList,
   Eye,
   Pencil,
@@ -13,8 +14,8 @@ import {
 } from "lucide-react";
 import { CourseCard, SchoolSheet, schoolTw, type Course } from "./school-ui";
 
-type RegistryTab = "cadastros" | "alunos" | "cursos";
-type Entity = "student" | "course";
+type RegistryTab = "cadastros" | "alunos" | "cursos" | "professores";
+type Entity = "student" | "course" | "teacher";
 type DialogMode = "create" | "edit" | "view";
 
 type Student = {
@@ -30,13 +31,30 @@ type Student = {
   updatedAt?: string | null;
 };
 
+type Teacher = {
+  id: string;
+  name: string;
+  email?: string | null;
+  phone?: string | null;
+  cpf?: string | null;
+  formation?: string | null;
+  notes?: string | null;
+  active: boolean;
+  createdAt?: string | null;
+  updatedAt?: string | null;
+};
+
 type RegistryCourse = Course & { active: boolean; createdAt?: string | null; updatedAt?: string | null };
 
-type Dialog = { entity: Entity; mode: DialogMode; row?: Student | RegistryCourse } | null;
+type Row = Student | Teacher | RegistryCourse;
+type Dialog = { entity: Entity; mode: DialogMode; row?: Row } | null;
 type ConfirmDelete = { entity: Entity; id: string; name: string } | null;
 
 const emptyStudent: Record<string, string> = {
   name: "", email: "", phone: "", cpf: "", addressLine: "", notes: "", active: "true",
+};
+const emptyTeacher: Record<string, string> = {
+  name: "", email: "", phone: "", cpf: "", formation: "", notes: "", active: "true",
 };
 const emptyCourse: Record<string, string> = {
   name: "", summary: "", whatWillBeTaught: "", level: "", durationLabel: "",
@@ -65,7 +83,9 @@ const when = (value?: string | null) => {
   return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString("pt-BR");
 };
 
-const isStudent = (row: Student | RegistryCourse): row is Student => "email" in row || "cpf" in row;
+const entityLabel = (entity: Entity) => entity === "student" ? "aluno" : entity === "teacher" ? "professor" : "curso";
+const entityLabelCap = (entity: Entity) => entity === "student" ? "Aluno" : entity === "teacher" ? "Professor" : "Curso";
+const entityPath = (entity: Entity) => entity === "student" ? "students" : entity === "teacher" ? "teachers" : "courses";
 
 /** Cadastros escolares próprios: cada janela abre, edita, visualiza ou exclui um registro do tenant. */
 export function SchoolRegistryWorkspace({
@@ -77,6 +97,7 @@ export function SchoolRegistryWorkspace({
 }) {
   const [tab, setTab] = useState<RegistryTab>(initialTab);
   const [students, setStudents] = useState<Student[]>([]);
+  const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [courses, setCourses] = useState<RegistryCourse[]>([]);
   const [brand, setBrand] = useState<{ logoLight?: string; logoDark?: string }>({});
   const [theme, setTheme] = useState("hybrid");
@@ -90,13 +111,16 @@ export function SchoolRegistryWorkspace({
 
   const load = useCallback(async () => {
     setError("");
-    const [studentsResult, coursesResult, brandResult] = await Promise.allSettled([
+    const [studentsResult, teachersResult, coursesResult, brandResult] = await Promise.allSettled([
       api<{ items: Student[] }>("school-registry/students"),
+      api<{ items: Teacher[] }>("school-registry/teachers"),
       api<{ items: RegistryCourse[] }>("school-registry/courses"),
       api<{ logoLight?: string; logoDark?: string }>("contacts/brand-settings"),
     ]);
     if (studentsResult.status === "fulfilled") setStudents(studentsResult.value.items || []);
     else setError(studentsResult.reason instanceof Error ? studentsResult.reason.message : "Não foi possível carregar os alunos.");
+    if (teachersResult.status === "fulfilled") setTeachers(teachersResult.value.items || []);
+    else setError(teachersResult.reason instanceof Error ? teachersResult.reason.message : "Não foi possível carregar os professores.");
     if (coursesResult.status === "fulfilled") setCourses(coursesResult.value.items || []);
     else setError(coursesResult.reason instanceof Error ? coursesResult.reason.message : "Não foi possível carregar os cursos.");
     if (brandResult.status === "fulfilled") setBrand(brandResult.value || {});
@@ -111,62 +135,53 @@ export function SchoolRegistryWorkspace({
   }, []);
 
   const logo = theme === "light" ? brand.logoLight : brand.logoDark;
+  const q = query.trim().toLowerCase();
   const filteredStudents = useMemo(() => students.filter((student) =>
-    [student.name, student.email, student.phone, student.cpf].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
-  ), [students, query]);
+    [student.name, student.email, student.phone, student.cpf].join(" ").toLowerCase().includes(q),
+  ), [students, q]);
+  const filteredTeachers = useMemo(() => teachers.filter((teacher) =>
+    [teacher.name, teacher.email, teacher.phone, teacher.cpf, teacher.formation].join(" ").toLowerCase().includes(q),
+  ), [teachers, q]);
   const filteredCourses = useMemo(() => courses.filter((course) =>
-    [course.name, course.summary, course.level].join(" ").toLowerCase().includes(query.trim().toLowerCase()),
-  ), [courses, query]);
+    [course.name, course.summary, course.level].join(" ").toLowerCase().includes(q),
+  ), [courses, q]);
 
-  const openDialog = (entity: Entity, mode: DialogMode, row?: Student | RegistryCourse) => {
+  const openDialog = (entity: Entity, mode: DialogMode, row?: Row) => {
     setError("");
     setNotice("");
     setDialog({ entity, mode, row });
     if (mode === "view" || !row) {
-      setForm(entity === "student" ? emptyStudent : emptyCourse);
+      setForm(entity === "student" ? { ...emptyStudent } : entity === "teacher" ? { ...emptyTeacher } : { ...emptyCourse });
       return;
     }
-    if (isStudent(row)) {
-      setForm({
-        name: row.name || "", email: row.email || "", phone: row.phone || "", cpf: row.cpf || "",
-        addressLine: row.addressLine || "", notes: row.notes || "", active: row.active === false ? "false" : "true",
-      });
+    if (entity === "student") {
+      const s = row as Student;
+      setForm({ name: s.name || "", email: s.email || "", phone: s.phone || "", cpf: s.cpf || "", addressLine: s.addressLine || "", notes: s.notes || "", active: s.active === false ? "false" : "true" });
+    } else if (entity === "teacher") {
+      const t = row as Teacher;
+      setForm({ name: t.name || "", email: t.email || "", phone: t.phone || "", cpf: t.cpf || "", formation: t.formation || "", notes: t.notes || "", active: t.active === false ? "false" : "true" });
     } else {
-      setForm({
-        name: row.name || "", summary: row.summary || "", whatWillBeTaught: row.whatWillBeTaught || "",
-        level: row.level || "", durationLabel: row.durationLabel || "",
-        tuitionAmountCents: row.tuitionAmountCents == null ? "" : String(row.tuitionAmountCents),
-        imageUrl: row.imageUrl || "", active: row.active === false ? "false" : "true",
-      });
+      const c = row as RegistryCourse;
+      setForm({ name: c.name || "", summary: c.summary || "", whatWillBeTaught: c.whatWillBeTaught || "", level: c.level || "", durationLabel: c.durationLabel || "", tuitionAmountCents: c.tuitionAmountCents == null ? "" : String(c.tuitionAmountCents), imageUrl: c.imageUrl || "", active: c.active === false ? "false" : "true" });
     }
   };
 
   const save = async (event: FormEvent) => {
     event.preventDefault();
     if (!dialog || dialog.mode === "view") return;
-    const path = dialog.entity === "student" ? "students" : "courses";
+    const path = entityPath(dialog.entity);
     const payload = dialog.entity === "student"
-      ? {
-        name: form.name, email: form.email || null, phone: form.phone || null, cpf: form.cpf || null,
-        addressLine: form.addressLine || null, notes: form.notes || null, active: form.active !== "false",
-      }
-      : {
-        name: form.name, summary: form.summary || null, whatWillBeTaught: form.whatWillBeTaught || null,
-        level: form.level || null, durationLabel: form.durationLabel || null,
-        tuitionAmountCents: form.tuitionAmountCents === "" ? null : Number(form.tuitionAmountCents),
-        imageUrl: form.imageUrl || null, active: form.active !== "false",
-      };
+      ? { name: form.name, email: form.email || null, phone: form.phone || null, cpf: form.cpf || null, addressLine: form.addressLine || null, notes: form.notes || null, active: form.active !== "false" }
+      : dialog.entity === "teacher"
+        ? { name: form.name, email: form.email || null, phone: form.phone || null, cpf: form.cpf || null, formation: form.formation || null, notes: form.notes || null, active: form.active !== "false" }
+        : { name: form.name, summary: form.summary || null, whatWillBeTaught: form.whatWillBeTaught || null, level: form.level || null, durationLabel: form.durationLabel || null, tuitionAmountCents: form.tuitionAmountCents === "" ? null : Number(form.tuitionAmountCents), imageUrl: form.imageUrl || null, active: form.active !== "false" };
     setBusy(true);
     setError("");
     try {
       const target = dialog.mode === "create" ? `school-registry/${path}` : `school-registry/${path}/${dialog.row?.id}`;
-      await api(target, {
-        method: dialog.mode === "create" ? "POST" : "PATCH",
-        body: JSON.stringify(payload),
-      });
-      setNotice(dialog.mode === "create"
-        ? (dialog.entity === "student" ? "Aluno cadastrado nesta empresa." : "Curso cadastrado nesta empresa.")
-        : (dialog.entity === "student" ? "Dados do aluno atualizados nesta empresa." : "Dados do curso atualizados nesta empresa."));
+      await api(target, { method: dialog.mode === "create" ? "POST" : "PATCH", body: JSON.stringify(payload) });
+      const label = entityLabelCap(dialog.entity);
+      setNotice(dialog.mode === "create" ? `${label} cadastrado nesta empresa.` : `Dados do ${entityLabel(dialog.entity)} atualizados nesta empresa.`);
       setDialog(null);
       await load();
     } catch (caught) {
@@ -181,9 +196,8 @@ export function SchoolRegistryWorkspace({
     setBusy(true);
     setError("");
     try {
-      const path = confirmDelete.entity === "student" ? "students" : "courses";
-      await api(`school-registry/${path}/${confirmDelete.id}`, { method: "DELETE" });
-      setNotice(`${confirmDelete.entity === "student" ? "Aluno" : "Curso"} excluído somente do cadastro escolar desta empresa.`);
+      await api(`school-registry/${entityPath(confirmDelete.entity)}/${confirmDelete.id}`, { method: "DELETE" });
+      setNotice(`${entityLabelCap(confirmDelete.entity)} excluído somente do cadastro escolar desta empresa.`);
       setConfirmDelete(null);
       await load();
     } catch (caught) {
@@ -197,13 +211,16 @@ export function SchoolRegistryWorkspace({
     { id: "cadastros", label: "Cadastros", icon: ClipboardList },
     { id: "alunos", label: "Alunos", icon: UsersRound },
     { id: "cursos", label: "Cursos", icon: BookOpen },
+    { id: "professores", label: "Professores", icon: BriefcaseBusiness },
   ];
-  const title = tab === "cadastros" ? "Cadastros" : tab === "alunos" ? "Alunos" : "Cursos";
+  const title = tab === "cadastros" ? "Cadastros" : tab === "alunos" ? "Alunos" : tab === "cursos" ? "Cursos" : "Professores";
   const subtitle = tab === "cadastros"
-    ? "Área única para abrir os cadastros escolares deste tenant."
+    ? "Cadastros próprios desta empresa: alunos, cursos e professores em janelas separadas."
     : tab === "alunos"
-      ? "Alunos individually cadastrados nesta empresa, sem vínculo com contatos da Véxora."
-      : "Catálogo próprio desta empresa, com conteúdo programático e valores informados.";
+      ? "Lista de alunos desta empresa. Abra a ficha para ver todos os detalhes."
+      : tab === "cursos"
+        ? "Todos os cursos cadastrados nesta empresa, com ficha completa e gestão."
+        : "Professores cadastrados nesta empresa, com ficha completa e gestão.";
 
   return (
     <section className={schoolTw.shell} aria-label="Cadastros escolares" data-testid="school-registry-workspace">
@@ -221,7 +238,7 @@ export function SchoolRegistryWorkspace({
         </div>
       </div>
 
-      <nav className="grid grid-cols-3 gap-2" aria-label="Menus de cadastro" data-testid="school-registry-tabs">
+      <nav className="grid grid-cols-2 gap-2 sm:grid-cols-4" aria-label="Menus de cadastro" data-testid="school-registry-tabs">
         {tabs.map((item) => {
           const Icon = item.icon;
           return (
@@ -240,18 +257,33 @@ export function SchoolRegistryWorkspace({
       </nav>
 
       {tab === "cadastros" ? (
-        <div className="grid gap-3 lg:grid-cols-2" data-testid="school-registry-overview">
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="school-registry-overview">
           <article className={schoolTw.card}>
             <span className={schoolTw.metricIcon} aria-hidden="true"><UsersRound size={20} /></span>
             <h3 className={schoolTw.sectionTitle}>Alunos</h3>
             <p className={schoolTw.note}>{students.length} aluno(s) cadastrado(s) nesta empresa.</p>
-            <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("alunos")}>Abrir cadastro de alunos</button>
+            <div className={schoolTw.actions}>
+              <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("alunos")}>Abrir alunos</button>
+              <button type="button" className={schoolTw.button} onClick={() => { setTab("alunos"); openDialog("student", "create"); }} data-testid="school-registry-overview-student-create">Novo aluno</button>
+            </div>
           </article>
           <article className={schoolTw.card}>
             <span className={schoolTw.metricIcon} aria-hidden="true"><BookOpen size={20} /></span>
             <h3 className={schoolTw.sectionTitle}>Cursos</h3>
             <p className={schoolTw.note}>{courses.length} curso(s) cadastrado(s) nesta empresa.</p>
-            <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("cursos")}>Abrir cadastro de cursos</button>
+            <div className={schoolTw.actions}>
+              <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("cursos")}>Abrir cursos</button>
+              <button type="button" className={schoolTw.button} onClick={() => { setTab("cursos"); openDialog("course", "create"); }} data-testid="school-registry-overview-course-create">Novo curso</button>
+            </div>
+          </article>
+          <article className={schoolTw.card}>
+            <span className={schoolTw.metricIcon} aria-hidden="true"><BriefcaseBusiness size={20} /></span>
+            <h3 className={schoolTw.sectionTitle}>Professores</h3>
+            <p className={schoolTw.note}>{teachers.length} professor(es) cadastrado(s) nesta empresa.</p>
+            <div className={schoolTw.actions}>
+              <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("professores")}>Abrir professores</button>
+              <button type="button" className={schoolTw.button} onClick={() => { setTab("professores"); openDialog("teacher", "create"); }} data-testid="school-registry-overview-teacher-create">Novo professor</button>
+            </div>
           </article>
         </div>
       ) : null}
@@ -277,7 +309,7 @@ export function SchoolRegistryWorkspace({
                     <p className={schoolTw.note}>{student.active === false ? "Inativo" : "Ativo"} · atualizado em {when(student.updatedAt)}</p>
                   </div>
                   <div className={schoolTw.actions}>
-                    <button type="button" className={smallButtonTw} onClick={() => openDialog("student", "view", student)} aria-label={`Ver ${student.name}`} data-testid={`student-view-${student.id}`}><Eye size={14} aria-hidden="true" /> Ver</button>
+                    <button type="button" className={smallButtonTw} onClick={() => openDialog("student", "view", student)} aria-label={`Ver ficha de ${student.name}`} data-testid={`student-view-${student.id}`}><Eye size={14} aria-hidden="true" /> Ver ficha</button>
                     <button type="button" className={smallButtonTw} onClick={() => openDialog("student", "edit", student)} aria-label={`Editar ${student.name}`} data-testid={`student-edit-${student.id}`}><Pencil size={14} aria-hidden="true" /> Editar</button>
                     <button type="button" className={dangerButtonTw} onClick={() => setConfirmDelete({ entity: "student", id: student.id, name: student.name })} aria-label={`Excluir ${student.name}`} data-testid={`student-delete-${student.id}`}><Trash2 size={14} aria-hidden="true" /> Excluir</button>
                   </div>
@@ -309,6 +341,7 @@ export function SchoolRegistryWorkspace({
                     onEnroll={onOpenEnrollments}
                   />
                   <div className={schoolTw.actions}>
+                    <button type="button" className={smallButtonTw} onClick={() => openDialog("course", "view", course)} aria-label={`Ver detalhes de ${course.name}`} data-testid={`course-view-${course.id}`}><Eye size={14} aria-hidden="true" /> Ver detalhes</button>
                     <button type="button" className={smallButtonTw} onClick={() => openDialog("course", "edit", course)} aria-label={`Editar ${course.name}`} data-testid={`course-edit-${course.id}`}><Pencil size={14} aria-hidden="true" /> Editar</button>
                     <button type="button" className={dangerButtonTw} onClick={() => setConfirmDelete({ entity: "course", id: course.id, name: course.name })} aria-label={`Excluir ${course.name}`} data-testid={`course-delete-${course.id}`}><Trash2 size={14} aria-hidden="true" /> Excluir</button>
                   </div>
@@ -319,13 +352,45 @@ export function SchoolRegistryWorkspace({
         </div>
       ) : null}
 
+      {tab === "professores" ? (
+        <div className="grid gap-3" data-testid="school-registry-teachers">
+          <div className={schoolTw.sectionHead}>
+            <label className="relative w-full max-w-xs">
+              <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
+              <input className={`${schoolTw.input} pl-9`} placeholder="Buscar professor" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar professor" data-testid="school-registry-teacher-search" />
+            </label>
+            <button type="button" className={schoolTw.button} onClick={() => openDialog("teacher", "create")} data-testid="school-registry-teacher-create">
+              <Plus size={16} aria-hidden="true" /> Novo professor
+            </button>
+          </div>
+          {filteredTeachers.length === 0 ? <p className={schoolTw.empty}>Nenhum professor cadastrado nesta empresa.</p> : (
+            <div className={schoolTw.list}>
+              {filteredTeachers.map((teacher) => (
+                <article key={teacher.id} className={schoolTw.row} data-testid={`school-registry-teacher-${teacher.id}`}>
+                  <div className="grid min-w-0 gap-1">
+                    <strong className="truncate text-sm font-extrabold text-slate-950">{teacher.name}</strong>
+                    <p className={schoolTw.note}>{teacher.formation || "Formação não informada"} · {teacher.email || "Sem e-mail"}</p>
+                    <p className={schoolTw.note}>{teacher.active === false ? "Inativo" : "Ativo"} · atualizado em {when(teacher.updatedAt)}</p>
+                  </div>
+                  <div className={schoolTw.actions}>
+                    <button type="button" className={smallButtonTw} onClick={() => openDialog("teacher", "view", teacher)} aria-label={`Ver ficha de ${teacher.name}`} data-testid={`teacher-view-${teacher.id}`}><Eye size={14} aria-hidden="true" /> Ver ficha</button>
+                    <button type="button" className={smallButtonTw} onClick={() => openDialog("teacher", "edit", teacher)} aria-label={`Editar ${teacher.name}`} data-testid={`teacher-edit-${teacher.id}`}><Pencil size={14} aria-hidden="true" /> Editar</button>
+                    <button type="button" className={dangerButtonTw} onClick={() => setConfirmDelete({ entity: "teacher", id: teacher.id, name: teacher.name })} aria-label={`Excluir ${teacher.name}`} data-testid={`teacher-delete-${teacher.id}`}><Trash2 size={14} aria-hidden="true" /> Excluir</button>
+                  </div>
+                </article>
+              ))}
+            </div>
+          )}
+        </div>
+      ) : null}
+
       {dialog ? (
         <SchoolSheet
           title={dialog.mode === "create"
-            ? (dialog.entity === "student" ? "Novo aluno" : "Novo curso")
+            ? `Novo ${entityLabel(dialog.entity)}`
             : dialog.mode === "edit"
-              ? (dialog.entity === "student" ? "Editar aluno" : "Editar curso")
-              : (dialog.entity === "student" ? "Detalhes do aluno" : "Detalhes do curso")}
+              ? `Editar ${entityLabel(dialog.entity)}`
+              : dialog.entity === "course" ? "Detalhes do curso" : `Ficha do ${entityLabel(dialog.entity)}`}
           subtitle="Janela própria do cadastro escolar — somente esta empresa é afetada."
           logo={logo}
           onClose={() => setDialog(null)}
@@ -351,6 +416,14 @@ export function SchoolRegistryWorkspace({
                 ["Endereço", (dialog.row as Student).addressLine || "—"],
                 ["Observações", (dialog.row as Student).notes || "—"],
                 ["Situação", (dialog.row as Student).active === false ? "Inativo" : "Ativo"],
+              ] : dialog.entity === "teacher" ? [
+                ["Nome", (dialog.row as Teacher).name],
+                ["E-mail", (dialog.row as Teacher).email || "—"],
+                ["Telefone", (dialog.row as Teacher).phone || "—"],
+                ["CPF", (dialog.row as Teacher).cpf || "—"],
+                ["Formação", (dialog.row as Teacher).formation || "—"],
+                ["Observações", (dialog.row as Teacher).notes || "—"],
+                ["Situação", (dialog.row as Teacher).active === false ? "Inativo" : "Ativo"],
               ] : [
                 ["Nome", (dialog.row as RegistryCourse).name],
                 ["Descrição", (dialog.row as RegistryCourse).summary || "—"],
@@ -369,14 +442,15 @@ export function SchoolRegistryWorkspace({
           ) : (
             <form id="school-registry-form" className="grid gap-3" onSubmit={(event) => void save(event)} data-testid="school-registry-form">
               <label className={fieldTw}>Nome<input className={inputTw} required maxLength={120} value={form.name || ""} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
-              {dialog.entity === "student" ? (
+              {dialog.entity === "student" || dialog.entity === "teacher" ? (
                 <>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className={fieldTw}>E-mail<input className={inputTw} type="email" value={form.email || ""} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
                     <label className={fieldTw}>Telefone<input className={inputTw} value={form.phone || ""} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
                     <label className={fieldTw}>CPF<input className={inputTw} value={form.cpf || ""} onChange={(event) => setForm({ ...form, cpf: event.target.value })} /></label>
+                    {dialog.entity === "teacher" ? <label className={fieldTw}>Formação<input className={inputTw} value={form.formation || ""} onChange={(event) => setForm({ ...form, formation: event.target.value })} /></label> : null}
                   </div>
-                  <label className={fieldTw}>Endereço<input className={inputTw} value={form.addressLine || ""} onChange={(event) => setForm({ ...form, addressLine: event.target.value })} /></label>
+                  {dialog.entity === "student" ? <label className={fieldTw}>Endereço<input className={inputTw} value={form.addressLine || ""} onChange={(event) => setForm({ ...form, addressLine: event.target.value })} /></label> : null}
                   <label className={fieldTw}>Observações<textarea className={schoolTw.textarea} rows={4} value={form.notes || ""} onChange={(event) => setForm({ ...form, notes: event.target.value })} /></label>
                 </>
               ) : (

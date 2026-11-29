@@ -86,3 +86,15 @@ export function parseRegistryCourse(body: Record<string, unknown>) {
     active: optionalBool(body?.active, true),
   };
 }
+
+export function parseRegistryTeacher(body: Record<string, unknown>) {
+  return {
+    name: text(body?.name, "Nome do professor", 120),
+    email: optionalEmail(body?.email),
+    phone: optionalText(body?.phone, "Telefone", 40),
+    cpf: optionalText(body?.cpf, "CPF", 40),
+    formation: optionalText(body?.formation, "Formação", 255),
+    notes: optionalLongText(body?.notes, "Observações", 5000),
+    active: optionalBool(body?.active, true),
+  };
+}

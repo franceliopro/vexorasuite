@@ -30,6 +30,7 @@ test("cadastro escolar usa janelas próprias e CRUD completo", () => {
     "school-registry-tabs",
     "school-registry-student-create",
     "school-registry-course-create",
+    "school-registry-teacher-create",
     "school-registry-form",
     "school-registry-save",
     "school-registry-details",
@@ -37,12 +38,13 @@ test("cadastro escolar usa janelas próprias e CRUD completo", () => {
     "school-registry-confirm-delete",
     "Editar",
     "Excluir",
-    "Ver",
+    "Ver ficha",
   ]) assert.ok(registry.includes(token), `token ausente: ${token}`);
   assert.match(registry, /SchoolSheet/);
   assert.match(registry, /api<\{ items/);
   assert.match(registry, /school-registry\/students/);
   assert.match(registry, /school-registry\/courses/);
+  assert.match(registry, /school-registry\/teachers/);
   assert.match(registry, /method: dialog\.mode === "create" \? "POST" : "PATCH"/);
   assert.match(registry, /method: "DELETE"/);
 });
@@ -50,7 +52,7 @@ test("cadastro escolar usa janelas próprias e CRUD completo", () => {
 test("API de cadastro escolar é tenant-scoped e manager-only", () => {
   assert.match(controller, /@Controller\("school-registry"\)/);
   assert.match(controller, /@UseGuards\(AuthGuard\)/);
-  for (const token of ["listStudents", "createStudent", "updateStudent", "deleteStudent", "listCourses", "createCourse", "updateCourse", "deleteCourse"]) {
+  for (const token of ["listStudents", "createStudent", "updateStudent", "deleteStudent", "listCourses", "createCourse", "updateCourse", "deleteCourse", "listTeachers", "createTeacher", "updateTeacher", "deleteTeacher"]) {
     assert.ok(controller.includes(token), `handler ausente: ${token}`);
   }
   assert.match(service, /assertManager\(role\)/);
@@ -62,14 +64,18 @@ test("API de cadastro escolar é tenant-scoped e manager-only", () => {
 });
 
 test("banco próprio do cadastro escolar existe no schema e migration", () => {
-  for (const token of ["model SchoolRegistryStudent", "model SchoolRegistryCourse", "school_registry_students", "school_registry_courses", "tenantId"]) {
+  const migrationTeachers = read("../../api/prisma/migrations/20261129130000_school_registry_teachers/migration.sql");
+  for (const token of ["model SchoolRegistryStudent", "model SchoolRegistryCourse", "model SchoolRegistryTeacher", "school_registry_students", "school_registry_courses", "school_registry_teachers", "tenantId"]) {
     assert.ok(schema.includes(token), `schema ausente: ${token}`);
   }
   assert.match(migration, /CREATE TABLE IF NOT EXISTS "school_registry_students"/);
   assert.match(migration, /CREATE TABLE IF NOT EXISTS "school_registry_courses"/);
+  assert.match(migrationTeachers, /CREATE TABLE IF NOT EXISTS "school_registry_teachers"/);
   assert.match(migration, /REFERENCES "tenants"\("id"\) ON DELETE CASCADE/);
+  assert.match(migrationTeachers, /REFERENCES "tenants"\("id"\) ON DELETE CASCADE/);
   assert.match(migration, /school_registry_students_tenant_id_active_name_idx/);
   assert.match(migration, /school_registry_courses_tenant_id_active_name_idx/);
+  assert.match(migrationTeachers, /school_registry_teachers_tenant_id_active_name_idx/);
 });
 
 test("ajustes visuais da home escolar foram aplicados", () => {

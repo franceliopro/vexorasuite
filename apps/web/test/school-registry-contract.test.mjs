@@ -57,25 +57,33 @@ test("API de cadastro escolar é tenant-scoped e manager-only", () => {
   }
   assert.match(service, /assertManager\(role\)/);
   assert.match(service, /tenantId/);
-  assert.match(service, /findFirst\(\{ where: \{ id, tenantId \}/);
+  assert.match(service, /findFirst\(\{\s*where: \{ id, tenantId/);
   assert.match(service, /tenantId\/tenant_id|tenantId !== undefined/);
   assert.match(service, /createdById !== undefined/);
   assert.match(policy, /school-registry\(\?:\\\/\|\$\)/);
 });
 
-test("banco próprio do cadastro escolar existe no schema e migration", () => {
-  const migrationTeachers = read("../../api/prisma/migrations/20261129130000_school_registry_teachers/migration.sql");
-  for (const token of ["model SchoolRegistryStudent", "model SchoolRegistryCourse", "model SchoolRegistryTeacher", "school_registry_students", "school_registry_courses", "school_registry_teachers", "tenantId"]) {
-    assert.ok(schema.includes(token), `schema ausente: ${token}`);
-  }
-  assert.match(migration, /CREATE TABLE IF NOT EXISTS "school_registry_students"/);
-  assert.match(migration, /CREATE TABLE IF NOT EXISTS "school_registry_courses"/);
-  assert.match(migrationTeachers, /CREATE TABLE IF NOT EXISTS "school_registry_teachers"/);
-  assert.match(migration, /REFERENCES "tenants"\("id"\) ON DELETE CASCADE/);
-  assert.match(migrationTeachers, /REFERENCES "tenants"\("id"\) ON DELETE CASCADE/);
-  assert.match(migration, /school_registry_students_tenant_id_active_name_idx/);
-  assert.match(migration, /school_registry_courses_tenant_id_active_name_idx/);
-  assert.match(migrationTeachers, /school_registry_teachers_tenant_id_active_name_idx/);
+test("cadastro escolar usa a mesma base da experiência escolar", () => {
+  const unified = read("../../api/prisma/migrations/20261129140000_school_registry_unified/migration.sql");
+  assert.doesNotMatch(schema, /model SchoolRegistry/);
+  assert.match(service, /schoolPerson\.findMany/);
+  assert.match(service, /schoolCourse\.findMany/);
+  assert.match(service, /"STUDENT"/);
+  assert.match(service, /"TEACHER"/);
+  assert.match(service, /kind: "COURSE"/);
+  assert.match(unified, /INSERT INTO "school_people"/);
+  assert.match(unified, /INSERT INTO "school_courses"/);
+  assert.match(unified, /DROP TABLE IF EXISTS "school_registry_students"/);
+  assert.match(unified, /DROP TABLE IF EXISTS "school_registry_courses"/);
+  assert.match(unified, /DROP TABLE IF EXISTS "school_registry_teachers"/);
+});
+
+test("o cadastro escolar fala escola, nunca empresa", () => {
+  assert.doesNotMatch(registry, /empresa/i);
+  assert.ok(registry.includes("Nenhum aluno cadastrado nesta escola."));
+  assert.ok(registry.includes("Nenhum curso cadastrado nesta escola."));
+  assert.ok(registry.includes("Nenhum professor cadastrado nesta escola."));
+  assert.ok(registry.includes("schoolName"), "a tela precisa do nome real da escola, sem cliente fixo");
 });
 
 test("ajustes visuais da home escolar foram aplicados", () => {

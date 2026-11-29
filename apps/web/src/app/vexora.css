@@ -648,7 +648,6 @@ details>summary:hover{color:var(--tx)}
 @media(max-width:1180px){.dashboard-grid{grid-template-columns:1fr}}
 
 /* ===== 13. Responsivo ===== */
-.mobile-logo{display:none}
 @media(max-width:980px){
   .page-content{padding:26px 24px}
   [data-testid='inbox-workspace']{grid-template-columns:minmax(220px,280px) minmax(0,1fr)}
@@ -669,9 +668,6 @@ details>summary:hover{color:var(--tx)}
   .main-area{margin-left:0;padding-bottom:var(--dock);transition:none}
   .topbar{padding:0 14px;gap:8px}
   .mobile-menu{display:inline-grid;place-items:center;width:var(--ctl);height:var(--ctl)}
-  .mobile-logo{display:inline-grid;place-items:center;flex:0 0 32px;width:32px;height:32px;min-width:32px;padding:2px;border:0;border-radius:9px;background:transparent;color:var(--tx);overflow:hidden;cursor:pointer}
-  .mobile-logo img{display:block;max-width:100%;max-height:100%;object-fit:contain}
-  .mobile-logo span{display:grid;place-items:center;width:28px;height:28px;border-radius:8px;background:var(--primary);color:#fff;font:800 11px/1 var(--font-display)}
   .breadcrumbs span,.crumb-slash{display:none}
   .topbar .search-box,.ai-assistant-trigger span{display:none}
   .topbar .topbar-company-button{min-width:var(--ctl);width:var(--ctl);padding:0;justify-content:center}
@@ -2800,7 +2796,7 @@ input.channels-inbox-name:focus{border-color:var(--primary);background:var(--s1)
 }
 /* ===== 58. Mobile — barra inferior mais amigável (PWA) ===== */
 @media(max-width:760px){
-  .mobile-bottom-nav{background:var(--sb-bg);border-top:1px solid var(--sb-ln);backdrop-filter:blur(10px);padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
+  .mobile-bottom-nav{background:var(--sb-bg)!important;border-top:1px solid var(--sb-ln)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
   .mobile-bottom-nav button{color:var(--sb-mut);gap:3px;border-radius:12px;padding:6px 4px}
   .mobile-bottom-nav button.active{color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent)}
   .mobile-bottom-nav button svg{width:21px;height:21px}
@@ -3300,7 +3296,7 @@ a:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--p
   .inbox-conversation{padding:9px 10px;gap:8px;border-radius:12px}
   .inbox-panel-heading{padding:8px 10px}
   /* Dock translúcido estilo app */
-  .mobile-bottom-nav{background:color-mix(in srgb,var(--sb-bg) 88%,transparent);backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15)}
+  .mobile-bottom-nav{background:var(--sb-bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
   .mobile-bottom-nav button{border-radius:16px}
 }
 
@@ -3500,7 +3496,7 @@ a:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--p
   .search-box,.breadcrumbs{display:none}
   .topbar .ai-assistant-trigger,.topbar .logout-button,.topbar .icon-button.theme-toggle{min-height:32px;min-width:32px;padding:0 9px;border-radius:9px;font-size:11px}
   .topbar .mobile-menu{width:36px;height:36px;border-radius:10px}
-  .mobile-bottom-nav{background:color-mix(in srgb,var(--sb-bg) 86%,transparent)!important;border-top:1px solid var(--sb-ln);backdrop-filter:blur(18px) saturate(1.18)!important;-webkit-backdrop-filter:blur(18px) saturate(1.18)!important}
+  .mobile-bottom-nav{background:var(--sb-bg)!important;border-top:1px solid var(--sb-ln)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
   .mobile-bottom-nav button{border-radius:14px!important;padding:6px 4px!important;min-height:var(--dock-btn)!important}
   [data-testid='inbox-composer']{margin:4px 4px 6px!important;border-radius:7px!important;padding:6px!important}
   .composer-tabs-row{padding:2px 6px 4px!important;gap:5px!important}
@@ -3668,9 +3664,9 @@ input:focus,select:focus,textarea:focus{border-color:var(--primary)!important;bo
   .message-sender-line{display:flex!important;gap:6px!important;font-size:11px!important;margin:0 10px!important;color:var(--tx2)!important}
   .message-sender-line b{color:var(--tx)!important;font-weight:650!important}
   /* Bottom nav premium — hairline separator, app-like */
-  .mobile-bottom-nav{display:grid!important;grid-auto-flow:column!important;grid-auto-columns:1fr!important;gap:0!important;height:56px!important;padding:4px 0 calc(4px + env(safe-area-inset-bottom))!important;border-top:1px solid color-mix(in srgb,var(--ln) 70%,transparent)!important;background:color-mix(in srgb,var(--bg) 90%,transparent)!important}
-  .mobile-bottom-nav button{display:grid!important;place-items:center!important;grid-template-rows:auto auto!important;gap:1px!important;height:48px!important;font-size:10.5px!important;color:var(--tx2)!important;border-radius:0!important;padding:0!important;border:0!important;background:transparent!important;font-weight:520!important;border-bottom:3px solid transparent!important;letter-spacing:.02em!important}
-  .mobile-bottom-nav button.active{color:var(--primary)!important;border-bottom-color:var(--primary)!important;font-weight:700!important}
+  .mobile-bottom-nav{display:grid!important;position:fixed!important;inset:auto 0 0!important;z-index:60!important;grid-auto-flow:column!important;grid-auto-columns:1fr!important;gap:0!important;height:auto!important;min-height:56px!important;padding:4px 6px calc(6px + env(safe-area-inset-bottom))!important;border-top:1px solid var(--sb-ln)!important;background:var(--sb-bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
+  .mobile-bottom-nav button{display:grid!important;place-items:center!important;grid-template-rows:auto auto!important;gap:2px!important;min-height:var(--dock-btn)!important;font-size:10.5px!important;color:var(--sb-mut)!important;border-radius:12px!important;padding:4px 2px!important;border:0!important;background:transparent!important;font-weight:520!important;border-bottom:0!important;letter-spacing:.02em!important}
+  .mobile-bottom-nav button.active{color:var(--primary)!important;background:color-mix(in srgb,var(--primary) 14%,transparent)!important;font-weight:700!important}
   .mobile-bottom-nav button svg{width:22px!important;height:22px!important}
   [data-fullscreen='true'] .mobile-bottom-nav,[data-fullscreen='true'] .topbar,[data-fullscreen='true'] .sidebar{display:none!important}
 }
@@ -3809,10 +3805,11 @@ input[type=tel]{letter-spacing:.02em}
 /* ===== 102. Mobile — dock escura, topbar 1 linha, composer chapado ===== */
 @media (max-width:760px){
   /* Bottom nav — sempre escura, flat, pílula de marca no item ativo (branding da sidebar) */
-  .mobile-bottom-nav{background:color-mix(in srgb,var(--sb-bg) 92%,transparent)!important;border-top:1px solid var(--sb-ln)!important;backdrop-filter:blur(18px) saturate(1.18)!important;-webkit-backdrop-filter:blur(18px) saturate(1.18)!important;border-radius:0!important;padding-left:6px!important;padding-right:6px!important}
-  .mobile-bottom-nav button{color:var(--sb-mut)!important;background:transparent!important;border:0!important;border-radius:13px!important;font-weight:600!important}
-  .mobile-bottom-nav button.active{color:var(--sb-tx)!important;background:color-mix(in srgb,var(--primary) 22%,transparent)!important;border-bottom:0!important;font-weight:800!important}
+  .mobile-bottom-nav{background:var(--sb-bg)!important;border-top:1px solid var(--sb-ln)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;padding:4px 6px calc(6px + env(safe-area-inset-bottom))!important}
+  .mobile-bottom-nav button{color:var(--sb-mut)!important;background:transparent!important;border:0!important;border-radius:12px!important;font-weight:600!important}
+  .mobile-bottom-nav button.active{color:var(--primary)!important;background:color-mix(in srgb,var(--primary) 14%,transparent)!important;border-bottom:0!important;font-weight:800!important}
   .mobile-bottom-nav button svg{width:20px!important;height:20px!important}
+  .mobile-bottom-nav button span{max-width:100%!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   /* Topbar: uma única linha compacta — busca some no celular, Assistente vira ícone */
   .topbar{flex-wrap:nowrap!important;overflow:hidden!important;gap:4px!important;height:46px!important;min-height:46px!important;padding:0 6px!important}
   .topbar .search-box{display:none!important}
@@ -3852,11 +3849,10 @@ input[type=tel]{letter-spacing:.02em}
 
 /* ===== 103. Dock: sem fundo, ativo azul como sidebar; botões compactos alinhados ===== */
 @media (max-width:760px){
-  .mobile-bottom-nav{background:color-mix(in srgb,var(--sb-bg) 90%,transparent)!important;border-top:1px solid var(--sb-ln)!important;backdrop-filter:blur(18px) saturate(1.15)!important;-webkit-backdrop-filter:blur(18px) saturate(1.15)!important;border-radius:0!important;padding:4px 6px calc(6px + env(safe-area-inset-bottom))!important;display:grid!important;grid-auto-flow:column!important;grid-auto-columns:minmax(0,1fr)!important;column-gap:0!important;justify-content:stretch!important;height:auto!important;max-width:100vw!important}
-  .mobile-bottom-nav button{min-width:0!important;min-height:var(--dock-btn)!important;height:58px!important;padding:2px 1px!important;border:0!important;border-radius:14px!important;background:transparent!important;color:var(--sb-mut)!important;font-size:10.5px!important;gap:2px!important;display:grid!important;place-items:center!important;grid-template-rows:auto auto!important}
-  .mobile-bottom-nav button span{max-width:100%!important;overflow:hidden!important;text-overflow:ellipsis!important;white-space:nowrap!important}
-  .mobile-bottom-nav button.active{background:linear-gradient(150deg,#6366F1 0%,#4F46E5 46%,#4F46E5 100%)!important;color:#FFFFFF!important;border-bottom:0!important;box-shadow:inset 0 1px 0 rgba(255,255,255,.35),0 10px 24px -12px rgba(79,70,229,.6)!important}
-  .mobile-bottom-nav button.active svg{color:#FFFFFF!important}
+  .mobile-bottom-nav{background:var(--sb-bg)!important;border-top:1px solid var(--sb-ln)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;border-radius:0!important;padding:4px 6px calc(6px + env(safe-area-inset-bottom))!important;display:grid!important;grid-auto-flow:column!important;grid-auto-columns:1fr!important;column-gap:0!important;justify-content:stretch!important;height:auto!important;min-height:56px!important}
+  .mobile-bottom-nav button{min-height:var(--dock-btn)!important;height:auto!important;padding:4px 2px!important;border:0!important;border-radius:12px!important;background:transparent!important;color:var(--sb-mut)!important;font-size:10.5px!important;gap:2px!important;display:grid!important;place-items:center!important;grid-template-rows:auto auto!important}
+  .mobile-bottom-nav button.active{background:color-mix(in srgb,var(--primary) 14%,transparent)!important;color:var(--primary)!important;border-bottom:0!important;box-shadow:none!important}
+  .mobile-bottom-nav button.active svg{color:var(--primary)!important}
   /* Ícones de ação alinhados dentro da caixinha (sem padding esquerdo solto) */
   .topbar .ai-assistant-trigger,.topbar .icon-button.theme-toggle,.topbar .mobile-menu,.thread-icon-action,.ficha-toggle,.fullscreen-toggle,.profile-toggle{display:inline-grid!important;place-items:center!important;gap:0!important;padding:0!important}
   .topbar .ai-assistant-trigger svg,.topbar .icon-button.theme-toggle svg,.topbar .mobile-menu svg,.thread-icon-action svg,.ficha-toggle svg,.fullscreen-toggle svg,.profile-toggle svg{align-self:center;justify-self:center;flex:none!important}
@@ -4750,7 +4746,7 @@ input[type=tel]{letter-spacing:.02em}
 @media (max-width:760px){
   [data-testid='inbox-composer'] [data-testid='composer-tools'] .composer-popover{left:0;right:auto;max-width:calc(100vw - 24px)}
   [data-testid='inbox-composer'] [data-testid='composer-tools'] [data-testid='composer-icon-button']{width:30px!important;height:34px!important;min-height:34px}
-  .mobile-bottom-nav[aria-label="Ações da conversa"]{grid-auto-columns:minmax(0,1fr)!important;column-gap:clamp(2px,1vw,6px)!important;padding-left:max(12px,env(safe-area-inset-left))!important;padding-right:max(12px,env(safe-area-inset-right))!important}
+  .mobile-bottom-nav[aria-label="Ações da conversa"]{grid-auto-columns:minmax(0,1fr)!important;column-gap:clamp(4px,2vw,12px)!important;padding-left:max(12px,env(safe-area-inset-left))!important;padding-right:max(12px,env(safe-area-inset-right))!important}
   .mobile-bottom-nav[aria-label="Ações da conversa"] button{padding-inline:4px!important}
   .mobile-bottom-nav.mobile-overview-nav{justify-content:stretch!important;grid-auto-columns:minmax(0,1fr)!important}
 }

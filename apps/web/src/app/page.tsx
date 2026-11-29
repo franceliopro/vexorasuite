@@ -719,6 +719,7 @@ export default function HomePage() {
           {!moduleVisible(active)||!providerVisible(active)?<section className={cardTw}><h2>Acesso não permitido</h2><p>Este módulo não está habilitado para sua empresa.</p><button type="button" className={secondaryButton} onClick={() => setActive("Visão geral")}>Ir para Visão geral</button></section>:isOverview ? (
             schoolProfile ? <SchoolExperience
               userName={session?.user?.name || ""}
+              schoolName={session?.tenant.name || ""}
               tab={schoolTab}
               onTabChange={setSchoolTab}
               canConfigureAppearance={canConfigure}
@@ -738,11 +739,11 @@ export default function HomePage() {
           ) : active === "Calendários" || active === "Agenda" ? (
             <CalendarWorkspace />
           ) : active === "Gestão escolar" ? (
-            canConfigure ? <SchoolWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela empresa podem operar a Gestão escolar.</p></section>
+            canConfigure ? <SchoolWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem operar a Gestão escolar.</p></section>
           ) : active === "Cadastros" || active === "Alunos" || active === "Cursos" ? (
-            canConfigure ? <SchoolRegistryWorkspace initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela empresa podem gerenciar cadastros escolares.</p></section>
+            canConfigure ? <SchoolRegistryWorkspace schoolName={session?.tenant.name || ""} initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar cadastros escolares.</p></section>
           ) : active === "Matrículas" ? (
-            canConfigure ? <SchoolEnrollmentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela empresa podem gerenciar matrículas.</p></section>
+            canConfigure ? <SchoolEnrollmentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar matrículas.</p></section>
           ) : active === "CRM" ? (
             <CrmWorkspace key={(session?.tenant.id||"")+":"+crmSearch} initialSearch={crmSearch} />
           ) : active === "Asaas" || active === "Financeiro" || active === "Gestão" ? (

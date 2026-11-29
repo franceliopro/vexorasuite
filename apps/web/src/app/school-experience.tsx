@@ -85,6 +85,7 @@ const shortName = (value: string) => value.trim().split(/\s+/)[0] || value;
 
 export function SchoolExperience({
   userName = "",
+  schoolName = "",
   tab,
   onTabChange,
   canConfigureAppearance = false,
@@ -95,6 +96,7 @@ export function SchoolExperience({
   onNavigate,
 }: {
   userName?: string;
+  schoolName?: string;
   tab: SchoolTab;
   onTabChange: (tab: SchoolTab) => void;
   canConfigureAppearance?: boolean;
@@ -324,7 +326,7 @@ export function SchoolExperience({
         <>
           <div className={schoolTw.hero}>
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">Fermato Music</p>
+              <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">{schoolName || "Sua escola"}</p>
               <h2 className={schoolTw.heroTitle}>Olá, {shortName(userName || "professor")}.</h2>
             </div>
             <div className="flex items-center gap-2">

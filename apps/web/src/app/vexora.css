@@ -2796,7 +2796,7 @@ input.channels-inbox-name:focus{border-color:var(--primary);background:var(--s1)
 }
 /* ===== 58. Mobile — barra inferior mais amigável (PWA) ===== */
 @media(max-width:760px){
-  .mobile-bottom-nav{background:var(--sb-bg);border-top:1px solid var(--sb-ln);backdrop-filter:blur(10px);padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
+  .mobile-bottom-nav{background:var(--sb-bg)!important;border-top:1px solid var(--sb-ln)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important;padding:6px 6px calc(8px + env(safe-area-inset-bottom))}
   .mobile-bottom-nav button{color:var(--sb-mut);gap:3px;border-radius:12px;padding:6px 4px}
   .mobile-bottom-nav button.active{color:var(--primary);background:color-mix(in srgb,var(--primary) 12%,transparent)}
   .mobile-bottom-nav button svg{width:21px;height:21px}
@@ -3296,7 +3296,7 @@ a:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--p
   .inbox-conversation{padding:9px 10px;gap:8px;border-radius:12px}
   .inbox-panel-heading{padding:8px 10px}
   /* Dock translúcido estilo app */
-  .mobile-bottom-nav{background:color-mix(in srgb,var(--sb-bg) 88%,transparent);backdrop-filter:blur(16px) saturate(1.15);-webkit-backdrop-filter:blur(16px) saturate(1.15)}
+  .mobile-bottom-nav{background:var(--sb-bg)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
   .mobile-bottom-nav button{border-radius:16px}
 }
 
@@ -3496,7 +3496,7 @@ a:focus-visible,button:focus-visible{outline:3px solid color-mix(in srgb,var(--p
   .search-box,.breadcrumbs{display:none}
   .topbar .ai-assistant-trigger,.topbar .logout-button,.topbar .icon-button.theme-toggle{min-height:32px;min-width:32px;padding:0 9px;border-radius:9px;font-size:11px}
   .topbar .mobile-menu{width:36px;height:36px;border-radius:10px}
-  .mobile-bottom-nav{background:color-mix(in srgb,var(--sb-bg) 86%,transparent)!important;border-top:1px solid var(--sb-ln);backdrop-filter:blur(18px) saturate(1.18)!important;-webkit-backdrop-filter:blur(18px) saturate(1.18)!important}
+  .mobile-bottom-nav{background:var(--sb-bg)!important;border-top:1px solid var(--sb-ln)!important;backdrop-filter:none!important;-webkit-backdrop-filter:none!important}
   .mobile-bottom-nav button{border-radius:14px!important;padding:6px 4px!important;min-height:var(--dock-btn)!important}
   [data-testid='inbox-composer']{margin:4px 4px 6px!important;border-radius:7px!important;padding:6px!important}
   .composer-tabs-row{padding:2px 6px 4px!important;gap:5px!important}
@@ -3809,6 +3809,7 @@ input[type=tel]{letter-spacing:.02em}
   .mobile-bottom-nav button{color:var(--sb-mut)!important;background:transparent!important;border:0!important;border-radius:12px!important;font-weight:600!important}
   .mobile-bottom-nav button.active{color:var(--primary)!important;background:color-mix(in srgb,var(--primary) 14%,transparent)!important;border-bottom:0!important;font-weight:800!important}
   .mobile-bottom-nav button svg{width:20px!important;height:20px!important}
+  .mobile-bottom-nav button span{max-width:100%!important;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   /* Topbar: uma única linha compacta — busca some no celular, Assistente vira ícone */
   .topbar{flex-wrap:nowrap!important;overflow:hidden!important;gap:4px!important;height:46px!important;min-height:46px!important;padding:0 6px!important}
   .topbar .search-box{display:none!important}
@@ -4747,7 +4748,7 @@ input[type=tel]{letter-spacing:.02em}
   [data-testid='inbox-composer'] [data-testid='composer-tools'] [data-testid='composer-icon-button']{width:30px!important;height:34px!important;min-height:34px}
   .mobile-bottom-nav[aria-label="Ações da conversa"]{grid-auto-columns:minmax(0,1fr)!important;column-gap:clamp(4px,2vw,12px)!important;padding-left:max(12px,env(safe-area-inset-left))!important;padding-right:max(12px,env(safe-area-inset-right))!important}
   .mobile-bottom-nav[aria-label="Ações da conversa"] button{padding-inline:4px!important}
-  .mobile-bottom-nav.mobile-overview-nav{justify-content:center!important;grid-auto-columns:minmax(84px,120px)!important}
+  .mobile-bottom-nav.mobile-overview-nav{justify-content:stretch!important;grid-auto-columns:minmax(0,1fr)!important}
 }
 /* ===== Módulo Documentos ===== */
 .documents-workspace{display:grid;gap:16px}
@@ -4872,5 +4873,5 @@ html[data-native-android]:has([data-testid="ov-dock"]) {
 }
 /* A Visão geral usa o mesmo menu inferior das outras telas, com só "Conversa". */
 @media (max-width:760px) {
-  .mobile-bottom-nav--overview{justify-content:center!important;grid-auto-columns:minmax(84px,120px)!important}
+  .mobile-bottom-nav--overview{justify-content:stretch!important;grid-auto-columns:minmax(0,1fr)!important}
 }

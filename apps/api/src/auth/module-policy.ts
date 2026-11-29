@@ -91,6 +91,8 @@ export function routeModules(path: string, method: string): string[] {
   // Geração de imagem por bloco já existia sob MARKETING antes do módulo SITES; manter a
   // alternativa evita quebrar empresas que já usam esse endpoint.
   if (/^sites\/[^/]+\/blocks\/[^/]+\/ai-image$/.test(p)) return ["SITES", "MARKETING"];
+  // O Drive/file manager é usado pelo segmento escolar, por sites e por configurações.
+  if (/^sites\/assets(?:\/|$)/.test(p)) return ["SCHOOL", "SITES", "SETTINGS"];
   // Criador, editor, domínio e publicação exigem o módulo SITES (igual ao menu da UI).
   if (/^sites(?:\/|$)/.test(p)) return ["SITES"];
   if (/^mail(?:\/|$)/.test(p)) return ["EMAIL"];

@@ -368,18 +368,8 @@ export function SchoolExperience({
           </div>
 
           <div className={schoolTw.section}>
-            <h3 className={schoolTw.sectionTitle}><UsersRound size={18} aria-hidden="true" /> Acesso rápido</h3>
             <div className="flex flex-wrap gap-2">
               <QuickAction icon={<ClipboardCheck size={20} />} label="Cadastros" hint="Alunos e cursos em janelas próprias" onClick={() => onNavigate?.("Cadastros")} testId="school-quick-registry" />
-              <QuickAction icon={<BookOpen size={20} />} label="Nova aula" hint="Aluno, curso, conteúdo e presença" onClick={() => onTabChange("lesson")} testId="school-quick-lesson" />
-              <QuickAction icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => onTabChange("history")} testId="school-quick-history" />
-              <QuickAction icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => onTabChange("finance")} testId="school-quick-finance" />
-            </div>
-          </div>
-
-          <div className={schoolTw.section}>
-            <h3 className={schoolTw.sectionTitle}><UsersRound size={18} aria-hidden="true" /> Acesso rápido</h3>
-            <div className="flex flex-wrap gap-2">
               <QuickAction icon={<BookOpen size={20} />} label="Nova aula" hint="Aluno, curso, conteúdo e presença" onClick={() => onTabChange("lesson")} testId="school-quick-lesson" />
               <QuickAction icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => onTabChange("history")} testId="school-quick-history" />
               <QuickAction icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => onTabChange("finance")} testId="school-quick-finance" />

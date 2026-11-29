@@ -83,6 +83,7 @@ export type Course = {
   parentId?: string | null;
   imageUrl?: string | null;
   summary?: string | null;
+  whatWillBeTaught?: string | null;
   level?: string | null;
   durationLabel?: string | null;
   tuitionAmountCents?: number | null;
@@ -206,6 +207,7 @@ export function CourseCard({ course, classInfo, onOpen, onEnroll }: {
       <div className="grid gap-1">
         <h3 className="m-0 text-base font-extrabold text-slate-950">{course.name}</h3>
         <p className="m-0 text-sm leading-snug text-slate-600">{course.summary || "Detalhes e materiais deste curso ficam disponíveis na aula."}</p>
+        {course.whatWillBeTaught ? <p className="m-0 line-clamp-2 text-xs leading-snug text-slate-500"><strong className="font-semibold text-slate-700">O que será ensinado:</strong> {course.whatWillBeTaught}</p> : null}
       </div>
       <div className="flex flex-wrap gap-1.5">
         {course.level ? <span className={schoolTw.chip}>{course.level}</span> : null}

@@ -629,6 +629,12 @@ export function SchoolExperience({
               ) : <Music2 size={44} aria-hidden="true" className="text-amber-600" />}
             </div>
             <p className="m-0 text-sm leading-relaxed text-slate-600">{selectedCourse.summary || "Este curso ainda não possui detalhes cadastrados."}</p>
+            {selectedCourse.whatWillBeTaught ? (
+              <section className="grid gap-1.5 rounded-xl border border-gray-100 bg-slate-50 p-4">
+                <h3 className="m-0 text-sm font-extrabold text-slate-950">O que será Ensinado?</h3>
+                <p className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-slate-600">{selectedCourse.whatWillBeTaught}</p>
+              </section>
+            ) : null}
             <div className="flex flex-wrap gap-1.5">
               {selectedCourse.durationLabel ? <span className={schoolTw.chip}><Clock3 size={13} aria-hidden="true" /> {selectedCourse.durationLabel}</span> : null}
               {selectedCourse.level ? <span className={schoolTw.chip}>{selectedCourse.level}</span> : null}

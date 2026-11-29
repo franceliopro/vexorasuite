@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "../../auth/auth.guard";
 import { AuthenticatedRequest } from "../../auth/auth.types";
 import { SchoolReadService } from "./school-read.service";
@@ -35,6 +35,11 @@ export class SchoolController {
   @Post("records")
   createRecord(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
     return this.service.createRecord(body, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
+  @Patch("records")
+  updateRecord(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.service.updateRecord(body, req.user.tenantId, req.user.role, req.user.sub);
   }
 
   @Post("attendances")

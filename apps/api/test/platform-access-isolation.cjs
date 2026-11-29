@@ -1,5 +1,5 @@
 const assert=require('node:assert/strict');
-const {randomUUID}=require('node:crypto');
+const {createHash,randomBytes,randomUUID}=require('node:crypto');
 const {PrismaClient}=require('../dist/generated/prisma/client');
 const { createPrismaAdapter } = require('../dist/prisma/adapter');
 const {JwtService}=require('@nestjs/jwt');
@@ -56,6 +56,51 @@ async function main(){
   const afterReset=await auth.login({email:ownerEmail,password:secondReset.temporaryPassword,tenantSlug:company.slug});
   assert.equal(afterReset.user.mustChangePassword,true);
   await assert.rejects(()=>allow(afterReset.accessToken,'/api/wordpress/sites'),/senha temporária/);
+
+  // Profile fields belong to the global User; a client admin must not edit an account that
+  // is also linked to another company, and must never edit the Véxora platform account.
+  const otherTenant=await db.tenant.create({data:{id:randomUUID(),name:'Other CI',slug:'other-'+randomUUID(),kind:'COMPANY',integrations:{}}});
+  await db.membership.create({data:{tenantId:otherTenant.id,userId:owner.id,role:'AGENT',knownBy:'Outro nome'}});
+  await assert.rejects(()=>auth.updateUserProfile(owner.id,tenantId,false,{name:'Should not leak'}),/outra empresa/i);
+  await db.membership.deleteMany({where:{tenantId:otherTenant.id,userId:owner.id}});
+  await db.tenant.delete({where:{id:otherTenant.id}});
+  await db.membership.create({data:{tenantId,userId:platformUser,role:'AGENT',knownBy:'Platform'}});
+  await assert.rejects(()=>auth.updateUserProfile(platformUser,tenantId,false,{name:'Nope'}),/administração Véxora/i);
+  await db.membership.deleteMany({where:{tenantId,userId:platformUser}});
+
+  // Password reset links are tenant-bound: an ambiguous account receives no link, and a token
+  // issued for one company cannot reset a password for an account present in two companies.
+  const resetB=await db.tenant.create({data:{id:randomUUID(),name:'Reset B CI',slug:'reset-b-'+randomUUID(),kind:'COMPANY',integrations:{}}});
+  const victimId=randomUUID(),victimEmail=randomUUID()+'@example.test';
+  await db.user.create({data:{id:victimId,email:victimEmail,name:'Reset victim CI',passwordHash:'not-a-login',isActive:true}});
+  await db.membership.createMany({data:[{tenantId,userId:victimId,role:'AGENT'},{tenantId:resetB.id,userId:victimId,role:'AGENT'}]});
+  const beforeTokens=await db.passwordResetToken.count({where:{userId:victimId}});
+  await auth.requestPasswordReset({email:victimEmail},'127.0.0.1');
+  assert.equal(await db.passwordResetToken.count({where:{userId:victimId}}),beforeTokens,'ambiguous reset must not issue a token');
+  const rawReset=randomBytes(32).toString('base64url');
+  const resetHash=createHash('sha256').update(rawReset,'utf8').digest('hex');
+  await db.passwordResetToken.create({data:{userId:victimId,tenantId,tokenHash:resetHash,expiresAt:new Date(Date.now()+30*60_000)}});
+  await assert.rejects(()=>auth.resetPassword({token:rawReset,password:'Abc1234!@'}),/expirou|já foi usado|Solicite outro/i);
+  assert.equal((await db.user.findUniqueOrThrow({where:{id:victimId},select:{passwordHash:true}})).passwordHash,'not-a-login');
+  await db.passwordResetToken.deleteMany({where:{userId:victimId}});
+  await db.membership.deleteMany({where:{userId:victimId}});
+  await db.user.delete({where:{id:victimId}});
+  await db.tenant.delete({where:{id:resetB.id}});
+
+  // A single-company token still works and invalidates older sessions.
+  const singleId=randomUUID(),singleEmail=randomUUID()+'@example.test';
+  await db.user.create({data:{id:singleId,email:singleEmail,name:'Single tenant CI',passwordHash:'not-a-login',isActive:true}});
+  await db.membership.create({data:{tenantId,userId:singleId,role:'AGENT'}});
+  const rawSingle=randomBytes(32).toString('base64url');
+  await db.passwordResetToken.create({data:{userId:singleId,tenantId,tokenHash:createHash('sha256').update(rawSingle,'utf8').digest('hex'),expiresAt:new Date(Date.now()+30*60_000)}});
+  await auth.resetPassword({token:rawSingle,password:'Abc1234!@'});
+  const singleUser=await db.user.findUniqueOrThrow({where:{id:singleId},select:{passwordHash:true,authVersion:true,mustChangePassword:true}});
+  assert.notEqual(singleUser.passwordHash,'not-a-login');
+  assert.equal(singleUser.authVersion,1);
+  assert.equal(singleUser.mustChangePassword,false);
+  await db.passwordResetToken.deleteMany({where:{userId:singleId}});
+  await db.membership.deleteMany({where:{userId:singleId}});
+  await db.user.delete({where:{id:singleId}});
 
   const a=await team.create(request,{name:'Link attendant',email:randomUUID()+'@example.test',departmentIds:[link.id],modules:['INBOX','CRM']});users.push(a.id);
   const b=await team.create(request,{name:'Ceeb attendant',email:randomUUID()+'@example.test',departmentIds:[ceeb.id],modules:['INBOX','CRM']});users.push(b.id);

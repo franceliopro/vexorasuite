@@ -80,11 +80,25 @@ export class AuthService {
         isActive: true,
         ...(slug
           ? { memberships: { some: { tenant: { slug, status: "ACTIVE" } } } }
-          : {}),
+          : { memberships: { some: { tenant: { status: "ACTIVE" } } } }),
       },
-      select: { id: true, email: true, name: true },
+      select: {
+        id: true,
+        email: true,
+        name: true,
+        memberships: {
+          where: { tenant: { status: "ACTIVE", ...(slug ? { slug } : {}) } },
+          select: { tenantId: true },
+          take: 2,
+        },
+      },
     });
     if (!user) return { accepted: true };
+
+    // A password is global, so a reset link must be bound to one unambiguous company context.
+    // Accounts that belong to several companies need the company slug; the public response stays anonymous.
+    const tenantId = user.memberships.length === 1 ? user.memberships[0].tenantId : undefined;
+    if (!tenantId) return { accepted: true };
 
     const token = randomBytes(32).toString("base64url");
     const tokenHash = createHash("sha256").update(token, "utf8").digest("hex");
@@ -93,8 +107,8 @@ export class AuthService {
       // Do not invalidate a still-valid link merely because another request was made. This keeps
       // a legitimate e-mail usable even if someone repeatedly knows the address. Expired links
       // are harmless and are marked consumed here to keep the token table bounded.
-      await tx.passwordResetToken.updateMany({ where: { userId: user.id, usedAt: null, expiresAt: { lte: new Date() } }, data: { usedAt: new Date() } });
-      await tx.passwordResetToken.create({ data: { userId: user.id, tokenHash, expiresAt } });
+      await tx.passwordResetToken.updateMany({ where: { userId: user.id, tenantId, usedAt: null, expiresAt: { lte: new Date() } }, data: { usedAt: new Date() } });
+      await tx.passwordResetToken.create({ data: { userId: user.id, tenantId, tokenHash, expiresAt } });
     });
 
     const origin = (process.env.PUBLIC_APP_URL || process.env.WEB_PUBLIC_URL || "http://localhost:3000").replace(/\/+$/, "");
@@ -121,7 +135,7 @@ export class AuthService {
     const tokenHash = createHash("sha256").update(input.token, "utf8").digest("hex");
     const record = await this.prisma.passwordResetToken.findUnique({
       where: { tokenHash },
-      include: { user: { select: { id: true, isActive: true } } },
+      select: { id: true, userId: true, tenantId: true, usedAt: true, expiresAt: true, user: { select: { id: true, isActive: true } } },
     });
     if (!record || record.usedAt || record.expiresAt.getTime() <= Date.now() || !record.user.isActive) throw invalid;
 
@@ -135,6 +149,20 @@ export class AuthService {
       });
       // Losing the race means another request already consumed this token.
       if (claimed.count !== 1) throw invalid;
+
+      const activeMemberships = await tx.membership.findMany({
+        where: { userId: record.userId, tenant: { status: "ACTIVE" } },
+        select: { tenantId: true, user: { select: { isPlatformAdmin: true } } },
+        take: 2,
+      });
+      if (record.tenantId) {
+        if (!activeMemberships.some((row) => row.tenantId === record.tenantId)) throw invalid;
+        if (activeMemberships.length > 1 || activeMemberships[0].user.isPlatformAdmin) throw invalid;
+      } else {
+        // Legacy token: only a single-company account may consume it.
+        if (activeMemberships.length !== 1 || activeMemberships[0].user.isPlatformAdmin) throw invalid;
+      }
+
       await tx.passwordResetToken.updateMany({ where: { userId: record.userId, usedAt: null }, data: { usedAt: new Date() } });
       await tx.user.update({
         where: { id: record.userId },
@@ -442,7 +470,7 @@ export class AuthService {
       return {id:created.id,name:created.name,email:created.email,role:memberRole,avatarUrl:created.avatarUrl,mustChangePassword:true,temporaryPassword};
     }catch(error:any){if(error?.code==="P2002")throw new ConflictException("Já existe um usuário com este e-mail.");throw error;}
   }
-  async updateUserProfile(userId:string,tenantId:string,input:any){
+  async updateUserProfile(userId:string,tenantId:string,isPlatformAdmin:boolean|undefined,input:any){
     const name=typeof input?.name==="string"?input.name.trim():undefined;
     const email=typeof input?.email==="string"?input.email.trim().toLowerCase():undefined;
     const avatarUrl=input?.avatarUrl===null?"":typeof input?.avatarUrl==="string"?input.avatarUrl.trim():undefined;
@@ -452,6 +480,7 @@ export class AuthService {
       const user=await this.prisma.$transaction(async tx=>{
         const membership=await tx.membership.findUnique({where:{tenantId_userId:{tenantId,userId}},select:{id:true}});
         if(!membership)throw new ForbiddenException("Usuário não pertence a esta empresa.");
+        await assertTenantScopedUserMutation(tx,{tenantId,isPlatformAdmin},userId);
         return tx.user.update({where:{id:userId},data:{...(name!==undefined?{name}:{}),...(email!==undefined?{email}:{}),...(avatarUrl!==undefined?{avatarUrl:avatarUrl||null,avatarSource:"profile"}:{})},select:{id:true,name:true,email:true,avatarUrl:true,mustChangePassword:true}});
       });
       return user;

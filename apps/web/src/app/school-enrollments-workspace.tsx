@@ -78,6 +78,21 @@ export function SchoolEnrollmentsWorkspace() {
     }
   };
 
+  const loadFermataTemplates = async () => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await api<{ message?: string }>("school-enrollments/templates/fermata", { method: "POST", body: "{}" });
+      setNotice(result?.message || "Modelos da Fermata carregados para esta empresa. Revise antes de usar em matrículas.");
+      await load();
+    } catch (loadError) {
+      setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar os modelos da Fermata.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const copy = async (url: string) => {
     if (!url) return;
     try { await navigator.clipboard.writeText(url); setNotice("Link copiado. Confira antes de enviar ao cliente."); }
@@ -133,6 +148,10 @@ export function SchoolEnrollmentsWorkspace() {
             <p className={schoolTw.note}>Variáveis detectadas: {(templateForm.bodyHtml.match(/\{\{[a-z0-9_]+\}\}/gi) || []).length}</p>
             <button className={schoolTw.button} type="submit" disabled={busy}>Salvar modelo</button>
           </form>
+          <div className="grid gap-2 border-t border-line pt-3">
+            <p className={schoolTw.note}>Modelos de referência da Fermata Music (contrato e ficha) com variáveis pré-mapeadas. Disponíveis apenas para a empresa Fermata Music; não copiam dados para outras empresas.</p>
+            <button className={schoolTw.buttonSoft} type="button" disabled={busy} onClick={() => void loadFermataTemplates()} data-testid="load-fermata-templates">Carregar modelos da Fermata</button>
+          </div>
         </details>
 
         <details className={schoolTw.card} data-testid="enrollment-link-form">

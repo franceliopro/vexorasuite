@@ -343,16 +343,22 @@ export function SchoolRegistryWorkspace({
         >
           {dialog.mode === "view" && dialog.row ? (
             <dl className="grid gap-3" data-testid="school-registry-details">
-              {("email" in dialog.row ? [
-                ["Nome", dialog.row.name], ["E-mail", dialog.row.email || "—"], ["Telefone", dialog.row.phone || "—"],
-                ["CPF", dialog.row.cpf || "—"], ["Endereço", dialog.row.addressLine || "—"], ["Observações", dialog.row.notes || "—"],
-                ["Situação", dialog.row.active === false ? "Inativo" : "Ativo"],
+              {(dialog.entity === "student" ? [
+                ["Nome", (dialog.row as Student).name],
+                ["E-mail", (dialog.row as Student).email || "—"],
+                ["Telefone", (dialog.row as Student).phone || "—"],
+                ["CPF", (dialog.row as Student).cpf || "—"],
+                ["Endereço", (dialog.row as Student).addressLine || "—"],
+                ["Observações", (dialog.row as Student).notes || "—"],
+                ["Situação", (dialog.row as Student).active === false ? "Inativo" : "Ativo"],
               ] : [
-                ["Nome", dialog.row.name], ["Descrição", dialog.row.summary || "—"],
-                ["O que será Ensinado?", dialog.row.whatWillBeTaught || "—"], ["Nível", dialog.row.level || "—"],
-                ["Duração", dialog.row.durationLabel || "—"],
-                ["Mensalidade", dialog.row.tuitionAmountCents == null ? "Sob consulta" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(dialog.row.tuitionAmountCents / 100)],
-                ["Situação", dialog.row.active === false ? "Inativo" : "Ativo"],
+                ["Nome", (dialog.row as RegistryCourse).name],
+                ["Descrição", (dialog.row as RegistryCourse).summary || "—"],
+                ["O que será Ensinado?", (dialog.row as RegistryCourse).whatWillBeTaught || "—"],
+                ["Nível", (dialog.row as RegistryCourse).level || "—"],
+                ["Duração", (dialog.row as RegistryCourse).durationLabel || "—"],
+                ["Mensalidade", (dialog.row as RegistryCourse).tuitionAmountCents == null ? "Sob consulta" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((dialog.row as RegistryCourse).tuitionAmountCents! / 100)],
+                ["Situação", (dialog.row as RegistryCourse).active === false ? "Inativo" : "Ativo"],
               ] as Array<[string, string]>).map(([label, value]) => (
                 <div className="grid gap-1 rounded-xl border border-gray-100 bg-slate-50 p-3" key={label}>
                   <dt className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">{label}</dt>

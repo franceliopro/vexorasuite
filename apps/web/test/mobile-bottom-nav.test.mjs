@@ -7,7 +7,8 @@ const css = fs.readFileSync(new URL("../src/app/vexora.css", import.meta.url), "
 
 test("a barra inferior mobile é única, sem itens jogados para os cantos", () => {
   assert.doesNotMatch(page, /schoolMobileNavigation/, "a navegação escolar duplicada ainda existe no app");
-  assert.match(page, /\{schoolProfile \? null : \(\s*<nav className=\{mobileNavClass\(/);
+  assert.match(page, /<nav className=\{mobileNavClass\(active === "Visão geral"\)\}/);
+  assert.doesNotMatch(page, /schoolProfile \? null : \(\s*<nav className=\{mobileNavClass\(/, "o dock mobile não deve sumir no perfil escolar");
   assert.doesNotMatch(css, /grid-auto-columns:auto!important/);
   assert.doesNotMatch(css, /column-gap:max\(24px,8vw\)/);
   assert.doesNotMatch(css, /grid-auto-columns:minmax\(84px,120px\)/);

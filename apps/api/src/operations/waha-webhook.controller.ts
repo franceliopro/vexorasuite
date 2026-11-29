@@ -228,7 +228,6 @@ export class WahaWebhookController {
       if (!sector) { await this.sendBotReply(channel, chatId, conversationId, "Escolha 1 Suporte, 2 Financeiro, 3 Comercial ou 4 Administrativo."); return true; }
       if (sector === "SALES") { await send("COMMERCIAL_TYPE", { sector }, "O atendimento Comercial é para:\n1. Pessoa Física\n2. Pessoa Jurídica"); return true; }
       if (sector === "ADMINISTRATION") { await this.handoffGuided(channel, conversationId, chatId, "ADMINISTRATION", null, "Administrativo"); return true; }
-      const sector = String(raw.sector || "");
       const label = sector === "FINANCE" ? "Financeiro" : "Suporte";
       if (sector === "FINANCE") { await send("FINANCE_ACTION", { sector, platform: null }, "Como deseja continuar?\n1. Falar com atendente financeira\n2. Pagar"); return true; }
       await this.handoffGuided(channel, conversationId, chatId, "SUPPORT", null, label); return true;

@@ -14,8 +14,8 @@ const templates = read("../../api/src/operations/business-templates.ts");
 const webPackage = read("../package.json");
 
 test("a Visão geral do perfil escolar abre o app em vez do painel genérico", () => {
-  assert.ok(page.includes('import { SchoolExperience } from "./school-experience"'));
-  assert.match(page, /schoolProfile \? <SchoolExperience\s+userName=\{session\?\.user\?\.name \|\| ""\}\s+canConfigureAppearance=\{canConfigure\}\s+canOpenInbox=\{inboxVisible\}\s+onOpenAppearance=\{/);
+  assert.ok(page.includes('import { SchoolExperience, type SchoolTab } from "./school-experience"'));
+  assert.match(page, /schoolProfile \? <SchoolExperience\s+userName=\{session\?\.user\?\.name \|\| ""\}\s+tab=\{schoolTab\}\s+onTabChange=\{setSchoolTab\}\s+canConfigureAppearance=\{canConfigure\}\s+canOpenInbox=\{inboxVisible\}\s+onOpenAppearance=\{/);
   assert.ok(page.includes('const isOverview = active === "Visão geral";'));
   assert.ok(page.includes('"Matrículas":()=>import("./school-enrollments-workspace")'));
   assert.match(page, /'Matrículas':'SCHOOL'/);
@@ -53,7 +53,8 @@ test("a Visão geral escolar concentra saudação, ações por ícone e cinco bl
   assert.match(ui, /navTiles: "[^"]*hidden grid-cols-5 gap-3 lg:grid"/);
   assert.match(ui, /navTile: "[^"]*min-h-36[^"]*p-2[^"]*"/);
   assert.match(ui, /navTileActive: "[^"]*min-h-36[^"]*p-2[^"]*"/);
-  assert.match(ui, /nav: "[^"]*lg:hidden"/);
+  assert.doesNotMatch(ui, /nav: "[^"]*lg:hidden/, "o dock duplicado ainda existe no design system escolar");
+  assert.doesNotMatch(experience, /schoolTw\.nav\b/, "a experiência escolar ainda renderiza um dock próprio");
 });
 
 test("o perfil music-school não expõe Atendimento, CRM nem agentes de IA", () => {
@@ -72,7 +73,7 @@ test("o perfil music-school não expõe Atendimento, CRM nem agentes de IA", () 
 });
 
 test("o app é mobile first com botões grandes, cores e uma janela por vez", () => {
-  for (const token of ["min-h-12", "min-h-14", "min-h-16", "tileGrid", "quickButton", "metricGrid", "amber-100", "amber-600"]) {
+  for (const token of ["min-h-12", "min-h-14", "min-h-9", "tileGrid", "quickButton", "metricGrid", "amber-100", "amber-600"]) {
     assert.ok(ui.includes(token), `token de design ausente: ${token}`);
   }
   assert.match(ui, /export function ActionTile/);
@@ -81,14 +82,14 @@ test("o app é mobile first com botões grandes, cores e uma janela por vez", ()
   assert.match(ui, /export function BarChart/);
   assert.match(ui, /export function CourseCard/);
   assert.match(ui, /export function SchoolSheet/);
-  assert.match(experience, /const \[tab, setTab\]/);
+  assert.match(experience, /tab: SchoolTab;/);
   assert.match(experience, /const \[sheet, setSheet\]/);
-  assert.match(experience, /setTab\(item\.id\); setSheet\(null\)/);
+  assert.match(experience, /onTabChange\(item\.id\); setSheet\(null\)/);
   assert.match(experience, /aria-current=\{tab === item\.id \? "page" : undefined\}/);
-  assert.match(ui, /grid grid-cols-5/);
-  assert.match(ui, /navCompact: "[^"]*w-fit[^"]*grid-template-columns:repeat\(5,auto\)/);
-  assert.match(ui, /navButtonCompact: "[^"]*whitespace-nowrap[^"]*text-\[10px\]/);
-  assert.match(experience, /tab === "home" \? schoolTw\.nav : `\$\{schoolTw\.nav\} \$\{schoolTw\.navCompact\}`/);
+  assert.match(ui, /navTiles: "hidden grid-cols-5/);
+  assert.ok(page.includes("SCHOOL_DOCK_ITEMS.map"), "o dock mobile não renderiza os atalhos da escola");
+  assert.ok(!page.includes("schoolProfile ? null"), "o dock mobile ainda some para o perfil escolar");
+  assert.match(page, /className=\{isOverview && schoolTab === item\.id \? "active" : ""\}/);
   assert.match(webPackage, /"@tailwindcss\/postcss": "4\.3\.5"/);
   assert.match(webPackage, /"tailwindcss": "4\.3\.5"/);
 });

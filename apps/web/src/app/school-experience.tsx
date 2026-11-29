@@ -33,7 +33,7 @@ import {
   type Course,
 } from "./school-ui";
 
-type Tab = "home" | "lesson" | "history" | "finance" | "enrollments";
+export type SchoolTab = "home" | "lesson" | "history" | "finance" | "enrollments";
 type Sheet = "course" | "payment" | null;
 
 type Person = { id: string; kind: "STUDENT" | "TEACHER"; name: string; active: boolean };
@@ -85,6 +85,8 @@ const shortName = (value: string) => value.trim().split(/\s+/)[0] || value;
 
 export function SchoolExperience({
   userName = "",
+  tab,
+  onTabChange,
   canConfigureAppearance = false,
   canOpenInbox = false,
   onOpenAppearance,
@@ -93,6 +95,8 @@ export function SchoolExperience({
   onNavigate,
 }: {
   userName?: string;
+  tab: SchoolTab;
+  onTabChange: (tab: SchoolTab) => void;
   canConfigureAppearance?: boolean;
   canOpenInbox?: boolean;
   onOpenAppearance?: (anchor: { right: number; bottom: number }) => void;
@@ -100,7 +104,6 @@ export function SchoolExperience({
   onOpenTeam?: () => void;
   onNavigate?: (target: string) => void;
 }) {
-  const [tab, setTab] = useState<Tab>("home");
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -280,7 +283,7 @@ export function SchoolExperience({
     setSheet("payment");
   };
 
-  const navigation: Array<{ id: Tab; label: string; icon: typeof LayoutDashboard; tone: string }> = [
+  const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string }> = [
     { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
     { id: "lesson", label: "Aula", icon: BookOpen, tone: "bg-amber-100 text-amber-600" },
     { id: "history", label: "Aulas", icon: CalendarDays, tone: "bg-emerald-100 text-emerald-600" },
@@ -297,7 +300,7 @@ export function SchoolExperience({
             key={item.id}
             type="button"
             className={tab === item.id ? schoolTw.navTileActive : schoolTw.navTile}
-            onClick={() => { setTab(item.id); setSheet(null); }}
+            onClick={() => { onTabChange(item.id); setSheet(null); }}
             aria-current={tab === item.id ? "page" : undefined}
             data-testid={`school-nav-tile-${item.id}`}
           >
@@ -365,18 +368,18 @@ export function SchoolExperience({
             <h3 className={schoolTw.sectionTitle}><UsersRound size={18} aria-hidden="true" /> Acesso rápido</h3>
             <div className="flex flex-wrap gap-2">
               <QuickAction icon={<ClipboardCheck size={20} />} label="Cadastros" hint="Alunos e cursos em janelas próprias" onClick={() => onNavigate?.("Cadastros")} testId="school-quick-registry" />
-              <QuickAction icon={<BookOpen size={20} />} label="Nova aula" hint="Aluno, curso, conteúdo e presença" onClick={() => setTab("lesson")} testId="school-quick-lesson" />
-              <QuickAction icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => setTab("history")} testId="school-quick-history" />
-              <QuickAction icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => setTab("finance")} testId="school-quick-finance" />
+              <QuickAction icon={<BookOpen size={20} />} label="Nova aula" hint="Aluno, curso, conteúdo e presença" onClick={() => onTabChange("lesson")} testId="school-quick-lesson" />
+              <QuickAction icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => onTabChange("history")} testId="school-quick-history" />
+              <QuickAction icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => onTabChange("finance")} testId="school-quick-finance" />
             </div>
           </div>
 
           <div className={schoolTw.section}>
             <h3 className={schoolTw.sectionTitle}><UsersRound size={18} aria-hidden="true" /> Acesso rápido</h3>
             <div className="flex flex-wrap gap-2">
-              <QuickAction icon={<BookOpen size={20} />} label="Nova aula" hint="Aluno, curso, conteúdo e presença" onClick={() => setTab("lesson")} testId="school-quick-lesson" />
-              <QuickAction icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => setTab("history")} testId="school-quick-history" />
-              <QuickAction icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => setTab("finance")} testId="school-quick-finance" />
+              <QuickAction icon={<BookOpen size={20} />} label="Nova aula" hint="Aluno, curso, conteúdo e presença" onClick={() => onTabChange("lesson")} testId="school-quick-lesson" />
+              <QuickAction icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => onTabChange("history")} testId="school-quick-history" />
+              <QuickAction icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => onTabChange("finance")} testId="school-quick-finance" />
             </div>
           </div>
         </>
@@ -582,33 +585,13 @@ export function SchoolExperience({
 
       {tab === "enrollments" ? <SchoolEnrollmentsWorkspace /> : null}
 
-      <nav className={tab === "home" ? schoolTw.nav : `${schoolTw.nav} ${schoolTw.navCompact}`} aria-label="Navegação do sistema escolar">
-        {navigation.map((item) => {
-          const Icon = item.icon;
-          const buttonClass = tab === item.id ? schoolTw.navButtonActive : schoolTw.navButton;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              className={tab === "home" ? buttonClass : `${buttonClass} ${schoolTw.navButtonCompact}`}
-              onClick={() => { setTab(item.id); setSheet(null); }}
-              aria-current={tab === item.id ? "page" : undefined}
-              data-testid={`school-nav-${item.id}`}
-            >
-              <Icon size={20} aria-hidden="true" />
-              <span>{item.label}</span>
-            </button>
-          );
-        })}
-      </nav>
-
       {sheet === "course" && selectedCourse ? (
         <SchoolSheet
           title={selectedCourse.name}
           subtitle={`${selectedCourse.level || "Curso"} · ${money(selectedCourse.tuitionAmountCents)}`}
           onClose={() => setSheet(null)}
           testId="school-course-sheet"
-          footer={<button type="button" className={schoolTw.buttonPrimary} onClick={() => { setSheet(null); setTab("enrollments"); }}><Link2 size={17} aria-hidden="true" /> Criar link de matrícula</button>}
+          footer={<button type="button" className={schoolTw.buttonPrimary} onClick={() => { setSheet(null); onTabChange("enrollments"); }}><Link2 size={17} aria-hidden="true" /> Criar link de matrícula</button>}
         >
           <div className="grid gap-3">
             <div className="grid h-40 place-items-center overflow-hidden rounded-xl border border-gray-100 bg-gradient-to-br from-amber-100 via-blue-50 to-slate-100">

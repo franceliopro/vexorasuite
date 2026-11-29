@@ -29,7 +29,7 @@ const TeamWorkspace=dynamic(()=>import("./team-workspace").then(m=>m.TeamWorkspa
 import { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AuthScreen, type AuthSession, type SegmentNavigationItem } from "./auth-screen";
-import { SchoolExperience } from "./school-experience";
+import { SchoolExperience, type SchoolTab } from "./school-experience";
 const SchoolRegistryWorkspace=dynamic(()=>import("./school-registry-workspace").then(module=>module.SchoolRegistryWorkspace),{loading:()=> <p role="status">Carregando cadastros…</p>});
 const SchoolEnrollmentsWorkspace=dynamic(()=>import("./school-enrollments-workspace").then(module=>module.SchoolEnrollmentsWorkspace),{loading:()=> <p role="status">Carregando matrículas…</p>});
 import { QuickBrandPanel } from "./quick-brand-panel";
@@ -119,6 +119,8 @@ import {
   CheckCircle2,
   FileText,
   GraduationCap,
+  BookOpen,
+  Link2,
   LogOut,
   Palette,
   X,
@@ -149,6 +151,8 @@ const iconMap = {
   finalize: CheckCircle2,
   "file-text": FileText,
   "graduation-cap": GraduationCap,
+  "book-open": BookOpen,
+  link: Link2,
 };
 
 function Icon({ name, size = 18, className }: { name: keyof typeof iconMap; size?: number; className?: string }) {
@@ -252,6 +256,15 @@ const MOBILE_NAV_STATE_TW:Record<string,string>={
 };
 function mobileNavClass(isOverview:boolean){return isOverview?MOBILE_NAV_STATE_TW.dock:MOBILE_NAV_STATE_TW.actions;}
 
+/** Atalhos do segmento escolar no dock mobile. O estado da aba vive na home para o dock e a experiência escolar compartilharem a mesma fonte. */
+const SCHOOL_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typeof iconMap }> = [
+  { id: "home", label: "Início", icon: "layout-dashboard" },
+  { id: "lesson", label: "Aula", icon: "book-open" },
+  { id: "history", label: "Aulas", icon: "calendar" },
+  { id: "finance", label: "Financeiro", icon: "wallet" },
+  { id: "enrollments", label: "Matrículas", icon: "link" },
+];
+
 type NavigationChild = { label: string; target?: string; icon?: keyof typeof iconMap };
 type NavigationItem = { label: string; target?: string; icon: keyof typeof iconMap; children?: NavigationChild[] };
 const navigationIcon = (value?: string): keyof typeof iconMap => value && value in iconMap ? value as keyof typeof iconMap : "more";
@@ -285,6 +298,7 @@ export default function HomePage() {
   const [authStatus, setAuthStatus] = useState<"checking" | "anonymous" | "authenticated">("checking");
   const [authNotice, setAuthNotice] = useState("");
   const [session, setSession] = useState<AuthSession | null>(null);
+  const [schoolTab, setSchoolTab] = useState<SchoolTab>("home");
   const segmentProfile = session?.segmentProfile || null;
   const schoolProfile = segmentProfile?.overview === "SCHOOL";
   const selectedPaymentProvider = session?.paymentProvider || "ASAAS";
@@ -705,6 +719,8 @@ export default function HomePage() {
           {!moduleVisible(active)||!providerVisible(active)?<section className={cardTw}><h2>Acesso não permitido</h2><p>Este módulo não está habilitado para sua empresa.</p><button type="button" className={secondaryButton} onClick={() => setActive("Visão geral")}>Ir para Visão geral</button></section>:isOverview ? (
             schoolProfile ? <SchoolExperience
               userName={session?.user?.name || ""}
+              tab={schoolTab}
+              onTabChange={setSchoolTab}
               canConfigureAppearance={canConfigure}
               canOpenInbox={inboxVisible}
               onOpenAppearance={({ right, bottom }) => openBrandPanel(right - 320, bottom + 8)}
@@ -782,32 +798,44 @@ export default function HomePage() {
       {assistantOpen ? <PersonalAssistantPanel onClose={() => setAssistantOpen(false)} /> : null}
       <ReminderCenter />
       <AlarmCenter />
-      {schoolProfile ? null : (
-        <nav className={mobileNavClass(active === "Visão geral")} data-testid={active === "Visão geral" ? "ov-dock" : undefined} aria-label={active === "Atendimento" ? "Ações da conversa" : "Navegação principal no celular"}>
-          {active === "Atendimento" ? (
-            <>
-              <button type="button" className="active" aria-current="page" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-conversation-list")); }}><Icon name="messages" size={20}/><span>Conversa</span></button>
-              <button type="button" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-assume")); }}><Icon name="assume" size={20}/><span>Assumir</span></button>
-              <button type="button" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-transfer")); }}><Icon name="transfer" size={20}/><span>Transferir</span></button>
-              <button type="button" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-finalize")); }}><Icon name="finalize" size={20}/><span>Finalizar</span></button>
-            </>
-          ) : inboxVisible ? (
-            <>
-              <button type="button" className={dockItemClass(active === "Visão geral", false)} onPointerEnter={()=>preloadWorkspace("Atendimento")} onFocus={()=>preloadWorkspace("Atendimento")} onClick={() => { preloadWorkspace("Atendimento");setActive("Atendimento"); setMenuOpen(false); }}><Icon name="messages" size={20}/><span>Conversa</span></button>
-              {active !== "Visão geral" && <>
-              <button type="button" className={dockItemClass(active === "Visão geral", false)} onClick={() => { setActive("Atendimento"); setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-transfer")); }}><Icon name="transfer" size={20}/><span>Transferir</span></button>
-              <button type="button" className={dockItemClass(active === "Visão geral", menuOpen)} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Icon name="more" size={20} className={dockIconClass(active === "Visão geral" && menuOpen) || undefined}/><span>Mais</span></button>
-              </>}
-            </>
-          ) : (
-            <>
-              <button type="button" className={dockItemClass(active === "Gestão escolar", false)} onPointerEnter={()=>preloadWorkspace("Gestão escolar")} onFocus={()=>preloadWorkspace("Gestão escolar")} onClick={() => { preloadWorkspace("Gestão escolar");setActive("Gestão escolar"); setMenuOpen(false); }}><Icon name="graduation-cap" size={20}/><span>Escola</span></button>
-              <button type="button" className={dockItemClass(active === "Financeiro", false)} onPointerEnter={()=>preloadWorkspace("Financeiro")} onFocus={()=>preloadWorkspace("Financeiro")} onClick={() => { preloadWorkspace("Financeiro");setActive("Financeiro"); setMenuOpen(false); }}><Icon name="wallet" size={20}/><span>Financeiro</span></button>
-              <button type="button" className={dockItemClass(active === "Visão geral", menuOpen)} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Icon name="more" size={20} className={dockIconClass(active === "Visão geral" && menuOpen) || undefined}/><span>Mais</span></button>
-            </>
-          )}
-        </nav>
-      )}
+      <nav className={mobileNavClass(active === "Visão geral")} data-testid={active === "Visão geral" ? "ov-dock" : undefined} aria-label={active === "Atendimento" ? "Ações da conversa" : "Navegação principal no celular"}>
+        {active === "Atendimento" ? (
+          <>
+            <button type="button" className="active" aria-current="page" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-conversation-list")); }}><Icon name="messages" size={20}/><span>Conversa</span></button>
+            <button type="button" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-assume")); }}><Icon name="assume" size={20}/><span>Assumir</span></button>
+            <button type="button" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-transfer")); }}><Icon name="transfer" size={20}/><span>Transferir</span></button>
+            <button type="button" onClick={() => { setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-finalize")); }}><Icon name="finalize" size={20}/><span>Finalizar</span></button>
+          </>
+        ) : schoolProfile ? (
+          <>
+            {SCHOOL_DOCK_ITEMS.map((item) => (
+              <button
+                key={item.id}
+                type="button"
+                className={isOverview && schoolTab === item.id ? "active" : ""}
+                aria-current={isOverview && schoolTab === item.id ? "page" : undefined}
+                onClick={() => { preloadWorkspace("Visão geral"); setSchoolTab(item.id); setActive("Visão geral"); setMenuOpen(false); }}
+              >
+                <Icon name={item.icon} size={20}/><span>{item.label}</span>
+              </button>
+            ))}
+          </>
+        ) : inboxVisible ? (
+          <>
+            <button type="button" className={dockItemClass(active === "Visão geral", false)} onPointerEnter={()=>preloadWorkspace("Atendimento")} onFocus={()=>preloadWorkspace("Atendimento")} onClick={() => { preloadWorkspace("Atendimento");setActive("Atendimento"); setMenuOpen(false); }}><Icon name="messages" size={20}/><span>Conversa</span></button>
+            {active !== "Visão geral" && <>
+            <button type="button" className={dockItemClass(active === "Visão geral", false)} onClick={() => { setActive("Atendimento"); setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-transfer")); }}><Icon name="transfer" size={20}/><span>Transferir</span></button>
+            <button type="button" className={dockItemClass(active === "Visão geral", menuOpen)} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Icon name="more" size={20} className={dockIconClass(active === "Visão geral" && menuOpen) || undefined}/><span>Mais</span></button>
+            </>}
+          </>
+        ) : (
+          <>
+            <button type="button" className={dockItemClass(active === "Gestão escolar", false)} onPointerEnter={()=>preloadWorkspace("Gestão escolar")} onFocus={()=>preloadWorkspace("Gestão escolar")} onClick={() => { preloadWorkspace("Gestão escolar");setActive("Gestão escolar"); setMenuOpen(false); }}><Icon name="graduation-cap" size={20}/><span>Escola</span></button>
+            <button type="button" className={dockItemClass(active === "Financeiro", false)} onPointerEnter={()=>preloadWorkspace("Financeiro")} onFocus={()=>preloadWorkspace("Financeiro")} onClick={() => { preloadWorkspace("Financeiro");setActive("Financeiro"); setMenuOpen(false); }}><Icon name="wallet" size={20}/><span>Financeiro</span></button>
+            <button type="button" className={dockItemClass(active === "Visão geral", menuOpen)} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Icon name="more" size={20} className={dockIconClass(active === "Visão geral" && menuOpen) || undefined}/><span>Mais</span></button>
+          </>
+        )}
+      </nav>
     </div>
   );
 }

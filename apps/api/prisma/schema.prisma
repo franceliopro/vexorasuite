@@ -91,6 +91,7 @@ model Tenant {
   internalWorkflows    InternalWorkflow[]
   pushConfiguration    PushConfiguration?
   pushSubscriptions    PushSubscription[]
+  passwordResetTokens  PasswordResetToken[]
   id                   String                @id @default(uuid()) @db.Uuid
   name                 String
   slug                 String                @unique
@@ -800,15 +801,18 @@ model InternalMention {
 
 model PasswordResetToken {
   id        String    @id @default(uuid()) @db.Uuid
+  tenantId  String?   @map("tenant_id") @db.Uuid
   userId    String    @map("user_id") @db.Uuid
   // Only the SHA-256 hash is stored, so a database leak cannot be replayed.
   tokenHash String    @unique @map("token_hash")
   expiresAt DateTime  @map("expires_at")
   usedAt    DateTime? @map("used_at")
   createdAt DateTime  @default(now()) @map("created_at")
+  tenant    Tenant?   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
 
   @@index([userId, expiresAt])
+  @@index([tenantId, expiresAt])
   @@map("password_reset_tokens")
 }
 

@@ -64,7 +64,7 @@ async function main(){
   await assert.rejects(()=>auth.updateUserProfile(owner.id,tenantId,false,{name:'Should not leak'}),/outra empresa/i);
   await db.membership.deleteMany({where:{tenantId:otherTenant.id,userId:owner.id}});
   await db.tenant.delete({where:{id:otherTenant.id}});
-  await db.membership.create({data:{tenantId,userId:platformUser,role:'AGENT',knownBy:'Platform'}});
+  await db.membership.update({where:{tenantId_userId:{tenantId,userId:platformUser}},data:{role:'AGENT',knownBy:'Platform'}});
   await assert.rejects(()=>auth.updateUserProfile(platformUser,tenantId,false,{name:'Nope'}),/administração Véxora/i);
   await db.membership.deleteMany({where:{tenantId,userId:platformUser}});
 

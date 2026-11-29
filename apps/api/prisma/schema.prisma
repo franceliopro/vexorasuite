@@ -142,6 +142,7 @@ model Tenant {
   schoolPeople         SchoolPerson[]
   schoolRegistryStudents SchoolRegistryStudent[]
   schoolRegistryCourses  SchoolRegistryCourse[]
+  schoolRegistryTeachers SchoolRegistryTeacher[]
   schoolRooms          SchoolRoom[]
   schoolClasses        SchoolClass[]
   schoolEnrollments    SchoolEnrollment[]
@@ -2018,4 +2019,25 @@ model SchoolRegistryCourse {
   @@index([tenantId, active, name])
   @@index([tenantId, createdAt])
   @@map("school_registry_courses")
+}
+
+/// Cadastro escolar próprio do tenant: professores, sem reutilizar usuários/contatos genéricos.
+model SchoolRegistryTeacher {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  name        String
+  email       String?
+  phone       String?
+  cpf         String?
+  formation   String?
+  notes       String?  @db.Text
+  active      Boolean  @default(true)
+  createdById String   @map("created_by_id") @db.Uuid
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, active, name])
+  @@index([tenantId, createdAt])
+  @@map("school_registry_teachers")
 }

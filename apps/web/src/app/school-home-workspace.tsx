@@ -1,15 +1,14 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useState } from "react";
 import {
-  BriefcaseBusiness,
+  CalendarDays,
+  Clock3,
+  CloudSun,
   FileText,
   Image as ImageIcon,
   MessageCircle,
-  Palette,
   ShieldCheck,
-  UserPlus,
-  UsersRound,
 } from "lucide-react";
 import { FileManager } from "./file-manager";
 import { SchoolSheet, schoolTw, type Course } from "./school-ui";
@@ -82,7 +81,6 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
   const [edit, setEdit] = useState<EditTarget | null>(null);
   const [form, setForm] = useState<Record<string, string>>({});
   const [imagePicker, setImagePicker] = useState(false);
-  const [newTeacher, setNewTeacher] = useState({ name: "", email: "", phone: "", formation: "" });
   const [docFilter, setDocFilter] = useState<"ALL" | "FICHA" | "CONTRACT">("ALL");
   const [whatsappOpen, setWhatsappOpen] = useState(false);
   const [whatsappName, setWhatsappName] = useState("WhatsApp da escola");
@@ -90,6 +88,7 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
   const [whatsappQr, setWhatsappQr] = useState("");
   const [whatsappStatus, setWhatsappStatus] = useState("");
   const [whatsappError, setWhatsappError] = useState("");
+  const [now, setNow] = useState(() => new Date());
 
   const load = useCallback(async () => {
     setError("");
@@ -122,6 +121,7 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
     window.addEventListener("vexora:brand-updated", sync);
     return () => window.removeEventListener("vexora:brand-updated", sync);
   }, []);
+  useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, []);
 
   const people = snapshot?.people ?? [];
   const courses = snapshot?.courses ?? [];
@@ -184,31 +184,13 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
     }
   };
 
-  const addTeacher = async (event: FormEvent) => {
-    event.preventDefault();
-    if (!newTeacher.name.trim()) return;
-    setBusy(true);
-    setError("");
-    try {
-      await request("school/records", {
-        method: "POST",
-        body: JSON.stringify({
-          kind: "TEACHER",
-          name: newTeacher.name.trim(),
-          email: newTeacher.email || null,
-          phone: newTeacher.phone || null,
-          formation: newTeacher.formation || null,
-        }),
-      });
-      setNotice("Professor cadastrado nesta empresa. Use 'Dar acesso ao sistema' para criar o usuário e limitar módulos.");
-      setNewTeacher({ name: "", email: "", phone: "", formation: "" });
-      await load();
-    } catch (caught) {
-      setError(caught instanceof Error ? caught.message : "Não foi possível cadastrar o professor.");
-    } finally {
-      setBusy(false);
-    }
-  };
+  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
+  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
+  const startWeekday = (monthStart.getDay() + 6) % 7;
+  const calendarDays = Array.from({ length: startWeekday + monthEnd.getDate() }, (_, index) => {
+    const day = index - startWeekday + 1;
+    return day > 0 ? day : null;
+  });
 
   const connectWhatsapp = async () => {
     setBusy(true);
@@ -259,57 +241,32 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
       {error ? <p role="alert" className="rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600">{error}</p> : null}
       {notice ? <p role="status" className="rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-600">{notice}</p> : null}
 
-      <details className={sectionTw} open>
-        <summary className={summaryTw}>
-          <span className="inline-flex items-center gap-2"><UsersRound size={18} aria-hidden="true" className="text-blue-600" /> Alunos e professores</span>
-          <small className={summaryHintTw}>{students.length} aluno(s) · {teachers.length} professor(es) · somente desta empresa</small>
-        </summary>
-        <div className="grid gap-3 lg:grid-cols-2">
-          <div className="grid gap-2">
-            <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-600">Alunos</strong>
-            {students.length ? students.map((person) => (
-              <article key={person.id} className={rowTw}>
-                <strong className="m-0 text-sm font-bold text-slate-950">{person.name}</strong>
-                <p className={metaTw}>{person.email || "Sem e-mail"} · {person.phone || "Sem telefone"}</p>
-                <button type="button" className={tinyButtonTw} onClick={() => openEdit(
-                  { kind: "STUDENT", id: person.id, title: `Editar ${person.name}` },
-                  { name: person.name, email: person.email || "", phone: person.phone || "", cpf: person.cpf || "", addressLine: person.addressLine || "", active: String(person.active) },
-                )}>Ver e editar dados</button>
-              </article>
-            )) : <p className={schoolTw.empty}>Nenhum aluno cadastrado nesta empresa.</p>}
+      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="school-home-widgets">
+        <article className={sectionTw}>
+          <strong className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-950"><Clock3 size={18} aria-hidden="true" className="text-blue-600" /> Data e hora</strong>
+          <p className="m-0 text-2xl font-extrabold text-slate-950">{now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</p>
+          <p className={metaTw}>{now.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</p>
+        </article>
+        <article className={sectionTw}>
+          <strong className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-950"><CloudSun size={18} aria-hidden="true" className="text-amber-500" /> Clima</strong>
+          <p className="m-0 text-sm font-semibold text-slate-700">Previsão local não conectada.</p>
+          <p className={metaTw}>Configure uma fonte de clima quando houver provedor/credencial autorizado para esta empresa. Nenhum dado externo é consultado automaticamente aqui.</p>
+        </article>
+        <article className={sectionTw} data-testid="school-home-calendar-widget">
+          <strong className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-950"><CalendarDays size={18} aria-hidden="true" className="text-emerald-600" /> Calendário</strong>
+          <p className="m-0 text-xs font-bold uppercase tracking-wide text-slate-500">{now.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</p>
+          <div className="grid grid-cols-7 gap-1 text-center text-[11px]">
+            {["S", "T", "Q", "Q", "S", "S", "D"].map((label, i) => <span key={`${label}-${i}`} className="font-bold text-slate-400">{label}</span>)}
+            {calendarDays.map((day, index) => (
+              <span key={`${day ?? "e"}-${index}`} className={day === now.getDate() ? "rounded-md bg-blue-600 py-1 font-bold text-white" : "py-1 text-slate-600"}>{day ?? ""}</span>
+            ))}
           </div>
-          <div className="grid gap-2">
-            <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-600">Professores</strong>
-            {teachers.length ? teachers.map((person) => (
-              <article key={person.id} className={rowTw}>
-                <strong className="m-0 text-sm font-bold text-slate-950">{person.name}</strong>
-                <p className={metaTw}>{person.formation || "Formação não informada"} · {person.email || "Sem e-mail"}</p>
-                <button type="button" className={tinyButtonTw} onClick={() => openEdit(
-                  { kind: "TEACHER", id: person.id, title: `Editar ${person.name}` },
-                  { name: person.name, email: person.email || "", phone: person.phone || "", cpf: person.cpf || "", addressLine: person.addressLine || "", formation: person.formation || "", active: String(person.active) },
-                )}>Ver e editar dados</button>
-              </article>
-            )) : <p className={schoolTw.empty}>Nenhum professor cadastrado nesta empresa.</p>}
-            <form className="grid gap-2 rounded-xl border border-dashed border-gray-300 p-3" onSubmit={(event) => void addTeacher(event)}>
-              <strong className="text-xs font-bold text-slate-950">Cadastrar professor</strong>
-              <label className={fieldTw}>Nome<input className={inputTw} required maxLength={120} value={newTeacher.name} onChange={(event) => setNewTeacher({ ...newTeacher, name: event.target.value })} /></label>
-              <div className="grid gap-2 sm:grid-cols-2">
-                <label className={fieldTw}>E-mail<input className={inputTw} type="email" value={newTeacher.email} onChange={(event) => setNewTeacher({ ...newTeacher, email: event.target.value })} /></label>
-                <label className={fieldTw}>Telefone<input className={inputTw} value={newTeacher.phone} onChange={(event) => setNewTeacher({ ...newTeacher, phone: event.target.value })} /></label>
-              </div>
-              <label className={fieldTw}>Formação<input className={inputTw} value={newTeacher.formation} onChange={(event) => setNewTeacher({ ...newTeacher, formation: event.target.value })} /></label>
-              <div className="flex flex-wrap gap-2">
-                <button className={schoolTw.button} disabled={busy} type="submit"><UserPlus size={16} aria-hidden="true" /> Salvar professor</button>
-                {onOpenTeam ? <button type="button" className={tinyButtonTw} onClick={onOpenTeam}>Dar acesso ao sistema e limitar módulos</button> : null}
-              </div>
-            </form>
-          </div>
-        </div>
-      </details>
+        </article>
+      </div>
 
       <details className={sectionTw}>
         <summary className={summaryTw}>
-          <span className="inline-flex items-center gap-2"><Palette size={18} aria-hidden="true" className="text-violet-600" /> Planos individuais</span>
+          <span className="inline-flex items-center gap-2"><FileText size={18} aria-hidden="true" className="text-violet-600" /> Planos individuais</span>
           <small className={summaryHintTw}>{classes.length} plano(s) · cadastro de cursos fica no menu Cursos</small>
         </summary>
         <div className="grid gap-2">

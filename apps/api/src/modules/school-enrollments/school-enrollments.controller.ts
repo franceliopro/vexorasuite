@@ -19,6 +19,11 @@ export class SchoolEnrollmentsController {
     return this.service.saveTemplate(body, req.user.tenantId, req.user.role, req.user.sub);
   }
 
+  @Post("templates/fermata")
+  loadFermataTemplates(@Req() req: AuthenticatedRequest) {
+    return this.service.loadFermataTemplates(req.user.tenantId, req.user.role, req.user.sub);
+  }
+
   @Post("links")
   createLink(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
     return this.service.createLink(body, req.user.tenantId, req.user.role, req.user.sub);

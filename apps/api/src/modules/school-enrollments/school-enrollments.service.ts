@@ -30,6 +30,11 @@ import {
   text,
   variablesOf,
 } from "./enrollment-rules";
+import {
+  FERMATA_COMPANY_DEFAULTS,
+  FERMATA_CONTRACT_TEMPLATE,
+  FERMATA_STUDENT_FORM_TEMPLATE,
+} from "./fermata-default-templates";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOKEN_RE = /^[a-f0-9]{48}$/;
@@ -255,6 +260,29 @@ export class SchoolEnrollmentsService {
     };
   }
 
+  private companyDefaults(tenantName: string, integrations: unknown): {
+    companyCnpj: string;
+    companyPhone: string;
+    companyAddress: string;
+    teacherName: string;
+    teacherCpf: string;
+    teacherFormation: string;
+  } {
+    const brand = this.brandOf(integrations);
+    const normalized = String(brand.schoolName || tenantName || "").trim().toLowerCase();
+    if (normalized.includes("fermata")) {
+      return {
+        companyCnpj: FERMATA_COMPANY_DEFAULTS.cnpj,
+        companyPhone: FERMATA_COMPANY_DEFAULTS.phone,
+        companyAddress: FERMATA_COMPANY_DEFAULTS.address,
+        teacherName: FERMATA_COMPANY_DEFAULTS.teacherName,
+        teacherCpf: FERMATA_COMPANY_DEFAULTS.teacherCpf,
+        teacherFormation: FERMATA_COMPANY_DEFAULTS.teacherFormation,
+      };
+    }
+    return { companyCnpj: "", companyPhone: "", companyAddress: "", teacherName: tenantName, teacherCpf: "", teacherFormation: "" };
+  }
+
   private brandOf(integrations: unknown) {
     const root = integrations && typeof integrations === "object" && !Array.isArray(integrations)
       ? integrations as Record<string, any>
@@ -390,6 +418,40 @@ export class SchoolEnrollmentsService {
       configured: true,
       importedFromDrive: false,
       message: "Modelo salvo para esta escola. A importação automática do Drive ainda não foi executada.",
+    };
+  }
+
+  async loadFermataTemplates(tenantId: string, role: string, userId: string) {
+    this.assertManager(role);
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true, integrations: true } });
+    if (!tenant) throw new NotFoundException("Empresa indisponível.");
+    const brand = this.brandOf(tenant.integrations);
+    const normalizedCompany = String(brand.schoolName || tenant.name || "").trim().toLowerCase();
+    const allowedCompany = normalizedCompany.includes("fermata");
+    if (!allowedCompany) {
+      throw new ForbiddenException("Modelos da Fermata estão disponíveis apenas para a empresa Fermata Music.");
+    }
+    const saved: Array<{ kind: string; name: string; variables: string[] }> = [];
+    for (const [kind, bodyHtml] of [
+      ["CONTRACT", FERMATA_CONTRACT_TEMPLATE],
+      ["ENROLLMENT_FORM", FERMATA_STUDENT_FORM_TEMPLATE],
+    ] as const) {
+      const name = kind === "CONTRACT" ? "Contrato Fermata Music" : "Ficha de matrícula Fermata Music";
+      const variables = variablesOf(bodyHtml);
+      await this.prisma.schoolEnrollmentTemplate.upsert({
+        where: { tenantId_kind_name: { tenantId, kind, name } },
+        create: {
+          tenantId, kind, name, bodyHtml, variables, source: "DRIVE_MANUAL",
+          configuredAt: new Date(), createdById: userId,
+        },
+        update: { bodyHtml, variables, source: "DRIVE_MANUAL", configuredAt: new Date() },
+      });
+      saved.push({ kind, name, variables });
+    }
+    return {
+      company: FERMATA_COMPANY_DEFAULTS,
+      saved,
+      message: "Modelos da Fermata carregados para esta empresa. Revise antes de usar em matrículas.",
     };
   }
 
@@ -537,7 +599,7 @@ export class SchoolEnrollmentsService {
     // Curso, professor e horário vêm do link: o visitante não escolhe tenant nem plano interno.
     const course = await this.tenantCourse(link.tenantId, link.courseId);
 
-    const tenant = await this.prisma.tenant.findUnique({ where: { id: link.tenantId }, select: { id: true, name: true, slug: true } });
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: link.tenantId }, select: { id: true, name: true, slug: true, integrations: true } });
     if (!tenant) throw new NotFoundException("Escola indisponível.");
     const template = await this.prisma.schoolEnrollmentTemplate.findFirst({
       where: { tenantId: link.tenantId, kind: "CONTRACT", configuredAt: { not: null } },
@@ -595,6 +657,7 @@ export class SchoolEnrollmentsService {
       };
     }
 
+    const submitDefaults = this.companyDefaults(tenant.name, tenant.integrations);
     const values = enrollmentValues({
       tenantName: tenant.name,
       ownerName: link.ownerName,
@@ -608,7 +671,9 @@ export class SchoolEnrollmentsService {
       addressLine,
       courseName: course?.name ?? null,
       courseLevel: level ?? course?.level ?? null,
-      teacherName: link.ownerName,
+      teacherName: submitDefaults.teacherName || link.ownerName,
+      teacherCpf: submitDefaults.teacherCpf,
+      teacherFormation: submitDefaults.teacherFormation,
       instrument,
       startDate: startDate?.toISOString().slice(0, 10) ?? null,
       weekdayLabel: weekday === null || weekday === undefined ? null : WEEKDAYS[weekday - 1] ?? null,
@@ -618,6 +683,9 @@ export class SchoolEnrollmentsService {
       tuitionAmountCents: course?.tuitionAmountCents ?? null,
       paymentMethod,
       observations,
+      companyCnpj: submitDefaults.companyCnpj,
+      companyPhone: submitDefaults.companyPhone,
+      companyAddress: submitDefaults.companyAddress,
     });
     const signerEmail = studentEmail || guardianEmail || "";
     if (!signerEmail) {
@@ -720,7 +788,7 @@ export class SchoolEnrollmentsService {
 
     const tenantId = submission.tenantId;
     const [tenant, templates] = await Promise.all([
-      this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true, slug: true } }),
+      this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true, slug: true, integrations: true } }),
       this.prisma.schoolEnrollmentTemplate.findMany({ where: { tenantId }, orderBy: { updatedAt: "desc" } }),
     ]);
     if (!tenant) return { received: true, ignored: true, reason: "tenant_not_found" };
@@ -733,6 +801,7 @@ export class SchoolEnrollmentsService {
       ? schedule.period
       : submission.link.period ?? this.periodOf(submission.startTime ?? submission.link.startTime);
     const contractPeriod = typeof schedule.contractPeriod === "string" ? schedule.contractPeriod : submission.link.contractPeriod;
+    const defaults = this.companyDefaults(tenant.name, tenant.integrations);
     const values = enrollmentValues({
       tenantName: tenant.name,
       ownerName: submission.link.ownerName,
@@ -746,7 +815,9 @@ export class SchoolEnrollmentsService {
       addressLine: submission.addressLine,
       courseName: course?.name ?? null,
       courseLevel: submission.level ?? course?.level ?? null,
-      teacherName: submission.link.ownerName,
+      teacherName: defaults.teacherName || submission.link.ownerName,
+      teacherCpf: defaults.teacherCpf,
+      teacherFormation: defaults.teacherFormation,
       instrument: submission.instrument,
       startDate: submission.startDate?.toISOString().slice(0, 10) ?? null,
       weekdayLabel: submission.weekday === null ? null : WEEKDAYS[submission.weekday - 1] ?? null,
@@ -756,6 +827,9 @@ export class SchoolEnrollmentsService {
       tuitionAmountCents: submission.tuitionAmountCents ?? course?.tuitionAmountCents ?? null,
       paymentMethod: submission.paymentMethod,
       observations: submission.observations,
+      companyCnpj: defaults.companyCnpj,
+      companyPhone: defaults.companyPhone,
+      companyAddress: defaults.companyAddress,
     });
 
     let schoolRecords: Record<string, unknown> = {};

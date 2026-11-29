@@ -133,46 +133,95 @@ export function enrollmentValues(input: {
   studentEmail?: string | null;
   studentPhone?: string | null;
   guardianName?: string | null;
+  guardianCpf?: string | null;
+  guardianRelationship?: string | null;
   guardianPhone?: string | null;
   guardianEmail?: string | null;
   addressLine?: string | null;
+  birthDate?: string | null;
+  ageGroup?: string | null;
+  cep?: string | null;
+  city?: string | null;
+  addressNumber?: string | null;
+  attendanceLocation?: string | null;
   courseName?: string | null;
   courseLevel?: string | null;
   teacherName?: string | null;
+  teacherCpf?: string | null;
+  teacherFormation?: string | null;
   instrument?: string | null;
+  modality?: string | null;
   startDate?: string | null;
   weekdayLabel?: string | null;
   startTime?: string | null;
+  durationMinutes?: number | null;
   periodLabel?: string | null;
   contractPeriodLabel?: string | null;
   tuitionAmountCents?: number | null;
+  enrollmentFeeCents?: number | null;
+  totalPaidCents?: number | null;
+  dueDay?: string | null;
   paymentMethod?: string | null;
   observations?: string | null;
+  companyCnpj?: string | null;
+  companyPhone?: string | null;
+  companyAddress?: string | null;
+  signatureDate?: string | null;
+  signerName?: string | null;
+  signerCpf?: string | null;
 }): Record<string, string> {
-  const money = typeof input.tuitionAmountCents === "number"
-    ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(input.tuitionAmountCents / 100)
+  const money = (cents?: number | null) => typeof cents === "number"
+    ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(cents / 100)
     : "";
-  return {
+  const duration = typeof input.durationMinutes === "number" ? `${input.durationMinutes} minutos` : "";
+  const modality = input.modality || input.courseName || "";
+  const values: Record<string, string> = {
     escola: input.tenantName,
+    empresa_nome: input.tenantName,
+    empresa_cnpj: input.companyCnpj || "",
+    empresa_telefone: input.companyPhone || "",
+    empresa_endereco: input.companyAddress || "",
     professor: input.teacherName || input.ownerName,
+    professor_nome: input.teacherName || input.ownerName,
+    professor_cpf: input.teacherCpf || "",
+    professor_formacao: input.teacherFormation || "",
     nome_aluno: input.studentName,
     cpf_aluno: input.studentCpf || "",
+    data_nascimento: input.birthDate || "",
+    faixa_etaria: input.ageGroup || "",
     email_aluno: input.studentEmail || "",
     telefone_aluno: input.studentPhone || "",
     responsavel: input.guardianName || "",
+    cpf_responsavel: input.guardianCpf || "",
+    parentesco_responsavel: input.guardianRelationship || "",
     telefone_responsavel: input.guardianPhone || "",
     email_responsavel: input.guardianEmail || "",
+    cep: input.cep || "",
+    cidade_uf: input.city || "",
+    endereco_numero: input.addressNumber || "",
+    instituicao_local: input.attendanceLocation || "",
     endereco: input.addressLine || "",
     curso: input.courseName || "",
+    modalidade: modality,
     nivel: input.courseLevel || input.instrument || "",
     instrumento: input.instrument || "",
     data_inicio: input.startDate || "",
     dia_semana: input.weekdayLabel || "",
     horario: input.startTime || "",
+    duracao_aula: duration,
     periodo: input.periodLabel || "",
     periodo_contratual: input.contractPeriodLabel || "",
-    mensalidade: money,
+    mensalidade: money(input.tuitionAmountCents),
+    valor_mensalidade: money(input.tuitionAmountCents),
+    taxa_matricula: money(input.enrollmentFeeCents),
+    valor_inscricao: money(input.totalPaidCents),
+    dia_vencimento: input.dueDay || "",
     forma_pagamento: input.paymentMethod || "",
     observacoes: input.observations || "",
+    data_assinatura: input.signatureDate || "",
+    assinante_nome: input.signerName || input.studentName,
+    assinante_cpf: input.signerCpf || input.studentCpf || "",
   };
+  values.valor = values.mensalidade || "";
+  return values;
 }

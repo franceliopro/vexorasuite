@@ -384,7 +384,6 @@ export class AuthService {
         user: { isActive: true },
       },
       include: {
-        authVersion: true,
         user: { select: { id: true, name: true, email: true, isPlatformAdmin: true, mustChangePassword: true, authVersion: true } },
         tenant: { select: { id: true, name: true, slug: true, kind: true } },
       },
@@ -423,7 +422,7 @@ export class AuthService {
   async companySession(userId:string,tenantId:unknown,userAgent?:string){return this.memberSession(userId,tenantId,true,userAgent);}
   private async memberSession(userId:string,tenantId:unknown,ownerOnly:boolean,userAgent?:string){
     if(typeof tenantId!=='string'||!isUUID(tenantId))throw new BadRequestException('Selecione uma empresa válida.');
-    const member=await this.prisma.membership.findFirst({where:{userId,tenantId,...(ownerOnly?{role:'OWNER' as const}:{}),user:{isActive:true},tenant:{status:'ACTIVE'}},include:{authVersion:true,user:{select:{id:true,name:true,email:true,isPlatformAdmin:true,mustChangePassword:true,authVersion:true}},tenant:{select:{id:true,name:true,slug:true,kind:true}}}});
+    const member=await this.prisma.membership.findFirst({where:{userId,tenantId,...(ownerOnly?{role:'OWNER' as const}:{}),user:{isActive:true},tenant:{status:'ACTIVE'}},include:{user:{select:{id:true,name:true,email:true,isPlatformAdmin:true,mustChangePassword:true,authVersion:true}},tenant:{select:{id:true,name:true,slug:true,kind:true}}}});
     // Troca de senha (ownerOnly=false) funciona para qualquer membro ativo — inclusive staff interno não-admin
     // do workspace PLATFORM. O bloqueio de PLATFORM só vale para o "switch de empresa" (ownerOnly=true).
     if(!member||ownerOnly&&member.tenant.kind==='PLATFORM'&&!member.user?.isPlatformAdmin)throw new ForbiddenException('Esta empresa não está vinculada à sua conta proprietária.');

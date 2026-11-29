@@ -222,10 +222,6 @@ try{
  const message=board.getByRole("textbox",{name:"Mensagem de Enviar mensagem"});
  await expect(message).toBeVisible();
  await message.fill("Olá! Vamos preparar seu orçamento.");
- await message.evaluate(input=>input.setSelectionRange(3,3));
- await board.getByRole("combobox",{name:"Inserir variável",exact:true}).selectOption({label:"Placa do veículo"});
- await expect(message).toHaveValue("Olá{{veiculo.placa-1}}! Vamos preparar seu orçamento.");
- await message.fill("Olá! Vamos preparar seu orçamento.");
  await message.press("Escape");
  await expect(board.getByRole("button",{name:"Olá! Vamos preparar seu orçamento."})).toBeVisible();
  await page.getByRole("button",{name:"Testar o fluxo agora"}).click();

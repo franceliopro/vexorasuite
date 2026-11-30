@@ -1,0 +1,264 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover" />
+<title>Pré-matrícula — Fermata Music</title>
+<style>
+  :root { --primary:#4F46E5; --bg:#f8fafc; --card:#ffffff; --line:#e2e8f0; --text:#0f172a; --muted:#64748b; --success:#10b981; --radius:14px; }
+  * { box-sizing: border-box; }
+  body { margin:0; font-family:"Inter",system-ui,-apple-system,"Segoe UI",Roboto,sans-serif; background:var(--bg); color:var(--text); min-height:100dvh; -webkit-font-smoothing:antialiased; }
+  .shell { max-width:720px; margin:0 auto; padding:16px; }
+  .brand { display:flex; align-items:center; gap:12px; padding:14px 18px; background:linear-gradient(135deg,#4F46E5 0%,#7c3aed 100%); color:#fff; border-radius:var(--radius); margin-bottom:16px; box-shadow:0 6px 20px rgba(79,70,229,.25); }
+  .brand .logo { width:44px; height:44px; border-radius:10px; background:rgba(255,255,255,.2); display:grid; place-items:center; font-weight:800; }
+  .brand h1 { margin:0; font-size:18px; } .brand p { margin:0; font-size:12px; opacity:.9; }
+  .card { background:var(--card); border:1px solid var(--line); border-radius:var(--radius); padding:18px; box-shadow:0 2px 8px rgba(15,23,42,.04); }
+  .step-header { display:flex; justify-content:space-between; align-items:center; margin-bottom:12px; }
+  .step-header h2 { margin:0; font-size:17px; } .step-header span { font-size:12px; color:var(--muted); font-weight:600; }
+  .progress { height:8px; background:#e2e8f0; border-radius:999px; overflow:hidden; margin-bottom:16px; }
+  .progress > div { height:100%; background:linear-gradient(90deg,#4F46E5,#7c3aed); transition:width .3s ease; }
+  .grid { display:grid; gap:12px; } .grid-2 { grid-template-columns:1fr 1fr; }
+  @media (max-width:560px){ .grid-2 { grid-template-columns:1fr; } }
+  label { display:grid; gap:4px; font-size:13px; font-weight:600; color:#334155; }
+  input, select, textarea { min-height:44px; padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-size:15px; color:var(--text); background:#fff; width:100%; font-family:inherit; }
+  input:focus, select:focus, textarea:focus { outline:2px solid var(--primary); outline-offset:1px; border-color:var(--primary); }
+  textarea { min-height:96px; resize:vertical; }
+  .actions { display:flex; gap:10px; justify-content:space-between; margin-top:16px; flex-wrap:wrap; }
+  .btn { min-height:46px; padding:0 18px; border-radius:10px; font-weight:700; font-size:15px; cursor:pointer; border:0; display:inline-flex; align-items:center; gap:8px; transition:transform .05s, opacity .2s; }
+  .btn:active { transform:translateY(1px); } .btn:disabled { opacity:.5; cursor:not-allowed; }
+  .btn-primary { background:var(--primary); color:#fff; } .btn-soft { background:#eef2ff; color:var(--primary); }
+  .btn-ghost { background:transparent; color:var(--muted); } .btn-success { background:var(--success); color:#fff; }
+  .notice { padding:10px 14px; border-radius:10px; font-size:13px; margin-bottom:12px; }
+  .notice.info { background:#eef2ff; color:#3730a3; } .notice.ok { background:#ecfdf5; color:#065f46; } .notice.warn { background:#fffbeb; color:#92400e; } .notice.err { background:#fef2f2; color:#991b1b; }
+  .review { background:#f8fafc; border:1px dashed var(--line); border-radius:10px; padding:12px; font-size:13px; }
+  .review dt { font-weight:700; color:#334155; margin-top:6px; } .review dd { margin:0 0 4px 0; color:var(--text); }
+  .contract-preview { background:#fff; border:1px solid var(--line); border-radius:10px; padding:16px; font-size:13px; white-space:pre-wrap; font-family:"Georgia",serif; max-height:420px; overflow:auto; line-height:1.5; }
+  .info-box { background:#f1f5f9; border-radius:10px; padding:12px; font-size:13px; }
+  .info-box strong { color:var(--primary); }
+  .slots { display:grid; gap:8px; }
+  .slot { padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-size:14px; background:#fff; }
+  .hidden { display:none !important; } .center { text-align:center; } .muted { color:var(--muted); font-size:12px; }
+</style>
+</head>
+<body>
+<div class="shell">
+  <div class="brand">
+    <div class="logo">FM</div>
+    <div>
+      <h1>Fermata Music — Pré-matrícula</h1>
+      <p>Preencha seus dados. Preço, horários e datas são definidos pela escola após sua solicitação.</p>
+    </div>
+  </div>
+
+  <div id="loading" class="card center">Carregando dados da matrícula…</div>
+  <div id="errorBox" class="notice err hidden"></div>
+
+  <div id="formWrap" class="hidden">
+    <div class="progress"><div id="progressBar" style="width:0%"></div></div>
+    <div class="card" id="stepCard">
+      <div class="step-header">
+        <h2 id="stepTitle">Dados do aluno</h2>
+        <span id="stepCounter">Etapa 1 de 3</span>
+      </div>
+      <div id="stepBody"></div>
+      <div class="actions">
+        <button class="btn btn-ghost" id="prevBtn" type="button">← Voltar</button>
+        <button class="btn btn-primary" id="nextBtn" type="button">Próximo →</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="resultMode" class="hidden">
+    <div class="card">
+      <h2>Resumo da pré-matrícula</h2>
+      <dl class="review" id="review"></dl>
+      <div class="actions">
+        <button class="btn btn-soft" id="editBtn" type="button">✏️ Editar</button>
+        <button class="btn btn-success" id="genBtn" type="button">✅ Enviar solicitação</button>
+      </div>
+    </div>
+  </div>
+
+  <div id="docs" class="hidden" style="margin-top:16px;">
+    <div class="card">
+      <h2>Solicitação enviada</h2>
+      <div class="contract-preview" id="outMsg"></div>
+    </div>
+  </div>
+</div>
+
+<script>
+const params = new URLSearchParams(location.search);
+const TOKEN = params.get("token") || "";
+const API = (params.get("api") || "").replace(/\/+$/, "") || (location.origin + "/api/backend");
+const data = {};
+let PUBLIC = null;
+let step = 0;
+const $ = (id) => document.getElementById(id);
+function show(id){ $(id).classList.remove("hidden"); }
+function hide(id){ $(id).classList.add("hidden"); }
+
+const STEPS = [
+  { title:"Dados do aluno", fields:[
+    {name:"studentName",label:"Nome completo",type:"text",required:true},
+    {name:"studentCpf",label:"CPF",type:"text",required:true,placeholder:"000.000.000-00"},
+    {name:"birthDate",label:"Data de nascimento",type:"date"},
+    {name:"ageGroup",label:"Faixa etária",type:"select",options:["","Infantil (até 12)","Adolescente (13-17)","Adulto (18+)"]},
+    {name:"studentEmail",label:"E-mail",type:"email"},
+    {name:"studentPhone",label:"Telefone / WhatsApp",type:"tel",required:true},
+    {name:"cep",label:"CEP",type:"text"},
+    {name:"city",label:"Cidade / UF",type:"text"},
+    {name:"addressLine",label:"Endereço completo",type:"text"},
+    {name:"addressNumber",label:"Número",type:"text"},
+    {name:"attendanceLocation",label:"Instituição / local de atendimento",type:"text"},
+  ]},
+  { title:"Responsável (se menor de idade)", fields:[
+    {name:"guardianName",label:"Nome do responsável",type:"text"},
+    {name:"guardianCpf",label:"CPF do responsável",type:"text"},
+    {name:"guardianRelationship",label:"Parentesco",type:"select",options:["","Mãe","Pai","Responsável legal","Outro"]},
+    {name:"guardianPhone",label:"Telefone do responsável",type:"tel"},
+    {name:"guardianEmail",label:"E-mail do responsável",type:"email"},
+  ]},
+  { title:"Preferência de curso", fields:[
+    {name:"level",label:"Nível desejado",type:"select",options:["","Básico","Intermediário","Avançado"]},
+    {name:"contractPeriod",label:"Período desejado",type:"select",options:["","Mensal","Trimestral","Semestral","Anual"]},
+    {name:"observations",label:"Observações",type:"textarea",placeholder:"Ex.: Já toca piano. Preferência de horário, etc."},
+  ]},
+];
+
+async function loadPublic() {
+  if (!TOKEN) { showError("Link de matrícula inválido (token ausente)."); return; }
+  try {
+    const r = await fetch(`${API}/school-enrollments/public/${TOKEN}`, { cache:"no-store" });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j?.message || "Não foi possível carregar a matrícula.");
+    PUBLIC = j;
+    if (j.course) data.courseName = j.course.name;
+    if (j.lesson) {
+      data.teacherName = j.lesson.teacherName || j.ownerName;
+      data.availableSlots = (j.lesson.availableSlots && j.lesson.availableSlots.length) ? j.lesson.availableSlots : [{ weekday:j.lesson.weekday, startTime:j.lesson.startTime, durationMinutes:j.lesson.durationMinutes }];
+      data.weekday = j.lesson.weekday; data.startTime = j.lesson.startTime; data.durationMinutes = j.lesson.durationMinutes;
+      data.contractPeriod = j.lesson.contractPeriod || "";
+    }
+    hide("loading");
+    show("formWrap");
+    renderStep();
+  } catch (e) { hide("loading"); showError(e.message || "Falha ao carregar."); }
+}
+function showError(m){ const b=$("errorBox"); b.textContent=m; b.classList.remove("hidden"); }
+
+const days=["","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado","Domingo"];
+function slotLabel(s){ return `${days[s.weekday]} às ${s.startTime} (${s.durationMinutes} min)`; }
+
+function renderStep() {
+  const s = STEPS[step];
+  $("stepTitle").textContent = s.title;
+  $("stepCounter").textContent = `Etapa ${step+1} de ${STEPS.length}`;
+  $("progressBar").style.width = `${((step+1)/STEPS.length)*100}%`;
+  let html = '<div class="grid">';
+  if (step === 0 && PUBLIC) {
+    html += `<div class="info-box">Curso: <strong>${PUBLIC.course?.name || "—"}</strong><br/>Professor: <strong>${PUBLIC.lesson?.teacherName || PUBLIC.ownerName || "—"}</strong>`;
+    const slots = data.availableSlots || [];
+    if (slots.length) html += `<br/>Horários disponíveis: <strong>${slots.map(slotLabel).join("; ")}</strong>`;
+    html += `</div>`;
+  }
+  for (const f of s.fields) {
+    const v = data[f.name] || "";
+    let input = "";
+    if (f.type === "select") {
+      input = `<select name="${f.name}">${f.options.map(o=>`<option value="${o}" ${o===v?"selected":""}>${o||"— selecione —"}</option>`).join("")}</select>`;
+    } else if (f.type === "textarea") {
+      input = `<textarea name="${f.name}" placeholder="${f.placeholder||""}">${v}</textarea>`;
+    } else {
+      input = `<input type="${f.type}" name="${f.name}" value="${v}" ${f.required?"required":""} ${f.placeholder?`placeholder="${f.placeholder}"`:""} />`;
+    }
+    html += `<label>${f.label}${f.required?" *":""}${input}</label>`;
+  }
+  html += '</div>';
+  $("stepBody").innerHTML = html;
+  $("stepBody").querySelectorAll("input,select,textarea").forEach(el => {
+    el.addEventListener("change", e => { data[e.target.name] = e.target.value; });
+    el.addEventListener("input", e => { data[e.target.name] = e.target.value; });
+  });
+  $("prevBtn").style.visibility = step===0 ? "hidden" : "visible";
+  $("nextBtn").textContent = step===STEPS.length-1 ? "Revisar →" : "Próximo →";
+}
+
+function validateStep() {
+  const s = STEPS[step];
+  $("stepBody").querySelectorAll("input,select,textarea").forEach(el => { data[el.name] = el.value; });
+  for (const f of s.fields) {
+    if (f.required && !String(data[f.name]||"").trim()) { alert(`Preencha: ${f.label}`); return false; }
+  }
+  return true;
+}
+function goNext(){ if(!validateStep()) return; if(step<STEPS.length-1){ step++; renderStep(); } else { showReview(); } }
+function goPrev(){ $("stepBody").querySelectorAll("input,select,textarea").forEach(el=>{data[el.name]=el.value;}); if(step>0){ step--; renderStep(); } }
+
+const parentescoMap = {"Mãe":"MAE","Pai":"PAI","Responsável legal":"RESPONSAVEL","Outro":"OUTRO"};
+function buildPayload() {
+  return {
+    studentName: data.studentName,
+    studentCpf: data.studentCpf,
+    studentEmail: data.studentEmail || null,
+    studentPhone: data.studentPhone,
+    birthDate: data.birthDate || null,
+    ageGroup: data.ageGroup || null,
+    cep: data.cep || null,
+    city: data.city || null,
+    addressLine: data.addressLine || null,
+    addressNumber: data.addressNumber || null,
+    attendanceLocation: data.attendanceLocation || null,
+    guardianName: data.guardianName || null,
+    guardianCpf: data.guardianCpf || null,
+    guardianRelationship: parentescoMap[data.guardianRelationship] || (data.guardianRelationship||null),
+    guardianPhone: data.guardianPhone || null,
+    guardianEmail: data.guardianEmail || null,
+    level: data.level || null,
+    contractPeriod: ({ "Mensal":"MONTHLY","Trimestral":"QUARTERLY","Semestral":"SEMESTER","Anual":"YEARLY" })[data.contractPeriod] || null,
+    observations: data.observations || null,
+    weekday: data.weekday,
+    startTime: data.startTime,
+    durationMinutes: data.durationMinutes,
+  };
+}
+
+function showReview() {
+  const items = [
+    ["Aluno", data.studentName], ["CPF", data.studentCpf], ["Nascimento", data.birthDate],
+    ["E-mail", data.studentEmail], ["Telefone", data.studentPhone],
+    ["Endereço", data.addressLine], ["Local de atendimento", data.attendanceLocation],
+    ["Responsável", data.guardianName], ["Nível desejado", data.level],
+    ["Período desejado", data.contractPeriod], ["Observações", data.observations],
+  ];
+  let html=""; for (const [k,v] of items) if (String(v||"").trim()) html += `<dt>${k}</dt><dd>${v}</dd>`;
+  $("review").innerHTML = html;
+  $("formWrap").classList.add("hidden"); $("resultMode").classList.remove("hidden");
+}
+
+async function genDocs() {
+  const btn = $("genBtn"); btn.disabled = true; btn.textContent = "Enviando…";
+  try {
+    const r = await fetch(`${API}/school-enrollments/public/${TOKEN}/submit`, {
+      method:"POST", headers:{"content-type":"application/json"}, body: JSON.stringify(buildPayload())
+    });
+    const j = await r.json();
+    if (!r.ok) throw new Error(j?.message || "Falha ao enviar.");
+    $("resultMode").classList.add("hidden");
+    $("docs").classList.remove("hidden");
+    $("outMsg").textContent = "Solicitação enviada com sucesso.\n\n" + (j?.message || "A escola (Fermata Music) analisará seus dados, definirá preço, horários e datas, e entrará em contato para a assinatura do contrato e da ficha.") + "\n\nProtocolo: " + (j?.submissionId || "—");
+  } catch (e) {
+    alert(e.message || "Falha ao enviar.");
+  } finally { btn.disabled = false; btn.textContent = "✅ Enviar solicitação"; }
+}
+
+$("editBtn").onclick = () => { $("resultMode").classList.add("hidden"); $("docs").classList.add("hidden"); step=STEPS.length-1; $("formWrap").classList.remove("hidden"); renderStep(); };
+$("genBtn").onclick = genDocs;
+$("printBtn") && ($("printBtn").onclick = () => window.print());
+$("prevBtn").onclick = goPrev;
+$("nextBtn").onclick = goNext;
+
+loadPublic();
+</script>
+</body>
+</html>

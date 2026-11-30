@@ -13,6 +13,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { CourseCard, SchoolSheet, schoolTw, type Course } from "./school-ui";
+import { FileManager } from "./file-manager";
 
 type RegistryTab = "cadastros" | "alunos" | "cursos" | "professores";
 type Entity = "student" | "course" | "teacher";
@@ -106,6 +107,7 @@ export function SchoolRegistryWorkspace({
   const [theme, setTheme] = useState("hybrid");
   const [query, setQuery] = useState("");
   const [dialog, setDialog] = useState<Dialog>(null);
+  const [showFileManager, setShowFileManager] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({});
   const [confirmDelete, setConfirmDelete] = useState<ConfirmDelete>(null);
   const [busy, setBusy] = useState(false);
@@ -152,6 +154,7 @@ export function SchoolRegistryWorkspace({
   const openDialog = (entity: Entity, mode: DialogMode, row?: Row) => {
     setError("");
     setNotice("");
+    setShowFileManager(false);
     setDialog({ entity, mode, row });
     if (mode === "view" || !row) {
       setForm(entity === "student" ? { ...emptyStudent } : entity === "teacher" ? { ...emptyTeacher } : { ...emptyCourse });
@@ -467,6 +470,12 @@ export function SchoolRegistryWorkspace({
                     <label className={fieldTw}>Duração<input className={inputTw} placeholder="Ex.: 24 horas" value={form.durationLabel || ""} onChange={(event) => setForm({ ...form, durationLabel: event.target.value })} /></label>
                     <label className={fieldTw}>Mensalidade (centavos)<input className={inputTw} type="number" min={0} value={form.tuitionAmountCents || ""} onChange={(event) => setForm({ ...form, tuitionAmountCents: event.target.value })} /></label>
                     <label className={fieldTw}>URL da imagem<input className={inputTw} type="url" value={form.imageUrl || ""} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} /></label>
+                    <button type="button" className={schoolTw.buttonSoft} onClick={() => setShowFileManager((v) => !v)}>{showFileManager ? "Fechar gerenciador" : "Escolher imagem do gerenciador de arquivos"}</button>
+                    {showFileManager ? (
+                      <div className="rounded-xl border border-line p-2">
+                        <FileManager selectable onNotice={(v) => setNotice(v)} onSelect={(url) => { setForm((current) => ({ ...current, imageUrl: url })); setShowFileManager(false); }} />
+                      </div>
+                    ) : null}
                   </div>
                 </>
               )}

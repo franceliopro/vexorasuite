@@ -42,6 +42,11 @@ const emptyLink = {
   welcomeMessage: "", expiresAt: "", availableSlots: [] as Array<{ weekday: number; startTime: string; durationMinutes: number }>,
 };
 const weekdays = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"];
+const EXTERNAL_FORM_BASE = (typeof window !== "undefined" ? window.location.origin : "") + "/matricula-fermata.html";
+function externalFormUrl(token: string) {
+  const apiBase = (typeof window !== "undefined" ? window.location.origin : "") + "/api/backend";
+  return `${EXTERNAL_FORM_BASE}?token=${encodeURIComponent(token)}&api=${encodeURIComponent(apiBase)}`;
+}
 
 export function SchoolEnrollmentsWorkspace() {
   const [data, setData] = useState<Overview | null>(null);
@@ -241,7 +246,8 @@ export function SchoolEnrollmentsWorkspace() {
                   </span>
                 </div>
                 <div className={schoolTw.actions}>
-                  <button type="button" className={schoolTw.buttonSoft} onClick={() => void copy(link.url)}><ClipboardCopy size={15} aria-hidden="true" /> Copiar</button>
+                  <button type="button" className={schoolTw.buttonSoft} onClick={() => void copy(link.url)}><ClipboardCopy size={15} aria-hidden="true" /> Copiar link Véxora</button>
+                  <button type="button" className={schoolTw.buttonSoft} onClick={() => void copy(externalFormUrl(link.token))}><ClipboardCopy size={15} aria-hidden="true" /> Copiar link formulário externo</button>
                   <button type="button" className={schoolTw.buttonSoft} onClick={() => void run({ preventDefault() {} } as FormEvent, `school-enrollments/links/${link.id}/rotate`, {}, "Link renovado.")}><RefreshCw size={15} aria-hidden="true" /> Renovar</button>
                   <button type="button" className={schoolTw.buttonSoft} onClick={() => void run({ preventDefault() {} } as FormEvent, `school-enrollments/links/${link.id}/status`, { status: link.status === "ACTIVE" ? "PAUSED" : "ACTIVE" }, "Status atualizado.")}>{link.status === "ACTIVE" ? "Pausar" : "Ativar"}</button>
                 </div>

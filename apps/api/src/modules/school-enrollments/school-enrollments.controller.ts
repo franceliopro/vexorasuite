@@ -39,6 +39,11 @@ export class SchoolEnrollmentsController {
     return this.service.setLinkStatus(id, req.user.tenantId, req.user.role, body);
   }
 
+  @Post("links/:id/delete")
+  deleteLink(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.service.deleteLink(id, req.user.tenantId, req.user.role);
+  }
+
   @Public()
   @Get("public/:token")
   publicForm(@Param("token") token: string) {

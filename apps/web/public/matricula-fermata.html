@@ -36,7 +36,18 @@
   .info-box { background:#f1f5f9; border-radius:10px; padding:12px; font-size:13px; }
   .info-box strong { color:var(--primary); }
   .slots { display:grid; gap:8px; }
-  .slot { padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-size:14px; background:#fff; }
+  .slot { padding:10px 12px; border:1px solid var(--line); border-radius:10px; font-size:14px; background:#fff; cursor:pointer; }
+  .slot.selected { border-color:var(--primary); background:#eef2ff; }
+  .slot.disabled { opacity:.35; cursor:not-allowed; background:#f1f5f9; }
+  .cal { display:grid; grid-template-columns: repeat(7, 1fr); gap:6px; }
+  @media (max-width:640px){ .cal { grid-template-columns: repeat(2, 1fr); } }
+  .cal-day { background:#f8fafc; border:1px solid var(--line); border-radius:10px; padding:8px; min-height:90px; }
+  .cal-day h4 { margin:0 0 6px 0; font-size:12px; color:var(--primary); text-align:center; }
+  .cal-slot { display:block; width:100%; padding:6px 4px; margin:3px 0; border:1px solid var(--line); border-radius:8px; background:#fff; font-size:12px; cursor:pointer; text-align:center; }
+  .cal-slot.avail { border-color:var(--primary); background:#eef2ff; color:var(--primary); font-weight:700; }
+  .cal-slot.avail:hover { background:var(--primary); color:#fff; }
+  .cal-slot.sel { background:var(--primary); color:#fff; border-color:var(--primary); }
+  .cal-slot.unavail { opacity:.3; cursor:not-allowed; background:#f1f5f9; color:var(--muted); }
   .hidden { display:none !important; } .center { text-align:center; } .muted { color:var(--muted); font-size:12px; }
 </style>
 </head>
@@ -162,6 +173,32 @@ function renderStep() {
     if (slots.length) html += `<br/>Horários disponíveis: <strong>${slots.map(slotLabel).join("; ")}</strong>`;
     html += `</div>`;
   }
+  // Calendar-like slot picker on the preference step
+  if (step === 2) {
+    const slots = data.availableSlots || [];
+    const days = ["","Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+    // build a week grid; available slots highlighted
+    const byDay = {};
+    for (const s of slots) { if (!byDay[s.weekday]) byDay[s.weekday] = []; byDay[s.weekday].push(s); }
+    html += `<div class="info-box" style="margin-bottom:8px;"><strong>Escolha um horário disponível</strong><br/><span class="muted">Apenas os horários marcados estão disponíveis; os demais estão inativos.</span></div>`;
+    html += `<div class="cal">`;
+    for (let d = 1; d <= 7; d++) {
+      html += `<div class="cal-day"><h4>${days[d]}</h4>`;
+      const daySlots = byDay[d] || [];
+      if (daySlots.length) {
+        for (const s of daySlots) {
+          const key = JSON.stringify(s);
+          const sel = data.scheduleChoice === key;
+          html += `<button type="button" class="cal-slot ${sel?'sel':'avail'}" data-slot='${key}'>${s.startTime}<br/>${s.durationMinutes}min</button>`;
+        }
+      } else {
+        html += `<span class="cal-slot unavail">—</span>`;
+      }
+      html += `</div>`;
+    }
+    html += `</div>`;
+    html += `<input type="hidden" name="scheduleChoice" value="${data.scheduleChoice||""}" />`;
+  }
   for (const f of s.fields) {
     const v = data[f.name] || "";
     let input = "";
@@ -180,6 +217,14 @@ function renderStep() {
     el.addEventListener("change", e => { data[e.target.name] = e.target.value; });
     el.addEventListener("input", e => { data[e.target.name] = e.target.value; });
   });
+  $("stepBody").querySelectorAll(".cal-slot.avail").forEach(btn => {
+    btn.addEventListener("click", () => {
+      const sl = JSON.parse(btn.getAttribute("data-slot"));
+      data.scheduleChoice = btn.getAttribute("data-slot");
+      data.weekday = sl.weekday; data.startTime = sl.startTime; data.durationMinutes = sl.durationMinutes;
+      renderStep();
+    });
+  });
   $("prevBtn").style.visibility = step===0 ? "hidden" : "visible";
   $("nextBtn").textContent = step===STEPS.length-1 ? "Revisar →" : "Próximo →";
 }
@@ -190,6 +235,7 @@ function validateStep() {
   for (const f of s.fields) {
     if (f.required && !String(data[f.name]||"").trim()) { alert(`Preencha: ${f.label}`); return false; }
   }
+  if (step === 2 && !data.scheduleChoice) { alert("Escolha um horário disponível no calendário."); return false; }
   return true;
 }
 function goNext(){ if(!validateStep()) return; if(step<STEPS.length-1){ step++; renderStep(); } else { showReview(); } }

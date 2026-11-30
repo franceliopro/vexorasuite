@@ -542,6 +542,14 @@ export class SchoolEnrollmentsService {
     return this.prisma.schoolEnrollmentLink.update({ where: { id: link.id }, data: { status } });
   }
 
+  async deleteLink(id: string, tenantId: string, role: string) {
+    this.assertManager(role);
+    const link = await this.prisma.schoolEnrollmentLink.findFirst({ where: { id, tenantId } });
+    if (!link) throw new NotFoundException("Link não encontrado nesta empresa.");
+    await this.prisma.schoolEnrollmentLink.delete({ where: { id: link.id } });
+    return { id: link.id, removed: true, message: "Link excluído. Matrículas enviadas por este link também foram removidas." };
+  }
+
   async publicForm(token: string) {
     const link = await this.findActiveLink(token);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: link.tenantId }, select: { id: true, name: true, slug: true, status: true, integrations: true } });

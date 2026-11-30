@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck } from "lucide-react";
+import { AlertTriangle, CheckCircle2, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { schoolTw, StateBadge, dateLabel } from "./school-ui";
 
 type Course = { id: string; name: string; level?: string | null; imageUrl?: string | null };
@@ -250,6 +250,7 @@ export function SchoolEnrollmentsWorkspace() {
                   <button type="button" className={schoolTw.buttonSoft} onClick={() => void copy(externalFormUrl(link.token))}><ClipboardCopy size={15} aria-hidden="true" /> Copiar link formulário externo</button>
                   <button type="button" className={schoolTw.buttonSoft} onClick={() => void run({ preventDefault() {} } as FormEvent, `school-enrollments/links/${link.id}/rotate`, {}, "Link renovado.")}><RefreshCw size={15} aria-hidden="true" /> Renovar</button>
                   <button type="button" className={schoolTw.buttonSoft} onClick={() => void run({ preventDefault() {} } as FormEvent, `school-enrollments/links/${link.id}/status`, { status: link.status === "ACTIVE" ? "PAUSED" : "ACTIVE" }, "Status atualizado.")}>{link.status === "ACTIVE" ? "Pausar" : "Ativar"}</button>
+                  <button type="button" className={schoolTw.buttonSoft} onClick={() => { if (confirm("Excluir este link? As matrículas enviadas por ele também serão removidas.")) void run({ preventDefault() {} } as FormEvent, `school-enrollments/links/${link.id}/delete`, {}, "Link excluído."); }}><Trash2 size={15} aria-hidden="true" /> Excluir</button>
                 </div>
               </article>
             ))}

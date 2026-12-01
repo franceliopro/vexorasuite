@@ -35,6 +35,14 @@ import {
   FERMATA_CONTRACT_TEMPLATE,
   FERMATA_STUDENT_FORM_TEMPLATE,
 } from "./fermata-default-templates";
+import {
+  availabilityOf,
+  minutesOf,
+  slotsOverlap,
+  slotLabel,
+  type ScheduleAvailability,
+  type ScheduleOccupancyInput,
+} from "./schedule-rules";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOKEN_RE = /^[a-f0-9]{48}$/;
@@ -246,6 +254,13 @@ export class SchoolEnrollmentsService {
       }
     }
 
+    if (enrollmentId) {
+      await tx.schoolScheduleReservation.updateMany({
+        where: { submissionId: submission.id, status: "ACTIVE" },
+        data: { enrollmentId },
+      });
+    }
+
     return {
       studentId: student.id,
       guardianPersonId: guardian?.id ?? null,
@@ -293,11 +308,144 @@ export class SchoolEnrollmentsService {
       const startTime = typeof row.startTime === "string" ? row.startTime.trim() : "";
       const durationMinutes = typeof row.durationMinutes === "number" ? row.durationMinutes : Number(row.durationMinutes);
       if (!Number.isInteger(weekday) || weekday < 1 || weekday > 7) continue;
-      if (!/^\\d{2}:\\d{2}$/.test(startTime)) continue;
+      if (minutesOf(startTime) === null) continue;
       if (!Number.isInteger(durationMinutes) || durationMinutes < 30 || durationMinutes > 240) continue;
-      slots.push({ weekday, startTime, durationMinutes });
+      slots.push({ weekday, startTime: startTime.slice(0, 5), durationMinutes });
     }
     return slots;
+  }
+
+  /**
+   * Agenda: a grade do professor é a fonte da verdade. O link só pode restringir
+   * a grade a um subconjunto; sem grade cadastrada, usa os horários do próprio link.
+   */
+  private async scheduleOccupancy(tenantId: string, teacherId: string | null, client: any = this.prisma): Promise<ScheduleOccupancyInput[]> {
+    if (!teacherId) return [];
+    const rows = await client.schoolScheduleReservation.findMany({
+      where: { tenantId, teacherId, status: "ACTIVE" },
+      select: { weekday: true, startTime: true, durationMinutes: true },
+    });
+    return rows.map((row: any) => ({
+      weekday: Number(row.weekday),
+      startTime: String(row.startTime).slice(0, 5),
+      durationMinutes: Number(row.durationMinutes),
+    }));
+  }
+
+  private async teacherScheduleSlots(tenantId: string, teacherId: string | null, courseId: string | null, client: any = this.prisma) {
+    if (!teacherId) return [];
+    return client.schoolScheduleSlot.findMany({
+      where: {
+        tenantId,
+        teacherId,
+        active: true,
+        ...(courseId ? { OR: [{ courseId: null }, { courseId }] } : {}),
+      },
+      orderBy: [{ weekday: "asc" }, { startTime: "asc" }],
+    });
+  }
+
+  /** Disponibilidade real exibida ao cliente, já descontando reservas ativas. */
+  private async availabilityFor(link: {
+    tenantId: string;
+    teacherId: string | null;
+    courseId: string | null;
+    availableSlots: unknown;
+  }): Promise<ScheduleAvailability[]> {
+    const [grid, occupancy] = await Promise.all([
+      this.teacherScheduleSlots(link.tenantId, link.teacherId, link.courseId),
+      this.scheduleOccupancy(link.tenantId, link.teacherId),
+    ]);
+    const legacy = this.parseAvailableSlots(link.availableSlots);
+    if (grid.length === 0) return availabilityOf(legacy, occupancy);
+    const restricted = legacy.length > 0
+      ? grid.filter((slot: any) => legacy.some((entry) => entry.weekday === slot.weekday && entry.startTime === slot.startTime))
+      : grid;
+    return availabilityOf(restricted, occupancy);
+  }
+
+  /**
+   * Reserva o horário dentro da transação da matrícula. O índice único parcial
+   * do banco é a garantia final contra duas pessoas escolherem o mesmo horário.
+   */
+  private async reserveSlot(
+    tx: any,
+    input: {
+      tenantId: string;
+      teacherId: string | null;
+      courseId: string | null;
+      weekday: number | null;
+      startTime: string | null;
+      durationMinutes: number | null;
+      studentName: string;
+      studentCpf: string | null;
+      submissionId: string;
+      createdById: string;
+    },
+  ) {
+    if (!input.teacherId || !input.weekday || !input.startTime) return null;
+    const startMinute = minutesOf(input.startTime);
+    if (startMinute === null) return null;
+    const duration = Number(input.durationMinutes) > 0 ? Number(input.durationMinutes) : 50;
+    const endMinute = startMinute + duration;
+
+    const overlapping = await tx.schoolScheduleReservation.findFirst({
+      where: {
+        tenantId: input.tenantId,
+        teacherId: input.teacherId,
+        weekday: input.weekday,
+        status: "ACTIVE",
+        startMinute: { lt: endMinute },
+        endMinute: { gt: startMinute },
+      },
+    });
+    if (overlapping) {
+      const owner = overlapping.submissionId
+        ? await tx.schoolEnrollmentSubmission.findUnique({ where: { id: overlapping.submissionId }, select: { studentCpf: true } })
+        : null;
+      // Reenvio da mesma pessoa (ex.: contrato falhou antes): libera a reserva antiga.
+      if (!input.studentCpf || owner?.studentCpf !== input.studentCpf) {
+        throw new BadRequestException("Esse horário acabou de ser ocupado por outra matrícula. Escolha outro horário disponível.");
+      }
+      await tx.schoolScheduleReservation.update({
+        where: { id: overlapping.id },
+        data: { status: "RELEASED" },
+      });
+    }
+
+    const slot = await tx.schoolScheduleSlot.findFirst({
+      where: {
+        tenantId: input.tenantId,
+        teacherId: input.teacherId,
+        weekday: input.weekday,
+        startTime: input.startTime,
+        active: true,
+      },
+    });
+    return tx.schoolScheduleReservation.create({
+      data: {
+        tenantId: input.tenantId,
+        slotId: slot?.id ?? null,
+        submissionId: input.submissionId,
+        teacherId: input.teacherId,
+        courseId: input.courseId,
+        weekday: input.weekday,
+        startTime: input.startTime,
+        durationMinutes: duration,
+        startMinute,
+        endMinute,
+        studentName: input.studentName.slice(0, 120),
+        status: "ACTIVE",
+        createdById: input.createdById,
+      },
+    });
+  }
+
+  private async releaseReservationsFor(submissionId: string, client: any = this.prisma) {
+    await client.schoolScheduleReservation.updateMany({
+      where: { submissionId, status: "ACTIVE" },
+      data: { status: "RELEASED" },
+    });
   }
 
   private brandOf(integrations: unknown) {
@@ -339,7 +487,7 @@ export class SchoolEnrollmentsService {
   }
 
   async overview(tenantId: string) {
-    const [courses, teachers, templates, links, submissions] = await Promise.all([
+    const [courses, teachers, templates, links, submissions, scheduleSlots, reservations] = await Promise.all([
       this.prisma.schoolCourse.findMany({ where: { tenantId, active: true }, orderBy: { name: "asc" }, take: 200 }),
       this.prisma.schoolPerson.findMany({
         where: { tenantId, kind: "TEACHER", active: true }, orderBy: { name: "asc" }, take: 200,
@@ -357,9 +505,29 @@ export class SchoolEnrollmentsService {
           envelopes: { select: { envelopeId: true, status: true, signingUrl: true } },
         },
       }),
+      this.prisma.schoolScheduleSlot.findMany({ where: { tenantId }, orderBy: [{ weekday: "asc" }, { startTime: "asc" }], take: 500 }),
+      this.prisma.schoolScheduleReservation.findMany({ where: { tenantId, status: "ACTIVE" }, orderBy: [{ weekday: "asc" }, { startTime: "asc" }], take: 500 }),
     ]);
     let whatsappConfigured = true;
     try { this.waha.assertConfigured(); } catch { whatsappConfigured = false; }
+    const teacherName = new Map(teachers.map((item) => [item.id, item.name]));
+    const occupancy = reservations.map((item) => ({
+      teacherId: item.teacherId,
+      weekday: item.weekday,
+      startTime: item.startTime,
+      durationMinutes: item.durationMinutes,
+    }));
+    const availabilityForLink = (link: (typeof links)[number]) => {
+      const grid = scheduleSlots.filter((slot) => slot.teacherId === link.teacherId && slot.active
+        && (!slot.courseId || slot.courseId === link.courseId));
+      const legacy = this.parseAvailableSlots(link.availableSlots);
+      const base = grid.length === 0
+        ? legacy
+        : legacy.length > 0
+          ? grid.filter((slot) => legacy.some((entry) => entry.weekday === slot.weekday && entry.startTime === slot.startTime))
+          : grid;
+      return availabilityOf(base, occupancy.filter((entry) => entry.teacherId === link.teacherId));
+    };
     return {
       courses: courses.map((course) => ({
         id: course.id,
@@ -382,24 +550,61 @@ export class SchoolEnrollmentsService {
         variables: item.variables,
         configuredAt: item.configuredAt,
       })),
-      links: links.map((item) => ({
-        id: item.id,
-        token: item.token,
-        url: `${this.publicBase()}/m/${item.token}`,
-        status: item.status,
-        ownerName: item.ownerName,
-        courseId: item.courseId,
-        teacherId: item.teacherId,
-        weekday: item.weekday,
-        startTime: item.startTime,
-        durationMinutes: item.durationMinutes,
-        period: item.period,
-        contractPeriod: item.contractPeriod,
-        contractedSessions: item.contractedSessions,
-        availableSlots: Array.isArray(item.availableSlots) ? item.availableSlots : [],
-        expiresAt: item.expiresAt,
-        createdAt: item.createdAt,
-      })),
+      links: links.map((item) => {
+        const availability = availabilityForLink(item);
+        return {
+          id: item.id,
+          token: item.token,
+          url: `${this.publicBase()}/m/${item.token}`,
+          status: item.status,
+          ownerName: item.ownerName,
+          courseId: item.courseId,
+          teacherId: item.teacherId,
+          weekday: item.weekday,
+          startTime: item.startTime,
+          durationMinutes: item.durationMinutes,
+          period: item.period,
+          contractPeriod: item.contractPeriod,
+          contractedSessions: item.contractedSessions,
+          availableSlots: availability,
+          availableCount: availability.filter((slot) => slot.available).length,
+          totalSlots: availability.length,
+          expiresAt: item.expiresAt,
+          createdAt: item.createdAt,
+        };
+      }),
+      schedule: {
+        slots: scheduleSlots.map((slot) => {
+          const occupiedBy = reservations
+            .filter((reservation) => reservation.teacherId === slot.teacherId && slotsOverlap(slot, reservation))
+            .map((reservation) => reservation.studentName);
+          return {
+            id: slot.id,
+            teacherId: slot.teacherId,
+            teacherName: teacherName.get(slot.teacherId) ?? null,
+            courseId: slot.courseId,
+            weekday: slot.weekday,
+            startTime: slot.startTime,
+            durationMinutes: slot.durationMinutes,
+            active: slot.active,
+            note: slot.note,
+            occupied: occupiedBy.length,
+            occupiedBy,
+          };
+        }),
+        reservations: reservations.map((reservation) => ({
+          id: reservation.id,
+          teacherId: reservation.teacherId,
+          teacherName: teacherName.get(reservation.teacherId) ?? null,
+          courseId: reservation.courseId,
+          weekday: reservation.weekday,
+          startTime: reservation.startTime,
+          durationMinutes: reservation.durationMinutes,
+          studentName: reservation.studentName,
+          status: reservation.status,
+          createdAt: reservation.createdAt,
+        })),
+      },
       submissions,
       readiness: {
         contractTemplate: templates.some((item) => item.kind === "CONTRACT" && item.configuredAt),
@@ -550,17 +755,105 @@ export class SchoolEnrollmentsService {
     return { id: link.id, removed: true, message: "Link excluído. Matrículas enviadas por este link também foram removidas." };
   }
 
+  /** O dono define a grade; o cliente nunca cria disponibilidade. */
+  async saveScheduleSlot(body: Record<string, unknown>, tenantId: string, role: string, userId: string) {
+    this.assertManager(role);
+    const teacherId = this.uuid(body?.teacherId, "Professor");
+    if (!teacherId) throw new BadRequestException("Escolha o professor do horário.");
+    const courseId = this.uuid(body?.courseId, "Matéria/curso");
+    const teacher = await this.prisma.schoolPerson.findFirst({
+      where: { id: teacherId, tenantId, kind: "TEACHER", active: true },
+      select: { id: true },
+    });
+    if (!teacher) throw new NotFoundException("Professor não encontrado nesta empresa.");
+    if (courseId) await this.tenantCourse(tenantId, courseId);
+    const weekday = integer(body?.weekday, 1, 7, "Dia da semana");
+    const startTime = hhmm(body?.startTime, "Horário");
+    if (!startTime) throw new BadRequestException("Informe o horário de início da aula.");
+    const durationMinutes = integer(body?.durationMinutes ?? 50, 30, 240, "Duração da aula");
+    const note = optionalText(body?.note, 120, "Observação");
+    const startMinute = minutesOf(startTime);
+    if (startMinute === null) throw new BadRequestException("Horário inválido.");
+    const candidate = { weekday, startTime, durationMinutes };
+    const existing = await this.prisma.schoolScheduleSlot.findFirst({
+      where: { tenantId, teacherId, weekday, startTime },
+    });
+    const others = await this.prisma.schoolScheduleSlot.findMany({
+      where: { tenantId, teacherId, weekday, active: true, ...(existing ? { id: { not: existing.id } } : {}) },
+      select: { id: true, weekday: true, startTime: true, durationMinutes: true },
+    });
+    const clash = others.find((slot) => slotsOverlap(slot, candidate));
+    if (clash) {
+      throw new BadRequestException(
+        `Já existe um horário às ${clash.startTime} (${clash.durationMinutes} min) nesse dia para este professor.`,
+      );
+    }
+    const data = {
+      courseId,
+      durationMinutes,
+      startMinute,
+      endMinute: startMinute + durationMinutes,
+      note,
+      active: true,
+    };
+    // Reaproveita o registro: o índice único impede duplicar dia/horário.
+    const saved = existing
+      ? await this.prisma.schoolScheduleSlot.update({ where: { id: existing.id }, data })
+      : await this.prisma.schoolScheduleSlot.create({
+        data: { tenantId, teacherId, weekday, startTime, createdById: userId, ...data },
+      });
+    return {
+      ...saved,
+      message: existing?.active
+        ? `Horário de ${slotLabel(saved)} atualizado na grade.`
+        : `Horário de ${slotLabel(saved)} disponível na grade.`,
+    };
+  }
+
+  async setScheduleSlotStatus(id: string, tenantId: string, role: string, body: Record<string, unknown>) {
+    this.assertManager(role);
+    let active: boolean;
+    if (typeof body?.active === "boolean") active = body.active;
+    else if (body?.status === "ACTIVE") active = true;
+    else if (body?.status === "PAUSED") active = false;
+    else throw new BadRequestException("Informe se o horário fica ativo ou inativo.");
+    const slot = await this.prisma.schoolScheduleSlot.findFirst({ where: { id, tenantId } });
+    if (!slot) throw new NotFoundException("Horário não encontrado nesta empresa.");
+    await this.prisma.schoolScheduleSlot.update({ where: { id: slot.id }, data: { active } });
+    return { id: slot.id, active, message: active ? "Horário ativo e disponível para matrícula." : "Horário inativo: não aparece mais para o cliente." };
+  }
+
+  async deleteScheduleSlot(id: string, tenantId: string, role: string) {
+    this.assertManager(role);
+    const slot = await this.prisma.schoolScheduleSlot.findFirst({ where: { id, tenantId } });
+    if (!slot) throw new NotFoundException("Horário não encontrado nesta empresa.");
+    await this.prisma.schoolScheduleSlot.delete({ where: { id: slot.id } });
+    return { id: slot.id, removed: true, message: "Horário removido da grade. Reservas já existentes continuam registradas." };
+  }
+
+  /** Libera um horário ocupado (cancelamento, desistência, erro de cadastro). */
+  async releaseScheduleReservation(id: string, tenantId: string, role: string) {
+    this.assertManager(role);
+    const reservation = await this.prisma.schoolScheduleReservation.findFirst({ where: { id, tenantId } });
+    if (!reservation) throw new NotFoundException("Reserva não encontrada nesta empresa.");
+    if (reservation.status !== "ACTIVE") return { id: reservation.id, status: reservation.status, message: "Esta reserva já não ocupava o horário." };
+    await this.prisma.schoolScheduleReservation.update({ where: { id: reservation.id }, data: { status: "RELEASED" } });
+    return { id: reservation.id, status: "RELEASED", message: "Horário liberado. Ele volta a aparecer como disponível para o cliente." };
+  }
+
   async publicForm(token: string) {
     const link = await this.findActiveLink(token);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: link.tenantId }, select: { id: true, name: true, slug: true, status: true, integrations: true } });
     if (!tenant || tenant.status !== "ACTIVE") throw new NotFoundException("Link de matrícula indisponível.");
-    const [course, teacher, templates] = await Promise.all([
+    const [course, teacher, templates, availability] = await Promise.all([
       this.tenantCourse(link.tenantId, link.courseId),
       link.teacherId
         ? this.prisma.schoolPerson.findFirst({ where: { id: link.teacherId, tenantId: link.tenantId, active: true }, select: { id: true, name: true } })
         : Promise.resolve(null),
       this.prisma.schoolEnrollmentTemplate.findMany({ where: { tenantId: link.tenantId }, select: { kind: true, configuredAt: true } }),
+      this.availabilityFor(link),
     ]);
+    const gridSlots = await this.teacherScheduleSlots(link.tenantId, link.teacherId, link.courseId);
     return {
       tenantName: tenant.name,
       tenantSlug: tenant.slug,
@@ -585,7 +878,9 @@ export class SchoolEnrollmentsService {
         period: link.period ?? this.periodOf(link.startTime),
         contractPeriod: link.contractPeriod,
         contractedSessions: link.contractedSessions,
-        availableSlots: Array.isArray(link.availableSlots) ? link.availableSlots : [],
+        availableSlots: availability,
+        slotsSource: gridSlots.length > 0 ? "GRID" : "LINK",
+        availableCount: availability.filter((slot) => slot.available).length,
       },
       templateStatus: {
         contract: templates.some((item) => item.kind === "CONTRACT" && item.configuredAt),
@@ -616,12 +911,23 @@ export class SchoolEnrollmentsService {
     const startDate = isoDate(body?.startDate, "Data de início");
     const weekday = optionalInteger(body?.weekday, 1, 7, "Dia da semana") ?? link.weekday;
     const startTime = hhmm(body?.startTime, "Horário") ?? link.startTime;
-    const durationMinutes = optionalInteger(body?.durationMinutes, 30, 240, "Duração da aula") ?? link.durationMinutes;
-    const slots = Array.isArray(link.availableSlots) ? link.availableSlots : [];
-    if (slots.length > 0 && (body?.weekday != null || body?.startTime != null)) {
-      const ok = slots.some((slot: any) => slot?.weekday === weekday && slot?.startTime === startTime && (slot?.durationMinutes == null || slot?.durationMinutes === durationMinutes));
-      if (!ok) throw new BadRequestException("Horário indisponível. Escolha um dos horários oferecidos pela escola.");
-    }    const contractPeriod = optionalInList(body?.contractPeriod, CONTRACT_PERIODS, "Período contratual") ?? link.contractPeriod;
+    let durationMinutes = optionalInteger(body?.durationMinutes, 30, 240, "Duração da aula") ?? link.durationMinutes;
+    const availability = await this.availabilityFor(link);
+    if (availability.length > 0) {
+      const chosen = availability.find((slot) =>
+        slot.weekday === weekday && slot.startTime === (startTime ?? "").slice(0, 5));
+      if (!chosen) {
+        throw new BadRequestException(
+          `Horário indisponível. Escolha um dos horários oferecidos pela escola: ${availability.filter((slot) => slot.available).map((slot) => slotLabel(slot)).join("; ") || "nenhum horário livre no momento"}.`,
+        );
+      }
+      if (!chosen.available) {
+        throw new BadRequestException(`O horário de ${slotLabel(chosen)} já está ocupado. Escolha outro horário disponível.`);
+      }
+      // A duração vem da grade, não do que o visitante enviou.
+      durationMinutes = chosen.durationMinutes;
+    }
+    const contractPeriod = optionalInList(body?.contractPeriod, CONTRACT_PERIODS, "Período contratual") ?? link.contractPeriod;
     const contractedSessions = optionalInteger(body?.contractedSessions, 1, 1000, "Aulas contratadas") ?? link.contractedSessions;
     const period = link.period ?? this.periodOf(startTime);
     const paymentMethod = optionalInList(body?.paymentMethod, ["BOLETO", "PIX", "CASH", "TRANSFER"], "Forma de pagamento");
@@ -639,51 +945,76 @@ export class SchoolEnrollmentsService {
       orderBy: { updatedAt: "desc" },
     });
 
-    const submission = await this.prisma.schoolEnrollmentSubmission.create({
-      data: {
-        tenantId: link.tenantId,
-        linkId: link.id,
-        studentName,
-        studentCpf,
-        studentEmail,
-        studentPhone: studentPhone ?? guardianPhone,
-        guardianName,
-        guardianRelationship,
-        guardianPhone,
-        guardianEmail,
-        addressLine,
-        courseId: course?.id ?? null,
-        instrument,
-        level: level ?? course?.level ?? null,
-        startDate,
-        weekday,
-        startTime,
-        tuitionAmountCents: course?.tuitionAmountCents ?? null,
-        paymentMethod,
-        observations,
-        payload: {
-          source: "PUBLIC_MOBILE_FORM",
-          schoolTenantId: null,
-          submittedName: studentName,
-          linkTokenPrefix: token.slice(0, 8),
-          billingMode,
+    let submission: any;
+    try {
+      submission = await this.prisma.$transaction(async (tx: any) => {
+        const created = await tx.schoolEnrollmentSubmission.create({
+          data: {
+            tenantId: link.tenantId,
+            linkId: link.id,
+            studentName,
+            studentCpf,
+            studentEmail,
+            studentPhone: studentPhone ?? guardianPhone,
+            guardianName,
+            guardianRelationship,
+            guardianPhone,
+            guardianEmail,
+            addressLine,
+            courseId: course?.id ?? null,
+            instrument,
+            level: level ?? course?.level ?? null,
+            startDate,
+            weekday,
+            startTime,
+            tuitionAmountCents: course?.tuitionAmountCents ?? null,
+            paymentMethod,
+            observations,
+            payload: {
+              source: "PUBLIC_MOBILE_FORM",
+              schoolTenantId: null,
+              submittedName: studentName,
+              linkTokenPrefix: token.slice(0, 8),
+              billingMode,
+              weekday,
+              startTime,
+              durationMinutes,
+              period,
+              contractPeriod,
+              contractedSessions,
+              birthDate: body?.birthDate ?? null,
+              ageGroup: body?.ageGroup ?? null,
+              cep: body?.cep ?? null,
+              city: body?.city ?? null,
+              addressNumber: body?.addressNumber ?? null,
+              attendanceLocation: body?.attendanceLocation ?? null,
+              guardianCpf: body?.guardianCpf ?? null,
+            },
+            status: "PREPARED",
+          },
+        });
+        // O horário é bloqueado no mesmo commit da submissão: se duas pessoas
+        // escolherem o mesmo horário, o índice único do banco recusa a segunda.
+        await this.reserveSlot(tx, {
+          tenantId: link.tenantId,
+          teacherId: link.teacherId,
+          courseId: course?.id ?? null,
           weekday,
           startTime,
           durationMinutes,
-          period,
-          contractPeriod,
-          contractedSessions,
-          birthDate: body?.birthDate ?? null,
-          ageGroup: body?.ageGroup ?? null,
-          cep: body?.cep ?? null,
-          city: body?.city ?? null,
-          addressNumber: body?.addressNumber ?? null,
-          attendanceLocation: body?.attendanceLocation ?? null,
-          guardianCpf: body?.guardianCpf ?? null,
-        },
-        status: "PREPARED",
-      },
-    });
+          studentName,
+          studentCpf,
+          submissionId: created.id,
+          createdById: link.createdById,
+        });
+        return created;
+      });
+    } catch (error) {
+      if ((error as { code?: string })?.code === "P2002") {
+        throw new BadRequestException("Esse horário acabou de ser ocupado por outra matrícula. Escolha outro horário disponível.");
+      }
+      throw error;
+    }
 
     if (!template) {
       return {
@@ -791,6 +1122,9 @@ export class SchoolEnrollmentsService {
         where: { id: submission.id },
         data: { status: "FAILED" },
       });
+      // Contrato não foi preparado: o horário volta para a grade em vez de
+      // ficar bloqueado por uma matrícula que não existe.
+      await this.releaseReservationsFor(submission.id);
       throw error;
     }
   }

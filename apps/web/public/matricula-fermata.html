@@ -147,7 +147,12 @@ async function loadPublic() {
     if (j.course) data.courseName = j.course.name;
     if (j.lesson) {
       data.teacherName = j.lesson.teacherName || j.ownerName;
-      data.availableSlots = (j.lesson.availableSlots && j.lesson.availableSlots.length) ? j.lesson.availableSlots : [{ weekday:j.lesson.weekday, startTime:j.lesson.startTime, durationMinutes:j.lesson.durationMinutes }];
+      const slots = Array.isArray(j.lesson.availableSlots) ? j.lesson.availableSlots : [];
+      data.availableSlots = slots.length
+        ? slots
+        : (j.lesson.weekday && j.lesson.startTime
+            ? [{ weekday:j.lesson.weekday, startTime:j.lesson.startTime, durationMinutes:j.lesson.durationMinutes, available:true }]
+            : []);
       data.weekday = j.lesson.weekday; data.startTime = j.lesson.startTime; data.durationMinutes = j.lesson.durationMinutes;
       data.contractPeriod = j.lesson.contractPeriod || "";
     }
@@ -160,6 +165,8 @@ function showError(m){ const b=$("errorBox"); b.textContent=m; b.classList.remov
 
 const days=["","Segunda-feira","Terça-feira","Quarta-feira","Quinta-feira","Sexta-feira","Sábado","Domingo"];
 function slotLabel(s){ return `${days[s.weekday]} às ${s.startTime} (${s.durationMinutes} min)`; }
+function slotDate(s){ if (!s.nextDate) return ""; const p=String(s.nextDate).split("-"); return p.length===3 ? `${p[2]}/${p[1]}` : ""; }
+function freeSlots(){ return (data.availableSlots || []).filter(s => s.available !== false); }
 
 function renderStep() {
   const s = STEPS[step];
@@ -169,34 +176,47 @@ function renderStep() {
   let html = '<div class="grid">';
   if (step === 0 && PUBLIC) {
     html += `<div class="info-box">Curso: <strong>${PUBLIC.course?.name || "—"}</strong><br/>Professor: <strong>${PUBLIC.lesson?.teacherName || PUBLIC.ownerName || "—"}</strong>`;
-    const slots = data.availableSlots || [];
-    if (slots.length) html += `<br/>Horários disponíveis: <strong>${slots.map(slotLabel).join("; ")}</strong>`;
+    const free = freeSlots();
+    if (free.length) html += `<br/>Horários disponíveis: <strong>${free.map(slotLabel).join("; ")}</strong>`;
+    const taken = (data.availableSlots || []).length - free.length;
+    if (taken > 0) html += `<br/><span class="muted">${taken} horário(s) já ocupado(s) por outra matrícula.</span>`;
+    if ((data.availableSlots || []).length && !free.length) html += `<br/><strong>Nenhum horário livre neste link agora. Fale com a escola para entrar na lista de espera.</strong>`;
     html += `</div>`;
   }
   // Calendar-like slot picker on the preference step
   if (step === 2) {
     const slots = data.availableSlots || [];
-    const days = ["","Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
-    // build a week grid; available slots highlighted
-    const byDay = {};
-    for (const s of slots) { if (!byDay[s.weekday]) byDay[s.weekday] = []; byDay[s.weekday].push(s); }
-    html += `<div class="info-box" style="margin-bottom:8px;"><strong>Escolha um horário disponível</strong><br/><span class="muted">Apenas os horários marcados estão disponíveis; os demais estão inativos.</span></div>`;
-    html += `<div class="cal">`;
-    for (let d = 1; d <= 7; d++) {
-      html += `<div class="cal-day"><h4>${days[d]}</h4>`;
-      const daySlots = byDay[d] || [];
-      if (daySlots.length) {
-        for (const s of daySlots) {
-          const key = JSON.stringify(s);
-          const sel = data.scheduleChoice === key;
-          html += `<button type="button" class="cal-slot ${sel?'sel':'avail'}" data-slot='${key}'>${s.startTime}<br/>${s.durationMinutes}min</button>`;
+    const dayLabels = ["","Seg","Ter","Qua","Qui","Sex","Sáb","Dom"];
+    if (!slots.length) {
+      html += `<div class="info-box"><strong>Horário a combinar</strong><br/><span class="muted">Este link ainda não tem grade de horários publicada. Envie seus dados e a escola confirma o dia e o horário com você.</span></div>`;
+    } else {
+      // build a week grid; only active, unoccupied slots can be chosen
+      const byDay = {};
+      for (const s of slots) { if (!byDay[s.weekday]) byDay[s.weekday] = []; byDay[s.weekday].push(s); }
+      html += `<div class="info-box" style="margin-bottom:8px;"><strong>Escolha um horário disponível</strong><br/><span class="muted">Apenas os horários livres podem ser escolhidos; os ocupados aparecem indisponíveis.</span></div>`;
+      html += `<div class="cal">`;
+      for (let d = 1; d <= 7; d++) {
+        html += `<div class="cal-day"><h4>${dayLabels[d]}</h4>`;
+        const daySlots = byDay[d] || [];
+        if (daySlots.length) {
+          for (const s of daySlots) {
+            const key = JSON.stringify({ weekday:s.weekday, startTime:s.startTime, durationMinutes:s.durationMinutes });
+            const sel = data.scheduleChoice === key;
+            const date = slotDate(s);
+            if (s.available === false) {
+              html += `<span class="cal-slot unavail" title="Horário ocupado">${s.startTime}<br/>ocupado</span>`;
+            } else {
+              html += `<button type="button" class="cal-slot ${sel?'sel':'avail'}" data-slot='${key}'>${s.startTime}<br/>${date || (s.durationMinutes+"min")}</button>`;
+            }
+          }
+        } else {
+          html += `<span class="cal-slot unavail">—</span>`;
         }
-      } else {
-        html += `<span class="cal-slot unavail">—</span>`;
+        html += `</div>`;
       }
       html += `</div>`;
+      if (!freeSlots().length) html += `<div class="info-box" style="margin-top:8px;"><strong>Sem horário livre neste link.</strong><br/><span class="muted">Fale com a escola para entrar na lista de espera. Assim que um horário for liberado, ele volta a aparecer aqui.</span></div>`;
     }
-    html += `</div>`;
     html += `<input type="hidden" name="scheduleChoice" value="${data.scheduleChoice||""}" />`;
   }
   for (const f of s.fields) {
@@ -235,7 +255,7 @@ function validateStep() {
   for (const f of s.fields) {
     if (f.required && !String(data[f.name]||"").trim()) { alert(`Preencha: ${f.label}`); return false; }
   }
-  if (step === 2 && !data.scheduleChoice) { alert("Escolha um horário disponível no calendário."); return false; }
+  if (step === 2 && (data.availableSlots || []).length && !data.scheduleChoice) { alert("Escolha um horário disponível no calendário."); return false; }
   return true;
 }
 function goNext(){ if(!validateStep()) return; if(step<STEPS.length-1){ step++; renderStep(); } else { showReview(); } }
@@ -294,7 +314,17 @@ async function genDocs() {
     $("docs").classList.remove("hidden");
     $("outMsg").textContent = "Solicitação enviada com sucesso.\n\n" + (j?.message || "A escola (Fermata Music) analisará seus dados, definirá preço, horários e datas, e entrará em contato para a assinatura do contrato e da ficha.") + "\n\nProtocolo: " + (j?.submissionId || "—");
   } catch (e) {
-    alert(e.message || "Falha ao enviar.");
+    const message = e.message || "Falha ao enviar.";
+    alert(message);
+    if (String(message).toLowerCase().includes("ocupado")) {
+      data.scheduleChoice = null;
+      data.weekday = undefined; data.startTime = undefined; data.durationMinutes = undefined;
+      $("resultMode").classList.add("hidden");
+      $("formWrap").classList.remove("hidden");
+      await loadPublic();
+      step = 2;
+      renderStep();
+    }
   } finally { btn.disabled = false; btn.textContent = "✅ Enviar solicitação"; }
 }
 

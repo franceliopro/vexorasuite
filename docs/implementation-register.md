@@ -259,3 +259,10 @@ As seções acima são inventário histórico; a fonte da verdade do criador hoj
 - **Matrícula:** submissão e reserva são gravadas na mesma transação. Se duas pessoas escolherem o mesmo horário, a segunda recebe aviso e escolhe outro. Falha ao preparar o contrato libera a reserva; o dono pode liberar manualmente um horário ocupado.
 - **Interface:** "Grade de horários do professor" e "Grade e ocupação" na tela de Matrículas. O cliente vê horários ocupados desabilitados e o link nunca oferece horário fora da grade.
 - **Estado honesto:** a disponibilidade é calculada no banco do tenant. Nada aqui afirma contrato enviado, assinatura, cobrança ou deploy executados.
+
+### Capas dos cursos padrão (código em PR, 2026-12-01)
+
+- **Arte do produto:** as nove fotos de instrumento enviadas pelo proprietário ficam em `apps/web/public/courses` (Violão, Baixo, Teclado, Bateria, Sax, Canto, Musicoterapia, Musicalização Infantil e Mentoria). São arte estática do produto, não arquivo de tenant; o seed só grava o caminho da capa no curso da empresa.
+- **Seed idempotente:** ao abrir a Gestão escolar, o cadastro dos cursos padrão acontece como antes. A capa só é trocada quando o curso ainda usa a arte antiga gerada por código (SVG embutido ou vazia); foto enviada pelo dono nunca é sobrescrita.
+- **Foto do dono:** o seletor de arquivos do drive continua disponível na edição do curso. A validação aceita upload normalizado, URL https, a capa padrão `/courses/...` e o arquivo `/api/backend/sites/assets/<id>/content` do próprio tenant, recusando caminhos arbitrários.
+- **Estado honesto:** as capas são servidas pelo app web a partir do build; isso não afirma deploy, publicação externa nem substituição das fotos no banco de produção antes da migração/deploy.

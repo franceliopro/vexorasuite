@@ -158,6 +158,8 @@ model Tenant {
   schoolEnvelopes           SchoolEnvelope[]
   schoolEnrollmentDocuments SchoolEnrollmentDocument[]
   schoolEnrollmentDeliveries SchoolEnrollmentDelivery[]
+  schoolScheduleSlots       SchoolScheduleSlot[]
+  schoolScheduleReservations SchoolScheduleReservation[]
 
   @@map("tenants")
 }
@@ -1909,6 +1911,7 @@ model SchoolEnrollmentSubmission {
   envelopes           SchoolEnvelope[]
   documents           SchoolEnrollmentDocument[]
   deliveries          SchoolEnrollmentDelivery[]
+  scheduleReservation SchoolScheduleReservation?
 
   @@index([tenantId, createdAt])
   @@index([tenantId, status])
@@ -1974,4 +1977,61 @@ model SchoolEnrollmentDelivery {
   @@index([tenantId, status])
   @@index([submissionId])
   @@map("school_enrollment_deliveries")
+}
+
+/// Grade de horários que o dono da escola libera para matrícula.
+/// É a única fonte de disponibilidade: o cliente nunca inventa dia/horário.
+model SchoolScheduleSlot {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  teacherId       String   @map("teacher_id") @db.Uuid
+  courseId        String?  @map("course_id") @db.Uuid
+  weekday         Int
+  startTime       String   @map("start_time")
+  durationMinutes Int      @default(50) @map("duration_minutes")
+  startMinute     Int      @map("start_minute")
+  endMinute       Int      @map("end_minute")
+  active          Boolean  @default(true)
+  note            String?
+  createdById     String   @map("created_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  reservations    SchoolScheduleReservation[]
+
+  // Um professor dá uma aula por vez: o mesmo dia/horário não se repete,
+  // mesmo que a matéria mude. Inativar e reativar reaproveita o mesmo registro.
+  @@unique([tenantId, teacherId, weekday, startTime])
+  @@index([tenantId, teacherId, weekday])
+  @@index([tenantId, active])
+  @@map("school_schedule_slots")
+}
+
+/// Ocupação de um horário. Uma reserva ativa bloqueia o horário para todos os
+/// outros clientes; cancelar/liberar devolve o horário à grade.
+model SchoolScheduleReservation {
+  id              String   @id @default(uuid()) @db.Uuid
+  tenantId        String   @map("tenant_id") @db.Uuid
+  slotId          String?  @map("slot_id") @db.Uuid
+  submissionId    String?  @unique @map("submission_id") @db.Uuid
+  enrollmentId    String?  @map("enrollment_id") @db.Uuid
+  teacherId       String   @map("teacher_id") @db.Uuid
+  courseId        String?  @map("course_id") @db.Uuid
+  weekday         Int
+  startTime       String   @map("start_time")
+  durationMinutes Int      @map("duration_minutes")
+  startMinute     Int      @map("start_minute")
+  endMinute       Int      @map("end_minute")
+  studentName     String   @map("student_name")
+  status          String   @default("ACTIVE")
+  createdById     String?  @map("created_by_id") @db.Uuid
+  createdAt       DateTime @default(now()) @map("created_at")
+  updatedAt       DateTime @updatedAt @map("updated_at")
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  slot            SchoolScheduleSlot? @relation(fields: [slotId], references: [id], onDelete: SetNull)
+  submission      SchoolEnrollmentSubmission? @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, teacherId, weekday, status])
+  @@index([tenantId, status])
+  @@map("school_schedule_reservations")
 }

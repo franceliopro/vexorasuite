@@ -13,10 +13,11 @@ type Person = { id: string; kind: "STUDENT" | "TEACHER"; name: string; formation
 type Snapshot = {
   courses: Course[];
   defaultCourses?: Course[];
+  defaultCoursesStale?: number;
   people: Person[];
   warnings?: string[];
 };
-type SeedResult = { created: number; total: number };
+type SeedResult = { created: number; updated?: number; total: number };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/backend/${path}`, {
@@ -63,9 +64,14 @@ export function SchoolWorkspace() {
       const data = await api<Snapshot>("school/snapshot");
       const existing = new Set((data.courses || []).map((course) => course.name));
       const defaults = data.defaultCourses || [];
-      if (seedDefaults && defaults.some((course) => !existing.has(course.name))) {
+      const missing = defaults.some((course) => !existing.has(course.name));
+      const staleCovers = (data.defaultCoursesStale || 0) > 0;
+      if (seedDefaults && (missing || staleCovers)) {
         const seeded = await api<SeedResult>("school/seed-default-courses", { method: "POST" });
-        setNotice(`${seeded.created} cursos padrão adicionados ao catálogo desta empresa.`);
+        const parts: string[] = [];
+        if (seeded.created) parts.push(`${seeded.created} cursos padrão adicionados ao catálogo desta empresa.`);
+        if (seeded.updated) parts.push(`${seeded.updated} capas padrão atualizadas.`);
+        setNotice(parts.join(" ") || "Catálogo padrão já estava atualizado.");
         await load(false);
         return;
       }

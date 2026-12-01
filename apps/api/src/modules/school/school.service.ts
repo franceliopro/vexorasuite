@@ -36,7 +36,7 @@ import {
   weekday,
   youtubeEmbed,
 } from "./school-rules";
-import { musicSchoolDefaultCourses } from "./music-school-defaults";
+import { isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
 
 const YOUTUBE_IN_HTML = /https:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{6,20}/g;
 
@@ -905,7 +905,9 @@ export class SchoolService {
   }
 
   /** Cadastra no tenant os cursos iniciais do segmento, sem sobrescrever o catálogo existente.
-   * Idempotente: cursos com o mesmo nome permanecem como estão. Nenhuma ação externa é executada.
+   * Idempotente: cursos com o mesmo nome permanecem como estão, exceto a capa padrão
+   * antiga (SVG embutido ou vazia), que passa a apontar para a arte publicada.
+   * Nenhuma ação externa é executada.
    */
   async seedDefaultCourses(tenantId: string, role: string, userId: string) {
     if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem gerenciar a escola.");
@@ -913,27 +915,35 @@ export class SchoolService {
     return this.prisma.$transaction(async (tx: any) => {
       await this.lockTenant(tx, tenantId);
       let created = 0;
+      let updated = 0;
       for (const item of defaults) {
         const existing = await tx.schoolCourse.findFirst({
           where: { tenantId, kind: item.kind, name: item.name },
         });
-        if (existing) continue;
-        await tx.schoolCourse.create({
-          data: {
-            tenantId,
-            kind: item.kind,
-            name: item.name,
-            active: true,
-            level: item.level,
-            durationLabel: item.durationLabel,
-            tuitionAmountCents: item.tuitionAmountCents,
-            imageUrl: item.imageUrl,
-            summary: item.summary,
-            whatWillBeTaught: (item as { whatWillBeTaught?: string | null }).whatWillBeTaught ?? null,
-            createdById: userId,
-          },
-        });
-        created += 1;
+        if (!existing) {
+          await tx.schoolCourse.create({
+            data: {
+              tenantId,
+              kind: item.kind,
+              name: item.name,
+              active: true,
+              level: item.level,
+              durationLabel: item.durationLabel,
+              tuitionAmountCents: item.tuitionAmountCents,
+              imageUrl: item.imageUrl,
+              summary: item.summary,
+              whatWillBeTaught: (item as { whatWillBeTaught?: string | null }).whatWillBeTaught ?? null,
+              createdById: userId,
+            },
+          });
+          created += 1;
+          continue;
+        }
+        // Só troca a arte padrão antiga; foto enviada pelo dono fica intacta.
+        if (isPlaceholderCourseImage(existing.imageUrl) && existing.imageUrl !== item.imageUrl) {
+          await tx.schoolCourse.update({ where: { id: existing.id }, data: { imageUrl: item.imageUrl } });
+          updated += 1;
+        }
       }
       const stored = await tx.schoolCourse.findMany({
         where: { tenantId, kind: "COURSE" },
@@ -943,7 +953,7 @@ export class SchoolService {
       const ordered = defaults
         .map((item) => stored.find((course) => course.name === item.name))
         .filter((course): course is (typeof stored)[number] => Boolean(course));
-      return { created, total: defaults.length, courses: ordered.length ? ordered : stored };
+      return { created, updated, total: defaults.length, courses: ordered.length ? ordered : stored };
     });
   }
 }

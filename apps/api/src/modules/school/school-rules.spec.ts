@@ -4,6 +4,7 @@ import {
   balanceOf,
   classTime,
   cleanRichText,
+  courseImageUrl,
   httpsUrl,
   inList,
   integer,
@@ -92,5 +93,23 @@ describe("Gestão escolar — regras determinísticas", () => {
     const unsafe = cleanRichText('<a href="data:text/html;base64,PHNjcmlwdD4="> Abrir </a>', "Materiais");
     expect(unsafe).not.toContain("data:text/html");
     expect(() => cleanRichText("x".repeat(3_000_001), "Objetivo")).toThrow("3000000");
+  });
+
+  it("aceita capa padrão e arquivo do drive da própria empresa, sem abrir caminho arbitrário", () => {
+    expect(courseImageUrl("/courses/violao.jpg", "Foto do curso")).toBe("/courses/violao.jpg");
+    expect(courseImageUrl("/courses/musicalizacao-infantil.jpg", "Foto do curso")).toBe("/courses/musicalizacao-infantil.jpg");
+    const asset = "/api/backend/sites/assets/11111111-1111-4111-8111-111111111111/content";
+    expect(courseImageUrl(asset, "Foto do curso")).toBe(asset);
+    expect(courseImageUrl("https://cdn.example.com/capa.jpg", "Foto do curso")).toBe("https://cdn.example.com/capa.jpg");
+    for (const unsafe of [
+      "/etc/passwd",
+      "/courses/../admin.jpg",
+      "/courses/violao.svg",
+      "/api/backend/sites/assets/../../secret/content",
+      "http://example.com/capa.jpg",
+      "javascript:alert(1)",
+    ]) {
+      expect(() => courseImageUrl(unsafe, "Foto do curso")).toThrow();
+    }
   });
 });

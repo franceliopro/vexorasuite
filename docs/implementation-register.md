@@ -251,3 +251,11 @@ As seções acima são inventário histórico; a fonte da verdade do criador hoj
 - Notificações de pagamento ao aluno ("Recebemos seu pagamento."), ao professor ("Fulano de Tal pagou."), ao gestor designado e aos administradores ficam como **configuradas/pendentes**, nunca como enviadas.
 
 **Estado honesto:** nenhum WhatsApp, SMS, e-mail, cobrança, pagamento, publicação, migração em produção ou deploy foi executado/confirmado. `PROVIDER_CONFIRMED` exige referência externa; a confirmação real do provedor continua dependente de integração validada. A ficha de matrícula em PDF prometida pelo proprietário ainda não foi recebida e não foi inventada.
+
+### Agenda de matrícula determinística (código em PR, 2026-12-01)
+
+- **Regra:** a disponibilidade oferecida no link é a grade ativa do professor menos as reservas ativas. Nenhuma IA decide horário; um modelo, no máximo, traduz a preferência do cliente em filtro sobre a lista já calculada.
+- **Banco:** `school_schedule_slots` guarda a grade por professor/dia/horário, com matéria opcional e `active`; `school_schedule_reservations` guarda a ocupação de cada matrícula (`ACTIVE` ou `RELEASED`). O índice único parcial de reserva ativa garante uma ocupação por professor/dia/horário mesmo em requisições simultâneas, e o índice único da grade impede duplicar o mesmo dia/horário.
+- **Matrícula:** submissão e reserva são gravadas na mesma transação. Se duas pessoas escolherem o mesmo horário, a segunda recebe aviso e escolhe outro. Falha ao preparar o contrato libera a reserva; o dono pode liberar manualmente um horário ocupado.
+- **Interface:** "Grade de horários do professor" e "Grade e ocupação" na tela de Matrículas. O cliente vê horários ocupados desabilitados e o link nunca oferece horário fora da grade.
+- **Estado honesto:** a disponibilidade é calculada no banco do tenant. Nada aqui afirma contrato enviado, assinatura, cobrança ou deploy executados.

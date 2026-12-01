@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, CheckCircle2, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck, Trash2 } from "lucide-react";
 import { schoolTw, StateBadge, dateLabel } from "./school-ui";
 
 type Course = { id: string; name: string; level?: string | null; imageUrl?: string | null };
@@ -11,7 +11,22 @@ type LinkRow = {
   id: string; token: string; url: string; status: string; ownerName: string; courseId: string | null;
   teacherId: string | null; weekday: number | null; startTime: string | null; durationMinutes: number | null;
   period: string | null; contractPeriod: string | null; contractedSessions: number | null;
-  expiresAt: string | null; createdAt: string;
+  expiresAt: string | null; createdAt: string; availableCount: number; totalSlots: number;
+  availableSlots: ScheduleSlot[];
+};
+type ScheduleSlot = {
+  id?: string; weekday: number; startTime: string; durationMinutes: number;
+  occupied: number; available: boolean; nextDate?: string;
+};
+type GridSlot = {
+  id: string; teacherId: string; teacherName: string | null; courseId: string | null;
+  weekday: number; startTime: string; durationMinutes: number;
+  active: boolean; note: string | null; occupied: number; occupiedBy: string[];
+};
+type Reservation = {
+  id: string; teacherId: string; teacherName: string | null; courseId: string | null;
+  weekday: number; startTime: string; durationMinutes: number; studentName: string;
+  status: string; createdAt: string;
 };
 type Delivery = { id: string; recipientRole: string; status: string; error: string | null; sentAt: string | null };
 type Submission = {
@@ -21,6 +36,7 @@ type Submission = {
 };
 type Overview = {
   courses: Course[]; teachers: Teacher[]; templates: Template[]; links: LinkRow[]; submissions: Submission[];
+  schedule: { slots: GridSlot[]; reservations: Reservation[] };
   readiness: { contractTemplate: boolean; formTemplate: boolean; documenso: boolean; whatsapp: boolean };
 };
 
@@ -39,9 +55,11 @@ const emptyTemplate = { kind: "CONTRACT", name: "Contrato de matrícula", bodyHt
 const emptyLink = {
   courseId: "", teacherId: "", weekday: "", startTime: "", durationMinutes: "50",
   period: "MANHA", contractPeriod: "MONTHLY", contractedSessions: "12",
-  welcomeMessage: "", expiresAt: "", availableSlots: [] as Array<{ weekday: number; startTime: string; durationMinutes: number }>,
+  welcomeMessage: "", expiresAt: "",
 };
+const emptySlot = { teacherId: "", courseId: "", weekday: "", startTime: "", durationMinutes: "50", note: "" };
 const weekdays = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"];
+const slotKey = (slot: { weekday: number; startTime: string }) => `${slot.weekday}-${slot.startTime.slice(0, 5)}`;
 const EXTERNAL_FORM_BASE = (typeof window !== "undefined" ? window.location.origin : "") + "/matricula-fermata.html";
 function externalFormUrl(token: string) {
   const apiBase = (typeof window !== "undefined" ? window.location.origin : "") + "/api/backend";
@@ -55,7 +73,8 @@ export function SchoolEnrollmentsWorkspace() {
   const [busy, setBusy] = useState(false);
   const [templateForm, setTemplateForm] = useState({ ...emptyTemplate });
   const [linkForm, setLinkForm] = useState({ ...emptyLink });
-  const [slotDraft, setSlotDraft] = useState({ weekday: "", startTime: "", durationMinutes: "50" });
+  const [linkSlotSelection, setLinkSlotSelection] = useState<string[] | null>(null);
+  const [slotForm, setSlotForm] = useState({ ...emptySlot });
 
   const load = useCallback(async () => {
     try {
@@ -69,8 +88,8 @@ export function SchoolEnrollmentsWorkspace() {
 
   useEffect(() => { void load(); }, [load]);
 
-  const run = async (event: FormEvent, path: string, payload: Record<string, unknown>, message: string) => {
-    event.preventDefault();
+  const run = async (event: FormEvent | null, path: string, payload: Record<string, unknown>, message: string) => {
+    event?.preventDefault();
     setBusy(true);
     setNotice("");
     try {
@@ -106,6 +125,16 @@ export function SchoolEnrollmentsWorkspace() {
   };
 
   const readiness = data?.readiness;
+  const teacherGrid = (data?.schedule.slots || []).filter((slot) => slot.teacherId === linkForm.teacherId && slot.active);
+  const gridSelection = linkSlotSelection ?? teacherGrid.map(slotKey);
+  const courseName = (courseId: string | null | undefined) => data?.courses.find((item) => item.id === courseId)?.name || "Todos os cursos";
+
+  const submitLink = (event: FormEvent) => {
+    const availableSlots = teacherGrid
+      .filter((slot) => gridSelection.includes(slotKey(slot)))
+      .map((slot) => ({ weekday: slot.weekday, startTime: slot.startTime, durationMinutes: slot.durationMinutes }));
+    void run(event, "school-enrollments/links", { ...linkForm, availableSlots }, "Link criado. Copie e envie ao cliente.");
+  };
   const readyItems = [
     { label: "Modelo do contrato", ok: Boolean(readiness?.contractTemplate), icon: <FileText size={16} aria-hidden="true" /> },
     { label: "Modelo da ficha", ok: Boolean(readiness?.formTemplate), icon: <ClipboardCopy size={16} aria-hidden="true" /> },
@@ -162,7 +191,7 @@ export function SchoolEnrollmentsWorkspace() {
 
         <details className={schoolTw.card} data-testid="enrollment-link-form">
           <summary className="cursor-pointer text-sm font-bold text-slate-950">Novo link de matrícula</summary>
-          <form className="grid gap-3" onSubmit={(event) => void run(event, "school-enrollments/links", linkForm, "Link criado. Copie e envie ao cliente.")}>
+          <form className="grid gap-3" onSubmit={submitLink}>
             <label className={schoolTw.label}>Matéria/curso
               <select className={schoolTw.select} required value={linkForm.courseId} onChange={(event) => setLinkForm({ ...linkForm, courseId: event.target.value })}>
                 <option value="">Selecione</option>
@@ -170,7 +199,16 @@ export function SchoolEnrollmentsWorkspace() {
               </select>
             </label>
             <label className={schoolTw.label}>Professor responsável
-              <select className={schoolTw.select} required value={linkForm.teacherId} onChange={(event) => setLinkForm({ ...linkForm, teacherId: event.target.value })}>
+              <select className={schoolTw.select} required value={linkForm.teacherId} onChange={(event) => {
+                const teacherId = event.target.value;
+                const first = (data?.schedule.slots || []).find((slot) => slot.teacherId === teacherId && slot.active);
+                setLinkSlotSelection(null);
+                setLinkForm({
+                  ...linkForm,
+                  teacherId,
+                  ...(first ? { weekday: String(first.weekday), startTime: first.startTime.slice(0, 5), durationMinutes: String(first.durationMinutes) } : {}),
+                });
+              }}>
                 <option value="">Selecione</option>
                 {(data?.teachers || []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
               </select>
@@ -196,36 +234,119 @@ export function SchoolEnrollmentsWorkspace() {
               </label>
               <label className={schoolTw.label}>Aulas contratadas<input className={schoolTw.input} type="number" min={1} max={1000} required value={linkForm.contractedSessions} onChange={(event) => setLinkForm({ ...linkForm, contractedSessions: event.target.value })} /></label>
             </div>
-            <div className="grid gap-2 rounded-xl border border-line p-3">
-              <p className="text-xs font-bold text-slate-600">Horários disponíveis para o cliente escolher (opcional)</p>
-              <div className="grid gap-2 sm:grid-cols-3">
-                <select className={schoolTw.select} value={slotDraft.weekday} onChange={(e) => setSlotDraft({ ...slotDraft, weekday: e.target.value })}>
-                  <option value="">Dia</option>
-                  {weekdays.map((label, index) => <option key={label} value={index + 1}>{label}</option>)}
-                </select>
-                <input className={schoolTw.input} type="time" value={slotDraft.startTime} onChange={(e) => setSlotDraft({ ...slotDraft, startTime: e.target.value })} />
-                <input className={schoolTw.input} type="number" min={30} max={240} value={slotDraft.durationMinutes} onChange={(e) => setSlotDraft({ ...slotDraft, durationMinutes: e.target.value })} />
-              </div>
-              <button type="button" className={schoolTw.buttonSoft} onClick={() => {
-                if (!slotDraft.weekday || !slotDraft.startTime) return;
-                setLinkForm({ ...linkForm, availableSlots: [...linkForm.availableSlots, { weekday: Number(slotDraft.weekday), startTime: slotDraft.startTime, durationMinutes: Number(slotDraft.durationMinutes) || 50 }] });
-                setSlotDraft({ weekday: "", startTime: "", durationMinutes: "50" });
-              }}>+ Adicionar horário</button>
-              {linkForm.availableSlots.length > 0 ? (
-                <ul className="grid gap-1 text-sm">
-                  {linkForm.availableSlots.map((s, i) => (
-                    <li key={i} className="flex items-center justify-between rounded-lg bg-zinc-50 px-2 py-1">
-                      <span>{weekdays[s.weekday-1]} às {s.startTime} ({s.durationMinutes} min)</span>
-                      <button type="button" className="text-red-600" onClick={() => setLinkForm({ ...linkForm, availableSlots: linkForm.availableSlots.filter((_, j) => j !== i) })}>remover</button>
-                    </li>
-                  ))}
-                </ul>
-              ) : <p className="muted">Nenhum horário extra; o cliente usará o horário principal.</p>}
+            <div className="grid gap-2 rounded-xl border border-line p-3" data-testid="link-slot-picker">
+              <p className="text-xs font-bold text-slate-600">Horários que este link oferece</p>
+              {!linkForm.teacherId ? (
+                <p className={schoolTw.note}>Escolha o professor para ver a grade de horários.</p>
+              ) : teacherGrid.length === 0 ? (
+                <p className={schoolTw.note}>Este professor ainda não tem grade cadastrada. Cadastre os dias e horários em “Grade de horários do professor”. Sem grade, o link oferece apenas o horário principal.</p>
+              ) : (
+                <>
+                  <p className={schoolTw.note}>A grade do professor é a fonte da verdade. Desmarque para esconder um horário só neste link; sem nenhuma marcação, o link oferece a grade inteira.</p>
+                  <div className="flex flex-wrap gap-2">
+                    {teacherGrid.map((slot) => {
+                      const key = slotKey(slot);
+                      const checked = gridSelection.includes(key);
+                      const full = slot.occupied > 0;
+                      return (
+                        <label
+                          key={key}
+                          className={`flex items-center gap-2 rounded-lg border px-2 py-1 text-xs font-semibold ${full ? "border-amber-200 bg-amber-50 text-amber-700" : checked ? "border-blue-200 bg-blue-50 text-blue-700" : "border-line text-slate-500"}`}
+                        >
+                          <input
+                            type="checkbox"
+                            checked={checked}
+                            disabled={full}
+                            onChange={() => {
+                              const next = checked ? gridSelection.filter((value) => value !== key) : [...gridSelection, key];
+                              setLinkSlotSelection(next);
+                            }}
+                          />
+                          {weekdays[slot.weekday - 1]?.slice(0, 3)} {slot.startTime.slice(0, 5)}
+                          {full ? " · ocupado" : ""}
+                        </label>
+                      );
+                    })}
+                  </div>
+                </>
+              )}
             </div>
             <label className={schoolTw.label}>Mensagem de boas-vindas<textarea className={schoolTw.textarea} rows={3} value={linkForm.welcomeMessage} onChange={(event) => setLinkForm({ ...linkForm, welcomeMessage: event.target.value })} /></label>
             <button className={schoolTw.button} type="submit" disabled={busy}><Link2 size={16} aria-hidden="true" /> Criar link</button>
           </form>
         </details>
+
+        <details className={schoolTw.card} data-testid="schedule-grid-form">
+          <summary className="cursor-pointer text-sm font-bold text-slate-950">Grade de horários do professor</summary>
+          <form className="grid gap-3" onSubmit={(event) => void run(event, "school-enrollments/schedule/slots", slotForm, "Horário adicionado à grade.")}>
+            <label className={schoolTw.label}>Professor
+              <select className={schoolTw.select} required value={slotForm.teacherId} onChange={(event) => setSlotForm({ ...slotForm, teacherId: event.target.value })}>
+                <option value="">Selecione</option>
+                {(data?.teachers || []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <label className={schoolTw.label}>Matéria/curso (opcional)
+              <select className={schoolTw.select} value={slotForm.courseId} onChange={(event) => setSlotForm({ ...slotForm, courseId: event.target.value })}>
+                <option value="">Todos os cursos deste professor</option>
+                {(data?.courses || []).map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+              </select>
+            </label>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={schoolTw.label}>Dia da semana
+                <select className={schoolTw.select} required value={slotForm.weekday} onChange={(event) => setSlotForm({ ...slotForm, weekday: event.target.value })}>
+                  <option value="">Selecione</option>
+                  {weekdays.map((label, index) => <option key={label} value={index + 1}>{label}</option>)}
+                </select>
+              </label>
+              <label className={schoolTw.label}>Horário de início<input className={schoolTw.input} type="time" required value={slotForm.startTime} onChange={(event) => setSlotForm({ ...slotForm, startTime: event.target.value })} /></label>
+              <label className={schoolTw.label}>Duração (minutos)<input className={schoolTw.input} type="number" min={30} max={240} required value={slotForm.durationMinutes} onChange={(event) => setSlotForm({ ...slotForm, durationMinutes: event.target.value })} /></label>
+            </div>
+            <label className={schoolTw.label}>Observação interna (opcional)<input className={schoolTw.input} maxLength={120} placeholder="Ex.: somente a partir de fevereiro" value={slotForm.note} onChange={(event) => setSlotForm({ ...slotForm, note: event.target.value })} /></label>
+            <button className={schoolTw.button} type="submit" disabled={busy}>Adicionar horário à grade</button>
+          </form>
+          <p className={schoolTw.note}>A grade é a única fonte de disponibilidade. Assim que uma matrícula ocupa um horário, ele sai da lista do cliente e volta se a reserva for liberada.</p>
+        </details>
+      </div>
+
+      <div className={schoolTw.section}>
+        <div className={schoolTw.sectionHead}>
+          <h3 className={schoolTw.sectionTitle}><CalendarDays size={18} aria-hidden="true" /> Grade e ocupação</h3>
+          <p className={schoolTw.sectionHint}>Disponível é o horário ativo na grade e sem reserva ativa. Nada é afirmado sem essa conferência.</p>
+        </div>
+        {(data?.schedule.slots || []).length === 0 ? <p className={schoolTw.empty}>Nenhum horário na grade. Cadastre os dias e horários em “Grade de horários do professor”.</p> : (
+          <div className={schoolTw.list}>
+            {(data?.schedule.slots || []).map((slot) => {
+              const full = slot.occupied > 0;
+              return (
+                <article key={slot.id} className={schoolTw.row} data-testid={`schedule-slot-${slot.id}`}>
+                  <div className="grid min-w-0 gap-1">
+                    <strong className="truncate text-sm font-bold text-slate-950">{weekdays[slot.weekday - 1]} · {slot.startTime.slice(0, 5)} · {slot.durationMinutes} min</strong>
+                    <span className={schoolTw.note}>{slot.teacherName || "Professor"} · {courseName(slot.courseId)}{slot.note ? ` · ${slot.note}` : ""}</span>
+                    <div className="flex flex-wrap gap-1.5">
+                      <span className={schoolTw.chip}>{slot.active ? (full ? "Ocupado" : "Disponível") : "Inativo"}</span>
+                      {slot.occupied > 0 ? <span className={schoolTw.chip}>{slot.occupiedBy.join(", ")}</span> : null}
+                    </div>
+                  </div>
+                  <div className={schoolTw.actions}>
+                    <button type="button" className={schoolTw.buttonSoft} onClick={() => void run(null, `school-enrollments/schedule/slots/${slot.id}/status`, { active: !slot.active }, slot.active ? "Horário inativado." : "Horário ativado.")}>{slot.active ? "Inativar" : "Ativar"}</button>
+                    <button type="button" className={schoolTw.buttonSoft} onClick={() => { if (confirm("Remover este horário da grade?")) void run(null, `school-enrollments/schedule/slots/${slot.id}/delete`, {}, "Horário removido da grade."); }}><Trash2 size={15} aria-hidden="true" /> Remover</button>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
+        {(data?.schedule.reservations || []).length > 0 ? (
+          <div className="grid gap-2 border-t border-line pt-3">
+            <p className={schoolTw.note}>Reservas ativas que bloqueiam horários. Libere apenas quando a matrícula realmente não seguir.</p>
+            {(data?.schedule.reservations || []).map((reservation) => (
+              <div key={reservation.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg bg-zinc-50 px-3 py-2">
+                <span className="text-xs font-semibold text-slate-700">{weekdays[reservation.weekday - 1]} · {reservation.startTime.slice(0, 5)} · {reservation.studentName}</span>
+                <button type="button" className={schoolTw.buttonSoft} onClick={() => { if (confirm("Liberar este horário? Ele volta a aparecer como disponível.")) void run(null, `school-enrollments/schedule/reservations/${reservation.id}/release`, {}, "Horário liberado."); }}>Liberar horário</button>
+              </div>
+            ))}
+          </div>
+        ) : null}
       </div>
 
       <div className={schoolTw.section}>
@@ -242,15 +363,16 @@ export function SchoolEnrollmentsWorkspace() {
                   <code className="block truncate text-xs text-slate-500">{link.url || `/m/${link.token}`}</code>
                   <span className={schoolTw.note}>
                     {link.weekday ? weekdays[link.weekday - 1] : "Dia a definir"}{link.startTime ? ` · ${link.startTime}` : ""} · {link.contractPeriod || "período a definir"}
+                    {" · "}{link.availableCount}/{link.totalSlots} horários livres
                     {" · "}Criado em {dateLabel(link.createdAt)} · status {link.status}
                   </span>
                 </div>
                 <div className={schoolTw.actions}>
                   <button type="button" className={schoolTw.buttonSoft} onClick={() => void copy(link.url)}><ClipboardCopy size={15} aria-hidden="true" /> Copiar link Véxora</button>
                   <button type="button" className={schoolTw.buttonSoft} onClick={() => void copy(externalFormUrl(link.token))}><ClipboardCopy size={15} aria-hidden="true" /> Copiar link formulário externo</button>
-                  <button type="button" className={schoolTw.buttonSoft} onClick={() => void run({ preventDefault() {} } as FormEvent, `school-enrollments/links/${link.id}/rotate`, {}, "Link renovado.")}><RefreshCw size={15} aria-hidden="true" /> Renovar</button>
-                  <button type="button" className={schoolTw.buttonSoft} onClick={() => void run({ preventDefault() {} } as FormEvent, `school-enrollments/links/${link.id}/status`, { status: link.status === "ACTIVE" ? "PAUSED" : "ACTIVE" }, "Status atualizado.")}>{link.status === "ACTIVE" ? "Pausar" : "Ativar"}</button>
-                  <button type="button" className={schoolTw.buttonSoft} onClick={() => { if (confirm("Excluir este link? As matrículas enviadas por ele também serão removidas.")) void run({ preventDefault() {} } as FormEvent, `school-enrollments/links/${link.id}/delete`, {}, "Link excluído."); }}><Trash2 size={15} aria-hidden="true" /> Excluir</button>
+                  <button type="button" className={schoolTw.buttonSoft} onClick={() => void run(null, `school-enrollments/links/${link.id}/rotate`, {}, "Link renovado.")}><RefreshCw size={15} aria-hidden="true" /> Renovar</button>
+                  <button type="button" className={schoolTw.buttonSoft} onClick={() => void run(null, `school-enrollments/links/${link.id}/status`, { status: link.status === "ACTIVE" ? "PAUSED" : "ACTIVE" }, "Status atualizado.")}>{link.status === "ACTIVE" ? "Pausar" : "Ativar"}</button>
+                  <button type="button" className={schoolTw.buttonSoft} onClick={() => { if (confirm("Excluir este link? As matrículas enviadas por ele também serão removidas.")) void run(null, `school-enrollments/links/${link.id}/delete`, {}, "Link excluído."); }}><Trash2 size={15} aria-hidden="true" /> Excluir</button>
                 </div>
               </article>
             ))}

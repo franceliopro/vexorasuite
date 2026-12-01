@@ -44,6 +44,26 @@ export class SchoolEnrollmentsController {
     return this.service.deleteLink(id, req.user.tenantId, req.user.role);
   }
 
+  @Post("schedule/slots")
+  saveScheduleSlot(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.service.saveScheduleSlot(body, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
+  @Post("schedule/slots/:id/status")
+  setScheduleSlotStatus(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body() body: Record<string, unknown>) {
+    return this.service.setScheduleSlotStatus(id, req.user.tenantId, req.user.role, body);
+  }
+
+  @Post("schedule/slots/:id/delete")
+  deleteScheduleSlot(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.service.deleteScheduleSlot(id, req.user.tenantId, req.user.role);
+  }
+
+  @Post("schedule/reservations/:id/release")
+  releaseScheduleReservation(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.service.releaseScheduleReservation(id, req.user.tenantId, req.user.role);
+  }
+
   @Public()
   @Get("public/:token")
   publicForm(@Param("token") token: string) {

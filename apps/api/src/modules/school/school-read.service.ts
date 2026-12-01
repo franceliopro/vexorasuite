@@ -9,7 +9,7 @@ import {
   penaltyForBreach,
   teacherReminderAt,
 } from "./school-rules";
-import { musicSchoolDefaultCourses } from "./music-school-defaults";
+import { isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
 
 /** Leituras da gestão escolar: toda consulta começa pelo tenant da sessão. */
 @Injectable()
@@ -181,10 +181,16 @@ export class SchoolReadService {
       const b = order.get(right.name) ?? Number.MAX_SAFE_INTEGER;
       return a === b ? left.name.localeCompare(right.name, "pt-BR") : a - b;
     });
+    // Cursos padrão que ainda usam a arte antiga gerada por código.
+    const defaultCoursesStale = defaults.filter((item) => {
+      const stored = courses.find((course) => course.name === item.name && course.kind === item.kind);
+      return Boolean(stored) && isPlaceholderCourseImage(stored?.imageUrl) && stored?.imageUrl !== item.imageUrl;
+    }).length;
 
     return {
       courses: orderedCourses,
       defaultCourses: defaults,
+      defaultCoursesStale,
       people,
       rooms,
       classes,

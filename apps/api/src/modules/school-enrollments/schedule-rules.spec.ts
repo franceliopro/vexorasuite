@@ -40,19 +40,19 @@ describe("agenda escolar determinística", () => {
       ["19:00", true],
       ["10:00", true],
     ]);
-    expect(availability[0].occupied).toBe(1);
-    expect(availability[0].nextDate).toBe("2026-12-01");
-    expect(availability[1].nextDate).toBe("2026-12-01");
-    expect(availability[2].nextDate).toBe("2026-12-03");
+    expect(availability[0]?.occupied).toBe(1);
+    expect(availability[0]?.nextDate).toBe("2026-12-01");
+    expect(availability[1]?.nextDate).toBe("2026-12-01");
+    expect(availability[2]?.nextDate).toBe("2026-12-03");
   });
 
   it("ocupa com uma única reserva e libera quando ela é removida", () => {
     const slot = { weekday: 6, startTime: "09:00", durationMinutes: 60 };
-    expect(availabilityOf([slot], [{ weekday: 6, startTime: "09:00", durationMinutes: 60 }])[0].available).toBe(false);
+    expect(availabilityOf([slot], [{ weekday: 6, startTime: "09:00", durationMinutes: 60 }])[0]?.available).toBe(false);
     // Reserva vizinha que invade o intervalo também bloqueia.
     const invading = availabilityOf([slot], [{ weekday: 6, startTime: "09:30", durationMinutes: 60 }]);
-    expect(invading[0].available).toBe(false);
-    expect(availabilityOf([slot], [])[0].available).toBe(true);
+    expect(invading[0]?.available).toBe(false);
+    expect(availabilityOf([slot], [])[0]?.available).toBe(true);
   });
 
   it("ignora horários malformados em vez de inventar disponibilidade", () => {

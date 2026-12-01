@@ -262,7 +262,7 @@ export function SchoolEnrollmentsWorkspace() {
                               setLinkSlotSelection(next);
                             }}
                           />
-                          {weekdays[slot.weekday - 1].slice(0, 3)} {slot.startTime.slice(0, 5)}
+                          {weekdays[slot.weekday - 1]?.slice(0, 3)} {slot.startTime.slice(0, 5)}
                           {full ? " · ocupado" : ""}
                         </label>
                       );

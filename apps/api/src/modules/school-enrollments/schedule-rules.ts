@@ -73,7 +73,10 @@ function isoDateInTimeZone(now: Date, timeZone: string): string {
  * 1 = segunda ... 7 = domingo. Datas são calculadas no fuso da escola.
  */
 export function nextDateForWeekday(weekday: number, now: Date = new Date(), timeZone: string = DEFAULT_TIME_ZONE): string {
-  const [year, month, day] = isoDateInTimeZone(now, timeZone).split("-").map(Number);
+  const parts = isoDateInTimeZone(now, timeZone).split("-").map(Number);
+  const year = parts[0] ?? 1970;
+  const month = parts[1] ?? 1;
+  const day = parts[2] ?? 1;
   const base = new Date(Date.UTC(year, month - 1, day));
   const target = weekday === 7 ? 0 : Number(weekday);
   const delta = (target - base.getUTCDay() + 7) % 7;

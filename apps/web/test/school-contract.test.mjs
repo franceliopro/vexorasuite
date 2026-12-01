@@ -61,6 +61,23 @@ test("cursos padrão seguem a ordem pedida e o formulário só tem nome, foto e 
   assert.match(service, /kind: "COURSE"/);
 });
 
+test("capas padrão existem no app e o seed troca apenas a arte antiga", () => {
+  const images = [...defaults.matchAll(/imageUrl:\s*"([^"]+)"/g)].map((match) => match[1]);
+  assert.equal(images.length, 9, "todo curso padrão precisa de uma capa");
+  const covers = images.filter((image) => image.startsWith("/courses/"));
+  assert.equal(covers.length, 9, "as nove capas padrão usam as fotos enviadas");
+  assert.equal(new Set(covers).size, 9, "cada curso tem sua própria capa");
+  for (const cover of covers) {
+    const file = new URL(`../public${cover}`, import.meta.url);
+    assert.ok(fs.existsSync(file), `capa ausente no build: ${cover}`);
+    assert.ok(fs.statSync(file).size > 20_000, `capa pequena demais: ${cover}`);
+  }
+  const seed = service.slice(service.indexOf("async seedDefaultCourses"), service.indexOf("const stored = await tx.schoolCourse"));
+  assert.match(seed, /isPlaceholderCourseImage\(existing\.imageUrl\)/);
+  assert.match(seed, /existing\.imageUrl !== item\.imageUrl/);
+  assert.match(seed, /updated \+= 1/);
+});
+
 test("o plano individual não aparece como turma na interface", () => {
   const registry = read("../src/app/school-registry-workspace.tsx");
   for (const file of [workspace, experience, ui, page, registry]) {

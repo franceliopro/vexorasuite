@@ -91,12 +91,17 @@ export function httpsUrl(value: unknown, label: string): string {
   return result;
 }
 
-/** Foto do curso enviada do computador ou URL https já existente. */
+/** Foto do curso enviada do computador, URL https, capa padrão do produto
+ * ou arquivo do drive do próprio tenant. Caminhos são whitelist, nunca arbitrários.
+ */
+const COURSE_LOCAL_IMAGE = /^\/(?:courses\/[a-z0-9][a-z0-9-]*\.(?:jpe?g|png|webp)|api\/backend\/sites\/assets\/[0-9a-f-]{36}\/content)$/i;
+
 export function courseImageUrl(value: unknown, label: string): string {
   const result = text(value, 3_000_000, label);
   if (/^https:\/\/\S+$/i.test(result)) return result;
   if (/^data:image\/(webp|png|jpeg);base64,[A-Za-z0-9+/=\s]+$/.test(result)) return result;
-  throw new Error(`${label} deve ser uma imagem enviada do computador ou uma URL https.`);
+  if (COURSE_LOCAL_IMAGE.test(result)) return result;
+  throw new Error(`${label} deve ser uma imagem enviada do computador, do drive da empresa ou uma URL https.`);
 }
 
 /** Aceita youtube.com/watch, youtu.be e embed, devolvendo um embed sandbox-friendly. */

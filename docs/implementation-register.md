@@ -260,7 +260,7 @@ As seções acima são inventário histórico; a fonte da verdade do criador hoj
 - **Interface:** "Grade de horários do professor" e "Grade e ocupação" na tela de Matrículas. O cliente vê horários ocupados desabilitados e o link nunca oferece horário fora da grade.
 - **Estado honesto:** a disponibilidade é calculada no banco do tenant. Nada aqui afirma contrato enviado, assinatura, cobrança ou deploy executados.
 
-### Capas dos cursos padrão no drive da empresa (código em PR, 2026-12-02)
+### Capas dos cursos padrão no drive da empresa (integrado, 2026-12-02)
 
 - **Arte do produto:** as nove fotos de instrumento enviadas pelo proprietário ficam em `apps/web/public/courses` (Violão, Baixo, Teclado, Bateria, Sax, Canto, Musicoterapia, Musicalização Infantil e Mentoria). Com a importação, os mesmos bytes passam a existir em `apps/api/src/modules/school/course-cover-assets` para o build da API.
 - **Importação tenant-scoped:** o seed copia cada capa para a pasta `/Escola/Capas dos cursos` do drive da empresa autenticada e grava `SiteAsset` (`site_assets`) apenas nesse tenant. O curso passa a apontar para `/api/backend/sites/assets/<id>/content`, então a capa aparece no gerenciador de arquivos com renomear, mover e excluir. Nenhum arquivo, credencial ou contato de outra empresa é lido ou copiado.
@@ -268,4 +268,4 @@ As seções acima são inventário histórico; a fonte da verdade do criador hoj
 - **Restauração explícita:** em Cadastros/Cursos, o botão "Restaurar capas" pede confirmação e reaplica as nove capas do produto mesmo quando o curso guarda outro valor. É uma ação da pessoa, com aviso de que a capa atual desses cursos será substituída; não roda sozinha.
 - **Foto do dono:** o seletor de arquivos do drive continua disponível na edição do curso. A validação aceita upload normalizado, URL https, a capa padrão `/courses/...` e o arquivo `/api/backend/sites/assets/<id>/content` do próprio tenant, recusando caminhos arbitrários.
 - **Link público:** a página `/m/<token>` não tem sessão, então a API entrega a capa por `public/<token>/cover`, restrita ao curso e ao tenant daquele link; fotos https/data enviadas pelo dono continuam indo direto ao navegador.
-- **Estado honesto:** o código está em PR de integração. Isso não afirma CI verde, merge, deploy, publicação externa nem que o banco de produção já recebeu os assets antes da migração/deploy.
+- **Estado honesto:** integrado em `foundation/bootstrap-monorepo` pelo PR #1483, com CI verde nos checks do PR (validação, containers, build web, desktop, Android e Windows). Isso não afirma deploy, publicação externa nem que o banco de produção já recebeu os assets: a importação acontece por empresa, ao abrir a Gestão escolar/Cadastros, depois do build em execução.

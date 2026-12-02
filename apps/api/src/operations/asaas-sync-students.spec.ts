@@ -1,4 +1,4 @@
-import { PrismaService } from "../prisma/prisma.service";
+﻿import { PrismaService } from "../prisma/prisma.service";
 import { AsaasService } from "./asaas.service";
 
 describe("AsaasService.syncCustomersAsStudents", () => {
@@ -53,9 +53,9 @@ describe("AsaasService.syncCustomersAsStudents", () => {
     expect(result.unchanged + result.updated).toBe(1);
   });
 
-  it("nunca mescla dois alunos só porque o nome é igual", async () => {
-    const dup = (id: string) => ({ id, tenantId: "tenant-1", kind: "STUDENT", name: "Mateus Lima", email: null, phone: null, cpf: null, addressLine: null, active: true, metadata: {}, asaasCustomerId: null });
-    const { service, created } = setup([dup("a"), dup("b")], [{ id: "cus_x", name: "Mateus Lima", email: null, phone: null, cpfCnpj: null }]);
+  it("nunca mescla quando dois alunos batem no mesmo dado (ambíguo)", async () => {
+    const dup = (id: string) => ({ id, tenantId: "tenant-1", kind: "STUDENT", name: "Mateus Lima", email: null, phone: null, cpf: "11122233344", addressLine: null, active: true, metadata: {}, asaasCustomerId: null });
+    const { service, created } = setup([dup("a"), dup("b")], [{ id: "cus_x", name: "Mateus Lima", email: null, phone: null, cpfCnpj: "111.222.333-44" }]);
     const result = await service.syncCustomersAsStudents("tenant-1", "user-1");
     expect(result.ambiguous).toBe(1);
     expect(result.created).toBe(0);

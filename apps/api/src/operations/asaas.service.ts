@@ -1049,16 +1049,16 @@ export class AsaasService {
         let matches = existing.filter((student) => student.asaasCustomerId === customer.id);
         if (matches.length !== 1 && document) {
           const byDocument = existing.filter((student) => digits(student.cpf) === document);
-          if (byDocument.length === 1) matches = byDocument;
+          if (byDocument.length) matches = byDocument;
         }
         if (matches.length !== 1 && phone) {
           const normalized = normalizePhone(phone);
           const byPhone = existing.filter((student) => normalizePhone(student.phone) === normalized && normalized.length >= 10);
-          if (byPhone.length === 1) matches = byPhone;
+          if (byPhone.length) matches = byPhone;
         }
         if (matches.length !== 1 && email) {
           const byEmail = existing.filter((student) => normalizeEmail(student.email) === normalizeEmail(email));
-          if (byEmail.length === 1) matches = byEmail;
+          if (byEmail.length) matches = byEmail;
         }
         // Nunca mescla dois alunos só por causa de nome igual.
         if (matches.length > 1) { counters.ambiguous++; return; }

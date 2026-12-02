@@ -78,6 +78,18 @@ test("capas padrão existem no app e o seed troca apenas a arte antiga", () => {
   assert.match(seed, /updated \+= 1/);
 });
 
+test("arte antiga do produto é reconhecida e a restauração de capas é explícita", () => {
+  // A primeira versão da escola gravou placehold.co; a seguinte, SVG embutido.
+  // As duas são arte do produto e o seed pode trocar; foto do dono nunca é tocada.
+  assert.match(defaults, /placehold/);
+  assert.match(defaults, /data:image\\\/svg/);
+  assert.match(service, /forceCovers/);
+  const registry = read("../src/app/school-registry-workspace.tsx");
+  assert.match(registry, /school-registry-course-restore-covers/);
+  assert.match(registry, /forceCovers: true/);
+  assert.match(registry, /window\.confirm\(/);
+});
+
 test("o plano individual não aparece como turma na interface", () => {
   const registry = read("../src/app/school-registry-workspace.tsx");
   for (const file of [workspace, experience, ui, page, registry]) {

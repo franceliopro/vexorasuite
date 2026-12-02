@@ -8,6 +8,7 @@ import {
   Eye,
   Pencil,
   Plus,
+  RefreshCw,
   Search,
   Trash2,
   UsersRound,
@@ -148,6 +149,23 @@ export function SchoolRegistryWorkspace({
   }, []);
 
   const logo = theme === "light" ? brand.logoLight : brand.logoDark;
+  const restoreCovers = async () => {
+    if (!window.confirm("Restaurar as 9 capas padrão? A capa atual desses cursos será substituída pela arte do produto.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      const seeded = await api<{ updated?: number }>("school/seed-default-courses", {
+        method: "POST",
+        body: JSON.stringify({ forceCovers: true }),
+      });
+      setNotice(seeded.updated ? `${seeded.updated} capas padrão restauradas.` : "As capas padrão já estavam atualizadas.");
+      await load(false);
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "Não foi possível restaurar as capas padrão.");
+    } finally {
+      setBusy(false);
+    }
+  };
   const q = query.trim().toLowerCase();
   const filteredStudents = useMemo(() => students.filter((student) =>
     [student.name, student.email, student.phone, student.cpf].join(" ").toLowerCase().includes(q),
@@ -343,6 +361,9 @@ export function SchoolRegistryWorkspace({
               <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input className={`${schoolTw.input} pl-9`} placeholder="Buscar curso" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar curso" data-testid="school-registry-course-search" />
             </label>
+            <button type="button" className={schoolTw.buttonSoft} onClick={() => void restoreCovers()} disabled={busy} data-testid="school-registry-course-restore-covers">
+              <RefreshCw size={16} aria-hidden="true" /> Restaurar capas
+            </button>
             <button type="button" className={schoolTw.button} onClick={() => openDialog("course", "create")} data-testid="school-registry-course-create">
               <Plus size={16} aria-hidden="true" /> Novo curso
             </button>

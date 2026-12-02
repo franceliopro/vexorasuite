@@ -906,10 +906,12 @@ export class SchoolService {
 
   /** Cadastra no tenant os cursos iniciais do segmento, sem sobrescrever o catálogo existente.
    * Idempotente: cursos com o mesmo nome permanecem como estão, exceto a capa padrão
-   * antiga (SVG embutido ou vazia), que passa a apontar para a arte publicada.
+   * antiga (SVG embutido, arte do placehold.co ou vazia), que passa a apontar para a arte publicada.
+   * `forceCovers` só é usado por uma ação explícita da pessoa e troca as capas dos
+   * cursos padrão mesmo quando o valor gravado é outro.
    * Nenhuma ação externa é executada.
    */
-  async seedDefaultCourses(tenantId: string, role: string, userId: string) {
+  async seedDefaultCourses(tenantId: string, role: string, userId: string, options: { forceCovers?: boolean } = {}) {
     if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem gerenciar a escola.");
     const defaults = musicSchoolDefaultCourses();
     return this.prisma.$transaction(async (tx: any) => {
@@ -939,8 +941,10 @@ export class SchoolService {
           created += 1;
           continue;
         }
-        // Só troca a arte padrão antiga; foto enviada pelo dono fica intacta.
-        if (isPlaceholderCourseImage(existing.imageUrl) && existing.imageUrl !== item.imageUrl) {
+        // Só troca a arte padrão antiga; foto enviada pelo dono fica intacta,
+        // salvo quando a própria pessoa pede a restauração explícita das capas.
+        const replaceCover = options.forceCovers === true || isPlaceholderCourseImage(existing.imageUrl);
+        if (replaceCover && existing.imageUrl !== item.imageUrl) {
           await tx.schoolCourse.update({ where: { id: existing.id }, data: { imageUrl: item.imageUrl } });
           updated += 1;
         }

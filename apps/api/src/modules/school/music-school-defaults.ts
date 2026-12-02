@@ -95,10 +95,18 @@ export function musicSchoolDefaultCourses(): MusicSchoolDefaultCourse[] {
   return [...MUSIC_SCHOOL_DEFAULT_COURSES];
 }
 
-/** Capa gerada pelo próprio código (SVG embutido) ou ausente.
+/** Capa gerada pelo próprio código ou ausente.
  * Serve só para atualizar o padrão antigo; nunca substitui foto enviada pelo dono.
+ *
+ * Versões anteriores da escola criaram capas em três formatos: SVG embutido em
+ * data URI, imagem de texto do placehold.co (primeira versão) e o campo vazio.
+ * Os três são arte de produto, então o seed pode trocá-los pela capa atual.
+ * Qualquer outro valor (`/courses/...`, upload do tenant, https do dono) é
+ * tratado como escolha do dono e fica intacto.
  */
 export function isPlaceholderCourseImage(imageUrl: string | null | undefined): boolean {
   const value = (imageUrl ?? "").trim();
-  return value === "" || value.startsWith("data:image/svg+xml");
+  if (value === "") return true;
+  if (/^data:image\/svg\+xml/i.test(value)) return true;
+  return /^https?:\/\/(?:[\w-]+\.)?placehold\.co\//i.test(value);
 }

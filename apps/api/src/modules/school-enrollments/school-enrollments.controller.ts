@@ -1,4 +1,5 @@
-import { Body, Controller, Get, Headers, Param, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Headers, Param, Post, Req, Res, UseGuards } from "@nestjs/common";
+import type { Response } from "express";
 import { AuthGuard, Public } from "../../auth/auth.guard";
 import { AuthenticatedRequest } from "../../auth/auth.types";
 import { SchoolEnrollmentsService } from "./school-enrollments.service";
@@ -68,6 +69,17 @@ export class SchoolEnrollmentsController {
   @Get("public/:token")
   publicForm(@Param("token") token: string) {
     return this.service.publicForm(token);
+  }
+
+  @Public()
+  @Get("public/:token/cover")
+  async publicCover(@Param("token") token: string, @Res() res: Response) {
+    const cover = await this.service.publicCourseCover(token);
+    res.setHeader("Content-Type", cover.mimeType);
+    res.setHeader("Content-Length", String(cover.bytes.length));
+    res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(cover.bytes);
   }
 
   @Public()

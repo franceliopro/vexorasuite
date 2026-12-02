@@ -1,6 +1,7 @@
 import fs from "node:fs";
 import path from "node:path";
 import { SchoolService } from "./school.service";
+import { COURSE_COVER_FOLDER, musicSchoolDefaultCourses } from "./music-school-defaults";
 
 const TENANT = "11111111-1111-4111-8111-111111111111";
 const OTHER = "22222222-2222-4222-8222-222222222222";
@@ -16,6 +17,7 @@ const ENROLL = "aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa";
 const SESSION = "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb";
 const NEW_COURSE = "cccccccc-cccc-4ccc-8ccc-cccccccccccc";
 const NEW_PLAN = "dddddddd-dddd-4ddd-8ddd-dddddddddddd";
+const SEED_COURSE = "eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 
 function matches(row: any, where: any): boolean {
   return Object.entries(where ?? {}).every(([key, value]) => {
@@ -46,6 +48,8 @@ function fixture() {
     attendances: [],
     lessonPlans: [],
     materials: [],
+    folders: [],
+    assets: [],
   };
   const tx: any = {
     $queryRaw: jest.fn(async (_strings: unknown, ...values: unknown[]) => {
@@ -54,6 +58,7 @@ function fixture() {
     }),
     schoolCourse: {
       findFirst: jest.fn(async ({ where }: any) => state.courses.find((row: any) => matches(row, where)) ?? null),
+      findMany: jest.fn(async ({ where }: any) => state.courses.filter((row: any) => matches(row, where))),
       create: jest.fn(async ({ data }: any) => {
         const row = { id: NEW_COURSE, ...data };
         state.courses.push(row);
@@ -146,6 +151,22 @@ function fixture() {
       updateMany: jest.fn(async () => ({ count: 1 })),
     },
     schoolNotice: { create: jest.fn(async ({ data }: any) => ({ id: NEW_COURSE, ...data })) },
+    siteFolder: {
+      findFirst: jest.fn(async ({ where }: any) => state.folders.find((row: any) => matches(row, where)) ?? null),
+      create: jest.fn(async ({ data }: any) => {
+        const row = { id: NEW_COURSE, ...data };
+        state.folders.push(row);
+        return row;
+      }),
+    },
+    siteAsset: {
+      findFirst: jest.fn(async ({ where }: any) => state.assets.find((row: any) => matches(row, where)) ?? null),
+      create: jest.fn(async ({ data }: any) => {
+        const row = { id: `aaaaaaaa-0000-4000-8000-${String(state.assets.length + 1).padStart(12, "0")}`, ...data };
+        state.assets.push(row);
+        return row;
+      }),
+    },
   };
   let queue: Promise<unknown> = Promise.resolve();
   const prisma: any = {
@@ -170,6 +191,52 @@ const enrollmentBody = () => ({
 });
 
 describe("Gestão escolar — escrita tenant-scoped", () => {
+  it("importa as capas padrão para o drive do próprio tenant e religa os cursos", async () => {
+    const { service, state } = fixture();
+    const defaults = musicSchoolDefaultCourses();
+    // Curso que já existia com a arte estática do app deve ser religado ao drive.
+    state.courses.push({
+      id: SEED_COURSE,
+      tenantId: TENANT,
+      kind: "COURSE",
+      name: defaults[0]!.name,
+      imageUrl: defaults[0]!.imageUrl,
+      active: true,
+    });
+    const result = await service.seedDefaultCourses(TENANT, "OWNER", USER);
+    expect(result.created).toBe(8);
+    expect(state.assets).toHaveLength(9);
+    for (const asset of state.assets) {
+      expect(asset.tenantId).toBe(TENANT);
+      expect(asset.folder).toBe(COURSE_COVER_FOLDER);
+      expect(asset.mimeType).toBe("image/jpeg");
+      expect(asset.bytes.length).toBeGreaterThan(20_000);
+    }
+    const relinked = state.courses.find((row: any) => row.name === defaults[0]!.name);
+    expect(relinked!.imageUrl).toMatch(/^\/api\/backend\/sites\/assets\/[0-9a-f-]{36}\/content$/);
+    // Idempotente: não duplica arquivos nem religa o que já está correto.
+    const again = await service.seedDefaultCourses(TENANT, "OWNER", USER);
+    expect(again.created).toBe(0);
+    expect(again.updated).toBe(0);
+    expect(state.assets).toHaveLength(9);
+  });
+
+  it("não sobrescreve a foto do dono ao importar as capas padrão", async () => {
+    const { service, state } = fixture();
+    const defaults = musicSchoolDefaultCourses();
+    state.courses.push({
+      id: SEED_COURSE,
+      tenantId: TENANT,
+      kind: "COURSE",
+      name: defaults[0]!.name,
+      imageUrl: "https://cdn.exemplo.com/foto-do-curso.jpg",
+      active: true,
+    });
+    await service.seedDefaultCourses(TENANT, "OWNER", USER);
+    const kept = state.courses.find((row: any) => row.name === defaults[0]!.name);
+    expect(kept!.imageUrl).toBe("https://cdn.exemplo.com/foto-do-curso.jpg");
+  });
+
   it("recusa atendente em toda mutação", async () => {
     const { service } = fixture();
     await expect(service.createRecord({ kind: "COURSE", name: "Violão" }, TENANT, "AGENT", USER)).rejects.toThrow("responsáveis");

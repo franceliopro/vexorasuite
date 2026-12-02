@@ -73,9 +73,23 @@ test("capas padrão existem no app e o seed troca apenas a arte antiga", () => {
     assert.ok(fs.statSync(file).size > 20_000, `capa pequena demais: ${cover}`);
   }
   const seed = service.slice(service.indexOf("async seedDefaultCourses"), service.indexOf("const stored = await tx.schoolCourse"));
-  assert.match(seed, /isPlaceholderCourseImage\(existing\.imageUrl\)/);
-  assert.match(seed, /existing\.imageUrl !== item\.imageUrl/);
+  assert.match(seed, /isPlaceholderCourseImage\(current\)/);
+  assert.match(seed, /defaultCoverFileName\(current\)/);
+  assert.match(seed, /existing\.imageUrl !== coverFor\(item\)/);
   assert.match(seed, /updated \+= 1/);
+});
+
+test("as capas padrão são importadas para o drive do próprio tenant", () => {
+  // A pessoa precisa ver e gerenciar as capas no gerenciador de arquivos, não
+  // apenas como arquivo estático do app. A importação grava um SiteAsset do
+  // tenant atual e o curso passa a apontar para o conteúdo desse arquivo.
+  const seed = service.slice(service.indexOf("async ensureCourseCoverFolder"), service.indexOf("async seedDefaultCourses"));
+  assert.match(seed, /tenantId/);
+  assert.match(seed, /COURSE_COVER_FOLDER/);
+  assert.match(seed, /tx\.siteAsset\.create/);
+  assert.match(seed, /tx\.siteFolder\.create/);
+  assert.match(seed, /\/api\/backend\/sites\/assets\/\$\{id\}\/content/);
+  assert.match(defaults, /COURSE_COVER_FOLDER = "\/Escola\/Capas dos cursos"/);
 });
 
 test("arte antiga do produto é reconhecida e a restauração de capas é explícita", () => {

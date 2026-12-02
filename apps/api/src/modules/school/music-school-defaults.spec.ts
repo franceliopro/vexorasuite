@@ -1,4 +1,6 @@
-import { isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
+import fs from "node:fs";
+import path from "node:path";
+import { COURSE_COVER_FOLDER, defaultCoverFileName, isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
 
 /**
  * O seed só pode trocar a capa de um curso quando ela é arte gerada pelo
@@ -30,5 +32,29 @@ describe("isPlaceholderCourseImage", () => {
       expect(cover).toMatch(/^\/courses\/[a-z-]+\.jpg$/);
       expect(isPlaceholderCourseImage(cover)).toBe(false);
     }
+  });
+});
+
+describe("capas padrão importadas para o drive da empresa", () => {
+  it("reconhece o arquivo de cada capa do app", () => {
+    expect(defaultCoverFileName("/courses/sax.jpg")).toBe("sax.jpg");
+    expect(defaultCoverFileName(" /courses/musicalizacao-infantil.jpg ")).toBe("musicalizacao-infantil.jpg");
+    expect(defaultCoverFileName("https://cdn.exemplo.com/sax.jpg")).toBeNull();
+    expect(defaultCoverFileName("/api/backend/sites/assets/00000000-0000-4000-8000-000000000000/content")).toBeNull();
+    expect(defaultCoverFileName("")).toBeNull();
+  });
+
+  it("tem os bytes de todas as capas no build da API", () => {
+    for (const course of musicSchoolDefaultCourses()) {
+      const file = defaultCoverFileName(course.imageUrl);
+      expect(file).toBeTruthy();
+      const source = path.join(process.cwd(), "src", "modules", "school", "course-cover-assets", file!);
+      expect(fs.existsSync(source)).toBe(true);
+      expect(fs.statSync(source).size).toBeGreaterThan(20_000);
+    }
+  });
+
+  it("usa uma pasta visível e sem identidade de outra empresa", () => {
+    expect(COURSE_COVER_FOLDER).toBe("/Escola/Capas dos cursos");
   });
 });

@@ -28,8 +28,10 @@ export class SchoolController {
   }
 
   @Post("seed-default-courses")
-  seedDefaultCourses(@Req() req: AuthenticatedRequest) {
-    return this.service.seedDefaultCourses(req.user.tenantId, req.user.role, req.user.sub);
+  seedDefaultCourses(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.service.seedDefaultCourses(req.user.tenantId, req.user.role, req.user.sub, {
+      forceCovers: body?.forceCovers === true,
+    });
   }
 
   @Post("records")

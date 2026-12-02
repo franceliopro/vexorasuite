@@ -5,6 +5,7 @@ import { TelephonyInputError } from "./webhook.js";
 export const EVENT_TYPES = [
   "call.started",
   "call.answered",
+  "call.missed",
   "call.ended",
   "call.failed",
   "recording.ready",
@@ -24,6 +25,8 @@ export type CallEvent = {
   counterpartyHash: string | null;
   occurredAt: Date;
   correlationId: string;
+  /** Motivo normalizado do provedor (ex.: no_answer, busy, canceled). Opcional. */
+  reason: string | null;
 };
 
 export type StoredMedia = {
@@ -89,6 +92,9 @@ export function normalizeCallEvent(input: {
     throw new TelephonyInputError("occurredAt inválido");
   }
 
+  const rawReason = stringField(input.payload, ["reason", "statusReason", "status_reason", "hangupCause", "hangup_cause"]);
+  const reason = rawReason ? rawReason.slice(0, 120) : null;
+
   return {
     tenantId: input.tenantId,
     provider: input.provider,
@@ -100,6 +106,7 @@ export function normalizeCallEvent(input: {
     counterpartyHash: other ? partyHash(input.tenantId, other) : null,
     occurredAt,
     correlationId: input.correlationId,
+    reason,
   };
 }
 

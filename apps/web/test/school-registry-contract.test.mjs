@@ -86,6 +86,16 @@ test("o cadastro escolar fala escola, nunca empresa", () => {
   assert.ok(registry.includes("schoolName"), "a tela precisa do nome real da escola, sem cliente fixo");
 });
 
+test("alunos podem ser importados dos clientes do Asaas pela própria tela", () => {
+  assert.ok(registry.includes("integrations/asaas/customers/sync-students"), "a tela precisa chamar a importação real");
+  assert.ok(registry.includes('data-testid="school-registry-student-import-asaas"'));
+  assert.ok(registry.includes("school-registry-asaas-import-sheet"), "a janela de importação precisa existir");
+  assert.ok(registry.includes('data-testid="school-registry-asaas-import-result"'));
+  assert.match(registry, /importResult\.environment/);
+  assert.match(registry, /importResult\.created/);
+  assert.match(registry, /Não cria cobrança, assinatura, matrícula nem mensalidade/);
+});
+
 test("ajustes visuais da home escolar foram aplicados", () => {
   assert.match(ui, /navTile: "[^"]*p-2[^"]*"/);
   assert.match(ui, /navTileIcon: "[^"]*size-14[^"]*sm:size-16"/);

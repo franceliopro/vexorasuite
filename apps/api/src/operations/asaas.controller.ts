@@ -20,6 +20,12 @@ export class AsaasController {
     return this.asaas.syncCustomers(request.user.tenantId);
   }
 
+  @Post("customers/sync-students")
+  async syncCustomersAsStudents(@Req() request: AuthenticatedRequest) {
+    if (!["OWNER", "ADMIN"].includes(request.user.role)) throw new ForbiddenException("Somente o proprietário ou administrador pode importar clientes do Asaas como alunos.");
+    return this.asaas.syncCustomersAsStudents(request.user.tenantId, request.user.sub);
+  }
+
   @Get()
   getSettings(@Req() request: AuthenticatedRequest) {
     return this.asaas.publicSettings(request.user.tenantId);

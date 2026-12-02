@@ -114,13 +114,14 @@ export function SchoolRegistryWorkspace({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
-  const load = useCallback(async () => {
+  const load = useCallback(async (seedDefaults = true) => {
     setError("");
-    const [studentsResult, teachersResult, coursesResult, brandResult] = await Promise.allSettled([
+    const [studentsResult, teachersResult, coursesResult, brandResult, snapshotResult] = await Promise.allSettled([
       api<{ items: Student[] }>("school-registry/students"),
       api<{ items: Teacher[] }>("school-registry/teachers"),
       api<{ items: RegistryCourse[] }>("school-registry/courses"),
       api<{ logoLight?: string; logoDark?: string }>("contacts/brand-settings"),
+      seedDefaults ? api<{ defaultCoursesStale?: number }>("school/snapshot") : Promise.resolve(null),
     ]);
     if (studentsResult.status === "fulfilled") setStudents(studentsResult.value.items || []);
     else setError(studentsResult.reason instanceof Error ? studentsResult.reason.message : "Não foi possível carregar os alunos.");
@@ -129,8 +130,15 @@ export function SchoolRegistryWorkspace({
     if (coursesResult.status === "fulfilled") setCourses(coursesResult.value.items || []);
     else setError(coursesResult.reason instanceof Error ? coursesResult.reason.message : "Não foi possível carregar os cursos.");
     if (brandResult.status === "fulfilled") setBrand(brandResult.value || {});
+    const stale = snapshotResult.status === "fulfilled" ? ((snapshotResult.value as { defaultCoursesStale?: number } | null)?.defaultCoursesStale || 0) : 0;
+    if (seedDefaults && stale > 0) {
+      try {
+        const seeded = await api<{ updated?: number }>("school/seed-default-courses", { method: "POST" });
+        if (seeded.updated) setNotice(`${seeded.updated} capas padrão atualizadas.`);
+        await load(false);
+      } catch { /* seed é best-effort; a lista já foi carregada */ }
+    }
   }, []);
-
   useEffect(() => { void load(); }, [load]);
   useEffect(() => {
     const sync = () => setTheme(document.documentElement.dataset.theme || "hybrid");

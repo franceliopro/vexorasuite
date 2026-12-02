@@ -979,5 +979,129 @@ export class AsaasService {
       environment: (await this.credentials(tenantId)).sandbox ? "SANDBOX" : "PRODUCTION",
     };
   }
+
+  /**
+   * Importa TODOS os clientes do Asaas (paginado, /customers) como alunos no
+   * segmento escolar, sem criar fonte paralela: grava em school_people
+   * kind=STUDENT, reutiliza asaasCustomerId para reconciliar e nunca duplica
+   * por nome. Tenant-scoped; não toca CRM/contatos. Não afirma pagamento.
+   */
+  async syncCustomersAsStudents(tenantId: string, actorUserId: string): Promise<{
+    created: number; updated: number; unchanged: number; skipped: number; ambiguous: number;
+    pages: number; total: number; environment: string;
+  }> {
+    const credentials = await this.credentials(tenantId);
+    type AsaasCustomer = {
+      id: string; name?: string; email?: string | null; phone?: string | null; mobilePhone?: string | null;
+      cpfCnpj?: string | null; postalCode?: string | null; address?: string | null; addressNumber?: string | null;
+      complement?: string | null; province?: string | null; cityName?: string | null; state?: string | null;
+      country?: string | null; personType?: string | null; deleted?: boolean;
+    };
+    const customers: AsaasCustomer[] = [];
+    const limit = 100;
+    let offset = 0;
+    let pages = 0;
+    for (let page = 0; page < 1000; page++) {
+      const result = await this.request<{ data?: AsaasCustomer[]; hasMore?: boolean }>(tenantId, "/customers?limit=" + limit + "&offset=" + offset);
+      const batch = Array.isArray(result.data) ? result.data : [];
+      pages++;
+      customers.push(...batch.filter((customer) => typeof customer.id === "string" && customer.id.length > 0));
+      if (!result.hasMore || batch.length === 0) break;
+      offset += batch.length;
+      if (page === 999) throw new ServiceUnavailableException("A sincronização excedeu o limite seguro de páginas do Asaas.");
+    }
+
+    const digits = (value: unknown) => String(value ?? "").replace(/\D/g, "");
+    const normalizeEmail = (value: unknown) => String(value ?? "").trim().toLowerCase();
+    const normalizePhone = (value: unknown) => {
+      let phone = digits(value);
+      if (phone.startsWith("55") && (phone.length === 12 || phone.length === 13)) phone = phone.slice(2);
+      return phone.length === 11 && phone[2] === "9" ? phone.slice(0, 2) + phone.slice(3) : phone;
+    };
+    const environment = credentials.sandbox ? "SANDBOX" : "PRODUCTION";
+    const counters = { created: 0, updated: 0, unchanged: 0, skipped: 0, ambiguous: 0, pages, total: customers.length, environment };
+
+    const existing = await this.prisma.schoolPerson.findMany({
+      where: { tenantId, kind: "STUDENT" },
+      select: { id: true, name: true, email: true, phone: true, cpf: true, active: true, addressLine: true, metadata: true, asaasCustomerId: true },
+      take: 5000,
+    });
+    const metadataOf = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+
+    for (const customer of customers) {
+      const name = (customer.name || "").trim();
+      // Sem nome não há aluno utilizável; não inventa dado.
+      if (!name) { counters.skipped++; continue; }
+      const document = digits(customer.cpfCnpj);
+      const phone = customer.mobilePhone || customer.phone || null;
+      const email = customer.email?.trim() || null;
+      const addressLine = [
+        customer.address, customer.addressNumber, customer.complement, customer.province,
+        customer.cityName, customer.state, customer.postalCode, customer.country,
+      ].filter((part) => typeof part === "string" && part.trim()).join(", ") || null;
+      const active = customer.deleted !== true;
+      const asaasMeta = {
+        customerId: customer.id, environment, source: "ASAAS", syncedAt: new Date().toISOString(),
+        personType: document.length === 14 ? "PJ" : document.length === 11 ? "PF" : customer.personType || null,
+      };
+
+      await this.prisma.$transaction(async (tx) => {
+        let matches = existing.filter((student) => student.asaasCustomerId === customer.id);
+        if (matches.length !== 1 && document) {
+          const byDocument = existing.filter((student) => digits(student.cpf) === document);
+          if (byDocument.length) matches = byDocument;
+        }
+        if (matches.length !== 1 && phone) {
+          const normalized = normalizePhone(phone);
+          const byPhone = existing.filter((student) => normalizePhone(student.phone) === normalized && normalized.length >= 10);
+          if (byPhone.length) matches = byPhone;
+        }
+        if (matches.length !== 1 && email) {
+          const byEmail = existing.filter((student) => normalizeEmail(student.email) === normalizeEmail(email));
+          if (byEmail.length) matches = byEmail;
+        }
+        // Nunca mescla dois alunos só por causa de nome igual.
+        if (matches.length > 1) { counters.ambiguous++; return; }
+
+        if (matches.length === 1) {
+          const current = matches[0]!;
+          const nextName = name || current.name;
+          const nextPhone = phone || current.phone;
+          const nextEmail = email || current.email;
+          const nextCpf = document || current.cpf || null;
+          const nextAddress = addressLine || current.addressLine || null;
+          const previousMeta = metadataOf(current.metadata);
+          const nextMeta = { ...previousMeta, source: "ASAAS", asaas: { ...metadataOf(previousMeta.asaas), ...asaasMeta } };
+          const changed = nextName !== current.name || nextPhone !== current.phone || nextEmail !== current.email
+            || nextCpf !== current.cpf || nextAddress !== current.addressLine || active !== current.active
+            || current.asaasCustomerId !== customer.id
+            || JSON.stringify({ ...previousMeta, asaas: { ...metadataOf(previousMeta.asaas), syncedAt: undefined } })
+              !== JSON.stringify({ ...nextMeta, asaas: { ...metadataOf(nextMeta.asaas), syncedAt: undefined } });
+          if (!changed) { counters.unchanged++; return; }
+          await tx.schoolPerson.update({
+            where: { id: current.id },
+            data: {
+              name: nextName, phone: nextPhone, email: nextEmail, cpf: nextCpf, addressLine: nextAddress,
+              active, asaasCustomerId: customer.id, asaasSyncStatus: "SYNCED", metadata: nextMeta as Prisma.InputJsonObject,
+            },
+          });
+          current.asaasCustomerId = customer.id;
+          counters.updated++;
+          return;
+        }
+
+        await tx.schoolPerson.create({
+          data: {
+            tenantId, createdById: actorUserId, kind: "STUDENT", name,
+            phone: phone || null, email, cpf: document || null, addressLine,
+            active, asaasCustomerId: customer.id, asaasSyncStatus: "SYNCED",
+            metadata: { source: "ASAAS", asaas: asaasMeta } as Prisma.InputJsonObject,
+          },
+        });
+        counters.created++;
+      });
+    }
+    return counters;
+  }
 }
 

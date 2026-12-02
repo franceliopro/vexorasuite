@@ -43,6 +43,13 @@ test("o link público usa somente o token e não pré-preenche dados pessoais", 
   assert.match(publicForm, /data-testid="public-enrollment-submit"/);
 });
 
+test("a capa do curso continua visível no link público via token", () => {
+  assert.match(controller, /@Public\(\)\s*@Get\("public\/:token\/cover"\)/);
+  assert.match(service, /publicCoverUrl\(token: string, imageUrl/);
+  assert.match(service, /where: \{ id: assetId, tenantId: link\.tenantId \}/);
+  assert.match(publicForm, /\{data\.course\?\.imageUrl/);
+});
+
 test("os estados externos são explícitos e nunca confundem preparado com enviado", () => {
   for (const state of ["PREPARED", "WAITING_SIGNATURE", "SIGNED_CONFIRMED", "GENERATED", "DELIVERY_FAILED", "COMPLETED", "FAILED"]) {
     assert.ok(rules.includes(`"${state}"`), `estado ausente: ${state}`);

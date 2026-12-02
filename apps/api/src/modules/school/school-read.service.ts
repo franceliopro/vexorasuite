@@ -9,7 +9,7 @@ import {
   penaltyForBreach,
   teacherReminderAt,
 } from "./school-rules";
-import { isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
+import { defaultCoverFileName, isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
 
 /** Leituras da gestão escolar: toda consulta começa pelo tenant da sessão. */
 @Injectable()
@@ -181,10 +181,15 @@ export class SchoolReadService {
       const b = order.get(right.name) ?? Number.MAX_SAFE_INTEGER;
       return a === b ? left.name.localeCompare(right.name, "pt-BR") : a - b;
     });
-    // Cursos padrão que ainda usam a arte antiga gerada por código.
+    // Cursos padrão que ainda usam a arte do produto fora do drive da empresa.
     const defaultCoursesStale = defaults.filter((item) => {
       const stored = courses.find((course) => course.name === item.name && course.kind === item.kind);
-      return Boolean(stored) && isPlaceholderCourseImage(stored?.imageUrl) && stored?.imageUrl !== item.imageUrl;
+      if (!stored) return false;
+      const current = (stored.imageUrl ?? "").trim();
+      // Arte antiga (SVG/placehold/vazia) troca pela atual; capa estática do app
+      // ainda não está no drive da empresa, então também precisa ser importada.
+      if (defaultCoverFileName(current) !== null) return true;
+      return isPlaceholderCourseImage(current) && current !== item.imageUrl;
     }).length;
 
     return {

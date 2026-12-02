@@ -110,3 +110,16 @@ export function isPlaceholderCourseImage(imageUrl: string | null | undefined): b
   if (/^data:image\/svg\+xml/i.test(value)) return true;
   return /^https?:\/\/(?:[\w-]+\.)?placehold\.co\//i.test(value);
 }
+
+/** Pasta do drive da empresa onde as capas padrão ficam quando são importadas.
+ * O nome é visível na pessoa, então não carrega id nem slug de outra empresa.
+ */
+export const COURSE_COVER_FOLDER = "/Escola/Capas dos cursos";
+
+/** Nome do arquivo que a capa padrão usa no build do app (ex.: `sax.jpg`). */
+const DEFAULT_COVER_FILE = /^\/courses\/([a-z0-9-]+)\.jpg$/;
+
+export function defaultCoverFileName(imageUrl: string | null | undefined): string | null {
+  const match = DEFAULT_COVER_FILE.exec((imageUrl ?? "").trim());
+  return match ? `${match[1]}.jpg` : null;
+}

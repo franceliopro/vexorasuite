@@ -1,4 +1,7 @@
 import { BadRequestException, ForbiddenException, Injectable, NotFoundException } from "@nestjs/common";
+import { readFile } from "node:fs/promises";
+import { join } from "node:path";
+import sharp from "sharp";
 import { PrismaService } from "../../prisma/prisma.service";
 import {
   ATTENDANCE_PERSON_KINDS,
@@ -36,9 +39,28 @@ import {
   weekday,
   youtubeEmbed,
 } from "./school-rules";
-import { isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
+import { COURSE_COVER_FOLDER, defaultCoverFileName, isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
 
 const YOUTUBE_IN_HTML = /https:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{6,20}/g;
+
+/** Bytes das capas publicadas com o app. Carregados uma vez por processo. */
+const courseCoverCache = new Map<string, { bytes: Buffer; width: number; height: number } | null>();
+/** No build CommonJS `__dirname` aponta para dist; no Jest ESM ele não existe. */
+const MODULE_DIR = typeof __dirname === "string" ? __dirname : join(process.cwd(), "src", "modules", "school");
+
+async function readCourseCover(fileName: string) {
+  if (courseCoverCache.has(fileName)) return courseCoverCache.get(fileName) ?? null;
+  try {
+    const bytes = await readFile(join(MODULE_DIR, "course-cover-assets", fileName));
+    const metadata = await sharp(bytes).metadata();
+    const value = { bytes, width: metadata.width || 0, height: metadata.height || 0 };
+    courseCoverCache.set(fileName, value);
+    return value;
+  } catch {
+    courseCoverCache.set(fileName, null);
+    return null;
+  }
+}
 
 /** Escrita da gestão escolar. Toda mutação é tenant-scoped e serializada por tenant. */
 @Injectable()
@@ -904,9 +926,66 @@ export class SchoolService {
     }
   }
 
+  /** Pasta do drive da empresa com as capas padrão importadas. */
+  private async ensureCourseCoverFolder(tx: any, tenantId: string) {
+    let current = "";
+    for (const part of COURSE_COVER_FOLDER.split("/").filter(Boolean)) {
+      current += "/" + part;
+      const existing = await tx.siteFolder.findFirst({ where: { tenantId, path: current }, select: { id: true } });
+      if (!existing) await tx.siteFolder.create({ data: { tenantId, path: current } });
+    }
+  }
+
+  /** Copia as capas publicadas com o app para o drive do tenant atual.
+   * Idempotente e estritamente tenant-scoped: nunca lê nem copia arquivo de outra empresa.
+   * Devolve `arquivo.jpg -> /api/backend/sites/assets/<id>/content`.
+   */
+  private async ensureCourseCoverAssets(
+    tx: any,
+    tenantId: string,
+    items: ReadonlyArray<{ imageUrl: string }>,
+  ): Promise<Map<string, string>> {
+    const files = [...new Set(items.map((item) => defaultCoverFileName(item.imageUrl)).filter((file): file is string => Boolean(file)))];
+    const urls = new Map<string, string>();
+    let folderReady = false;
+    for (const file of files) {
+      const existing = await tx.siteAsset.findFirst({
+        where: { tenantId, folder: COURSE_COVER_FOLDER, name: file, mimeType: "image/jpeg" },
+        orderBy: { createdAt: "asc" },
+        select: { id: true },
+      });
+      let id = existing?.id as string | undefined;
+      if (!id) {
+        const cover = await readCourseCover(file);
+        if (!cover) continue;
+        if (!folderReady) {
+          await this.ensureCourseCoverFolder(tx, tenantId);
+          folderReady = true;
+        }
+        const asset = await tx.siteAsset.create({
+          data: {
+            tenantId,
+            name: file,
+            kind: "image",
+            folder: COURSE_COVER_FOLDER,
+            mimeType: "image/jpeg",
+            width: cover.width,
+            height: cover.height,
+            bytes: Uint8Array.from(cover.bytes),
+          },
+          select: { id: true },
+        });
+        id = asset.id;
+      }
+      urls.set(file, `/api/backend/sites/assets/${id}/content`);
+    }
+    return urls;
+  }
+
   /** Cadastra no tenant os cursos iniciais do segmento, sem sobrescrever o catálogo existente.
    * Idempotente: cursos com o mesmo nome permanecem como estão, exceto a capa padrão
-   * antiga (SVG embutido, arte do placehold.co ou vazia), que passa a apontar para a arte publicada.
+   * antiga (SVG embutido, arte do placehold.co ou vazia), que passa a apontar para a arte publicada
+   * já importada no drive da empresa (visível no gerenciador de arquivos).
    * `forceCovers` só é usado por uma ação explícita da pessoa e troca as capas dos
    * cursos padrão mesmo quando o valor gravado é outro.
    * Nenhuma ação externa é executada.
@@ -916,6 +995,12 @@ export class SchoolService {
     const defaults = musicSchoolDefaultCourses();
     return this.prisma.$transaction(async (tx: any) => {
       await this.lockTenant(tx, tenantId);
+      const coverAssets = await this.ensureCourseCoverAssets(tx, tenantId, defaults);
+      const coverFor = (item: (typeof defaults)[number]) => {
+        const file = defaultCoverFileName(item.imageUrl);
+        return (file ? coverAssets.get(file) : null) ?? item.imageUrl;
+      };
+      const importedCovers = new Set(coverAssets.values());
       let created = 0;
       let updated = 0;
       for (const item of defaults) {
@@ -932,7 +1017,7 @@ export class SchoolService {
               level: item.level,
               durationLabel: item.durationLabel,
               tuitionAmountCents: item.tuitionAmountCents,
-              imageUrl: item.imageUrl,
+              imageUrl: coverFor(item),
               summary: item.summary,
               whatWillBeTaught: (item as { whatWillBeTaught?: string | null }).whatWillBeTaught ?? null,
               createdById: userId,
@@ -941,11 +1026,15 @@ export class SchoolService {
           created += 1;
           continue;
         }
-        // Só troca a arte padrão antiga; foto enviada pelo dono fica intacta,
+        // Só troca a arte padrão; foto enviada pelo dono fica intacta,
         // salvo quando a própria pessoa pede a restauração explícita das capas.
-        const replaceCover = options.forceCovers === true || isPlaceholderCourseImage(existing.imageUrl);
-        if (replaceCover && existing.imageUrl !== item.imageUrl) {
-          await tx.schoolCourse.update({ where: { id: existing.id }, data: { imageUrl: item.imageUrl } });
+        const current = (existing.imageUrl ?? "").trim();
+        const replaceCover = options.forceCovers === true
+          || isPlaceholderCourseImage(current)
+          || defaultCoverFileName(current) !== null
+          || importedCovers.has(current);
+        if (replaceCover && existing.imageUrl !== coverFor(item)) {
+          await tx.schoolCourse.update({ where: { id: existing.id }, data: { imageUrl: coverFor(item) } });
           updated += 1;
         }
       }

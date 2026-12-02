@@ -841,6 +841,34 @@ export class SchoolEnrollmentsService {
     return { id: reservation.id, status: "RELEASED", message: "Horário liberado. Ele volta a aparecer como disponível para o cliente." };
   }
 
+  /** Capa do curso guardada no drive da empresa. A página pública não tem sessão,
+   * então ela recebe um endereço por token; a foto enviada pelo dono (https/data)
+   * continua sendo usada diretamente. */
+  private tenantCoverAssetId(imageUrl: string | null | undefined): string | null {
+    const match = /^\/api\/backend\/sites\/assets\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\/content$/i.exec((imageUrl ?? "").trim());
+    return match ? match[1] ?? null : null;
+  }
+
+  publicCoverUrl(token: string, imageUrl: string | null | undefined): string | null {
+    return this.tenantCoverAssetId(imageUrl)
+      ? `/api/backend/school-enrollments/public/${token}/cover`
+      : imageUrl ?? null;
+  }
+
+  /** Bytes da capa do curso escolhido no link, restritos ao tenant do próprio link. */
+  async publicCourseCover(token: string) {
+    const link = await this.findActiveLink(token);
+    const course = await this.tenantCourse(link.tenantId, link.courseId);
+    const assetId = course ? this.tenantCoverAssetId(course.imageUrl) : null;
+    if (!assetId) throw new NotFoundException("Capa do curso não encontrada.");
+    const asset = await this.prisma.siteAsset.findFirst({
+      where: { id: assetId, tenantId: link.tenantId },
+      select: { bytes: true, mimeType: true },
+    });
+    if (!asset) throw new NotFoundException("Capa do curso não encontrada.");
+    return { bytes: Buffer.from(asset.bytes), mimeType: asset.mimeType };
+  }
+
   async publicForm(token: string) {
     const link = await this.findActiveLink(token);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: link.tenantId }, select: { id: true, name: true, slug: true, status: true, integrations: true } });
@@ -863,7 +891,7 @@ export class SchoolEnrollmentsService {
       course: course ? {
         id: course.id,
         name: course.name,
-        imageUrl: course.imageUrl,
+        imageUrl: this.publicCoverUrl(token, course.imageUrl),
         summary: course.summary,
         level: course.level,
         durationLabel: course.durationLabel,

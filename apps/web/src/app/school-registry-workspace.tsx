@@ -5,6 +5,7 @@ import {
   BookOpen,
   BriefcaseBusiness,
   ClipboardList,
+  Download,
   Eye,
   Pencil,
   Plus,
@@ -51,6 +52,18 @@ type RegistryCourse = Course & { active: boolean; createdAt?: string | null; upd
 type Row = Student | Teacher | RegistryCourse;
 type Dialog = { entity: Entity; mode: DialogMode; row?: Row } | null;
 type ConfirmDelete = { entity: Entity; id: string; name: string } | null;
+
+/** Retorno real da importação Asaas → alunos; nenhum contador é estimado na tela. */
+type AsaasImportResult = {
+  created: number;
+  updated: number;
+  unchanged: number;
+  skipped: number;
+  ambiguous: number;
+  pages: number;
+  total: number;
+  environment: string;
+};
 
 const emptyStudent: Record<string, string> = {
   name: "", email: "", phone: "", cpf: "", addressLine: "", notes: "", active: "true",
@@ -114,6 +127,10 @@ export function SchoolRegistryWorkspace({
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
+  const [importOpen, setImportOpen] = useState(false);
+  const [importBusy, setImportBusy] = useState(false);
+  const [importResult, setImportResult] = useState<AsaasImportResult | null>(null);
+  const [importError, setImportError] = useState("");
 
   const load = useCallback(async (seedDefaults = true) => {
     setError("");
@@ -239,6 +256,34 @@ export function SchoolRegistryWorkspace({
     }
   };
 
+  const openImport = () => {
+    setImportResult(null);
+    setImportError("");
+    setImportOpen(true);
+  };
+
+  const runImport = async () => {
+    setImportBusy(true);
+    setImportError("");
+    setImportResult(null);
+    setNotice("");
+    try {
+      const result = await api<AsaasImportResult>("integrations/asaas/customers/sync-students", { method: "POST" });
+      setImportResult(result);
+      setNotice(`Importação do Asaas concluída: ${result.created} criado(s), ${result.updated} atualizado(s), ${result.skipped} ignorado(s), ${result.ambiguous} ambíguo(s).`);
+      try {
+        const refreshed = await api<{ items: Student[] }>("school-registry/students");
+        setStudents(refreshed.items || []);
+      } catch {
+        /* A importação já terminou; a lista é recarregada na próxima abertura da tela. */
+      }
+    } catch (caught) {
+      setImportError(caught instanceof Error ? caught.message : "Não foi possível importar os clientes do Asaas.");
+    } finally {
+      setImportBusy(false);
+    }
+  };
+
   const tabs: Array<{ id: RegistryTab; label: string; icon: typeof ClipboardList }> = [
     { id: "cadastros", label: "Cadastros", icon: ClipboardList },
     { id: "alunos", label: "Alunos", icon: UsersRound },
@@ -329,9 +374,14 @@ export function SchoolRegistryWorkspace({
               <Search size={16} aria-hidden="true" className="pointer-events-none absolute left-3 top-1/2 -translate-y-1/2 text-slate-400" />
               <input className={`${schoolTw.input} pl-9`} placeholder="Buscar aluno" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar aluno" data-testid="school-registry-student-search" />
             </label>
-            <button type="button" className={schoolTw.button} onClick={() => openDialog("student", "create")} data-testid="school-registry-student-create">
-              <Plus size={16} aria-hidden="true" /> Novo aluno
-            </button>
+            <div className={schoolTw.actions}>
+              <button type="button" className={schoolTw.buttonSoft} onClick={openImport} data-testid="school-registry-student-import-asaas">
+                <Download size={16} aria-hidden="true" /> Importar do Asaas
+              </button>
+              <button type="button" className={schoolTw.button} onClick={() => openDialog("student", "create")} data-testid="school-registry-student-create">
+                <Plus size={16} aria-hidden="true" /> Novo aluno
+              </button>
+            </div>
           </div>
           {filteredStudents.length === 0 ? <p className={schoolTw.empty}>Nenhum aluno cadastrado nesta escola.</p> : (
             <div className={schoolTw.list}>
@@ -535,6 +585,56 @@ export function SchoolRegistryWorkspace({
           <p className="text-sm leading-relaxed text-slate-600">Esta ação remove o cadastro da escola. Registros com aulas, matrículas ou mensalidades vinculadas não podem ser excluídos — nesse caso, desative o cadastro.</p>
         </SchoolSheet>
       ) : null}
+      {importOpen ? (
+        <SchoolSheet
+          title="Importar clientes do Asaas"
+          subtitle="Os clientes do Asaas passam a aparecer na lista de alunos desta escola."
+          logo={logo}
+          onClose={() => { if (!importBusy) setImportOpen(false); }}
+          testId="school-registry-asaas-import-sheet"
+          footer={<>
+            <button type="button" className={schoolTw.buttonSoft} onClick={() => setImportOpen(false)} disabled={importBusy}>Fechar</button>
+            <button type="button" className={schoolTw.buttonPrimary} onClick={() => void runImport()} disabled={importBusy} data-testid="school-registry-asaas-import-run">
+              {importBusy ? "Importando…" : importResult ? "Importar novamente" : "Importar agora"}
+            </button>
+          </>}
+        >
+          <div className="grid gap-3">
+            <ul className="m-0 grid list-disc gap-1.5 pl-5 text-sm leading-relaxed text-slate-600">
+              <li>Lê todos os clientes da conta Asaas conectada, percorrendo todas as páginas.</li>
+              <li>Cria ou atualiza alunos pelo identificador do Asaas, CPF, telefone ou e-mail. Nunca mescla alunos só porque o nome é igual.</li>
+              <li>Não cria cobrança, assinatura, matrícula nem mensalidade — e não marca nada como pago.</li>
+              <li>Quando dois alunos batem no mesmo dado, a importação não mescla e conta como ambíguo.</li>
+            </ul>
+            {importError ? (
+              <p role="alert" className="m-0 rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600" data-testid="school-registry-asaas-import-error">{importError}</p>
+            ) : null}
+            {importResult ? (
+              <div className="grid gap-2" data-testid="school-registry-asaas-import-result">
+                <p className={schoolTw.note}>
+                  Conta consultada: <strong className="text-slate-800">{importResult.environment === "SANDBOX" ? "sandbox" : "produção"}</strong> · {importResult.total} cliente(s) lido(s) em {importResult.pages} página(s).
+                </p>
+                <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                  {([
+                    ["Criados", importResult.created],
+                    ["Atualizados", importResult.updated],
+                    ["Sem alteração", importResult.unchanged],
+                    ["Ignorados (sem nome)", importResult.skipped],
+                    ["Ambíguos (não mesclados)", importResult.ambiguous],
+                  ] as Array<[string, number]>).map(([label, value]) => (
+                    <div className="grid gap-0.5 rounded-xl border border-gray-100 bg-slate-50 p-3" key={label}>
+                      <span className="text-[11px] font-extrabold uppercase tracking-wide text-slate-500">{label}</span>
+                      <strong className="text-xl font-extrabold text-slate-950">{value}</strong>
+                    </div>
+                  ))}
+                </div>
+                <p className={schoolTw.note}>A lista de alunos já foi atualizada com o resultado desta importação.</p>
+              </div>
+            ) : null}
+          </div>
+        </SchoolSheet>
+      ) : null}
+
     </section>
   );
 }

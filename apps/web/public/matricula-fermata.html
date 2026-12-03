@@ -57,7 +57,7 @@
     <div class="logo">FM</div>
     <div>
       <h1>Fermata Music — Pré-matrícula</h1>
-      <p>Preencha seus dados. Preço, horários e datas são definidos pela escola após sua solicitação.</p>
+      <p>Escolha um horário disponível e informe seus dados. O contrato será preparado para assinatura e a ficha do aluno será criada após a confirmação.</p>
     </div>
   </div>
 
@@ -85,7 +85,7 @@
       <dl class="review" id="review"></dl>
       <div class="actions">
         <button class="btn btn-soft" id="editBtn" type="button">✏️ Editar</button>
-        <button class="btn btn-success" id="genBtn" type="button">✅ Enviar solicitação</button>
+        <button class="btn btn-success" id="genBtn" type="button">✅ Preparar matrícula</button>
       </div>
     </div>
   </div>
@@ -312,7 +312,30 @@ async function genDocs() {
     if (!r.ok) throw new Error(j?.message || "Falha ao enviar.");
     $("resultMode").classList.add("hidden");
     $("docs").classList.remove("hidden");
-    $("outMsg").textContent = "Solicitação enviada com sucesso.\n\n" + (j?.message || "A escola (Fermata Music) analisará seus dados, definirá preço, horários e datas, e entrará em contato para a assinatura do contrato e da ficha.") + "\n\nProtocolo: " + (j?.submissionId || "—");
+    const signingUrl = typeof j?.signingUrl === "string" ? j.signingUrl.trim() : "";
+    const message = j?.message || "Seus dados foram recebidos.";
+    $("docs").querySelector("h2").textContent = signingUrl ? "Contrato pronto para assinatura" : "Matrícula recebida";
+    $("outMsg").textContent = message + "\n\nProtocolo: " + (j?.submissionId || "—");
+    const oldSigningLink = $("signingLink");
+    if (oldSigningLink) oldSigningLink.remove();
+    if (signingUrl) {
+      try {
+        const parsed = new URL(signingUrl, location.origin);
+        if (parsed.protocol !== "https:" && parsed.protocol !== "http:") throw new Error("invalid protocol");
+        const link = document.createElement("a");
+        link.id = "signingLink";
+        link.className = "btn btn-primary";
+        link.href = parsed.href;
+        link.target = "_blank";
+        link.rel = "noopener noreferrer";
+        link.textContent = "✍️ Assinar contrato";
+        $("docs").querySelector(".card").appendChild(link);
+      } catch {
+        $("outMsg").textContent += "\n\nO link de assinatura retornado é inválido. Entre em contato com a escola.";
+      }
+    } else if (j?.status === "PREPARED") {
+      $("outMsg").textContent += "\n\nA matrícula foi registrada, mas o fluxo de assinatura ainda precisa ser concluído pela escola.";
+    }
   } catch (e) {
     const message = e.message || "Falha ao enviar.";
     alert(message);

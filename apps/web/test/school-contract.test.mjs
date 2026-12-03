@@ -5,6 +5,7 @@ import fs from "node:fs";
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 const page = read("../src/app/page.tsx");
 const workspace = read("../src/app/school-workspace.tsx");
+const registry = read("../src/app/school-registry-workspace.tsx");
 const experience = read("../src/app/school-experience.tsx");
 const ui = read("../src/app/school-ui.tsx");
 const policy = read("../../api/src/auth/module-policy.ts");
@@ -25,7 +26,7 @@ test("a Gestão escolar antiga foi consolidada em Cadastros e o endereço anteri
   assert.doesNotMatch(override, /label: 'Gestão escolar'/);
   assert.ok(policy.includes('^school(?:\\/|$)'), "a política deve mapear school para SCHOOL");
   assert.ok(policy.includes('^school-registry(?:\\/|$)'), "a política deve mapear school-registry para SCHOOL");
-  assert.match(policy, /return \\["SCHOOL"\\]/);
+  assert.match(policy, /return \["SCHOOL"\]/);
   assert.ok(policy.includes('"SCHOOL"'), "SCHOOL deve ser um módulo explícito");
   assert.doesNotMatch(policy, /Escola de Música herda CALENDAR/);
 });

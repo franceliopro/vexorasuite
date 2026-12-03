@@ -189,12 +189,8 @@ export function SchoolEnrollmentsWorkspace() {
 
   return (
     <section className={schoolTw.shell} aria-label="Matrículas e documentos">
-      <div className={schoolTw.hero}>
-        <div>
-          <p className="text-xs font-extrabold uppercase tracking-widest text-blue-700">Matrícula externa</p>
-          <h2 className={schoolTw.heroTitle}>Do link à assinatura, com estado honesto</h2>
-          <p className={schoolTw.heroCopy}>A Véxora prepara o contrato e a ficha automaticamente. Após a assinatura, eles ficam disponíveis na matrícula para consulta e envio. O Google Drive não está conectado a esta tela. Confira os itens pendentes antes de divulgar o link. Envio só aparece como concluído quando o WhatsApp confirmar; nenhum envio é reivindicado antes da confirmação.</p>
-        </div>
+      <div className="flex flex-wrap items-center justify-between gap-2">
+        <p className={schoolTw.note}>Envio só aparece como concluído quando o WhatsApp confirmar; nenhum envio é reivindicado antes da confirmação.</p>
         <button type="button" className={schoolTw.buttonSoft} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
       </div>
 

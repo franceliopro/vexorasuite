@@ -1620,6 +1620,8 @@ model SchoolEnrollment {
   billingMode         String    @default("STUDENT") @map("billing_mode")
   billingPersonId     String?   @map("billing_person_id") @db.Uuid
   asaasCustomerId     String?   @map("asaas_customer_id")
+  /// Assinatura recorrente criada no Asaas para esta matrícula. NULL = nenhuma cobrança recorrente vinculada.
+  asaasSubscriptionId String?   @map("asaas_subscription_id")
   asaasSyncStatus     String    @default("PENDING") @map("asaas_sync_status")
   overdueInstallments Int       @default(0) @map("overdue_installments")
   cancellationStatus  String    @default("NONE") @map("cancellation_status")
@@ -1631,6 +1633,7 @@ model SchoolEnrollment {
   billingPerson       SchoolPerson? @relation("EnrollmentBillingPerson", fields: [billingPersonId], references: [id], onDelete: SetNull)
 
   @@unique([tenantId, classId, studentId])
+  @@unique([tenantId, asaasSubscriptionId])
   @@index([tenantId, studentId])
   @@index([tenantId, tuitionStatus])
   @@index([tenantId, billingPersonId])

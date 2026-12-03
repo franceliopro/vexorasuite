@@ -1,6 +1,6 @@
 import { documentDigits } from "../common/documents";
 import { mutateTenantSetting } from "../prisma/tenant-settings";
-import { BadRequestException, Injectable, Logger, ServiceUnavailableException } from "@nestjs/common";
+import { BadRequestException, Injectable, Logger, NotFoundException, ServiceUnavailableException } from "@nestjs/common";
 import { Prisma } from "../generated/prisma/client";
 import { createCipheriv, createDecipheriv, createHash, randomBytes, timingSafeEqual } from "node:crypto";
 import { PrismaService } from "../prisma/prisma.service";
@@ -13,6 +13,9 @@ const PAYMENT_CATEGORY = "ASAAS";
 /** Itens cadastrados antes do default de categoria ficaram com NULL ou string vazia. */
 const PAYMENT_CATEGORY_FILTER = [{ category: PAYMENT_CATEGORY }, { category: null }, { category: "" }];
 const CATALOG_ITEM_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+const UUID_ID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+/** Estados em que o contrato assinado já foi confirmado pelo Documenso. */
+const SIGNED_SUBMISSION_STATUSES = ["SIGNED_CONFIRMED", "GENERATED", "COMPLETED", "DELIVERY_FAILED"];
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
 const validIsoDate = (value: unknown): value is string => typeof value === "string" && ISO_DATE.test(value) && !Number.isNaN(Date.parse(value)) && new Date(value).toISOString().slice(0, 10) === value;
 
@@ -356,7 +359,7 @@ export class AsaasService {
     return { environment: (await this.credentials(tenantId)).sandbox ? "SANDBOX" : "PRODUCTION", customers: matches.slice(0, 20) };
   }
 
-  async createSubscription(tenantId: string, input: { contactId?: unknown; customerId?: unknown; document?: unknown; customerName?: unknown; customerEmail?: unknown; customerPhone?: unknown; catalogItemId?: unknown; service?: unknown; value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown; userId?: string }) {
+  async createSubscription(tenantId: string, input: { contactId?: unknown; customerId?: unknown; document?: unknown; customerName?: unknown; customerEmail?: unknown; customerPhone?: unknown; catalogItemId?: unknown; service?: unknown; value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown; userId?: string; persistService?: boolean }) {
     let service = typeof input.service === "string" ? input.service.trim().slice(0, 120) : "";
     let value = Number(input.value);
     let catalogItemId: string | null = null;
@@ -426,11 +429,181 @@ export class AsaasService {
     });
     if (!result?.id) throw new ServiceUnavailableException("O Asaas não retornou o identificador da assinatura.");
     // "Criar outros": o nome avulso entra no mesmo catálogo e passa a aparecer no dropdown.
-    const resolvedService = catalogItemId ? { id: catalogItemId, name: service, value } : await this.createService(tenantId, { name: service, value }, input.userId || "system").catch(() => null);
+    // A matrícula desliga isso: um desconto pontual não pode reescrever o preço do curso.
+    const resolvedService = catalogItemId
+      ? { id: catalogItemId, name: service, value }
+      : input.persistService === false
+        ? null
+        : await this.createService(tenantId, { name: service, value }, input.userId || "system").catch(() => null);
     const subscription = { id: result.id, customerId, description: result.description || service, value: Number(result.value) || value, cycle: result.cycle || cycle, status: result.status || "ACTIVE", nextDueDate: result.nextDueDate || nextDueDate, endDate: result.endDate || endDate, billingType, environment, catalogItemId };
     await this.prisma.auditLog.create({ data: { tenantId, action: "payment.subscription_created", entityType: "asaas_subscription", entityId: result.id, details: { customerId, value, cycle, service, billingType, environment, nextDueDate: result.nextDueDate || nextDueDate, endDate: result.endDate || endDate, catalogItemId, actorId: input.userId || null } } });
     const catalog = await this.listServices(tenantId);
     return { subscription, catalog: catalog.services, serviceSaved: Boolean(resolvedService) };
+  }
+
+  /**
+   * Cria a assinatura recorrente de uma matrícula já materializada e grava o
+   * vínculo confirmado. Só libera depois do contrato assinado: uma pré-matrícula
+   * pendente nunca vira cobrança por acidente.
+   */
+  async createEnrollmentSubscription(
+    tenantId: string,
+    enrollmentId: string,
+    input: { value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown },
+    userId: string,
+  ) {
+    const id = typeof enrollmentId === "string" ? enrollmentId.trim() : "";
+    if (!UUID_ID.test(id)) throw new BadRequestException("Identificador de matrícula inválido.");
+
+    const enrollment = await this.prisma.schoolEnrollment.findFirst({
+      where: { id, tenantId },
+      select: {
+        id: true, classId: true, studentId: true, status: true, billingMode: true, billingPersonId: true,
+        asaasCustomerId: true, asaasSubscriptionId: true,
+        tuitionAmountCents: true, tuitionCycle: true, tuitionNextDueDate: true,
+      },
+    });
+    if (!enrollment) throw new NotFoundException("Matrícula não encontrada nesta escola.");
+    if (enrollment.asaasSubscriptionId) throw new BadRequestException("Esta matrícula já tem assinatura vinculada no Asaas.");
+    if (enrollment.status !== "ACTIVE") throw new BadRequestException("Somente uma matrícula ativa pode gerar assinatura.");
+
+    // A reserva do horário liga a matrícula à pré-matrícula que a originou.
+    const reservation = await this.prisma.schoolScheduleReservation.findFirst({
+      where: { tenantId, enrollmentId: enrollment.id },
+      select: { submissionId: true },
+    });
+    const submission = reservation?.submissionId
+      ? await this.prisma.schoolEnrollmentSubmission.findFirst({
+        where: { id: reservation.submissionId, tenantId },
+        select: { status: true, paymentMethod: true },
+      })
+      : null;
+    if (submission && !SIGNED_SUBMISSION_STATUSES.includes(submission.status)) {
+      throw new BadRequestException(
+        "O contrato ainda não foi assinado. Gere e envie o contrato e a ficha, aguarde a confirmação da assinatura e só então crie a assinatura no Asaas.",
+      );
+    }
+
+    const schoolClass = await this.prisma.schoolClass.findFirst({
+      where: { id: enrollment.classId, tenantId },
+      select: { id: true, courseId: true },
+    });
+    const course = schoolClass?.courseId
+      ? await this.prisma.schoolCourse.findFirst({
+        where: { id: schoolClass.courseId, tenantId },
+        select: { id: true, name: true, tuitionAmountCents: true },
+      })
+      : null;
+
+    // Duas assinaturas do mesmo aluno no mesmo curso cobrariam em dobro.
+    if (schoolClass?.courseId) {
+      const classIds = (await this.prisma.schoolClass.findMany({
+        where: { tenantId, courseId: schoolClass.courseId },
+        select: { id: true },
+        take: 5000,
+      })).map((item) => item.id);
+      const duplicate = await this.prisma.schoolEnrollment.findFirst({
+        where: {
+          tenantId,
+          studentId: enrollment.studentId,
+          id: { not: enrollment.id },
+          asaasSubscriptionId: { not: null },
+          classId: { in: classIds },
+        },
+        select: { id: true },
+      });
+      if (duplicate) throw new BadRequestException("Este aluno já tem assinatura no Asaas para este curso. Cancele a anterior antes de criar outra.");
+    }
+
+    // GUARDIAN: o responsável é o cliente do Asaas; STUDENT: o próprio aluno.
+    const billingPersonId = enrollment.billingMode === "GUARDIAN" && enrollment.billingPersonId
+      ? enrollment.billingPersonId
+      : enrollment.studentId;
+    const person = await this.prisma.schoolPerson.findFirst({
+      where: { id: billingPersonId, tenantId },
+      select: { id: true, name: true, cpf: true, email: true, phone: true },
+    });
+    if (!person) throw new NotFoundException("Responsável pela cobrança não encontrado nesta escola.");
+
+    const informed = Number(input?.value);
+    const amountCents = Number.isFinite(informed) && informed > 0
+      ? Math.round(informed * 100)
+      : enrollment.tuitionAmountCents ?? course?.tuitionAmountCents ?? null;
+    if (!amountCents || amountCents <= 0) {
+      throw new BadRequestException("Informe a mensalidade da matrícula antes de criar a assinatura.");
+    }
+
+    const dueFromEnrollment = enrollment.tuitionNextDueDate
+      ? enrollment.tuitionNextDueDate.toISOString().slice(0, 10)
+      : null;
+    const nextDueDate = typeof input?.nextDueDate === "string" && validIsoDate(input.nextDueDate)
+      ? input.nextDueDate
+      : dueFromEnrollment;
+    // A forma escolhida na pré-matrícula vira o padrão, nunca uma cobrança nova.
+    const paymentMethod = submission?.paymentMethod;
+    const defaultBilling = paymentMethod === "PIX" ? "PIX" : paymentMethod === "BOLETO" ? "BOLETO" : "UNDEFINED";
+
+    const result = await this.createSubscription(tenantId, {
+      customerId: enrollment.asaasCustomerId || undefined,
+      document: person.cpf || undefined,
+      customerName: person.name,
+      customerEmail: person.email || undefined,
+      customerPhone: person.phone || undefined,
+      service: (course?.name || "Mensalidade escolar").slice(0, 120),
+      value: amountCents / 100,
+      cycle: typeof input?.cycle === "string" && input.cycle ? input.cycle : enrollment.tuitionCycle || "MONTHLY",
+      nextDueDate: nextDueDate || undefined,
+      endDate: input?.endDate,
+      billingType: typeof input?.billingType === "string" && input.billingType ? input.billingType : defaultBilling,
+      userId,
+      // Um desconto pontual não pode reescrever o preço do curso no catálogo.
+      persistService: false,
+    });
+    const { subscription } = result;
+
+    const updated = await this.prisma.schoolEnrollment.update({
+      where: { id: enrollment.id },
+      data: {
+        asaasCustomerId: subscription.customerId,
+        asaasSubscriptionId: subscription.id,
+        asaasSyncStatus: "LINKED",
+        tuitionAmountCents: amountCents,
+        tuitionCycle: subscription.cycle,
+        ...(subscription.nextDueDate
+          ? { tuitionNextDueDate: new Date(`${subscription.nextDueDate}T00:00:00.000Z`) }
+          : {}),
+      },
+      select: {
+        id: true, asaasCustomerId: true, asaasSubscriptionId: true, asaasSyncStatus: true,
+        tuitionAmountCents: true, tuitionCycle: true, tuitionNextDueDate: true,
+      },
+    });
+
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId,
+        action: "school.enrollment_subscription_created",
+        entityType: "school_enrollment",
+        entityId: enrollment.id,
+        details: {
+          subscriptionId: subscription.id,
+          customerId: subscription.customerId,
+          value: subscription.value,
+          cycle: subscription.cycle,
+          billingType: subscription.billingType,
+          nextDueDate: subscription.nextDueDate,
+          environment: subscription.environment,
+          actorId: userId || null,
+        },
+      },
+    });
+
+    return {
+      enrollment: updated,
+      subscription,
+      environment: subscription.environment,
+      message: `Assinatura criada no Asaas e vinculada à matrícula. O primeiro vencimento está em ${subscription.nextDueDate}. Nenhuma cobrança foi paga com esta ação.`,
+    };
   }
 
   /** Remove a assinatura no Asaas (e cobranças pendentes/vencidas) com confirmação e auditoria. */

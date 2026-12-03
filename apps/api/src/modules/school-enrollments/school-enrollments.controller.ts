@@ -65,6 +65,27 @@ export class SchoolEnrollmentsController {
     return this.service.releaseScheduleReservation(id, req.user.tenantId, req.user.role);
   }
 
+  @Post("submissions/:id/documents")
+  generateDocuments(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.service.generateDocuments(id, req.user.tenantId, req.user.role);
+  }
+
+  @Get("documents/:id/file")
+  async documentFile(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Res() res: Response) {
+    const file = await this.service.documentFile(id, req.user.tenantId, req.user.role);
+    res.setHeader("Content-Type", file.mimeType);
+    res.setHeader("Content-Length", String(file.bytes.length));
+    res.setHeader("Content-Disposition", `attachment; filename="${file.filename}"`);
+    res.setHeader("Cache-Control", "no-store");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(file.bytes);
+  }
+
+  @Post("submissions/:id/documents/send")
+  sendDocuments(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.service.sendDocumentsToClient(id, req.user.tenantId, req.user.role);
+  }
+
   @Public()
   @Get("public/:token")
   publicForm(@Param("token") token: string) {

@@ -133,6 +133,7 @@ export class SchoolReadService {
           mode: enrollment.billingMode,
           personId: enrollment.billingPersonId,
           asaasCustomerId: enrollment.asaasCustomerId,
+          asaasSubscriptionId: enrollment.asaasSubscriptionId,
           asaasSyncStatus: enrollment.asaasSyncStatus,
           executed: false,
           confirmed: false,
@@ -149,6 +150,8 @@ export class SchoolReadService {
         paidCents,
         countedDays: [...heldDates].filter((key) => key.startsWith(`${enrollment.classId}:`)).length,
         overdueInstallments: enrollment.overdueInstallments,
+        asaasSubscriptionId: enrollment.asaasSubscriptionId,
+        asaasSyncStatus: enrollment.asaasSyncStatus,
         cancellationStatus: enrollment.cancellationStatus,
         penaltyCents: penaltyForBreach(enrollment.contractTotalCents, paidCents, policy.breachPenaltyPercent),
         reminders: {

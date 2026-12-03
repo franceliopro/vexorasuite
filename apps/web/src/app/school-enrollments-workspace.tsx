@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck, Trash2 } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck, Trash2, Wallet } from "lucide-react";
 import { schoolTw, StateBadge, dateLabel } from "./school-ui";
 
 type Course = { id: string; name: string; level?: string | null; imageUrl?: string | null };
@@ -31,8 +31,9 @@ type Reservation = {
 type Delivery = { id: string; recipientRole: string; status: string; error: string | null; sentAt: string | null };
 type Submission = {
   id: string; studentName: string; status: string; createdAt: string; signedAt: string | null;
-  signingUrl: string | null; documents: Array<{ id: string; kind: string; name: string }>;
+  signingUrl: string | null; documents: Array<{ id: string; kind: string; name: string; generatedAt?: string }>;
   deliveries: Delivery[]; envelopes: Array<{ envelopeId: string; status: string }>;
+  enrollmentId: string | null; subscriptionId: string | null; enrollmentStatus: string | null;
 };
 type Overview = {
   courses: Course[]; teachers: Teacher[]; templates: Template[]; links: LinkRow[]; submissions: Submission[];
@@ -123,6 +124,63 @@ export function SchoolEnrollmentsWorkspace() {
     try { await navigator.clipboard.writeText(url); setNotice("Link copiado. Confira antes de enviar ao cliente."); }
     catch { setNotice("Copie o link manualmente quando o navegador não permitir a área de transferência."); }
   };
+
+  const generateDocs = async (submissionId: string) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await api<{ documents: Array<{ id: string }>; message: string }>(
+        `school-enrollments/submissions/${submissionId}/documents`,
+        { method: "POST", body: "{}" },
+      );
+      setNotice(result.message || `${result.documents.length} documento(s) prontos para enviar.`);
+      await load();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Não foi possível gerar o contrato e a ficha.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const sendDocs = async (submissionId: string) => {
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await api<{ sent: number; failed: number; message: string }>(
+        `school-enrollments/submissions/${submissionId}/documents/send`,
+        { method: "POST", body: "{}" },
+      );
+      setNotice(result.message || `${result.sent} enviado(s), ${result.failed} falha(s).`);
+      await load();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Não foi possível enviar os documentos ao cliente.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createSubscription = async (enrollmentId: string) => {
+    if (!confirm("Criar a assinatura recorrente desta matrícula no Asaas? A recorrência passa a existir no provedor; nenhuma mensalidade é paga por esta ação.")) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await api<{ environment: string; subscription: { nextDueDate: string }; message?: string }>(
+        `integrations/asaas/enrollments/${enrollmentId}/subscription`,
+        { method: "POST", body: "{}" },
+      );
+      setNotice(`${result.message || "Assinatura criada no Asaas."} Ambiente: ${result.environment === "SANDBOX" ? "Sandbox (teste)" : "Produção"}.`);
+      await load();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Não foi possível criar a assinatura no Asaas.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const SIGNED_STATUSES = ["SIGNED_CONFIRMED", "GENERATED", "COMPLETED", "DELIVERY_FAILED"];
 
   const readiness = data?.readiness;
   const teacherGrid = (data?.schedule.slots || []).filter((slot) => slot.teacherId === linkForm.teacherId && slot.active);
@@ -387,24 +445,54 @@ export function SchoolEnrollmentsWorkspace() {
         </div>
         {(data?.submissions || []).length === 0 ? <p className={schoolTw.empty}>Nenhuma matrícula enviada pelo link yet.</p> : (
           <div className={schoolTw.list}>
-            {data!.submissions.map((submission) => (
+            {data!.submissions.map((submission) => {
+              const signed = SIGNED_STATUSES.includes(submission.status);
+              return (
               <article key={submission.id} className={schoolTw.row} data-testid={`enrollment-submission-${submission.id}`}>
-                <div className="grid min-w-0 gap-1">
+                <div className="grid min-w-0 gap-1.5">
                   <strong className="truncate text-sm font-bold text-slate-950">{submission.studentName}</strong>
                   <span className={schoolTw.note}>{dateLabel(submission.createdAt)} · assinado {submission.signedAt ? dateLabel(submission.signedAt) : "ainda não"}</span>
                   <div className="flex flex-wrap gap-1.5">
                     <StateBadge state={submission.status} />
-                    {submission.documents.map((document) => <span key={document.id} className={schoolTw.chip}><FileText size={13} aria-hidden="true" /> {document.kind}</span>)}
+                    {submission.subscriptionId ? <span className={schoolTw.chip}><Wallet size={13} aria-hidden="true" /> Assinatura no Asaas</span> : null}
                   </div>
+                  {submission.documents.length ? (
+                    <div className="flex flex-wrap gap-1.5">
+                      {submission.documents.map((document) => (
+                        <a key={document.id} className={schoolTw.chip} href={`/api/backend/school-enrollments/documents/${document.id}/file`} data-testid={`enrollment-document-${document.id}`}>
+                          <FileText size={13} aria-hidden="true" /> {document.kind === "CONTRACT" ? "Contrato" : "Ficha"} · baixar
+                        </a>
+                      ))}
+                    </div>
+                  ) : null}
                   {submission.deliveries.length ? (
                     <p className={schoolTw.note}>
                       {submission.deliveries.map((delivery) => `${delivery.recipientRole}: ${delivery.status}${delivery.error ? ` (${delivery.error})` : ""}`).join(" · ")}
                     </p>
                   ) : null}
+                  {!signed ? (
+                    <p className={schoolTw.note}><AlertTriangle size={13} aria-hidden="true" /> Contrato ainda não assinado. A assinatura no Asaas fica bloqueada até a confirmação.</p>
+                  ) : null}
                 </div>
-                {submission.signingUrl ? <a className={schoolTw.buttonSoft} href={submission.signingUrl} target="_blank" rel="noreferrer">Abrir assinatura</a> : null}
+                <div className={schoolTw.actions}>
+                  <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => void generateDocs(submission.id)} data-testid={`enrollment-generate-${submission.id}`}>
+                    <FileText size={15} aria-hidden="true" /> {submission.documents.length ? "Atualizar documentos" : "Gerar contrato e ficha"}
+                  </button>
+                  {submission.documents.length ? (
+                    <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => void sendDocs(submission.id)} data-testid={`enrollment-send-${submission.id}`}>
+                      <Send size={15} aria-hidden="true" /> Enviar ao cliente
+                    </button>
+                  ) : null}
+                  {submission.signingUrl ? <a className={schoolTw.buttonSoft} href={submission.signingUrl} target="_blank" rel="noreferrer">Abrir assinatura</a> : null}
+                  {signed && submission.enrollmentId && !submission.subscriptionId ? (
+                    <button type="button" className={schoolTw.button} disabled={busy} onClick={() => void createSubscription(submission.enrollmentId!)} data-testid={`enrollment-subscription-${submission.id}`}>
+                      <Wallet size={15} aria-hidden="true" /> Criar assinatura no Asaas
+                    </button>
+                  ) : null}
+                </div>
               </article>
-            ))}
+              );
+            })}
           </div>
         )}
       </div>

@@ -211,7 +211,7 @@ export function SchoolEnrollmentsWorkspace() {
         <div>
           <p className="text-xs font-extrabold uppercase tracking-widest text-blue-700">Matrícula externa</p>
           <h2 className={schoolTw.heroTitle}>Do link à assinatura, com estado honesto</h2>
-          <p className={schoolTw.heroCopy}>Os modelos são preparados automaticamente para a Fermata. O aluno preenche o formulário, o responsável correto assina e, após a confirmação, a Véxora cria a ficha e ativa o cadastro escolar. Confira os itens pendentes abaixo antes de divulgar o link.</p>
+          <p className={schoolTw.heroCopy}>Os modelos são preparados automaticamente para a Fermata. O aluno preenche o formulário, o responsável correto assina e, após a confirmação, a Véxora cria a ficha e ativa o cadastro escolar. Confira os itens pendentes abaixo antes de divulgar o link. O envio só aparece como concluído quando o WhatsApp confirmar.</p>
         </div>
         <button type="button" className={schoolTw.buttonSoft} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
       </div>

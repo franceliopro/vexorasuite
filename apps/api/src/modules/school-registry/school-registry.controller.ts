@@ -1,4 +1,4 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "../../auth/auth.guard";
 import { AuthenticatedRequest } from "../../auth/auth.types";
 import { SchoolRegistryService } from "./school-registry.service";
@@ -9,8 +9,8 @@ export class SchoolRegistryController {
   constructor(private readonly service: SchoolRegistryService) {}
 
   @Get("students")
-  listStudents(@Req() req: AuthenticatedRequest) {
-    return this.service.listStudents(req.user.tenantId);
+  listStudents(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
+    return this.service.listStudents(req.user.tenantId, query);
   }
 
   @Post("students")
@@ -29,8 +29,8 @@ export class SchoolRegistryController {
   }
 
   @Get("courses")
-  listCourses(@Req() req: AuthenticatedRequest) {
-    return this.service.listCourses(req.user.tenantId);
+  listCourses(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
+    return this.service.listCourses(req.user.tenantId, query);
   }
 
   @Post("courses")
@@ -49,8 +49,8 @@ export class SchoolRegistryController {
   }
 
   @Get("teachers")
-  listTeachers(@Req() req: AuthenticatedRequest) {
-    return this.service.listTeachers(req.user.tenantId);
+  listTeachers(@Req() req: AuthenticatedRequest, @Query() query: Record<string, unknown>) {
+    return this.service.listTeachers(req.user.tenantId, query);
   }
 
   @Post("teachers")

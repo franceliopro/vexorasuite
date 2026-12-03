@@ -1,9 +1,11 @@
 "use client";
 
-import { useCallback, useEffect, useMemo, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import {
   BookOpen,
   BriefcaseBusiness,
+  ChevronLeft,
+  ChevronRight,
   ClipboardList,
   Download,
   Eye,
@@ -52,6 +54,19 @@ type RegistryCourse = Course & { active: boolean; createdAt?: string | null; upd
 type Row = Student | Teacher | RegistryCourse;
 type Dialog = { entity: Entity; mode: DialogMode; row?: Row } | null;
 type ConfirmDelete = { entity: Entity; id: string; name: string } | null;
+
+/** Resposta paginada do cadastro escolar: total real, não estimado na tela. */
+type RegistryList<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pages: number;
+};
+
+/** Tamanhos de página oferecidos, sempre de 30 em 30. */
+const LIST_PAGE_SIZES = [30, 60, 90, 120];
+const DEFAULT_PAGE_SIZE = 30;
 
 /** Retorno real da importação Asaas → alunos; nenhum contador é estimado na tela. */
 type AsaasImportResult = {
@@ -102,6 +117,54 @@ const entityLabel = (entity: Entity) => entity === "student" ? "aluno" : entity 
 const entityLabelCap = (entity: Entity) => entity === "student" ? "Aluno" : entity === "teacher" ? "Professor" : "Curso";
 const entityPath = (entity: Entity) => entity === "student" ? "students" : entity === "teacher" ? "teachers" : "courses";
 
+/**
+ * Rodapé comum das listas: total, quantidade por página, o que já passou e o
+ * que resta. O tamanho da página é escolha da pessoa, de 30 em 30.
+ */
+function ListPager({
+  page, pages, total, pageSize, onPage, onPageSize, testId,
+}: {
+  page: number;
+  pages: number;
+  total: number;
+  pageSize: number;
+  onPage: (page: number) => void;
+  onPageSize: (size: number) => void;
+  testId: string;
+}) {
+  const from = total === 0 ? 0 : (page - 1) * pageSize + 1;
+  const to = Math.min(page * pageSize, total);
+  const remaining = Math.max(0, total - to);
+  return (
+    <div className={schoolTw.pager} data-testid={testId}>
+      <p className={schoolTw.pagerInfo} data-testid={`${testId}-count`}>
+        {from}–{to} de {total} · {pageSize} por página · restam {remaining}
+      </p>
+      <div className={schoolTw.pagerGroup}>
+        <label className={schoolTw.pagerLabel}>
+          Por página
+          <select
+            className={schoolTw.pagerSelect}
+            value={pageSize}
+            onChange={(event) => onPageSize(Number(event.target.value))}
+            aria-label="Registros por página"
+            data-testid={`${testId}-size`}
+          >
+            {LIST_PAGE_SIZES.map((size) => <option key={size} value={size}>{size}</option>)}
+          </select>
+        </label>
+        <button type="button" className={schoolTw.pagerButton} onClick={() => onPage(page - 1)} disabled={page <= 1} data-testid={`${testId}-prev`}>
+          <ChevronLeft size={14} aria-hidden="true" /> Anterior
+        </button>
+        <span className={schoolTw.pagerInfo} data-testid={`${testId}-page`}>Página {page} de {pages}</span>
+        <button type="button" className={schoolTw.pagerButton} onClick={() => onPage(page + 1)} disabled={page >= pages} data-testid={`${testId}-next`}>
+          Próxima <ChevronRight size={14} aria-hidden="true" />
+        </button>
+      </div>
+    </div>
+  );
+}
+
 /** Cadastros escolares únicos da escola: cada janela abre, edita, visualiza ou exclui um registro do tenant. */
 export function SchoolRegistryWorkspace({
   schoolName = "",
@@ -120,6 +183,13 @@ export function SchoolRegistryWorkspace({
   const [brand, setBrand] = useState<{ logoLight?: string; logoDark?: string }>({});
   const [theme, setTheme] = useState("hybrid");
   const [query, setQuery] = useState("");
+  const [search, setSearch] = useState("");
+  const [pageSize, setPageSize] = useState(DEFAULT_PAGE_SIZE);
+  const [studentPage, setStudentPage] = useState(1);
+  const [coursePage, setCoursePage] = useState(1);
+  const [teacherPage, setTeacherPage] = useState(1);
+  const [totals, setTotals] = useState({ students: 0, courses: 0, teachers: 0 });
+  const [pageCounts, setPageCounts] = useState({ students: 1, courses: 1, teachers: 1 });
   const [dialog, setDialog] = useState<Dialog>(null);
   const [showFileManager, setShowFileManager] = useState(false);
   const [form, setForm] = useState<Record<string, string>>({});
@@ -132,32 +202,80 @@ export function SchoolRegistryWorkspace({
   const [importResult, setImportResult] = useState<AsaasImportResult | null>(null);
   const [importError, setImportError] = useState("");
 
-  const load = useCallback(async (seedDefaults = true) => {
+  const listUrl = useCallback((path: string, page: number) => {
+    const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
+    if (search) params.set("search", search);
+    return `school-registry/${path}?${params.toString()}`;
+  }, [pageSize, search]);
+
+  const loadSeq = useRef(0);
+  const load = useCallback(async () => {
+    const seq = ++loadSeq.current;
     setError("");
-    const [studentsResult, teachersResult, coursesResult, brandResult, snapshotResult] = await Promise.allSettled([
-      api<{ items: Student[] }>("school-registry/students"),
-      api<{ items: Teacher[] }>("school-registry/teachers"),
-      api<{ items: RegistryCourse[] }>("school-registry/courses"),
+    const [studentsResult, teachersResult, coursesResult, brandResult] = await Promise.allSettled([
+      api<RegistryList<Student>>(listUrl("students", studentPage)),
+      api<RegistryList<Teacher>>(listUrl("teachers", teacherPage)),
+      api<RegistryList<RegistryCourse>>(listUrl("courses", coursePage)),
       api<{ logoLight?: string; logoDark?: string }>("contacts/brand-settings"),
-      seedDefaults ? api<{ defaultCoursesStale?: number }>("school/snapshot") : Promise.resolve(null),
     ]);
-    if (studentsResult.status === "fulfilled") setStudents(studentsResult.value.items || []);
-    else setError(studentsResult.reason instanceof Error ? studentsResult.reason.message : "Não foi possível carregar os alunos.");
-    if (teachersResult.status === "fulfilled") setTeachers(teachersResult.value.items || []);
-    else setError(teachersResult.reason instanceof Error ? teachersResult.reason.message : "Não foi possível carregar os professores.");
-    if (coursesResult.status === "fulfilled") setCourses(coursesResult.value.items || []);
-    else setError(coursesResult.reason instanceof Error ? coursesResult.reason.message : "Não foi possível carregar os cursos.");
+    // Uma resposta antiga não pode sobrescrever a página atual.
+    if (seq !== loadSeq.current) return;
+    if (studentsResult.status === "fulfilled") {
+      const value = studentsResult.value;
+      setStudents(value.items || []);
+      setTotals((current) => ({ ...current, students: value.total || 0 }));
+      setPageCounts((current) => ({ ...current, students: value.pages || 1 }));
+      if (value.page !== studentPage) setStudentPage(value.page);
+    } else setError(studentsResult.reason instanceof Error ? studentsResult.reason.message : "Não foi possível carregar os alunos.");
+    if (teachersResult.status === "fulfilled") {
+      const value = teachersResult.value;
+      setTeachers(value.items || []);
+      setTotals((current) => ({ ...current, teachers: value.total || 0 }));
+      setPageCounts((current) => ({ ...current, teachers: value.pages || 1 }));
+      if (value.page !== teacherPage) setTeacherPage(value.page);
+    } else setError(teachersResult.reason instanceof Error ? teachersResult.reason.message : "Não foi possível carregar os professores.");
+    if (coursesResult.status === "fulfilled") {
+      const value = coursesResult.value;
+      setCourses(value.items || []);
+      setTotals((current) => ({ ...current, courses: value.total || 0 }));
+      setPageCounts((current) => ({ ...current, courses: value.pages || 1 }));
+      if (value.page !== coursePage) setCoursePage(value.page);
+    } else setError(coursesResult.reason instanceof Error ? coursesResult.reason.message : "Não foi possível carregar os cursos.");
     if (brandResult.status === "fulfilled") setBrand(brandResult.value || {});
-    const stale = snapshotResult.status === "fulfilled" ? ((snapshotResult.value as { defaultCoursesStale?: number } | null)?.defaultCoursesStale || 0) : 0;
-    if (seedDefaults && stale > 0) {
-      try {
-        const seeded = await api<{ updated?: number }>("school/seed-default-courses", { method: "POST" });
-        if (seeded.updated) setNotice(`${seeded.updated} capas padrão atualizadas.`);
-        await load(false);
-      } catch { /* seed é best-effort; a lista já foi carregada */ }
-    }
-  }, []);
+  }, [listUrl, studentPage, teacherPage, coursePage]);
+
+  // Mantém a recarga mais recente disponível para efeitos que rodam uma única vez.
+  const reloadRef = useRef<() => Promise<void>>(async () => {});
+  useEffect(() => { reloadRef.current = load; }, [load]);
+
   useEffect(() => { void load(); }, [load]);
+
+  // Busca no servidor, com uma pequena espera para não consultar a cada tecla.
+  useEffect(() => {
+    const timer = setTimeout(() => {
+      setSearch(query.trim());
+      setStudentPage(1);
+      setCoursePage(1);
+      setTeacherPage(1);
+    }, 300);
+    return () => clearTimeout(timer);
+  }, [query]);
+
+  // Capas padrão são conferidas uma única vez por abertura da tela.
+  useEffect(() => {
+    let active = true;
+    void (async () => {
+      try {
+        const snapshot = await api<{ defaultCoursesStale?: number }>("school/snapshot");
+        if (!active || (snapshot?.defaultCoursesStale || 0) <= 0) return;
+        const seeded = await api<{ updated?: number }>("school/seed-default-courses", { method: "POST" });
+        if (!active) return;
+        if (seeded.updated) setNotice(`${seeded.updated} capas padrão atualizadas.`);
+        await reloadRef.current();
+      } catch { /* seed é best-effort; a lista já foi carregada */ }
+    })();
+    return () => { active = false; };
+  }, []);
   useEffect(() => {
     const sync = () => setTheme(document.documentElement.dataset.theme || "hybrid");
     sync();
@@ -176,23 +294,13 @@ export function SchoolRegistryWorkspace({
         body: JSON.stringify({ forceCovers: true }),
       });
       setNotice(seeded.updated ? `${seeded.updated} capas padrão restauradas.` : "As capas padrão já estavam atualizadas.");
-      await load(false);
+      await load();
     } catch (caught) {
       setError(caught instanceof Error ? caught.message : "Não foi possível restaurar as capas padrão.");
     } finally {
       setBusy(false);
     }
   };
-  const q = query.trim().toLowerCase();
-  const filteredStudents = useMemo(() => students.filter((student) =>
-    [student.name, student.email, student.phone, student.cpf].join(" ").toLowerCase().includes(q),
-  ), [students, q]);
-  const filteredTeachers = useMemo(() => teachers.filter((teacher) =>
-    [teacher.name, teacher.email, teacher.phone, teacher.cpf, teacher.formation].join(" ").toLowerCase().includes(q),
-  ), [teachers, q]);
-  const filteredCourses = useMemo(() => courses.filter((course) =>
-    [course.name, course.summary, course.level].join(" ").toLowerCase().includes(q),
-  ), [courses, q]);
 
   const openDialog = (entity: Entity, mode: DialogMode, row?: Row) => {
     setError("");
@@ -272,8 +380,7 @@ export function SchoolRegistryWorkspace({
       setImportResult(result);
       setNotice(`Importação do Asaas concluída: ${result.created} criado(s), ${result.updated} atualizado(s), ${result.skipped} ignorado(s), ${result.ambiguous} ambíguo(s).`);
       try {
-        const refreshed = await api<{ items: Student[] }>("school-registry/students");
-        setStudents(refreshed.items || []);
+        await load();
       } catch {
         /* A importação já terminou; a lista é recarregada na próxima abertura da tela. */
       }
@@ -282,6 +389,24 @@ export function SchoolRegistryWorkspace({
     } finally {
       setImportBusy(false);
     }
+  };
+
+  const resetPages = () => {
+    setStudentPage(1);
+    setCoursePage(1);
+    setTeacherPage(1);
+  };
+
+  const openTab = (next: RegistryTab) => {
+    setTab(next);
+    setQuery("");
+    setSearch("");
+    resetPages();
+  };
+
+  const changePageSize = (size: number) => {
+    setPageSize(size);
+    resetPages();
   };
 
   const tabs: Array<{ id: RegistryTab; label: string; icon: typeof ClipboardList }> = [
@@ -325,7 +450,7 @@ export function SchoolRegistryWorkspace({
               type="button"
               className={tab === item.id ? schoolTw.chipActive : schoolTw.chip}
               aria-current={tab === item.id ? "page" : undefined}
-              onClick={() => { setTab(item.id); setQuery(""); }}
+              onClick={() => openTab(item.id)}
               data-testid={`school-registry-tab-${item.id}`}
             >
               <Icon size={15} aria-hidden="true" /> {item.label}
@@ -340,28 +465,28 @@ export function SchoolRegistryWorkspace({
           <article className={schoolTw.card}>
             <span className={schoolTw.metricIcon} aria-hidden="true"><UsersRound size={20} /></span>
             <h3 className={schoolTw.sectionTitle}>Alunos</h3>
-            <p className={schoolTw.note}>{students.length} aluno(s) cadastrado(s) nesta escola.</p>
+            <p className={schoolTw.note}>{totals.students} aluno(s) cadastrado(s) nesta escola.</p>
             <div className={schoolTw.actions}>
-              <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("alunos")}>Abrir alunos</button>
-              <button type="button" className={schoolTw.button} onClick={() => { setTab("alunos"); openDialog("student", "create"); }} data-testid="school-registry-overview-student-create">Novo aluno</button>
+              <button type="button" className={schoolTw.buttonSoft} onClick={() => openTab("alunos")}>Abrir alunos</button>
+              <button type="button" className={schoolTw.button} onClick={() => { openTab("alunos"); openDialog("student", "create"); }} data-testid="school-registry-overview-student-create">Novo aluno</button>
             </div>
           </article>
           <article className={schoolTw.card}>
             <span className={schoolTw.metricIcon} aria-hidden="true"><BookOpen size={20} /></span>
             <h3 className={schoolTw.sectionTitle}>Cursos</h3>
-            <p className={schoolTw.note}>{courses.length} curso(s) cadastrado(s) nesta escola.</p>
+            <p className={schoolTw.note}>{totals.courses} curso(s) cadastrado(s) nesta escola.</p>
             <div className={schoolTw.actions}>
-              <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("cursos")}>Abrir cursos</button>
-              <button type="button" className={schoolTw.button} onClick={() => { setTab("cursos"); openDialog("course", "create"); }} data-testid="school-registry-overview-course-create">Novo curso</button>
+              <button type="button" className={schoolTw.buttonSoft} onClick={() => openTab("cursos")}>Abrir cursos</button>
+              <button type="button" className={schoolTw.button} onClick={() => { openTab("cursos"); openDialog("course", "create"); }} data-testid="school-registry-overview-course-create">Novo curso</button>
             </div>
           </article>
           <article className={schoolTw.card}>
             <span className={schoolTw.metricIcon} aria-hidden="true"><BriefcaseBusiness size={20} /></span>
             <h3 className={schoolTw.sectionTitle}>Professores</h3>
-            <p className={schoolTw.note}>{teachers.length} professor(es) cadastrado(s) nesta escola.</p>
+            <p className={schoolTw.note}>{totals.teachers} professor(es) cadastrado(s) nesta escola.</p>
             <div className={schoolTw.actions}>
-              <button type="button" className={schoolTw.buttonSoft} onClick={() => setTab("professores")}>Abrir professores</button>
-              <button type="button" className={schoolTw.button} onClick={() => { setTab("professores"); openDialog("teacher", "create"); }} data-testid="school-registry-overview-teacher-create">Novo professor</button>
+              <button type="button" className={schoolTw.buttonSoft} onClick={() => openTab("professores")}>Abrir professores</button>
+              <button type="button" className={schoolTw.button} onClick={() => { openTab("professores"); openDialog("teacher", "create"); }} data-testid="school-registry-overview-teacher-create">Novo professor</button>
             </div>
           </article>
         </div>
@@ -383,9 +508,9 @@ export function SchoolRegistryWorkspace({
               </button>
             </div>
           </div>
-          {filteredStudents.length === 0 ? <p className={schoolTw.empty}>Nenhum aluno cadastrado nesta escola.</p> : (
+          {students.length === 0 ? <p className={schoolTw.empty}>{search ? `Nenhum aluno encontrado para "${search}".` : "Nenhum aluno cadastrado nesta escola."}</p> : (
             <div className={schoolTw.list}>
-              {filteredStudents.map((student) => (
+              {students.map((student) => (
                 <article key={student.id} className={schoolTw.row} data-testid={`school-registry-student-${student.id}`}>
                   <div className="grid min-w-0 gap-1">
                     <strong className="truncate text-sm font-extrabold text-slate-950">{student.name}</strong>
@@ -401,6 +526,17 @@ export function SchoolRegistryWorkspace({
               ))}
             </div>
           )}
+          {totals.students > 0 ? (
+            <ListPager
+              page={studentPage}
+              pages={pageCounts.students}
+              total={totals.students}
+              pageSize={pageSize}
+              onPage={setStudentPage}
+              onPageSize={changePageSize}
+              testId="school-registry-students-pager"
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -418,9 +554,9 @@ export function SchoolRegistryWorkspace({
               <Plus size={16} aria-hidden="true" /> Novo curso
             </button>
           </div>
-          {filteredCourses.length === 0 ? <p className={schoolTw.empty}>Nenhum curso cadastrado nesta escola.</p> : (
+          {courses.length === 0 ? <p className={schoolTw.empty}>{search ? `Nenhum curso encontrado para "${search}".` : "Nenhum curso cadastrado nesta escola."}</p> : (
             <div className={schoolTw.grid}>
-              {filteredCourses.map((course) => (
+              {courses.map((course) => (
                 <div className="grid min-w-0 gap-2" key={course.id} data-testid={`school-registry-course-${course.id}`}>
                   <CourseCard
                     course={course}
@@ -436,6 +572,17 @@ export function SchoolRegistryWorkspace({
               ))}
             </div>
           )}
+          {totals.courses > 0 ? (
+            <ListPager
+              page={coursePage}
+              pages={pageCounts.courses}
+              total={totals.courses}
+              pageSize={pageSize}
+              onPage={setCoursePage}
+              onPageSize={changePageSize}
+              testId="school-registry-courses-pager"
+            />
+          ) : null}
         </div>
       ) : null}
 
@@ -450,9 +597,9 @@ export function SchoolRegistryWorkspace({
               <Plus size={16} aria-hidden="true" /> Novo professor
             </button>
           </div>
-          {filteredTeachers.length === 0 ? <p className={schoolTw.empty}>Nenhum professor cadastrado nesta escola.</p> : (
+          {teachers.length === 0 ? <p className={schoolTw.empty}>{search ? `Nenhum professor encontrado para "${search}".` : "Nenhum professor cadastrado nesta escola."}</p> : (
             <div className={schoolTw.list}>
-              {filteredTeachers.map((teacher) => (
+              {teachers.map((teacher) => (
                 <article key={teacher.id} className={schoolTw.row} data-testid={`school-registry-teacher-${teacher.id}`}>
                   <div className="grid min-w-0 gap-1">
                     <strong className="truncate text-sm font-extrabold text-slate-950">{teacher.name}</strong>
@@ -468,6 +615,17 @@ export function SchoolRegistryWorkspace({
               ))}
             </div>
           )}
+          {totals.teachers > 0 ? (
+            <ListPager
+              page={teacherPage}
+              pages={pageCounts.teachers}
+              total={totals.teachers}
+              pageSize={pageSize}
+              onPage={setTeacherPage}
+              onPageSize={changePageSize}
+              testId="school-registry-teachers-pager"
+            />
+          ) : null}
         </div>
       ) : null}
 

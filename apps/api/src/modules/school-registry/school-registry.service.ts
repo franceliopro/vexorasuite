@@ -6,6 +6,33 @@ import { parseRegistryCourse, parseRegistryStudent, parseRegistryTeacher } from 
 type RegistryRole = string;
 type RegistryPersonKind = "STUDENT" | "TEACHER";
 
+/** Tamanhos de página oferecidos na interface, sempre de 30 em 30. */
+export const LIST_PAGE_SIZES = [30, 60, 90, 120] as const;
+export const DEFAULT_LIST_PAGE_SIZE = 30;
+const MAX_SEARCH_LENGTH = 120;
+
+export type RegistryListQuery = { page?: unknown; pageSize?: unknown; search?: unknown };
+
+/** Página e tamanho nunca vêm do cliente sem limite; valor inválido cai no padrão de 30. */
+function parseListQuery(input: RegistryListQuery | undefined): { page: number; pageSize: number; search: string } {
+  const requestedPage = Math.floor(Number(input?.page));
+  const requestedSize = Math.floor(Number(input?.pageSize));
+  return {
+    page: Number.isFinite(requestedPage) && requestedPage > 0 ? requestedPage : 1,
+    pageSize: (LIST_PAGE_SIZES as readonly number[]).includes(requestedSize) ? requestedSize : DEFAULT_LIST_PAGE_SIZE,
+    search: typeof input?.search === "string" ? input.search.trim().slice(0, MAX_SEARCH_LENGTH) : "",
+  };
+}
+
+/** Resposta única das listas escolares: a tela mostra total, por página e restante. */
+type RegistryListResult<T> = {
+  items: T[];
+  total: number;
+  page: number;
+  pageSize: number;
+  pages: number;
+};
+
 /** Campos comuns de aluno/professor já validados pelo cadastro escolar. */
 type RegistryPersonData = {
   name: string;
@@ -93,14 +120,36 @@ export class SchoolRegistryService {
     await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${tenantId}::uuid FOR UPDATE`;
   }
 
-  private async listPeople(tenantId: string, kind: RegistryPersonKind) {
+  private async listPeople(
+    tenantId: string,
+    kind: RegistryPersonKind,
+    query?: RegistryListQuery,
+    extraSearch?: (search: string) => Prisma.SchoolPersonWhereInput[],
+  ): Promise<RegistryListResult<ReturnType<typeof withNotes>>> {
+    const { page, pageSize, search } = parseListQuery(query);
+    const terms: Prisma.SchoolPersonWhereInput[] = search
+      ? [
+        { name: { contains: search, mode: "insensitive" } },
+        { email: { contains: search, mode: "insensitive" } },
+        { phone: { contains: search } },
+        { cpf: { contains: search } },
+        ...(extraSearch ? extraSearch(search) : []),
+      ]
+      : [];
+    const digits = search.replace(/\D/g, "");
+    if (digits && digits !== search) terms.push({ cpf: { contains: digits } });
+    const where: Prisma.SchoolPersonWhereInput = { tenantId, kind, ...(terms.length ? { OR: terms } : {}) };
+    const total = await this.prisma.schoolPerson.count({ where });
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const currentPage = Math.min(page, pages);
     const items = await this.prisma.schoolPerson.findMany({
-      where: { tenantId, kind },
+      where,
       orderBy: [{ active: "desc" }, { name: "asc" }],
-      take: 500,
+      skip: (currentPage - 1) * pageSize,
+      take: pageSize,
       select: PERSON_SELECT,
     });
-    return { items: items.map(withNotes) };
+    return { items: items.map(withNotes), total, page: currentPage, pageSize, pages };
   }
 
   private async createPerson(
@@ -191,8 +240,8 @@ export class SchoolRegistryService {
     }
   }
 
-  async listStudents(tenantId: string) {
-    return this.listPeople(tenantId, "STUDENT");
+  async listStudents(tenantId: string, query?: RegistryListQuery) {
+    return this.listPeople(tenantId, "STUDENT", query);
   }
 
   async createStudent(body: Record<string, unknown>, tenantId: string, role: RegistryRole, userId: string) {
@@ -207,13 +256,31 @@ export class SchoolRegistryService {
     return this.deletePerson(id, tenantId, role, "STUDENT", "Aluno");
   }
 
-  async listCourses(tenantId: string) {
+  async listCourses(tenantId: string, query?: RegistryListQuery) {
+    const { page, pageSize, search } = parseListQuery(query);
+    const where: Prisma.SchoolCourseWhereInput = {
+      tenantId,
+      kind: "COURSE",
+      ...(search
+        ? {
+          OR: [
+            { name: { contains: search, mode: "insensitive" } },
+            { summary: { contains: search, mode: "insensitive" } },
+            { level: { contains: search, mode: "insensitive" } },
+          ],
+        }
+        : {}),
+    };
+    const total = await this.prisma.schoolCourse.count({ where });
+    const pages = Math.max(1, Math.ceil(total / pageSize));
+    const currentPage = Math.min(page, pages);
     const items = await this.prisma.schoolCourse.findMany({
-      where: { tenantId, kind: "COURSE" },
+      where,
       orderBy: [{ active: "desc" }, { name: "asc" }],
-      take: 500,
+      skip: (currentPage - 1) * pageSize,
+      take: pageSize,
     });
-    return { items };
+    return { items, total, page: currentPage, pageSize, pages };
   }
 
   async createCourse(body: Record<string, unknown>, tenantId: string, role: RegistryRole, userId: string) {
@@ -266,8 +333,10 @@ export class SchoolRegistryService {
     }
   }
 
-  async listTeachers(tenantId: string) {
-    return this.listPeople(tenantId, "TEACHER");
+  async listTeachers(tenantId: string, query?: RegistryListQuery) {
+    return this.listPeople(tenantId, "TEACHER", query, (search) => [
+      { formation: { contains: search, mode: "insensitive" } },
+    ]);
   }
 
   async createTeacher(body: Record<string, unknown>, tenantId: string, role: RegistryRole, userId: string) {

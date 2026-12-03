@@ -523,7 +523,7 @@ export class SchoolEnrollmentsService {
       city: typeof schedule.city === "string" ? schedule.city : null,
       addressNumber: typeof schedule.addressNumber === "string" ? schedule.addressNumber : null,
       attendanceLocation: typeof schedule.attendanceLocation === "string" ? schedule.attendanceLocation : null,
-      guardianCpf: typeof schedule.guardianCpf === "string" ? schedule.guardianCpf : submission.studentCpf ?? null,
+      guardianCpf: typeof schedule.guardianCpf === "string" ? schedule.guardianCpf : null,
       courseName: course?.name ?? null,
       courseLevel: submission.level ?? course?.level ?? null,
       teacherName: defaults.teacherName || submission.link.ownerName,
@@ -1032,9 +1032,22 @@ export class SchoolEnrollmentsService {
     if (studentEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail)) throw new BadRequestException("E-mail inválido.");
     const studentPhone = phone(body?.studentPhone, "WhatsApp");
     const guardianName = optionalText(body?.guardianName, 120, "Responsável");
+    const guardianCpf = cpf(body?.guardianCpf, "CPF do responsável");
     const guardianRelationship = optionalInList(body?.guardianRelationship, ["MAE", "PAI", "RESPONSAVEL", "OUTRO"], "Parentesco");
     const guardianPhone = phone(body?.guardianPhone, "WhatsApp do responsável");
     const guardianEmail = optionalText(body?.guardianEmail, 160, "E-mail do responsável");
+    if (guardianEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(guardianEmail)) throw new BadRequestException("E-mail do responsável inválido.");
+    const birthDate = isoDate(body?.birthDate, "Data de nascimento");
+    const ageGroup = optionalText(body?.ageGroup, 80, "Faixa etária");
+    const currentDate = new Date();
+    const birth = birthDate ? new Date(Date.UTC(birthDate.getUTCFullYear(), birthDate.getUTCMonth(), birthDate.getUTCDate())) : null;
+    let age = birth ? currentDate.getUTCFullYear() - birth.getUTCFullYear() : null;
+    if (birth && (currentDate.getUTCMonth() < birth.getUTCMonth() || (currentDate.getUTCMonth() === birth.getUTCMonth() && currentDate.getUTCDate() < birth.getUTCDate()))) age!--;
+    const minorStudent = /infantil|adolescente/i.test(ageGroup ?? "") || (age !== null && age < 18);
+    if (minorStudent && (!guardianName || !guardianEmail)) throw new BadRequestException("Para aluno menor de idade, informe o nome e o e-mail do responsável legal para assinar o contrato.");
+    const signerName = minorStudent ? guardianName! : studentName;
+    const signerEmail = minorStudent ? guardianEmail! : studentEmail;
+    if (!signerEmail) throw new BadRequestException(minorStudent ? "Informe o e-mail do responsável legal para assinatura." : "Informe o e-mail do aluno para receber o contrato.");
     const addressLine = optionalText(body?.addressLine, 300, "Endereço");
     const instrument = optionalText(body?.instrument, 80, "Instrumento");
     const level = optionalText(body?.level, 80, "Nível");
@@ -1112,13 +1125,13 @@ export class SchoolEnrollmentsService {
               period,
               contractPeriod,
               contractedSessions,
-              birthDate: body?.birthDate ?? null,
-              ageGroup: body?.ageGroup ?? null,
+              birthDate: birthDate?.toISOString().slice(0, 10) ?? null,
+              ageGroup,
               cep: body?.cep ?? null,
               city: body?.city ?? null,
               addressNumber: body?.addressNumber ?? null,
               attendanceLocation: body?.attendanceLocation ?? null,
-              guardianCpf: body?.guardianCpf ?? null,
+              guardianCpf,
             },
             status: "PREPARED",
           },
@@ -1169,7 +1182,14 @@ export class SchoolEnrollmentsService {
       guardianName,
       guardianPhone,
       guardianEmail,
+      guardianCpf,
       addressLine,
+      birthDate: birthDate?.toISOString().slice(0, 10) ?? null,
+      ageGroup,
+      cep: typeof body?.cep === "string" ? body.cep : null,
+      city: typeof body?.city === "string" ? body.city : null,
+      addressNumber: typeof body?.addressNumber === "string" ? body.addressNumber : null,
+      attendanceLocation: typeof body?.attendanceLocation === "string" ? body.attendanceLocation : null,
       courseName: course?.name ?? null,
       courseLevel: level ?? course?.level ?? null,
       teacherName: submitDefaults.teacherName || link.ownerName,
@@ -1188,25 +1208,12 @@ export class SchoolEnrollmentsService {
       companyPhone: submitDefaults.companyPhone,
       companyAddress: submitDefaults.companyAddress,
     });
-    const signerEmail = studentEmail || guardianEmail || "";
-    if (!signerEmail) {
-      return {
-        submissionId: submission.id,
-        status: "PREPARED",
-        signingUrl: null,
-        signed: false,
-        generated: false,
-        sent: false,
-        message: "Dados recebidos. Informe um e-mail para receber o link de assinatura.",
-      };
-    }
-
     try {
       const pdf = await buildPdf(`Contrato de matrícula · ${course?.name || tenant.name}`, stripHtml(renderVariables(template.bodyHtml, values)), this.pdfHeader(tenant.name));
       const created = await this.documenso.createEnvelope({
         title: `Matrícula ${studentName} · ${course?.name || tenant.name}`,
         externalId: submission.id,
-        signerName: studentName,
+        signerName,
         signerEmail,
         file: pdf,
         filename: "contrato-matricula.pdf",

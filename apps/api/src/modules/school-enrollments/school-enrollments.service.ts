@@ -961,7 +961,7 @@ export class SchoolEnrollmentsService {
    */
   private async ensureFermataTemplates(tenantId: string, tenantName: string, integrations: unknown, userId: string) {
     const brand = this.brandOf(integrations);
-    const company = String(brand.schoolName || tenantName || "").trim().toLowerCase();
+    const company = [brand.schoolName, tenantName].filter(Boolean).join(" ").trim().toLowerCase();
     if (!company.includes("fermata")) return;
 
     for (const [kind, bodyHtml] of [

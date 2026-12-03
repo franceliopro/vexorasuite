@@ -385,7 +385,9 @@ export class SitesService {
       mimeType: asset.mimeType,
       width: asset.width,
       height: asset.height,
-      url: new URL("/api/backend/public/site-assets/" + asset.id, process.env.WEB_PUBLIC_URL || "https://app.vexorasuite.com.br").toString(),
+      url: asset.kind === "image"
+        ? new URL("/api/backend/public/site-assets/" + asset.id, process.env.WEB_PUBLIC_URL || "https://app.vexorasuite.com.br").toString()
+        : "/api/backend/sites/assets/" + asset.id + "/content",
       createdAt: asset.createdAt.toISOString(),
     };
   }

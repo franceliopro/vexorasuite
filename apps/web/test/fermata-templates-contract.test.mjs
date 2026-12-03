@@ -7,7 +7,8 @@ const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 test("modelos base da Fermata são automáticos e a interface não promete integração com Drive", () => {
   const workspace = read("../src/app/school-enrollments-workspace.tsx");
   assert.doesNotMatch(workspace, /Modelos do Drive|Carregar modelos da Fermata|driveFileId/);
-  assert.match(workspace, /prepara o contrato e a ficha automaticamente/);
+  assert.match(workspace, /Crie links públicos e gerencie os documentos enviados pelos alunos/);
+  assert.doesNotMatch(workspace, /metricGrid|readyItems|Matrícula externa/);
 });
 
 test("o contrato da Fermata usa variáveis mapeadas para dados do cliente", () => {

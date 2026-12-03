@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  GraduationCap,
   Download,
   Eye,
   Pencil,
@@ -201,6 +202,11 @@ export function SchoolRegistryWorkspace({
   const [importBusy, setImportBusy] = useState(false);
   const [importResult, setImportResult] = useState<AsaasImportResult | null>(null);
   const [importError, setImportError] = useState("");
+  const [enrollmentOpen, setEnrollmentOpen] = useState(false);
+  const [enrollmentForm, setEnrollmentForm] = useState({
+    studentId: "", courseId: "", teacherId: "", contractedSessions: "8",
+    tuitionAmountCents: "", tuitionNextDueDate: "", contractTotalCents: "",
+  });
 
   const listUrl = useCallback((path: string, page: number) => {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
@@ -404,6 +410,37 @@ export function SchoolRegistryWorkspace({
     resetPages();
   };
 
+  const submitEnrollment = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await api("school/records", {
+        method: "POST",
+        body: JSON.stringify({
+          kind: "ENROLLMENT",
+          studentId: enrollmentForm.studentId,
+          courseId: enrollmentForm.courseId,
+          teacherId: enrollmentForm.teacherId,
+          contractedSessions: Number(enrollmentForm.contractedSessions),
+          purchasedSessions: 0,
+          tuitionAmountCents: enrollmentForm.tuitionAmountCents ? Number(enrollmentForm.tuitionAmountCents) : null,
+          tuitionNextDueDate: enrollmentForm.tuitionNextDueDate || null,
+          contractTotalCents: enrollmentForm.contractTotalCents ? Number(enrollmentForm.contractTotalCents) : 0,
+        }),
+      });
+      setNotice("Matrícula individual registrada. Nenhuma cobrança foi enviada.");
+      setEnrollmentOpen(false);
+      setEnrollmentForm({ studentId: "", courseId: "", teacherId: "", contractedSessions: "8", tuitionAmountCents: "", tuitionNextDueDate: "", contractTotalCents: "" });
+      await load();
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Não foi possível registrar a matrícula.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const changePageSize = (size: number) => {
     setPageSize(size);
     resetPages();
@@ -489,7 +526,47 @@ export function SchoolRegistryWorkspace({
               <button type="button" className={schoolTw.button} onClick={() => { openTab("professores"); openDialog("teacher", "create"); }} data-testid="school-registry-overview-teacher-create">Novo professor</button>
             </div>
           </article>
+          <article className={schoolTw.card}>
+            <span className={schoolTw.metricIcon} aria-hidden="true"><GraduationCap size={20} /></span>
+            <h3 className={schoolTw.sectionTitle}>Matrícula individual</h3>
+            <p className={schoolTw.note}>Vincule um aluno já cadastrado a um curso e professor, com as condições acordadas.</p>
+            <div className={schoolTw.actions}>
+              <button type="button" className={schoolTw.button} onClick={() => setEnrollmentOpen((open) => !open)} aria-expanded={enrollmentOpen} data-testid="school-registry-enrollment-toggle">
+                <Plus size={16} aria-hidden="true" /> {enrollmentOpen ? "Fechar matrícula" : "Matricular aluno"}
+              </button>
+            </div>
+          </article>
         </div>
+        {enrollmentOpen ? (
+          <form className={`${schoolTw.card} grid gap-3`} onSubmit={(event) => void submitEnrollment(event)} data-testid="school-enroll-form">
+            <div><h3 className={schoolTw.sectionTitle}>Matricular aluno individualmente</h3><p className={schoolTw.note}>Isso registra o vínculo e as condições da matrícula. Nenhum pagamento é cobrado por esta ação.</p></div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={schoolTw.label}>Aluno
+                <select className={schoolTw.select} required value={enrollmentForm.studentId} onChange={(event) => setEnrollmentForm({ ...enrollmentForm, studentId: event.target.value })}>
+                  <option value="">Selecione um aluno</option>{students.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
+                </select>
+              </label>
+              <label className={schoolTw.label}>Curso
+                <select className={schoolTw.select} required value={enrollmentForm.courseId} onChange={(event) => setEnrollmentForm({ ...enrollmentForm, courseId: event.target.value })}>
+                  <option value="">Selecione um curso</option>{courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
+                </select>
+              </label>
+              <label className={schoolTw.label}>Professor
+                <select className={schoolTw.select} required value={enrollmentForm.teacherId} onChange={(event) => setEnrollmentForm({ ...enrollmentForm, teacherId: event.target.value })}>
+                  <option value="">Selecione um professor</option>{teachers.map((person) => <option key={person.id} value={person.id}>{person.name}{person.formation ? ` · ${person.formation}` : ""}</option>)}
+                </select>
+              </label>
+              <label className={schoolTw.label}>Total de aulas contratadas<input className={schoolTw.input} type="number" min={1} max={1000} required value={enrollmentForm.contractedSessions} onChange={(event) => setEnrollmentForm({ ...enrollmentForm, contractedSessions: event.target.value })} /></label>
+              <label className={schoolTw.label}>Valor total do contrato (centavos)<input className={schoolTw.input} type="number" min={0} value={enrollmentForm.contractTotalCents} onChange={(event) => setEnrollmentForm({ ...enrollmentForm, contractTotalCents: event.target.value })} /></label>
+              <label className={schoolTw.label}>Mensalidade (centavos, opcional)<input className={schoolTw.input} type="number" min={0} value={enrollmentForm.tuitionAmountCents} onChange={(event) => setEnrollmentForm({ ...enrollmentForm, tuitionAmountCents: event.target.value })} /></label>
+              <label className={schoolTw.label}>Próximo vencimento<input className={schoolTw.input} type="date" value={enrollmentForm.tuitionNextDueDate} onChange={(event) => setEnrollmentForm({ ...enrollmentForm, tuitionNextDueDate: event.target.value })} /></label>
+            </div>
+            <div className={schoolTw.actions}>
+              <button type="button" className={schoolTw.buttonSoft} onClick={() => setEnrollmentOpen(false)}>Cancelar</button>
+              <button className={schoolTw.button} type="submit" disabled={busy}><GraduationCap size={16} aria-hidden="true" /> Confirmar matrícula</button>
+            </div>
+          </form>
+        ) : null}
       ) : null}
 
       {tab === "alunos" ? (
@@ -558,13 +635,10 @@ export function SchoolRegistryWorkspace({
             <div className={schoolTw.grid}>
               {courses.map((course) => (
                 <div className="grid min-w-0 gap-2" key={course.id} data-testid={`school-registry-course-${course.id}`}>
-                  <CourseCard
-                    course={course}
-                    onOpen={() => openDialog("course", "view", course)}
-                    onEnroll={onOpenEnrollments}
-                  />
-                  <div className={schoolTw.actions}>
+                  <CourseCard course={course} />
+                  <div className="flex flex-wrap gap-2" data-testid={`school-registry-course-actions-${course.id}`}>
                     <button type="button" className={smallButtonTw} onClick={() => openDialog("course", "view", course)} aria-label={`Ver detalhes de ${course.name}`} data-testid={`course-view-${course.id}`}><Eye size={14} aria-hidden="true" /> Ver detalhes</button>
+                    {onOpenEnrollments ? <button type="button" className={smallButtonTw} onClick={onOpenEnrollments} aria-label={`Criar link de matrícula para ${course.name}`} data-testid={`course-enroll-${course.id}`}><GraduationCap size={14} aria-hidden="true" /> Matricular</button> : null}
                     <button type="button" className={smallButtonTw} onClick={() => openDialog("course", "edit", course)} aria-label={`Editar ${course.name}`} data-testid={`course-edit-${course.id}`}><Pencil size={14} aria-hidden="true" /> Editar</button>
                     <button type="button" className={dangerButtonTw} onClick={() => setConfirmDelete({ entity: "course", id: course.id, name: course.name })} aria-label={`Excluir ${course.name}`} data-testid={`course-delete-${course.id}`}><Trash2 size={14} aria-hidden="true" /> Excluir</button>
                   </div>

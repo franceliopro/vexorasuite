@@ -46,6 +46,7 @@ type Balance = {
   enrollmentId: string; classId: string; studentId: string;
   contracted: number; consumed: number; balance: number; pendingMakeups: number;
   paidCents?: number; contractTotalCents?: number | null; overdueInstallments?: number;
+  asaasSubscriptionId?: string | null; asaasSyncStatus?: string;
   tuition: { status: string; amountCents: number | null; nextDueDate: string | null };
 };
 type Snapshot = {
@@ -276,6 +277,25 @@ export function SchoolExperience({
       await load();
     } catch (submitError) {
       setError(submitError instanceof Error ? submitError.message : "Não foi possível marcar o atraso.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const createSubscription = async (enrollmentId: string) => {
+    if (!confirm("Criar a assinatura recorrente desta matrícula no Asaas? A recorrência passa a existir no provedor; nenhuma mensalidade é paga por esta ação.")) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const result = await api<{ environment: string; subscription: { nextDueDate: string } }>(
+        `integrations/asaas/enrollments/${enrollmentId}/subscription`,
+        { method: "POST", body: "{}" },
+      );
+      setNotice(`Assinatura criada no Asaas. Primeiro vencimento ${dateLabel(result.subscription.nextDueDate)}. Ambiente: ${result.environment === "SANDBOX" ? "Sandbox (teste)" : "Produção"}. Nenhuma cobrança foi paga com esta ação.`);
+      await load();
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Não foi possível criar a assinatura no Asaas.");
     } finally {
       setBusy(false);
     }
@@ -560,12 +580,18 @@ export function SchoolExperience({
                           <span className={schoolTw.chip}>Pago: {money(balance.paidCents || 0)}</span>
                           <span className={schoolTw.chip}>Mensalidade: {money(balance.tuition.amountCents)}</span>
                           {balance.tuition.nextDueDate ? <span className={schoolTw.chip}>Vence {dateLabel(balance.tuition.nextDueDate)}</span> : null}
+                          {balance.asaasSubscriptionId ? <span className={schoolTw.chip}><Wallet size={13} aria-hidden="true" /> Assinatura no Asaas</span> : null}
                           {Number(balance.overdueInstallments || 0) > 0 ? <span className="rounded-full bg-red-100 px-2.5 py-1 text-[11px] font-extrabold text-red-600">{balance.overdueInstallments} atraso(s)</span> : null}
                         </div>
                       </div>
                       <div className={schoolTw.actions}>
                         <button type="button" className={schoolTw.buttonSoft} onClick={() => openPayment(balance.enrollmentId)}>Baixa</button>
                         <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => void markOverdue(balance.enrollmentId)}>Marcar atraso</button>
+                        {!balance.asaasSubscriptionId ? (
+                          <button type="button" className={schoolTw.button} disabled={busy} onClick={() => void createSubscription(balance.enrollmentId)} data-testid={`finance-subscription-${balance.studentId}`}>
+                            <Wallet size={15} aria-hidden="true" /> Criar assinatura no Asaas
+                          </button>
+                        ) : null}
                       </div>
                     </article>
                   );

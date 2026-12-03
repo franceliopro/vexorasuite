@@ -482,12 +482,70 @@ export class SchoolEnrollmentsService {
     return link;
   }
 
-  private pdfHeader(tenantName: string) {
-    return { title: tenantName, subtitle: "Matrícula · Contrato e Ficha", line: "Documento gerado após confirmação de assinatura" };
+  private pdfHeader(tenantName: string, signed = true) {
+    return {
+      title: tenantName,
+      subtitle: "Matrícula · Contrato e Ficha",
+      line: signed
+        ? "Documento gerado após confirmação de assinatura"
+        : "Minuta gerada antes da assinatura — não substitui o contrato assinado",
+    };
+  }
+
+  /** Valores dos modelos a partir da submissão. Fonte única do PDF de contrato e ficha. */
+  private submissionValues(
+    submission: any,
+    tenant: { name: string; integrations: unknown },
+    course: any,
+  ) {
+    const schedule = submission.payload && typeof submission.payload === "object" && !Array.isArray(submission.payload)
+      ? submission.payload as Record<string, unknown>
+      : {};
+    const period = typeof schedule.period === "string"
+      ? schedule.period
+      : submission.link.period ?? this.periodOf(submission.startTime ?? submission.link.startTime);
+    const contractPeriod = typeof schedule.contractPeriod === "string" ? schedule.contractPeriod : submission.link.contractPeriod;
+    const defaults = this.companyDefaults(tenant.name, tenant.integrations);
+    return enrollmentValues({
+      tenantName: tenant.name,
+      ownerName: submission.link.ownerName,
+      studentName: submission.studentName,
+      studentCpf: submission.studentCpf,
+      studentEmail: submission.studentEmail,
+      studentPhone: submission.studentPhone,
+      guardianName: submission.guardianName,
+      guardianPhone: submission.guardianPhone,
+      guardianEmail: submission.guardianEmail,
+      addressLine: submission.addressLine,
+      birthDate: typeof schedule.birthDate === "string" ? schedule.birthDate : null,
+      ageGroup: typeof schedule.ageGroup === "string" ? schedule.ageGroup : null,
+      cep: typeof schedule.cep === "string" ? schedule.cep : null,
+      city: typeof schedule.city === "string" ? schedule.city : null,
+      addressNumber: typeof schedule.addressNumber === "string" ? schedule.addressNumber : null,
+      attendanceLocation: typeof schedule.attendanceLocation === "string" ? schedule.attendanceLocation : null,
+      guardianCpf: typeof schedule.guardianCpf === "string" ? schedule.guardianCpf : submission.studentCpf ?? null,
+      courseName: course?.name ?? null,
+      courseLevel: submission.level ?? course?.level ?? null,
+      teacherName: defaults.teacherName || submission.link.ownerName,
+      teacherCpf: defaults.teacherCpf,
+      teacherFormation: defaults.teacherFormation,
+      instrument: submission.instrument,
+      startDate: submission.startDate?.toISOString().slice(0, 10) ?? null,
+      weekdayLabel: submission.weekday === null ? null : WEEKDAYS[submission.weekday - 1] ?? null,
+      startTime: submission.startTime ?? submission.link.startTime ?? null,
+      periodLabel: period ? PERIOD_LABEL[period] ?? null : null,
+      contractPeriodLabel: contractPeriod ? CONTRACT_LABEL[contractPeriod] ?? null : null,
+      tuitionAmountCents: submission.tuitionAmountCents ?? course?.tuitionAmountCents ?? null,
+      paymentMethod: submission.paymentMethod,
+      observations: submission.observations,
+      companyCnpj: defaults.companyCnpj,
+      companyPhone: defaults.companyPhone,
+      companyAddress: defaults.companyAddress,
+    });
   }
 
   async overview(tenantId: string) {
-    const [courses, teachers, templates, links, submissions, scheduleSlots, reservations] = await Promise.all([
+    const [courses, teachers, templates, links, submissions, scheduleSlots, reservations, enrollments] = await Promise.all([
       this.prisma.schoolCourse.findMany({ where: { tenantId, active: true }, orderBy: { name: "asc" }, take: 200 }),
       this.prisma.schoolPerson.findMany({
         where: { tenantId, kind: "TEACHER", active: true }, orderBy: { name: "asc" }, take: 200,
@@ -507,6 +565,11 @@ export class SchoolEnrollmentsService {
       }),
       this.prisma.schoolScheduleSlot.findMany({ where: { tenantId }, orderBy: [{ weekday: "asc" }, { startTime: "asc" }], take: 500 }),
       this.prisma.schoolScheduleReservation.findMany({ where: { tenantId, status: "ACTIVE" }, orderBy: [{ weekday: "asc" }, { startTime: "asc" }], take: 500 }),
+      this.prisma.schoolEnrollment.findMany({
+        where: { tenantId },
+        select: { id: true, status: true, asaasSubscriptionId: true, asaasSyncStatus: true },
+        take: 5000,
+      }),
     ]);
     let whatsappConfigured = true;
     try { this.waha.assertConfigured(); } catch { whatsappConfigured = false; }
@@ -605,7 +668,16 @@ export class SchoolEnrollmentsService {
           createdAt: reservation.createdAt,
         })),
       },
-      submissions,
+      submissions: submissions.map((item) => {
+        const enrollmentId = reservations.find((reservation) => reservation.submissionId === item.id)?.enrollmentId ?? null;
+        const enrollment = enrollmentId ? enrollments.find((row) => row.id === enrollmentId) : null;
+        return {
+          ...item,
+          enrollmentId,
+          subscriptionId: enrollment?.asaasSubscriptionId ?? null,
+          enrollmentStatus: enrollment?.status ?? null,
+        };
+      }),
       readiness: {
         contractTemplate: templates.some((item) => item.kind === "CONTRACT" && item.configuredAt),
         formTemplate: templates.some((item) => item.kind === "ENROLLMENT_FORM" && item.configuredAt),
@@ -1157,6 +1229,163 @@ export class SchoolEnrollmentsService {
     }
   }
 
+  /**
+   * Gera contrato e ficha em PDF a partir dos modelos da escola. Idempotente por
+   * (submissão, tipo): refazer atualiza o arquivo em vez de duplicar.
+   */
+  async generateDocuments(submissionId: string, tenantId: string, role: string) {
+    this.assertManager(role);
+    const submission = await this.prisma.schoolEnrollmentSubmission.findFirst({
+      where: { id: this.uuid(submissionId, "Matrícula") ?? "", tenantId },
+      include: { link: true },
+    });
+    if (!submission) throw new NotFoundException("Matrícula não encontrada nesta escola.");
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { id: true, name: true, integrations: true },
+    });
+    if (!tenant) throw new NotFoundException("Escola não encontrada.");
+    const templates = await this.prisma.schoolEnrollmentTemplate.findMany({
+      where: { tenantId, configuredAt: { not: null } },
+    });
+    const course = submission.courseId
+      ? await this.prisma.schoolCourse.findFirst({ where: { id: submission.courseId, tenantId } })
+      : null;
+    const values = this.submissionValues(submission, tenant, course);
+    const signed = Boolean(submission.signedAt);
+    const documents: Array<{ id: string; kind: string; name: string; generatedAt: Date }> = [];
+    const missingTemplates: string[] = [];
+    for (const kind of TEMPLATE_KINDS) {
+      const template = templates.find((item) => item.kind === kind);
+      if (!template) {
+        missingTemplates.push(kind);
+        continue;
+      }
+      const name = kind === "CONTRACT"
+        ? `${signed ? "Contrato" : "Contrato (minuta)"} · ${submission.studentName}`
+        : `Ficha de matrícula · ${submission.studentName}`;
+      const body = renderVariables(template.bodyHtml, values);
+      const row = await this.prisma.schoolEnrollmentDocument.upsert({
+        where: { tenantId_submissionId_kind: { tenantId, submissionId: submission.id, kind } },
+        create: { tenantId, submissionId: submission.id, kind, name, body },
+        update: { name, body, generatedAt: new Date() },
+      });
+      documents.push({ id: row.id, kind: row.kind, name: row.name, generatedAt: row.generatedAt });
+    }
+    return {
+      submissionId: submission.id,
+      signed,
+      documents,
+      missingTemplates,
+      message: missingTemplates.length
+        ? `Documentos gerados com os modelos disponíveis. Faltam modelos configurados para: ${missingTemplates.join(", ")}.`
+        : signed
+          ? "Contrato e ficha gerados a partir do contrato assinado."
+          : "Contrato (minuta) e ficha gerados. O contrato ainda não está assinado; a assinatura no Asaas continua bloqueada até a confirmação.",
+    };
+  }
+
+  /** Devolve o PDF do documento gerado, montado a partir do texto salvo. */
+  async documentFile(documentId: string, tenantId: string, role: string) {
+    this.assertManager(role);
+    const document = await this.prisma.schoolEnrollmentDocument.findFirst({
+      where: { id: this.uuid(documentId, "Documento") ?? "", tenantId },
+      include: { submission: { select: { signedAt: true } } },
+    });
+    if (!document) throw new NotFoundException("Documento não encontrado nesta escola.");
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
+    const bytes = await buildPdf(
+      document.name,
+      stripHtml(document.body),
+      this.pdfHeader(tenant?.name || "", Boolean(document.submission?.signedAt)),
+    );
+    return {
+      filename: `${document.kind.toLowerCase().replace("_", "-")}-matricula.pdf`,
+      mimeType: "application/pdf",
+      bytes,
+    };
+  }
+
+  /** Envia os documentos já gerados ao cliente pelo WhatsApp, com um clique. */
+  async sendDocumentsToClient(submissionId: string, tenantId: string, role: string) {
+    this.assertManager(role);
+    const submission = await this.prisma.schoolEnrollmentSubmission.findFirst({
+      where: { id: this.uuid(submissionId, "Matrícula") ?? "", tenantId },
+      include: { link: true },
+    });
+    if (!submission) throw new NotFoundException("Matrícula não encontrada nesta escola.");
+    const documents = await this.prisma.schoolEnrollmentDocument.findMany({
+      where: { tenantId, submissionId: submission.id },
+      orderBy: { kind: "asc" },
+    });
+    if (documents.length === 0) throw new BadRequestException("Gere o contrato e a ficha antes de enviar ao cliente.");
+    const phone = (submission.studentPhone || submission.guardianPhone || "").replace(/\D/g, "");
+    if (!phone) throw new BadRequestException("A matrícula não tem telefone do cliente. Sem número, nenhum envio é feito.");
+    this.waha.assertConfigured();
+    const channel = await this.prisma.channelConnection.findFirst({
+      where: { tenantId, isActive: true, status: "CONNECTED" },
+      orderBy: { updatedAt: "desc" },
+    });
+    if (!channel) throw new ServiceUnavailableException("Nenhuma sessão de WhatsApp conectada nesta escola.");
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
+    const chatId = `${phone}@c.us`;
+    const welcome = submission.link.welcomeMessage
+      || `Segue o contrato e a ficha de matrícula de ${submission.studentName}.`;
+    const recipientEmail = submission.studentEmail || submission.guardianEmail || null;
+    const results: Array<{ documentId: string; kind: string; status: string; error: string | null }> = [];
+    let sent = 0;
+    let failed = 0;
+    for (const document of documents) {
+      const delivery = await this.prisma.schoolEnrollmentDelivery.create({
+        data: {
+          tenantId,
+          submissionId: submission.id,
+          documentId: document.id,
+          recipientRole: "CLIENT",
+          recipientPhone: phone,
+          recipientEmail,
+          status: "PREPARED",
+        },
+      });
+      let error: string | null = null;
+      let messageId: string | null = null;
+      try {
+        const pdf = await buildPdf(
+          document.name,
+          stripHtml(document.body),
+          this.pdfHeader(tenant?.name || "", Boolean(submission.signedAt)),
+        );
+        await this.waha.sendText(channel, chatId, welcome);
+        messageId = await this.waha.sendMedia(channel, chatId, "file", {
+          mimetype: "application/pdf",
+          filename: `${document.kind.toLowerCase().replace("_", "-")}-matricula.pdf`,
+          base64: pdf.toString("base64"),
+          caption: document.name,
+        });
+        if (!messageId) error = "WHATSAPP_SEND_ID_MISSING";
+      } catch (deliveryError) {
+        error = deliveryError instanceof Error ? deliveryError.message.slice(0, 240) : "WHATSAPP_DELIVERY_FAILED";
+      }
+      await this.prisma.schoolEnrollmentDelivery.update({
+        where: { id: delivery.id },
+        data: { status: error ? "FAILED" : "SENT", error, messageId, sentAt: error ? null : new Date() },
+      });
+      if (error) failed += 1;
+      else sent += 1;
+      results.push({ documentId: document.id, kind: document.kind, status: error ? "FAILED" : "SENT", error });
+    }
+    return {
+      submissionId: submission.id,
+      documents: results.length,
+      sent,
+      failed,
+      results,
+      message: sent > 0
+        ? `${sent} documento(s) enviados ao cliente pelo WhatsApp.${failed > 0 ? ` ${failed} falharam.` : ""}`
+        : "Nenhum envio foi confirmado pelo WhatsApp.",
+    };
+  }
+
   private verifyWebhook(secretHeader: unknown) {
     const expected = process.env.DOCUMENSO_WEBHOOK_SECRET?.trim();
     if (!expected) throw new ServiceUnavailableException("Webhook do Documenso sem segredo configurado.");
@@ -1196,50 +1425,7 @@ export class SchoolEnrollmentsService {
     if (!tenant) return { received: true, ignored: true, reason: "tenant_not_found" };
 
     const course = submission.courseId ? await this.prisma.schoolCourse.findFirst({ where: { id: submission.courseId, tenantId } }) : null;
-    const schedule = submission.payload && typeof submission.payload === "object" && !Array.isArray(submission.payload)
-      ? submission.payload as Record<string, unknown>
-      : {};
-    const period = typeof schedule.period === "string"
-      ? schedule.period
-      : submission.link.period ?? this.periodOf(submission.startTime ?? submission.link.startTime);
-    const contractPeriod = typeof schedule.contractPeriod === "string" ? schedule.contractPeriod : submission.link.contractPeriod;
-    const defaults = this.companyDefaults(tenant.name, tenant.integrations);
-    const values = enrollmentValues({
-      tenantName: tenant.name,
-      ownerName: submission.link.ownerName,
-      studentName: submission.studentName,
-      studentCpf: submission.studentCpf,
-      studentEmail: submission.studentEmail,
-      studentPhone: submission.studentPhone,
-      guardianName: submission.guardianName,
-      guardianPhone: submission.guardianPhone,
-      guardianEmail: submission.guardianEmail,
-      addressLine: submission.addressLine,
-      birthDate: typeof schedule.birthDate === "string" ? schedule.birthDate : null,
-      ageGroup: typeof schedule.ageGroup === "string" ? schedule.ageGroup : null,
-      cep: typeof schedule.cep === "string" ? schedule.cep : null,
-      city: typeof schedule.city === "string" ? schedule.city : null,
-      addressNumber: typeof schedule.addressNumber === "string" ? schedule.addressNumber : null,
-      attendanceLocation: typeof schedule.attendanceLocation === "string" ? schedule.attendanceLocation : null,
-      guardianCpf: typeof schedule.guardianCpf === "string" ? schedule.guardianCpf : submission.studentCpf ?? null,
-      courseName: course?.name ?? null,
-      courseLevel: submission.level ?? course?.level ?? null,
-      teacherName: defaults.teacherName || submission.link.ownerName,
-      teacherCpf: defaults.teacherCpf,
-      teacherFormation: defaults.teacherFormation,
-      instrument: submission.instrument,
-      startDate: submission.startDate?.toISOString().slice(0, 10) ?? null,
-      weekdayLabel: submission.weekday === null ? null : WEEKDAYS[submission.weekday - 1] ?? null,
-      startTime: submission.startTime ?? submission.link.startTime ?? null,
-      periodLabel: period ? PERIOD_LABEL[period] ?? null : null,
-      contractPeriodLabel: contractPeriod ? CONTRACT_LABEL[contractPeriod] ?? null : null,
-      tuitionAmountCents: submission.tuitionAmountCents ?? course?.tuitionAmountCents ?? null,
-      paymentMethod: submission.paymentMethod,
-      observations: submission.observations,
-      companyCnpj: defaults.companyCnpj,
-      companyPhone: defaults.companyPhone,
-      companyAddress: defaults.companyAddress,
-    });
+    const values = this.submissionValues(submission, tenant, course);
 
     let schoolRecords: Record<string, unknown> = {};
     await this.prisma.$transaction(async (tx: any) => {

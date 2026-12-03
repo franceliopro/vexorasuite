@@ -1,5 +1,22 @@
-﻿import { PrismaService } from "../prisma/prisma.service";
+﻿import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PrismaService } from "../prisma/prisma.service";
 import { AsaasService } from "./asaas.service";
+
+/**
+ * A constraint `school_people_asaas_sync_check` aceita apenas PENDING, LINKED e FAILED.
+ * O vocabulário do contato (ASAAS_SYNCED) não vale aqui: gravar fora da lista faz o
+ * Postgres recusar o INSERT/UPDATE e a importação responde 500 sem explicar nada.
+ */
+function allowedSchoolAsaasSyncStatuses(): string[] {
+  const sql = readFileSync(
+    join(process.cwd(), "prisma/migrations/20261128160000_music_school_simplified_records/migration.sql"),
+    "utf8",
+  );
+  const match = /school_people_asaas_sync_check[\s\S]{0,200}?IN \(([^)]+)\)/.exec(sql);
+  if (!match) throw new Error("Constraint school_people_asaas_sync_check não encontrada na migração.");
+  return [...match[1]!.matchAll(/'([^']+)'/g)].map((item) => item[1]!);
+}
 
 describe("AsaasService.syncCustomersAsStudents", () => {
   function setup(existingStudents: Array<Record<string, unknown>>, customers: Array<Record<string, unknown>>) {
@@ -38,7 +55,7 @@ describe("AsaasService.syncCustomersAsStudents", () => {
     expect(student.email).toBe("F@x.com");
     expect(student.cpf).toBe("12345678900");
     expect(student.asaasCustomerId).toBe("cus_1");
-    expect(student.asaasSyncStatus).toBe("SYNCED");
+    expect(student.asaasSyncStatus).toBe("LINKED");
   });
 
   it("não duplica por nome igual e reconcilia por asaasCustomerId", async () => {
@@ -60,5 +77,24 @@ describe("AsaasService.syncCustomersAsStudents", () => {
     expect(result.ambiguous).toBe(1);
     expect(result.created).toBe(0);
     expect(created).toHaveLength(0);
+  });
+
+  it("grava somente valores aceitos pela constraint do banco, na criação e na atualização", async () => {
+    const allowed = allowedSchoolAsaasSyncStatuses();
+    expect(allowed).toEqual(expect.arrayContaining(["PENDING", "LINKED", "FAILED"]));
+    const existing = [{
+      id: "stu_1", tenantId: "tenant-1", kind: "STUDENT", name: "Mateus Lima", email: null, phone: null, cpf: null,
+      addressLine: null, active: true, metadata: {}, asaasCustomerId: null,
+    }];
+    const { service, created, updated } = setup(existing, [
+      { id: "cus_9", name: "Mateus Lima", email: "mateus@x.com" },
+      { id: "cus_10", name: "Novo Aluno", email: "novo@x.com" },
+    ]);
+    await service.syncCustomersAsStudents("tenant-1", "user-1");
+    const written = [...created, ...updated].map((row) => row.asaasSyncStatus);
+    expect(written.length).toBeGreaterThan(0);
+    for (const status of written) {
+      expect(allowed).toContain(status);
+    }
   });
 });

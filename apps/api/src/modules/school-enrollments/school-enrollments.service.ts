@@ -683,6 +683,10 @@ export class SchoolEnrollmentsService {
         };
       }),
       readiness: {
+        course: courses.length > 0,
+        teacher: teachers.length > 0,
+        schedule: scheduleSlots.some((slot) => slot.active),
+        link: links.some((item) => item.status === "ACTIVE"),
         contractTemplate: templates.some((item) => item.kind === "CONTRACT" && item.configuredAt),
         formTemplate: templates.some((item) => item.kind === "ENROLLMENT_FORM" && item.configuredAt),
         documenso: this.documenso.isConfigured(),
@@ -967,7 +971,7 @@ export class SchoolEnrollmentsService {
       await this.prisma.schoolEnrollmentTemplate.upsert({
         where: { tenantId_kind_name: { tenantId, kind, name } },
         create: { tenantId, kind, name, bodyHtml, variables, source: "DRIVE_MANUAL", configuredAt: new Date(), createdById: userId },
-        update: {},
+        update: { bodyHtml, variables, source: "DRIVE_MANUAL", configuredAt: new Date() },
       });
     }
   }

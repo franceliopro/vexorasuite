@@ -1084,8 +1084,8 @@ export class SchoolEnrollmentsService {
       // A duração vem da grade, não do que o visitante enviou.
       durationMinutes = chosen.durationMinutes;
     }
-    const contractPeriod = optionalInList(body?.contractPeriod, CONTRACT_PERIODS, "Período contratual") ?? link.contractPeriod;
-    const contractedSessions = optionalInteger(body?.contractedSessions, 1, 1000, "Aulas contratadas") ?? link.contractedSessions;
+    const contractPeriod = optionalInList(body?.contractPeriod, CONTRACT_PERIODS, "Prazo do contrato") ?? link.contractPeriod;
+    const contractedSessions = optionalInteger(body?.contractedSessions, 1, 1000, "Total de aulas neste contrato") ?? link.contractedSessions;
     const period = link.period ?? this.periodOf(startTime);
     const paymentMethod = optionalInList(body?.paymentMethod, ["BOLETO", "PIX", "CASH", "TRANSFER"], "Forma de pagamento");
     const observations = optionalText(body?.observations, 4000, "Observações");

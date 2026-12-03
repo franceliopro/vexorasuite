@@ -41,10 +41,9 @@ test("cadastro escolar usa janelas próprias e CRUD completo", () => {
     "Ver ficha",
   ]) assert.ok(registry.includes(token), `token ausente: ${token}`);
   assert.match(registry, /SchoolSheet/);
-  assert.match(registry, /api<\{ items/);
-  assert.match(registry, /school-registry\/students/);
-  assert.match(registry, /school-registry\/courses/);
-  assert.match(registry, /school-registry\/teachers/);
+  assert.match(registry, /api<RegistryList</);
+  assert.match(registry, /school-registry\/\$\{path\}/);
+  assert.match(registry, /entityPath\(confirmDelete\.entity\)/);
   assert.match(registry, /method: dialog\.mode === "create" \? "POST" : "PATCH"/);
   assert.match(registry, /method: "DELETE"/);
 });
@@ -94,6 +93,23 @@ test("alunos podem ser importados dos clientes do Asaas pela própria tela", () 
   assert.match(registry, /importResult\.environment/);
   assert.match(registry, /importResult\.created/);
   assert.match(registry, /Não cria cobrança, assinatura, matrícula nem mensalidade/);
+});
+
+test("alunos são paginados de 30 em 30 e a pessoa escolhe quantos ver", () => {
+  assert.match(controller, /@Query\(\) query: Record<string, unknown>/);
+  assert.match(service, /LIST_PAGE_SIZES = \[30, 60, 90, 120\]/);
+  assert.match(service, /DEFAULT_LIST_PAGE_SIZE = 30/);
+  assert.match(service, /skip: \(currentPage - 1\) \* pageSize/);
+  assert.match(service, /take: pageSize/);
+  assert.doesNotMatch(service, /take: 500\b/, "a lista não pode ter teto fixo que esconde registros");
+  assert.match(registry, /LIST_PAGE_SIZES = \[30, 60, 90, 120\]/);
+  assert.match(registry, /DEFAULT_PAGE_SIZE = 30/);
+  assert.match(registry, /restam \{remaining\}/);
+  assert.match(registry, /de \{total\} · \{pageSize\} por página/);
+  assert.match(registry, /school-registry-students-pager/);
+  assert.match(registry, /school-registry-courses-pager/);
+  assert.match(registry, /school-registry-teachers-pager/);
+  assert.match(registry, /pageSize/);
 });
 
 test("ajustes visuais da home escolar foram aplicados", () => {

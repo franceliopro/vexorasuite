@@ -63,6 +63,13 @@ export const schoolTw = {
   chipActive: "inline-flex min-h-8 items-center gap-1.5 rounded-full border border-blue-600 bg-blue-600 px-3 text-xs font-bold text-white",
   list: "grid gap-2",
   row: "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white px-3.5 py-3",
+  /** Rodapé de lista paginada: mostra total, por página, já exibidos e restantes. */
+  pager: "flex flex-wrap items-center justify-between gap-2 border-t border-gray-200 pt-3",
+  pagerInfo: "m-0 text-xs font-semibold leading-relaxed text-slate-600",
+  pagerGroup: "flex flex-wrap items-center gap-2",
+  pagerLabel: "flex items-center gap-2 text-xs font-bold text-slate-600",
+  pagerSelect: "min-h-9 rounded-lg border border-gray-200 bg-white px-2 text-xs font-bold text-slate-700 focus:border-blue-600",
+  pagerButton: "inline-flex min-h-9 items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white px-2.5 text-xs font-bold text-slate-700 transition-colors hover:border-blue-600 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-50",
   empty: "rounded-xl border border-dashed border-gray-300 bg-zinc-100 px-4 py-6 text-center text-sm text-slate-600",
   note: "m-0 text-xs leading-relaxed text-slate-500",
   badge: "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-extrabold uppercase tracking-wide",

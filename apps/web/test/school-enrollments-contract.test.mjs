@@ -90,7 +90,7 @@ test("o link público carrega curso, professor, horário e período sem expor pl
   assert.doesNotMatch(publicForm, /schoolClass|classId|Turma|turma/);
   for (const token of [
     "Professor:", "Período:", "Professor responsável", "Dia da semana", "Horário",
-    "Período contratual", "Aulas contratadas", "billingMode",
+    "Prazo do contrato", "Total de aulas neste contrato", "billingMode",
   ]) {
     assert.ok(workspace.includes(token) || publicForm.includes(token), `campo ausente: ${token}`);
   }
@@ -109,7 +109,8 @@ test("o aluno entra após a assinatura e o Asaas permanece como vínculo pendent
   assert.doesNotMatch(rules, /turma:/);
 });
 
-test("modelos do Drive são manuais; importação automática não é afirmada", () => {
+test("a tela não afirma integração com Drive; os endpoints antigos não fingem importar arquivos", () => {
+  assert.doesNotMatch(workspace, /Modelos do Drive|Google Drive|driveFileId/);
   assert.match(service, /body\?\.driveFileId \? "DRIVE_MANUAL" : "DRIVE_MANUAL"/);
   assert.doesNotMatch(service, /source: "MANUAL"/);
   assert.match(migration, /CHECK \("source" IN \('DRIVE_MANUAL','DRIVE_API'\)\)/);

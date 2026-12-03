@@ -61,7 +61,7 @@ test("os estados externos são explícitos e nunca confundem preparado com envia
   assert.match(service, /generated: false/);
   assert.equal((service.match(/sent: false/g) || []).length >= 2, true);
   assert.match(service, /Informe o e-mail do aluno para receber o contrato/);
-  assert.match(service, /Informe o nome e o e-mail do responsável legal/);
+  assert.match(service, /Para aluno menor de idade, informe o nome e o e-mail do responsável legal/);
   assert.match(publicForm, /Envio não confirmado/);
   assert.match(publicForm, /Documentos ainda não gerados/);
   assert.match(publicForm, /Contrato e ficha só são gerados após confirmação da assinatura/);

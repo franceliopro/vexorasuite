@@ -54,10 +54,6 @@ export function SchoolWorkspace() {
   const [coursePhoto, setCoursePhoto] = useState<File | null>(null);
   const [teacherForm, setTeacherForm] = useState({ name: "", formation: "" });
   const [studentForm, setStudentForm] = useState({ name: "" });
-  const [enrollForm, setEnrollForm] = useState({
-    studentId: "", courseId: "", teacherId: "", contractedSessions: "8",
-    tuitionAmountCents: "", tuitionNextDueDate: "", contractTotalCents: "",
-  });
 
   const load = useCallback(async (seedDefaults = true) => {
     try {
@@ -219,49 +215,7 @@ export function SchoolWorkspace() {
           </form>
         </details>
 
-        <details className={schoolTw.card} data-testid="school-enroll-form">
-          <summary className="cursor-pointer text-sm font-bold text-slate-950">Matricular aluno individualmente</summary>
-          <form className="grid gap-3" onSubmit={(event) => void submit(
-            event,
-            "school/records",
-            {
-              kind: "ENROLLMENT",
-              studentId: enrollForm.studentId,
-              courseId: enrollForm.courseId,
-              teacherId: enrollForm.teacherId,
-              contractedSessions: Number(enrollForm.contractedSessions),
-              purchasedSessions: 0,
-              tuitionAmountCents: enrollForm.tuitionAmountCents ? Number(enrollForm.tuitionAmountCents) : null,
-              tuitionNextDueDate: enrollForm.tuitionNextDueDate || null,
-              contractTotalCents: enrollForm.contractTotalCents ? Number(enrollForm.contractTotalCents) : 0,
-            },
-            "Matrícula individual registrada. Nenhuma cobrança foi enviada.",
-          )}>
-            <label className={schoolTw.label}>Aluno
-              <select className={schoolTw.select} required value={enrollForm.studentId} onChange={(event) => setEnrollForm({ ...enrollForm, studentId: event.target.value })}>
-                <option value="">Selecione</option>
-                {students.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}
-              </select>
-            </label>
-            <label className={schoolTw.label}>Curso
-              <select className={schoolTw.select} required value={enrollForm.courseId} onChange={(event) => setEnrollForm({ ...enrollForm, courseId: event.target.value })}>
-                <option value="">Selecione</option>
-                {courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}
-              </select>
-            </label>
-            <label className={schoolTw.label}>Professor
-              <select className={schoolTw.select} required value={enrollForm.teacherId} onChange={(event) => setEnrollForm({ ...enrollForm, teacherId: event.target.value })}>
-                <option value="">Selecione</option>
-                {teachers.map((person) => <option key={person.id} value={person.id}>{person.name}{person.formation ? ` · ${person.formation}` : ""}</option>)}
-              </select>
-            </label>
-            <label className={schoolTw.label}>Aulas contratadas<input className={schoolTw.input} type="number" min={1} max={1000} required value={enrollForm.contractedSessions} onChange={(event) => setEnrollForm({ ...enrollForm, contractedSessions: event.target.value })} /></label>
-            <label className={schoolTw.label}>Valor total do contrato em centavos<input className={schoolTw.input} type="number" min={0} value={enrollForm.contractTotalCents} onChange={(event) => setEnrollForm({ ...enrollForm, contractTotalCents: event.target.value })} /></label>
-            <label className={schoolTw.label}>Mensalidade em centavos (opcional)<input className={schoolTw.input} type="number" min={0} value={enrollForm.tuitionAmountCents} onChange={(event) => setEnrollForm({ ...enrollForm, tuitionAmountCents: event.target.value })} /></label>
-            <label className={schoolTw.label}>Próximo vencimento<input className={schoolTw.input} type="date" min={today()} value={enrollForm.tuitionNextDueDate} onChange={(event) => setEnrollForm({ ...enrollForm, tuitionNextDueDate: event.target.value })} /></label>
-            <button className={schoolTw.buttonPrimary} type="submit" disabled={busy}>Matricular</button>
-          </form>
-        </details>
+
       </div>
 
       <div className={schoolTw.section}>

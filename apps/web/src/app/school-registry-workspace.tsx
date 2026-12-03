@@ -498,6 +498,7 @@ export function SchoolRegistryWorkspace({
       ) : null}
 
       {tab === "cadastros" ? (
+        <>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="school-registry-overview">
           <article className={schoolTw.card}>
             <span className={schoolTw.metricIcon} aria-hidden="true"><UsersRound size={20} /></span>
@@ -567,6 +568,7 @@ export function SchoolRegistryWorkspace({
             </div>
           </form>
         ) : null}
+        </>
       ) : null}
 
       {tab === "alunos" ? (

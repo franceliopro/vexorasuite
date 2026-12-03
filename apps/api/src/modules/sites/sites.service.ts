@@ -385,7 +385,9 @@ export class SitesService {
       mimeType: asset.mimeType,
       width: asset.width,
       height: asset.height,
-      url: "/api/backend/sites/assets/" + asset.id + "/content",
+      url: asset.kind === "image"
+        ? new URL("/api/backend/public/site-assets/" + asset.id, process.env.WEB_PUBLIC_URL || "https://app.vexorasuite.com.br").toString()
+        : "/api/backend/sites/assets/" + asset.id + "/content",
       createdAt: asset.createdAt.toISOString(),
     };
   }
@@ -485,6 +487,21 @@ export class SitesService {
     res.setHeader("Content-Type", asset.mimeType);
     res.setHeader("Content-Length", String(bytes.length));
     res.setHeader("Cache-Control", "private, max-age=3600");
+    res.setHeader("X-Content-Type-Options", "nosniff");
+    res.send(bytes);
+  }
+
+  async servePublicImage(id: string, res: Response) {
+    const asset = await this.prisma.siteAsset.findFirst({
+      where: { id, mimeType: { startsWith: "image/" } },
+      select: { mimeType: true, bytes: true },
+    });
+    if (!asset) throw new NotFoundException("Imagem não encontrada.");
+    const bytes = Buffer.from(asset.bytes);
+    res.setHeader("Content-Type", asset.mimeType);
+    res.setHeader("Content-Length", String(bytes.length));
+    res.setHeader("Cache-Control", "public, max-age=86400, s-maxage=604800");
+    res.setHeader("Content-Disposition", "inline");
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.send(bytes);
   }

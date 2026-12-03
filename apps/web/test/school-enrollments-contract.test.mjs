@@ -65,7 +65,8 @@ test("os estados externos são explícitos e nunca confundem preparado com envia
   assert.match(publicForm, /Envio não confirmado/);
   assert.match(publicForm, /Documentos ainda não gerados/);
   assert.match(publicForm, /Contrato e ficha só são gerados após confirmação da assinatura/);
-  assert.match(workspace, /Envio só aparece como concluído quando o WhatsApp confirmar/);
+  assert.doesNotMatch(workspace, /Envio só aparece como concluído quando o WhatsApp confirmar/);
+  assert.match(workspace, /Sem WhatsApp conectado, os documentos ficam gerados/);
   assert.match(workspace, /nenhum envio é reivindicado/);
 });
 

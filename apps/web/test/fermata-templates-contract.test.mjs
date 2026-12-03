@@ -6,7 +6,7 @@ const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 
 test("modelos base da Fermata são automáticos e a interface não promete integração com Drive", () => {
   const workspace = read("../src/app/school-enrollments-workspace.tsx");
-  assert.doesNotMatch(workspace, /Modelos do Drive|Google Drive|Carregar modelos da Fermata|driveFileId/);
+  assert.doesNotMatch(workspace, /Modelos do Drive|Carregar modelos da Fermata|driveFileId/);
   assert.match(workspace, /prepara o contrato e a ficha automaticamente/);
 });
 

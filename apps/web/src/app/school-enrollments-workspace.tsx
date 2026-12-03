@@ -35,7 +35,7 @@ type Submission = {
   enrollmentId: string | null; subscriptionId: string | null; enrollmentStatus: string | null;
 };
 type Overview = {
-  courses: Course[]; teachers: Teacher[]; templates: Template[]; links: LinkRow[]; submissions: Submission[];
+  courses: Course[]; teachers: Teacher[]; links: LinkRow[]; submissions: Submission[];
   schedule: { slots: GridSlot[]; reservations: Reservation[] };
   readiness: { course: boolean; teacher: boolean; schedule: boolean; link: boolean; contractTemplate: boolean; formTemplate: boolean; documenso: boolean; documensoWebhook: boolean; whatsapp: boolean };
 };

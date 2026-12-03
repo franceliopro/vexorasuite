@@ -523,7 +523,7 @@ export class SchoolEnrollmentsService {
       city: typeof schedule.city === "string" ? schedule.city : null,
       addressNumber: typeof schedule.addressNumber === "string" ? schedule.addressNumber : null,
       attendanceLocation: typeof schedule.attendanceLocation === "string" ? schedule.attendanceLocation : null,
-      guardianCpf: typeof schedule.guardianCpf === "string" ? schedule.guardianCpf : submission.studentCpf ?? null,
+      guardianCpf: typeof schedule.guardianCpf === "string" ? schedule.guardianCpf : null,
       courseName: course?.name ?? null,
       courseLevel: submission.level ?? course?.level ?? null,
       teacherName: defaults.teacherName || submission.link.ownerName,
@@ -538,13 +538,17 @@ export class SchoolEnrollmentsService {
       tuitionAmountCents: submission.tuitionAmountCents ?? course?.tuitionAmountCents ?? null,
       paymentMethod: submission.paymentMethod,
       observations: submission.observations,
+      signerName: typeof schedule.signerName === "string" ? schedule.signerName : submission.studentName,
+      signerCpf: typeof schedule.signerCpf === "string" ? schedule.signerCpf : submission.studentCpf,
       companyCnpj: defaults.companyCnpj,
       companyPhone: defaults.companyPhone,
       companyAddress: defaults.companyAddress,
     });
   }
 
-  async overview(tenantId: string) {
+  async overview(tenantId: string, userId: string) {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, integrations: true } });
+    if (tenant) await this.ensureFermataTemplates(tenantId, tenant.name, tenant.integrations, userId);
     const [courses, teachers, templates, links, submissions, scheduleSlots, reservations, enrollments] = await Promise.all([
       this.prisma.schoolCourse.findMany({ where: { tenantId, active: true }, orderBy: { name: "asc" }, take: 200 }),
       this.prisma.schoolPerson.findMany({
@@ -571,8 +575,14 @@ export class SchoolEnrollmentsService {
         take: 5000,
       }),
     ]);
-    let whatsappConfigured = true;
-    try { this.waha.assertConfigured(); } catch { whatsappConfigured = false; }
+    let whatsappConfigured = false;
+    try {
+      this.waha.assertConfigured();
+      whatsappConfigured = Boolean(await this.prisma.channelConnection.findFirst({
+        where: { tenantId, isActive: true, status: "CONNECTED" },
+        select: { id: true },
+      }));
+    } catch { whatsappConfigured = false; }
     const teacherName = new Map(teachers.map((item) => [item.id, item.name]));
     const occupancy = reservations.map((item) => ({
       teacherId: item.teacherId,
@@ -679,9 +689,14 @@ export class SchoolEnrollmentsService {
         };
       }),
       readiness: {
+        course: courses.length > 0,
+        teacher: teachers.length > 0,
+        schedule: scheduleSlots.some((slot) => slot.active),
+        link: links.some((item) => item.status === "ACTIVE"),
         contractTemplate: templates.some((item) => item.kind === "CONTRACT" && item.configuredAt),
         formTemplate: templates.some((item) => item.kind === "ENROLLMENT_FORM" && item.configuredAt),
         documenso: this.documenso.isConfigured(),
+        documensoWebhook: Boolean(process.env.DOCUMENSO_WEBHOOK_SECRET?.trim()),
         whatsapp: whatsappConfigured,
       },
     };
@@ -739,7 +754,7 @@ export class SchoolEnrollmentsService {
           tenantId, kind, name, bodyHtml, variables, source: "DRIVE_MANUAL",
           configuredAt: new Date(), createdById: userId,
         },
-        update: { bodyHtml, variables, source: "DRIVE_MANUAL", configuredAt: new Date() },
+        update: {},
       });
       saved.push({ kind, name, variables });
     }
@@ -941,10 +956,38 @@ export class SchoolEnrollmentsService {
     return { bytes: Buffer.from(asset.bytes), mimeType: asset.mimeType };
   }
 
+  /** Deixa a matrícula da Fermata pronta antes de o link chegar ao aluno.
+   * Só cria os modelos que ainda não existem; personalizações da escola são preservadas.
+   */
+  private async ensureFermataTemplates(tenantId: string, tenantName: string, integrations: unknown, userId: string) {
+    const brand = this.brandOf(integrations);
+    const company = [brand.schoolName, tenantName].filter(Boolean).join(" ").trim().toLowerCase();
+    if (!company.includes("fermata")) return;
+
+    for (const [kind, bodyHtml] of [
+      ["CONTRACT", FERMATA_CONTRACT_TEMPLATE],
+      ["ENROLLMENT_FORM", FERMATA_STUDENT_FORM_TEMPLATE],
+    ] as const) {
+      const configured = await this.prisma.schoolEnrollmentTemplate.findFirst({
+        where: { tenantId, kind, configuredAt: { not: null } },
+        select: { id: true },
+      });
+      if (configured) continue;
+      const name = kind === "CONTRACT" ? "Contrato Fermata Music" : "Ficha de matrícula Fermata Music";
+      const variables = variablesOf(bodyHtml);
+      await this.prisma.schoolEnrollmentTemplate.upsert({
+        where: { tenantId_kind_name: { tenantId, kind, name } },
+        create: { tenantId, kind, name, bodyHtml, variables, source: "DRIVE_MANUAL", configuredAt: new Date(), createdById: userId },
+        update: { bodyHtml, variables, source: "DRIVE_MANUAL", configuredAt: new Date() },
+      });
+    }
+  }
+
   async publicForm(token: string) {
     const link = await this.findActiveLink(token);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: link.tenantId }, select: { id: true, name: true, slug: true, status: true, integrations: true } });
     if (!tenant || tenant.status !== "ACTIVE") throw new NotFoundException("Link de matrícula indisponível.");
+    await this.ensureFermataTemplates(link.tenantId, tenant.name, tenant.integrations, link.createdById);
     const [course, teacher, templates, availability] = await Promise.all([
       this.tenantCourse(link.tenantId, link.courseId),
       link.teacherId
@@ -1002,9 +1045,22 @@ export class SchoolEnrollmentsService {
     if (studentEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(studentEmail)) throw new BadRequestException("E-mail inválido.");
     const studentPhone = phone(body?.studentPhone, "WhatsApp");
     const guardianName = optionalText(body?.guardianName, 120, "Responsável");
+    const guardianCpf = cpf(body?.guardianCpf, "CPF do responsável");
     const guardianRelationship = optionalInList(body?.guardianRelationship, ["MAE", "PAI", "RESPONSAVEL", "OUTRO"], "Parentesco");
     const guardianPhone = phone(body?.guardianPhone, "WhatsApp do responsável");
     const guardianEmail = optionalText(body?.guardianEmail, 160, "E-mail do responsável");
+    if (guardianEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) throw new BadRequestException("E-mail do responsável inválido.");
+    const birthDate = isoDate(body?.birthDate, "Data de nascimento");
+    const ageGroup = optionalText(body?.ageGroup, 80, "Faixa etária");
+    const currentDate = new Date();
+    const birth = birthDate ? new Date(Date.UTC(birthDate.getUTCFullYear(), birthDate.getUTCMonth(), birthDate.getUTCDate())) : null;
+    let age = birth ? currentDate.getUTCFullYear() - birth.getUTCFullYear() : null;
+    if (birth && (currentDate.getUTCMonth() < birth.getUTCMonth() || (currentDate.getUTCMonth() === birth.getUTCMonth() && currentDate.getUTCDate() < birth.getUTCDate()))) age = (age ?? 0) - 1;
+    const minorStudent = /infantil|adolescente/i.test(ageGroup ?? "") || (age !== null && age < 18);
+    if (minorStudent && (!guardianName || !guardianEmail)) throw new BadRequestException("Para aluno menor de idade, informe o nome e o e-mail do responsável legal para assinar o contrato.");
+    const signerName = minorStudent ? guardianName! : studentName;
+    const signerEmail = minorStudent ? guardianEmail! : studentEmail;
+    if (!signerEmail) throw new BadRequestException(minorStudent ? "Informe o e-mail do responsável legal para assinatura." : "Informe o e-mail do aluno para receber o contrato.");
     const addressLine = optionalText(body?.addressLine, 300, "Endereço");
     const instrument = optionalText(body?.instrument, 80, "Instrumento");
     const level = optionalText(body?.level, 80, "Nível");
@@ -1076,19 +1132,21 @@ export class SchoolEnrollmentsService {
               submittedName: studentName,
               linkTokenPrefix: token.slice(0, 8),
               billingMode,
+              signerName,
+              signerCpf: minorStudent ? guardianCpf : studentCpf,
               weekday,
               startTime,
               durationMinutes,
               period,
               contractPeriod,
               contractedSessions,
-              birthDate: body?.birthDate ?? null,
-              ageGroup: body?.ageGroup ?? null,
+              birthDate: birthDate?.toISOString().slice(0, 10) ?? null,
+              ageGroup,
               cep: body?.cep ?? null,
               city: body?.city ?? null,
               addressNumber: body?.addressNumber ?? null,
               attendanceLocation: body?.attendanceLocation ?? null,
-              guardianCpf: body?.guardianCpf ?? null,
+              guardianCpf,
             },
             status: "PREPARED",
           },
@@ -1139,7 +1197,14 @@ export class SchoolEnrollmentsService {
       guardianName,
       guardianPhone,
       guardianEmail,
+      guardianCpf,
       addressLine,
+      birthDate: birthDate?.toISOString().slice(0, 10) ?? null,
+      ageGroup,
+      cep: typeof body?.cep === "string" ? body.cep : null,
+      city: typeof body?.city === "string" ? body.city : null,
+      addressNumber: typeof body?.addressNumber === "string" ? body.addressNumber : null,
+      attendanceLocation: typeof body?.attendanceLocation === "string" ? body.attendanceLocation : null,
       courseName: course?.name ?? null,
       courseLevel: level ?? course?.level ?? null,
       teacherName: submitDefaults.teacherName || link.ownerName,
@@ -1154,29 +1219,18 @@ export class SchoolEnrollmentsService {
       tuitionAmountCents: course?.tuitionAmountCents ?? null,
       paymentMethod,
       observations,
+      signerName,
+      signerCpf: minorStudent ? guardianCpf : studentCpf,
       companyCnpj: submitDefaults.companyCnpj,
       companyPhone: submitDefaults.companyPhone,
       companyAddress: submitDefaults.companyAddress,
     });
-    const signerEmail = studentEmail || guardianEmail || "";
-    if (!signerEmail) {
-      return {
-        submissionId: submission.id,
-        status: "PREPARED",
-        signingUrl: null,
-        signed: false,
-        generated: false,
-        sent: false,
-        message: "Dados recebidos. Informe um e-mail para receber o link de assinatura.",
-      };
-    }
-
     try {
       const pdf = await buildPdf(`Contrato de matrícula · ${course?.name || tenant.name}`, stripHtml(renderVariables(template.bodyHtml, values)), this.pdfHeader(tenant.name));
       const created = await this.documenso.createEnvelope({
         title: `Matrícula ${studentName} · ${course?.name || tenant.name}`,
         externalId: submission.id,
-        signerName: studentName,
+        signerName,
         signerEmail,
         file: pdf,
         filename: "contrato-matricula.pdf",

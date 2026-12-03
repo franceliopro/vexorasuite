@@ -15,12 +15,22 @@ export type WebhookHandler = (
   headers: Headers,
 ) => Promise<HandlerResult>;
 
+export type MissedCallFollowupNotifier = (input: {
+  tenantId: string;
+  provider: string;
+  externalCallId: string;
+  callerPhone: string;
+  occurredAt: string;
+  reason: string | null;
+}) => Promise<{ ok: boolean; status?: string; duplicate?: boolean; error?: string }>;
+
 export type HandlerDeps = {
   tenants: Map<string, TenantConfig>;
   store: EventStore;
   toleranceSeconds: number;
   mode: "simulation" | "real";
   now?: () => number;
+  notifyMissedCall?: MissedCallFollowupNotifier;
 };
 
 /**
@@ -42,7 +52,7 @@ export function createWebhookHandler(deps: HandlerDeps): WebhookHandler {
         deps.toleranceSeconds,
         deps.now?.() ?? Date.now(),
       );
-      const event = normalizeCallEvent({
+      const { event, partyPhone } = normalizeCallEvent({
         tenantId,
         provider: tenant.provider,
         event: verified.event,
@@ -55,6 +65,30 @@ export function createWebhookHandler(deps: HandlerDeps): WebhookHandler {
       );
       const media = mediaForEvent(verified.payload, consent);
       const saved = await deps.store.insertEvent(event, media, consent.reason);
+      let followup: Record<string, unknown> | undefined;
+      if (
+        !saved.duplicate &&
+        event.eventType === "call.missed" &&
+        event.direction === "INBOUND" &&
+        deps.notifyMissedCall
+      ) {
+        try {
+          followup = await deps.notifyMissedCall({
+            tenantId: event.tenantId,
+            provider: event.provider,
+            externalCallId: event.externalCallId,
+            callerPhone: partyPhone,
+            occurredAt: event.occurredAt.toISOString(),
+            reason: event.reason,
+          });
+        } catch (error) {
+          followup = {
+            ok: false,
+            status: "FAILED",
+            error: error instanceof Error ? error.message.slice(0, 300) : "FOLLOWUP_NOTIFY_FAILED",
+          };
+        }
+      }
       return {
         status: 200,
         body: {
@@ -66,6 +100,7 @@ export function createWebhookHandler(deps: HandlerDeps): WebhookHandler {
           recordingStored: media.recordingUrl !== null,
           transcriptStored: media.transcript !== null,
           aiInvoked: false,
+          ...(followup ? { followup } : {}),
         },
       };
     } catch (error) {

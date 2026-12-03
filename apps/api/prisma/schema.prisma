@@ -160,6 +160,7 @@ model Tenant {
   schoolEnrollmentDeliveries SchoolEnrollmentDelivery[]
   schoolScheduleSlots       SchoolScheduleSlot[]
   schoolScheduleReservations SchoolScheduleReservation[]
+  telephonyMissedCallFollowups TelephonyMissedCallFollowup[]
 
   @@map("tenants")
 }
@@ -2037,4 +2038,30 @@ model SchoolScheduleReservation {
   @@index([tenantId, teacherId, weekday, status])
   @@index([tenantId, status])
   @@map("school_schedule_reservations")
+}
+
+/// Registro idempotente do follow-up de chamada perdida por WhatsApp.
+/// Não armazena credenciais; apenas evidência operacional tenant-scoped.
+model TelephonyMissedCallFollowup {
+  id                  String   @id @default(uuid()) @db.Uuid
+  tenantId            String   @map("tenant_id") @db.Uuid
+  provider            String
+  externalCallId      String   @map("external_call_id")
+  callerPhone         String   @map("caller_phone")
+  reason              String?
+  channelConnectionId String?  @map("channel_connection_id") @db.Uuid
+  contactId           String?  @map("contact_id") @db.Uuid
+  conversationId      String?  @map("conversation_id") @db.Uuid
+  messageId           String?  @map("message_id") @db.Uuid
+  status              String
+  error               String?
+  occurredAt          DateTime @map("occurred_at")
+  createdAt           DateTime @default(now()) @map("created_at")
+  updatedAt           DateTime @updatedAt @map("updated_at")
+  tenant              Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, provider, externalCallId], map: "telephony_missed_call_followups_idempotency_key")
+  @@index([tenantId, createdAt])
+  @@index([tenantId, status])
+  @@map("telephony_missed_call_followups")
 }

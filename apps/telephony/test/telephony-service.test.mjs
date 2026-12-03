@@ -83,7 +83,7 @@ test("consentimento é default-deny e revogação/opt-out prevalecem", () => {
 });
 
 test("o tenant da rota vence qualquer tenant enviado no corpo", () => {
-  const event = normalizeCallEvent({
+  const { event, partyPhone } = normalizeCallEvent({
     tenantId,
     provider: "NVOIP",
     event: "call.answered",
@@ -94,6 +94,7 @@ test("o tenant da rota vence qualquer tenant enviado no corpo", () => {
   assert.equal(event.provider, "NVOIP");
   assert.equal(event.channel, "PHONE");
   assert.equal(event.partyHash, partyHash(tenantId, phone));
+  assert.equal(partyPhone, phone);
   assert.match(idempotencyKey(event), /^11111111-1111-4111-8111-111111111111:NVOIP:call-123:call\.answered$/);
   assert.throws(
     () => normalizeCallEvent({ tenantId, provider: "NVOIP", event: "unknown", payload: callPayload(), correlationId: "c" }),
@@ -102,7 +103,7 @@ test("o tenant da rota vence qualquer tenant enviado no corpo", () => {
 });
 
 test("call.missed é aceito e motivo do provedor é normalizado", () => {
-  const event = normalizeCallEvent({
+  const { event } = normalizeCallEvent({
     tenantId,
     provider: "NVOIP",
     event: "call.missed",
@@ -113,7 +114,7 @@ test("call.missed é aceito e motivo do provedor é normalizado", () => {
   assert.equal(event.reason, "no_answer");
   assert.match(idempotencyKey(event), /:call\.missed$/);
 
-  const longReason = normalizeCallEvent({
+  const { event: longReason } = normalizeCallEvent({
     tenantId,
     provider: "NVOIP",
     event: "call.missed",
@@ -122,7 +123,7 @@ test("call.missed é aceito e motivo do provedor é normalizado", () => {
   });
   assert.equal(longReason.reason, "x".repeat(120));
 
-  const noReason = normalizeCallEvent({
+  const { event: noReason } = normalizeCallEvent({
     tenantId,
     provider: "NVOIP",
     event: "call.missed",
@@ -240,4 +241,53 @@ test("call.missed é registrado com motivo e sem ação de IA/envio", async () =
   assert.equal(store.inserts[0].event.reason, "no_answer");
   assert.equal(store.inserts[0].media.recordingUrl, null);
   assert.equal(store.inserts[0].media.transcript, null);
+});
+
+
+test("call.missed inbound notifica follow-up uma vez e ignora duplicado/outbound", async () => {
+  const notifications = [];
+  const store = fakeStore();
+  const handler = createWebhookHandler({
+    tenants: new Map([[tenantId, { tenantId, provider: "NVOIP", webhookSecret: secret }]]),
+    store,
+    toleranceSeconds: 300,
+    mode: "simulation",
+    now: () => nowSeconds * 1000,
+    notifyMissedCall: async (input) => { notifications.push(input); return { ok: true, status: "SENT", id: "fu-1" }; },
+  });
+
+  const missed = envelope("call.missed", callPayload({ reason: "no_answer", direction: "INBOUND" }));
+  const result = await handler(tenantId, missed.raw, missed.headers);
+  assert.equal(result.status, 200);
+  assert.equal(result.body.aiInvoked, false);
+  assert.deepEqual(result.body.followup, { ok: true, status: "SENT", id: "fu-1" });
+  assert.equal(notifications.length, 1);
+  assert.equal(notifications[0].callerPhone, phone);
+  assert.equal(notifications[0].externalCallId, "call-123");
+
+  const duplicateStore = fakeStore({ duplicate: true });
+  const dupHandler = createWebhookHandler({
+    tenants: new Map([[tenantId, { tenantId, provider: "NVOIP", webhookSecret: secret }]]),
+    store: duplicateStore,
+    toleranceSeconds: 300,
+    mode: "simulation",
+    now: () => nowSeconds * 1000,
+    notifyMissedCall: async () => { throw new Error("should not call"); },
+  });
+  const dup = await dupHandler(tenantId, missed.raw, missed.headers);
+  assert.equal(dup.body.duplicate, true);
+  assert.equal(dup.body.followup, undefined);
+
+  const outboundStore = fakeStore();
+  const outHandler = createWebhookHandler({
+    tenants: new Map([[tenantId, { tenantId, provider: "NVOIP", webhookSecret: secret }]]),
+    store: outboundStore,
+    toleranceSeconds: 300,
+    mode: "simulation",
+    now: () => nowSeconds * 1000,
+    notifyMissedCall: async () => { throw new Error("should not call"); },
+  });
+  const out = await outHandler(tenantId, envelope("call.missed", callPayload({ direction: "OUTBOUND" }), { "x-vexora-correlation-id": "corr-out" }).raw, envelope("call.missed", callPayload({ direction: "OUTBOUND" }), { "x-vexora-correlation-id": "corr-out" }).headers);
+  assert.equal(out.status, 200);
+  assert.equal(out.body.followup, undefined);
 });

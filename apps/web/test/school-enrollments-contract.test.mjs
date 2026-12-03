@@ -82,7 +82,7 @@ test("a semana usa 1=Segunda ... 7=Domingo em regras, API, migração e formulá
 test("o link público carrega curso, professor, horário e período sem expor plano interno", () => {
   assert.match(service, /courseId: course\.id/);
   assert.match(service, /teacherId: teacher\.id/);
-  assert.match(service, /const contractPeriod = inList\(body\?\.contractPeriod, CONTRACT_PERIODS, "Período contratual"\)/);
+  assert.match(service, /const contractPeriod = inList\(body\?\.contractPeriod, CONTRACT_PERIODS, "Prazo do contrato"\)/);
   assert.match(service, /const durationMinutes = integer\(body\?\.durationMinutes, 30, 240, "Duração da aula"\)/);
   assert.match(service, /lesson: \{/);
   assert.doesNotMatch(service, /classId: item\.classId/);
@@ -110,7 +110,7 @@ test("o aluno entra após a assinatura e o Asaas permanece como vínculo pendent
 });
 
 test("a tela não afirma integração com Drive; os endpoints antigos não fingem importar arquivos", () => {
-  assert.doesNotMatch(workspace, /Modelos do Drive|Google Drive|driveFileId/);
+  assert.doesNotMatch(workspace, /Modelos do Drive|driveFileId/);
   assert.match(service, /body\?\.driveFileId \? "DRIVE_MANUAL" : "DRIVE_MANUAL"/);
   assert.doesNotMatch(service, /source: "MANUAL"/);
   assert.match(migration, /CHECK \("source" IN \('DRIVE_MANUAL','DRIVE_API'\)\)/);

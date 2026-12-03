@@ -47,7 +47,7 @@ Dia de vencimento mensal: {{dia_vencimento}}
 Forma de pagamento: {{forma_pagamento}}
 
 5. PRAZO E DURAÇÃO DOS SERVIÇOS
-Período contratual: {{periodo_contratual}}
+Prazo do contrato: {{periodo_contratual}}
 Dia da semana: {{dia_semana}}
 Horário: {{horario}}
 Duração da aula: {{duracao_aula}}
@@ -121,7 +121,7 @@ Professor responsável: {{professor_nome}}
 Dia da semana: {{dia_semana}}
 Horário: {{horario}}
 Duração da aula: {{duracao_aula}}
-Período contratual: {{periodo_contratual}}
+Prazo do contrato: {{periodo_contratual}}
 Data de início: {{data_inicio}}
 Valor da mensalidade/hora: {{valor_mensalidade}}
 Taxa de matrícula: {{taxa_matricula}}

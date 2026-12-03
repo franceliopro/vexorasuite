@@ -50,8 +50,9 @@ const attempts = new Map<string, number[]>();
 const CONTRACT_PERIODS = ["MONTHLY", "QUARTERLY", "SEMESTER", "YEARLY"] as const;
 const PERIOD_LABEL: Record<string, string> = { MANHA: "Manhã", TARDE: "Tarde", NOITE: "Noite" };
 const CONTRACT_LABEL: Record<string, string> = {
-  MONTHLY: "Mensal", QUARTERLY: "Trimestral", SEMESTER: "Semestral", YEARLY: "Anual",
+  MONTHLY: "1 mês", QUARTERLY: "3 meses", SEMESTER: "6 meses", YEARLY: "12 meses",
 };
+const DEFAULT_ENROLLMENT_WELCOME_MESSAGE = "Olá! Que bom ter você conosco. Preencha seus dados para iniciar sua matrícula. Após o envio, você receberá o contrato para assinatura. Se tiver dúvidas, fale conosco por este canal.";
 
 /**
  * Matrícula externa da escola de música. Toda leitura/escrita começa pelo tenant
@@ -779,12 +780,12 @@ export class SchoolEnrollmentsService {
     const ownerName = optionalText(body?.ownerName, 120, "Nome do professor responsável") || teacher.name;
     const ownerPhone = phone(body?.ownerPhone, "WhatsApp do professor") ?? phone(teacher.phone, "WhatsApp do professor");
     const ownerEmail = optionalText(body?.ownerEmail, 160, "E-mail do professor") ?? optionalText(teacher.email, 160, "E-mail do professor");
-    const welcomeMessage = optionalText(body?.welcomeMessage, 2000, "Mensagem de boas-vindas");
+    const welcomeMessage = optionalText(body?.welcomeMessage, 2000, "Mensagem de boas-vindas") || DEFAULT_ENROLLMENT_WELCOME_MESSAGE;
     const weekdayValue = integer(body?.weekday, 1, 7, "Dia da semana");
     const startTime = hhmm(body?.startTime, "Horário");
     if (!startTime) throw new BadRequestException("Informe o horário da aula.");
     const durationMinutes = integer(body?.durationMinutes, 30, 240, "Duração da aula");
-    const contractPeriod = inList(body?.contractPeriod, CONTRACT_PERIODS, "Período contratual");
+    const contractPeriod = inList(body?.contractPeriod, CONTRACT_PERIODS, "Prazo do contrato");
     const contractedSessions = integer(body?.contractedSessions, 1, 1000, "Aulas contratadas");
     const expiresAt = isoDate(body?.expiresAt, "Validade do link");
     if (expiresAt && expiresAt.getTime() <= Date.now()) throw new NotFoundException("A validade do link deve ser futura.");
@@ -1002,7 +1003,7 @@ export class SchoolEnrollmentsService {
       tenantSlug: tenant.slug,
       brand: this.brandOf(tenant.integrations),
       ownerName: link.ownerName,
-      welcomeMessage: link.welcomeMessage || `Olá! Sou ${link.ownerName}, professor da ${tenant.name}. Preencha seus dados para receber o contrato e a ficha de matrícula.`,
+      welcomeMessage: link.welcomeMessage || DEFAULT_ENROLLMENT_WELCOME_MESSAGE,
       course: course ? {
         id: course.id,
         name: course.name,
@@ -1083,8 +1084,8 @@ export class SchoolEnrollmentsService {
       // A duração vem da grade, não do que o visitante enviou.
       durationMinutes = chosen.durationMinutes;
     }
-    const contractPeriod = optionalInList(body?.contractPeriod, CONTRACT_PERIODS, "Período contratual") ?? link.contractPeriod;
-    const contractedSessions = optionalInteger(body?.contractedSessions, 1, 1000, "Aulas contratadas") ?? link.contractedSessions;
+    const contractPeriod = optionalInList(body?.contractPeriod, CONTRACT_PERIODS, "Prazo do contrato") ?? link.contractPeriod;
+    const contractedSessions = optionalInteger(body?.contractedSessions, 1, 1000, "Total de aulas neste contrato") ?? link.contractedSessions;
     const period = link.period ?? this.periodOf(startTime);
     const paymentMethod = optionalInList(body?.paymentMethod, ["BOLETO", "PIX", "CASH", "TRANSFER"], "Forma de pagamento");
     const observations = optionalText(body?.observations, 4000, "Observações");
@@ -1235,7 +1236,7 @@ export class SchoolEnrollmentsService {
         file: pdf,
         filename: "contrato-matricula.pdf",
         subject: `Assinatura de matrícula · ${tenant.name}`,
-        message: link.welcomeMessage || `${link.ownerName} enviou o contrato de matrícula para assinatura.`,
+        message: `${signerName}, segue o contrato de matrícula da ${tenant.name} para leitura e assinatura.`,
       });
       const distributed = await this.documenso.distribute(created.envelopeId);
       await this.prisma.$transaction(async (tx: any) => {
@@ -1383,8 +1384,7 @@ export class SchoolEnrollmentsService {
     if (!channel) throw new ServiceUnavailableException("Nenhuma sessão de WhatsApp conectada nesta escola.");
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
     const chatId = `${phone}@c.us`;
-    const welcome = submission.link.welcomeMessage
-      || `Segue o contrato e a ficha de matrícula de ${submission.studentName}.`;
+    const welcome = `Olá! Seguem o contrato e a ficha de matrícula de ${submission.studentName}.`;
     const recipientEmail = submission.studentEmail || submission.guardianEmail || null;
     const results: Array<{ documentId: string; kind: string; status: string; error: string | null }> = [];
     let sent = 0;
@@ -1533,7 +1533,7 @@ export class SchoolEnrollmentsService {
         email: submission.link.ownerEmail || "",
       },
     ];
-    const welcome = submission.link.welcomeMessage || `Boas-vindas à ${tenant.name}! Segue o contrato e a ficha de matrícula de ${submission.studentName}.`;
+    const welcome = `Olá! Seguem o contrato assinado e a ficha de matrícula de ${submission.studentName} da ${tenant.name}.`;
     let failures = 0;
     let sends = 0;
 

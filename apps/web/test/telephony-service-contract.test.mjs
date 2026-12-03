@@ -85,7 +85,7 @@ test("os documentos registram a reabertura sem prometer execução real", () => 
   assert.match(status, /Não entregue:/);
   assert.match(status, /aiInvoked: false/);
   assert.match(register, /Reabertura aprovada em 26\/11\/2026 \(item 13\)/);
-  assert.match(register, /Nenhuma chamada, mensagem ou IA real foi executada/);
+  assert.match(register, /nenhuma chamada, mensagem, WhatsApp, SMS ou IA real é executada por esse endpoint/);
   assert.match(centralGuide, /Telefonia \(reabertura aprovada em 26\/11\/2026\)/);
   assert.match(centralGuide, /TELEPHONY_MODE=simulation/);
   assert.match(centralGuide, /não prova deploy/);

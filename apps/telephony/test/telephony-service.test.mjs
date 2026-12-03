@@ -101,6 +101,37 @@ test("o tenant da rota vence qualquer tenant enviado no corpo", () => {
   );
 });
 
+test("call.missed é aceito e motivo do provedor é normalizado", () => {
+  const event = normalizeCallEvent({
+    tenantId,
+    provider: "NVOIP",
+    event: "call.missed",
+    payload: callPayload({ reason: "no_answer", direction: "INBOUND" }),
+    correlationId: "corr-missed",
+  });
+  assert.equal(event.eventType, "call.missed");
+  assert.equal(event.reason, "no_answer");
+  assert.match(idempotencyKey(event), /:call\.missed$/);
+
+  const longReason = normalizeCallEvent({
+    tenantId,
+    provider: "NVOIP",
+    event: "call.missed",
+    payload: callPayload({ hangup_cause: "x".repeat(200) }),
+    correlationId: "corr-missed-2",
+  });
+  assert.equal(longReason.reason, "x".repeat(120));
+
+  const noReason = normalizeCallEvent({
+    tenantId,
+    provider: "NVOIP",
+    event: "call.missed",
+    payload: callPayload(),
+    correlationId: "corr-missed-3",
+  });
+  assert.equal(noReason.reason, null);
+});
+
 test("gravação e transcrição só existem com consentimento correspondente", () => {
   const payload = callPayload();
   const denied = mediaForEvent(payload, decideConsent(null, "PHONE"));
@@ -186,4 +217,27 @@ test("eventos repetidos e tenants não configurados são tratados sem duplicar a
   const unknown = await handler("22222222-2222-4222-8222-222222222222", valid.raw, valid.headers);
   assert.equal(unknown.status, 404);
   assert.equal(store.inserts.length, 1);
+});
+
+test("call.missed é registrado com motivo e sem ação de IA/envio", async () => {
+  const store = fakeStore();
+  const handler = createWebhookHandler({
+    tenants: new Map([[tenantId, { tenantId, provider: "NVOIP", webhookSecret: secret }]]),
+    store,
+    toleranceSeconds: 300,
+    mode: "simulation",
+    now: () => nowSeconds * 1000,
+  });
+  const valid = envelope("call.missed", callPayload({ reason: "no_answer" }));
+
+  const result = await handler(tenantId, valid.raw, valid.headers);
+
+  assert.equal(result.status, 200);
+  assert.equal(result.body.ok, true);
+  assert.equal(result.body.aiInvoked, false);
+  assert.equal(store.inserts.length, 1);
+  assert.equal(store.inserts[0].event.eventType, "call.missed");
+  assert.equal(store.inserts[0].event.reason, "no_answer");
+  assert.equal(store.inserts[0].media.recordingUrl, null);
+  assert.equal(store.inserts[0].media.transcript, null);
 });

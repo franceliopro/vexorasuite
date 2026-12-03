@@ -4,8 +4,8 @@ Reabertura aprovada pelo proprietário em 26/11/2026. **Nenhuma credencial, toke
 
 ## Estado desta fatia
 
-- Entregue: webhook assinado por tenant, idempotência, consentimento default-deny, auditoria, hash dos números, Postgres isolado, Dockerfile, Compose e CI.
-- Não entregue: discagem real via Nvoip/SIP, áudio de chamada, STT/TTS, chamadas com IA e tela na Véxora. Estes virão em fatias seguintes, com revisão própria.
+- Entregue: webhook assinado por tenant, idempotência, consentimento default-deny, auditoria, hash dos números, Postgres isolado, Dockerfile, Compose e CI. O contrato aceita `call.started`, `call.answered`, `call.missed`, `call.ended`, `call.failed`, `recording.ready` e `transcript.ready`, com `reason` opcional normalizado.
+- Não entregue: discagem real via Nvoip/SIP, áudio de chamada, STT/TTS, chamadas com IA, envio de SMS/WhatsApp, follow-up automático de chamada perdida e tela na Véxora. Estes virão em fatias seguintes, com revisão própria.
 - Padrão `TELEPHONY_MODE=simulation`. O modo `real` exige `TELEPHONY_ALLOW_REAL=true` e credenciais da operadora no cofre; **nenhuma chamada, mensagem ou IA é executada pelo endpoint nesta fatia**.
 - A presença deste Compose **não** prova deploy, ligação realizada, gravação obtida ou integração com operadora.
 

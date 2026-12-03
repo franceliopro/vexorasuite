@@ -54,8 +54,8 @@ export class PostgresEventStore implements EventStore {
         `INSERT INTO call_events
            (tenant_id, provider, external_call_id, event_type, direction, channel,
             party_hash, counterparty_hash, occurred_at, correlation_id,
-            recording_url, transcript, ai_allowed, consent_reason)
-         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14)
+            reason, recording_url, transcript, ai_allowed, consent_reason)
+         VALUES ($1, $2, $3, $4, $5, $6, $7, $8, $9, $10, $11, $12, $13, $14, $15)
          ON CONFLICT (tenant_id, provider, external_call_id, event_type) DO NOTHING
          RETURNING id`,
         [
@@ -69,6 +69,7 @@ export class PostgresEventStore implements EventStore {
           event.counterpartyHash,
           event.occurredAt,
           event.correlationId,
+          event.reason,
           media.recordingUrl,
           media.transcript,
           media.aiAllowed,
@@ -91,6 +92,7 @@ export class PostgresEventStore implements EventStore {
           JSON.stringify({
             consentReason,
             eventType: event.eventType,
+            reason: event.reason,
             recordingStored: media.recordingUrl !== null,
             transcriptStored: media.transcript !== null,
             aiAllowed: media.aiAllowed,

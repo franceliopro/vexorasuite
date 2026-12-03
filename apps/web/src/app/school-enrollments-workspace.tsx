@@ -38,7 +38,7 @@ type Submission = {
 type Overview = {
   courses: Course[]; teachers: Teacher[]; templates: Template[]; links: LinkRow[]; submissions: Submission[];
   schedule: { slots: GridSlot[]; reservations: Reservation[] };
-  readiness: { course: boolean; teacher: boolean; schedule: boolean; link: boolean; contractTemplate: boolean; formTemplate: boolean; documenso: boolean; whatsapp: boolean };
+  readiness: { course: boolean; teacher: boolean; schedule: boolean; link: boolean; contractTemplate: boolean; formTemplate: boolean; documenso: boolean; documensoWebhook: boolean; whatsapp: boolean };
 };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -201,6 +201,7 @@ export function SchoolEnrollmentsWorkspace() {
     { label: "Modelo do contrato", ok: Boolean(readiness?.contractTemplate), icon: <FileText size={16} aria-hidden="true" /> },
     { label: "Modelo da ficha", ok: Boolean(readiness?.formTemplate), icon: <ClipboardCopy size={16} aria-hidden="true" /> },
     { label: "Assinatura Documenso", ok: Boolean(readiness?.documenso), icon: <ShieldCheck size={16} aria-hidden="true" /> },
+    { label: "Retorno da assinatura", ok: Boolean(readiness?.documensoWebhook), icon: <RefreshCw size={16} aria-hidden="true" /> },
     { label: "WhatsApp conectado", ok: Boolean(readiness?.whatsapp), icon: <Send size={16} aria-hidden="true" /> },
   ];
 

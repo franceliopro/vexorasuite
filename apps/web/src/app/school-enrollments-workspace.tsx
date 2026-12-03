@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { AlertTriangle, CalendarDays, CheckCircle2, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck, Trash2, Wallet } from "lucide-react";
+import { CalendarDays, ChevronDown, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck, Trash2, Wallet } from "lucide-react";
 import { schoolTw, StateBadge, dateLabel } from "./school-ui";
 
 type Course = { id: string; name: string; level?: string | null; imageUrl?: string | null };
@@ -164,7 +164,6 @@ export function SchoolEnrollmentsWorkspace() {
 
   const SIGNED_STATUSES = ["SIGNED_CONFIRMED", "GENERATED", "COMPLETED", "DELIVERY_FAILED"];
 
-  const readiness = data?.readiness;
   const teacherGrid = (data?.schedule.slots || []).filter((slot) => slot.teacherId === linkForm.teacherId && slot.active);
   const gridSelection = linkSlotSelection ?? teacherGrid.map(slotKey);
   const courseName = (courseId: string | null | undefined) => data?.courses.find((item) => item.id === courseId)?.name || "Todos os cursos";
@@ -175,46 +174,29 @@ export function SchoolEnrollmentsWorkspace() {
       .map((slot) => ({ weekday: slot.weekday, startTime: slot.startTime, durationMinutes: slot.durationMinutes }));
     void run(event, "school-enrollments/links", { ...linkForm, availableSlots }, "Link criado. Copie e envie ao cliente.");
   };
-  const readyItems = [
-    { label: "Curso cadastrado", ok: Boolean(readiness?.course), icon: <FileText size={16} aria-hidden="true" /> },
-    { label: "Professor cadastrado", ok: Boolean(readiness?.teacher), icon: <ShieldCheck size={16} aria-hidden="true" /> },
-    { label: "Horários publicados", ok: Boolean(readiness?.schedule), icon: <CalendarDays size={16} aria-hidden="true" /> },
-    { label: "Link ativo", ok: Boolean(readiness?.link), icon: <Link2 size={16} aria-hidden="true" /> },
-    { label: "Modelo do contrato", ok: Boolean(readiness?.contractTemplate), icon: <FileText size={16} aria-hidden="true" /> },
-    { label: "Modelo da ficha", ok: Boolean(readiness?.formTemplate), icon: <ClipboardCopy size={16} aria-hidden="true" /> },
-    { label: "Assinatura Documenso", ok: Boolean(readiness?.documenso), icon: <ShieldCheck size={16} aria-hidden="true" /> },
-    { label: "Retorno da assinatura", ok: Boolean(readiness?.documensoWebhook), icon: <RefreshCw size={16} aria-hidden="true" /> },
-    { label: "WhatsApp conectado", ok: Boolean(readiness?.whatsapp), icon: <Send size={16} aria-hidden="true" /> },
-  ];
+
 
   return (
     <section className={schoolTw.shell} aria-label="Matrículas e documentos">
-      <div className={schoolTw.hero}>
-        <div>
-          <p className="text-xs font-extrabold uppercase tracking-widest text-blue-700">Matrícula externa</p>
-          <h2 className={schoolTw.heroTitle}>Do link à assinatura, com estado honesto</h2>
-          <p className={schoolTw.heroCopy}>A Véxora prepara o contrato e a ficha automaticamente. Após a assinatura, eles ficam disponíveis na matrícula para consulta e envio. O Google Drive não está conectado a esta tela. Confira os itens pendentes antes de divulgar o link. Envio só aparece como concluído quando o WhatsApp confirmar; nenhum envio é reivindicado antes da confirmação.</p>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="grid gap-1">
+          <h2 className={schoolTw.heroTitle}>Matrículas</h2>
+          <p className={schoolTw.note}>Crie links públicos e gerencie os documentos enviados pelos alunos.</p>
         </div>
         <button type="button" className={schoolTw.buttonSoft} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
-      </div>
-
-      <div className={schoolTw.metricGrid}>
-        {readyItems.map((item) => (
-          <article key={item.label} className={schoolTw.metric} data-testid={`readiness-${item.label}`}>
-            <span className={`${schoolTw.metricIcon} ${item.ok ? "" : "bg-amber-100 text-amber-600"}`} aria-hidden="true">{item.icon}</span>
-            <span className={schoolTw.metricLabel}>{item.label}</span>
-            <strong className="text-base font-extrabold text-slate-950">{item.ok ? "Configurado" : "Pendente"}</strong>
-            <span className={schoolTw.metricHint}>{item.ok ? "Pronto para o fluxo" : "Nenhuma ação externa foi executada"}</span>
-          </article>
-        ))}
       </div>
 
       {error ? <p role="status" className="rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600">{error}</p> : null}
       {notice ? <p role="status" className="rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-600">{notice}</p> : null}
 
       <div className={schoolTw.grid}>
-        <details className={schoolTw.card} data-testid="enrollment-link-form">
-          <summary className="cursor-pointer text-sm font-bold text-slate-950">Novo link de matrícula</summary>
+        <details className={schoolTw.card} data-testid="enrollment-link-form" open>
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl bg-blue-50 p-3 [&::-webkit-details-marker]:hidden">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-blue-600 text-white"><Link2 size={19} aria-hidden="true" /></span>
+            <span className="grid min-w-0 flex-1 gap-0.5"><strong className="text-sm font-extrabold text-slate-950">Criar link de matrícula</strong><span className="text-xs font-medium text-slate-600">Configure curso, professor, prazo e horários para enviar ao aluno.</span></span>
+            <span className="hidden items-center gap-1 rounded-lg bg-blue-600 px-3 py-2 text-xs font-bold text-white sm:inline-flex">Novo link <ChevronDown size={14} aria-hidden="true" /></span>
+            <ChevronDown className="sm:hidden" size={17} aria-hidden="true" />
+          </summary>
           <form className="grid gap-3" onSubmit={submitLink}>
             <label className={schoolTw.label}>Matéria/curso
               <select className={schoolTw.select} required value={linkForm.courseId} onChange={(event) => setLinkForm({ ...linkForm, courseId: event.target.value })}>
@@ -302,7 +284,12 @@ export function SchoolEnrollmentsWorkspace() {
         </details>
 
         <details className={schoolTw.card} data-testid="schedule-grid-form">
-          <summary className="cursor-pointer text-sm font-bold text-slate-950">Grade de horários do professor</summary>
+          <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl bg-slate-50 p-3 [&::-webkit-details-marker]:hidden">
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700"><CalendarDays size={19} aria-hidden="true" /></span>
+            <span className="grid min-w-0 flex-1 gap-0.5"><strong className="text-sm font-extrabold text-slate-950">Configurar grade de horários</strong><span className="text-xs font-medium text-slate-600">Defina quando cada professor pode receber alunos.</span></span>
+            <span className="hidden items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 sm:inline-flex">Abrir grade <ChevronDown size={14} aria-hidden="true" /></span>
+            <ChevronDown className="sm:hidden" size={17} aria-hidden="true" />
+          </summary>
           <form className="grid gap-3" onSubmit={(event) => void run(event, "school-enrollments/schedule/slots", slotForm, "Horário adicionado à grade.")}>
             <label className={schoolTw.label}>Professor
               <select className={schoolTw.select} required value={slotForm.teacherId} onChange={(event) => setSlotForm({ ...slotForm, teacherId: event.target.value })}>

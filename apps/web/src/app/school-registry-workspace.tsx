@@ -23,6 +23,24 @@ type RegistryTab = "cadastros" | "alunos" | "cursos" | "professores";
 type Entity = "student" | "course" | "teacher";
 type DialogMode = "create" | "edit" | "view";
 
+type StudentEnrollment = {
+  id: string;
+  status: string;
+  classId: string;
+  className?: string | null;
+  courseId?: string | null;
+  courseName?: string | null;
+  weekday?: number | null;
+  startTime?: string | null;
+  period?: string | null;
+  tuitionAmountCents?: number | null;
+  tuitionCycle?: string | null;
+  contractPeriod?: string | null;
+  contractedSessions?: number | null;
+  asaasSubscriptionId?: string | null;
+  asaasSyncStatus?: string | null;
+};
+
 type Student = {
   id: string;
   name: string;
@@ -34,6 +52,7 @@ type Student = {
   active: boolean;
   createdAt?: string | null;
   updatedAt?: string | null;
+  enrollments?: StudentEnrollment[];
 };
 
 type Teacher = {
@@ -49,7 +68,7 @@ type Teacher = {
   updatedAt?: string | null;
 };
 
-type RegistryCourse = Course & { active: boolean; createdAt?: string | null; updatedAt?: string | null };
+type RegistryCourse = Course & { active: boolean; createdAt?: string | null; updatedAt?: string | null; enrolledStudents?: number; enrolledStudentList?: Array<{ id: string; name: string }> };
 
 type Row = Student | Teacher | RegistryCourse;
 type Dialog = { entity: Entity; mode: DialogMode; row?: Row } | null;
@@ -201,6 +220,16 @@ export function SchoolRegistryWorkspace({
   const [importBusy, setImportBusy] = useState(false);
   const [importResult, setImportResult] = useState<AsaasImportResult | null>(null);
   const [importError, setImportError] = useState("");
+  const [enrollStudent, setEnrollStudent] = useState<Student | null>(null);
+  const [enrollBusy, setEnrollBusy] = useState(false);
+  const [enrollError, setEnrollError] = useState("");
+  const [enrollNotice, setEnrollNotice] = useState("");
+  const [enrollForm, setEnrollForm] = useState({
+    courseId: "", teacherId: "", period: "MANHA", contractedSessions: "4", contractTotalCents: "0",
+    tuitionAmountCents: "", tuitionNextDueDate: "", tuitionCycle: "MONTHLY", contractPeriod: "MONTHLY",
+    billingMode: "STUDENT", description: "", discountValue: "", discountType: "PERCENTAGE", discountDueDateLimitDays: "0",
+    interestValue: "", fineValue: "", fineType: "PERCENTAGE", createAsaas: "no",
+  });
 
   const listUrl = useCallback((path: string, page: number) => {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });
@@ -364,6 +393,91 @@ export function SchoolRegistryWorkspace({
     }
   };
 
+  const openEnroll = (student: Student) => {
+    setEnrollStudent(student);
+    setEnrollError("");
+    setEnrollNotice("");
+    const defaultCourse = courses.find((c) => c.active !== false) || courses[0];
+    setEnrollForm({
+      courseId: defaultCourse?.id || "",
+      teacherId: teachers.find((t) => t.active !== false)?.id || "",
+      period: "MANHA",
+      contractedSessions: "4",
+      contractTotalCents: defaultCourse?.tuitionAmountCents != null ? String(defaultCourse.tuitionAmountCents) : "0",
+      tuitionAmountCents: defaultCourse?.tuitionAmountCents != null ? String(defaultCourse.tuitionAmountCents) : "",
+      tuitionNextDueDate: "",
+      tuitionCycle: "MONTHLY",
+      contractPeriod: "MONTHLY",
+      billingMode: "STUDENT",
+      description: defaultCourse?.name || "",
+      discountValue: "",
+      discountType: "PERCENTAGE",
+      discountDueDateLimitDays: "0",
+      interestValue: "",
+      fineValue: "",
+      fineType: "PERCENTAGE",
+      createAsaas: "no",
+    });
+  };
+
+  const submitEnroll = async (event: FormEvent) => {
+    event.preventDefault();
+    if (!enrollStudent) return;
+    setEnrollBusy(true);
+    setEnrollError("");
+    setEnrollNotice("");
+    try {
+      const course = courses.find((c) => c.id === enrollForm.courseId);
+      const teacher = teachers.find((t) => t.id === enrollForm.teacherId);
+      const payload: Record<string, unknown> = {
+        kind: "ENROLLMENT",
+        studentId: enrollStudent.id,
+        courseId: enrollForm.courseId,
+        teacherId: enrollForm.teacherId,
+        name: `${enrollStudent.name} - ${course?.name || "Curso"}`.slice(0, 120),
+        weekday: 1,
+        startTime: "08:00",
+        durationMinutes: 60,
+        period: enrollForm.period || null,
+        contractedSessions: Number(enrollForm.contractedSessions || 1),
+        purchasedSessions: 0,
+        contractTotalCents: Number(enrollForm.contractTotalCents || 0),
+        tuitionCycle: enrollForm.tuitionCycle || "MONTHLY",
+        contractPeriod: enrollForm.contractPeriod || null,
+        billingMode: enrollForm.billingMode || "STUDENT",
+      };
+      const tuition = enrollForm.tuitionAmountCents === "" ? null : Number(enrollForm.tuitionAmountCents);
+      if (tuition !== null && !Number.isNaN(tuition)) payload.tuitionAmountCents = tuition;
+      if (enrollForm.tuitionNextDueDate) payload.tuitionNextDueDate = enrollForm.tuitionNextDueDate;
+      const created = await api<any>("school/records", { method: "POST", body: JSON.stringify(payload) });
+      const enrollmentId = created?.id;
+      if (enrollForm.createAsaas === "yes" && enrollmentId) {
+        const subPayload: Record<string, unknown> = {
+          description: enrollForm.description || course?.name || "Mensalidade escolar",
+          cycle: enrollForm.tuitionCycle || "MONTHLY",
+        };
+        if (tuition !== null && !Number.isNaN(tuition)) subPayload.value = tuition / 100;
+        if (enrollForm.tuitionNextDueDate) subPayload.nextDueDate = enrollForm.tuitionNextDueDate;
+        const dv = Number(enrollForm.discountValue);
+        if (Number.isFinite(dv) && dv > 0) subPayload.discount = { value: dv, type: enrollForm.discountType, dueDateLimitDays: Number(enrollForm.discountDueDateLimitDays || 0) };
+        const iv = Number(enrollForm.interestValue);
+        if (Number.isFinite(iv) && iv > 0) subPayload.interest = { value: iv };
+        const fv = Number(enrollForm.fineValue);
+        if (Number.isFinite(fv) && fv > 0) subPayload.fine = { value: fv, type: enrollForm.fineType };
+        await api(`school/enrollments/${enrollmentId}/subscription`, { method: "POST", body: JSON.stringify(subPayload) });
+        setEnrollNotice(`Matrícula criada e assinatura no Asaas solicitada para ${enrollStudent.name}. Confirme no Asaas antes de considerar cobrança ativa.`);
+      } else {
+        setEnrollNotice(`Matrícula criada para ${enrollStudent.name}. Nenhuma assinatura/cobrança no Asaas foi criada por esta ação.`);
+      }
+      setEnrollStudent(null);
+      await load();
+    } catch (caught) {
+      setEnrollError(caught instanceof Error ? caught.message : "Não foi possível matricular o aluno.");
+    } finally {
+      setEnrollBusy(false);
+    }
+  };
+
   const openImport = () => {
     setImportResult(null);
     setImportError("");
@@ -516,8 +630,18 @@ export function SchoolRegistryWorkspace({
                     <strong className="truncate text-sm font-extrabold text-slate-950">{student.name}</strong>
                     <p className={schoolTw.note}>{student.email || "Sem e-mail"} · {student.phone || "Sem telefone"}</p>
                     <p className={schoolTw.note}>{student.active === false ? "Inativo" : "Ativo"} · atualizado em {when(student.updatedAt)}</p>
+                    {(student.enrollments?.length ?? 0) > 0 ? (
+                      <div className="mt-1 flex flex-wrap gap-1.5" data-testid={`student-enrollments-${student.id}`}>
+                        {student.enrollments!.map((en) => (
+                          <span key={en.id} className="inline-flex items-center rounded-full border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-900">
+                            {en.courseName || "Curso"}{en.period ? ` · ${en.period}` : ""}{en.tuitionAmountCents != null ? ` · R$ ${(en.tuitionAmountCents / 100).toFixed(2).replace(".", ",")}` : ""}{en.asaasSubscriptionId ? " · Asaas" : ""}
+                          </span>
+                        ))}
+                      </div>
+                    ) : <p className={schoolTw.note}>Sem matrícula cadastrada.</p>}
                   </div>
                   <div className={schoolTw.actions}>
+                    <button type="button" className={smallButtonTw} onClick={() => openEnroll(student)} aria-label={`Matricular ${student.name}`} data-testid={`student-enroll-${student.id}`}><Plus size={14} aria-hidden="true" /> Matricular</button>
                     <button type="button" className={smallButtonTw} onClick={() => openDialog("student", "view", student)} aria-label={`Ver ficha de ${student.name}`} data-testid={`student-view-${student.id}`}><Eye size={14} aria-hidden="true" /> Ver ficha</button>
                     <button type="button" className={smallButtonTw} onClick={() => openDialog("student", "edit", student)} aria-label={`Editar ${student.name}`} data-testid={`student-edit-${student.id}`}><Pencil size={14} aria-hidden="true" /> Editar</button>
                     <button type="button" className={dangerButtonTw} onClick={() => setConfirmDelete({ entity: "student", id: student.id, name: student.name })} aria-label={`Excluir ${student.name}`} data-testid={`student-delete-${student.id}`}><Trash2 size={14} aria-hidden="true" /> Excluir</button>
@@ -560,6 +684,7 @@ export function SchoolRegistryWorkspace({
                 <div className="grid min-w-0 gap-2" key={course.id} data-testid={`school-registry-course-${course.id}`}>
                   <CourseCard
                     course={course}
+                    classInfo={`${course.enrolledStudents ?? 0} aluno(s) matriculado(s)`}
                     onOpen={() => openDialog("course", "view", course)}
                     onEnroll={onOpenEnrollments}
                   />
@@ -652,7 +777,8 @@ export function SchoolRegistryWorkspace({
           </>}
         >
           {dialog.mode === "view" && dialog.row ? (
-            <dl className="grid gap-3" data-testid="school-registry-details">
+            <div className="grid gap-3" data-testid="school-registry-details">
+              <dl className="grid gap-3">
               {(dialog.entity === "student" ? [
                 ["Nome", (dialog.row as Student).name],
                 ["E-mail", (dialog.row as Student).email || "—"],
@@ -676,6 +802,7 @@ export function SchoolRegistryWorkspace({
                 ["Nível", (dialog.row as RegistryCourse).level || "—"],
                 ["Duração", (dialog.row as RegistryCourse).durationLabel || "—"],
                 ["Mensalidade", (dialog.row as RegistryCourse).tuitionAmountCents == null ? "Sob consulta" : new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format((dialog.row as RegistryCourse).tuitionAmountCents! / 100)],
+                ["Alunos matriculados", String((dialog.row as RegistryCourse).enrolledStudents ?? 0)],
                 ["Situação", (dialog.row as RegistryCourse).active === false ? "Inativo" : "Ativo"],
               ] as Array<[string, string]>).map(([label, value]) => (
                 <div className="grid gap-1 rounded-xl border border-gray-100 bg-slate-50 p-3" key={label}>
@@ -683,7 +810,28 @@ export function SchoolRegistryWorkspace({
                   <dd className="m-0 whitespace-pre-wrap text-sm leading-relaxed text-slate-800">{value}</dd>
                 </div>
               ))}
-            </dl>
+              </dl>
+              {dialog.entity === "student" ? (
+                <div className="grid gap-2 rounded-xl border border-cyan-100 bg-cyan-50/40 p-3" data-testid="student-detail-enrollments">
+                  <p className="m-0 text-[11px] font-extrabold uppercase tracking-wide text-cyan-900">Matrículas / Cursos</p>
+                  {(((dialog.row as Student).enrollments) ?? []).length > 0 ? ((dialog.row as Student).enrollments ?? []).map((en) => (
+                    <div key={en.id} className="flex flex-wrap items-center justify-between gap-2 rounded-lg border border-cyan-100 bg-white px-3 py-2 text-sm">
+                      <span className="font-semibold text-slate-800">{en.courseName || "Curso"}{en.period ? ` · ${en.period}` : ""}</span>
+                      <span className="text-slate-600">{en.tuitionAmountCents != null ? new Intl.NumberFormat("pt-BR",{style:"currency",currency:"BRL"}).format(en.tuitionAmountCents/100) : "Sem valor"}{en.asaasSubscriptionId ? " · Asaas vinculado" : " · sem Asaas"}</span>
+                    </div>
+                  )) : <p className="m-0 text-sm text-slate-600">Nenhuma matrícula cadastrada para este aluno.</p>}
+                  <div><button type="button" className={smallButtonTw} onClick={() => { const st = dialog.row as Student; setDialog(null); openEnroll(st); }} data-testid="student-detail-enroll"><Plus size={14} aria-hidden="true" /> Matricular aluno</button></div>
+                </div>
+              ) : null}
+              {dialog.entity === "course" ? (
+                <div className="grid gap-2 rounded-xl border border-blue-100 bg-blue-50/40 p-3" data-testid="course-detail-enrollments">
+                  <p className="m-0 text-[11px] font-extrabold uppercase tracking-wide text-blue-900">Alunos matriculados</p>
+                  {(((dialog.row as RegistryCourse).enrolledStudentList) ?? []).length > 0 ? ((dialog.row as RegistryCourse).enrolledStudentList ?? []).map((st) => (
+                    <div key={st.id} className="rounded-lg border border-blue-100 bg-white px-3 py-2 text-sm font-semibold text-slate-800">{st.name}</div>
+                  )) : <p className="m-0 text-sm text-slate-600">Nenhum aluno matriculado neste curso.</p>}
+                </div>
+              ) : null}
+            </div>
           ) : (
             <form id="school-registry-form" className="grid gap-3" onSubmit={(event) => void save(event)} data-testid="school-registry-form">
               <label className={fieldTw}>Nome<input className={inputTw} required maxLength={120} value={form.name || ""} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
@@ -753,7 +901,7 @@ export function SchoolRegistryWorkspace({
           footer={<>
             <button type="button" className={schoolTw.buttonSoft} onClick={() => setImportOpen(false)} disabled={importBusy}>Fechar</button>
             <button type="button" className={schoolTw.buttonPrimary} onClick={() => void runImport()} disabled={importBusy} data-testid="school-registry-asaas-import-run">
-              {importBusy ? "Importando…" : importResult ? "Importar novamente" : "Importar agora"}
+              {importBusy ? "Importando..." : importResult ? "Importar novamente" : "Importar agora"}
             </button>
           </>}
         >
@@ -790,6 +938,85 @@ export function SchoolRegistryWorkspace({
               </div>
             ) : null}
           </div>
+        </SchoolSheet>
+      ) : null}
+
+      {enrollStudent ? (
+        <SchoolSheet
+          title={`Matricular aluno: ${enrollStudent.name}`}
+          subtitle="Dados do aluno pré-preenchidos. Selecione curso, período e valores. A assinatura Asaas só será criada se você confirmar essa opção."
+          logo={logo}
+          onClose={() => { if (!enrollBusy) setEnrollStudent(null); }}
+          testId="school-enroll-sheet"
+          footer={<>
+            <button type="button" className={schoolTw.buttonSoft} onClick={() => setEnrollStudent(null)} disabled={enrollBusy}>Cancelar</button>
+            <button type="submit" form="school-enroll-form" className={schoolTw.buttonPrimary} disabled={enrollBusy} data-testid="school-enroll-submit">
+              {enrollBusy ? "Salvando..." : enrollForm.createAsaas === "yes" ? "Matricular e criar assinatura Asaas" : "Matricular aluno"}
+            </button>
+          </>}
+        >
+          <form id="school-enroll-form" className="grid gap-3" onSubmit={(e) => void submitEnroll(e)} data-testid="school-enroll-form">
+            <div className="grid gap-2 rounded-xl border border-gray-100 bg-slate-50 p-3">
+              <p className="m-0 text-[11px] font-extrabold uppercase tracking-wide text-slate-500">Aluno</p>
+              <p className="m-0 text-sm font-semibold text-slate-800">{enrollStudent.name}</p>
+              <p className="m-0 text-xs text-slate-600">{enrollStudent.email || "Sem e-mail"} · {enrollStudent.phone || "Sem telefone"} · CPF: {enrollStudent.cpf || "—"}</p>
+            </div>
+            <div className="grid gap-3 sm:grid-cols-2">
+              <label className={fieldTw}>Curso
+                <select className={schoolTw.select} required value={enrollForm.courseId} onChange={(e) => { const c = courses.find((x) => x.id === e.target.value); setEnrollForm({ ...enrollForm, courseId: e.target.value, description: c?.name || enrollForm.description, tuitionAmountCents: c?.tuitionAmountCents != null ? String(c.tuitionAmountCents) : enrollForm.tuitionAmountCents, contractTotalCents: c?.tuitionAmountCents != null ? String(c.tuitionAmountCents) : enrollForm.contractTotalCents }); }}>
+                  <option value="">Selecione</option>
+                  {courses.filter((c) => c.active !== false).map((c) => <option key={c.id} value={c.id}>{c.name}</option>)}
+                </select>
+              </label>
+              <label className={fieldTw}>Professor
+                <select className={schoolTw.select} required value={enrollForm.teacherId} onChange={(e) => setEnrollForm({ ...enrollForm, teacherId: e.target.value })}>
+                  <option value="">Selecione</option>
+                  {teachers.filter((t) => t.active !== false).map((t) => <option key={t.id} value={t.id}>{t.name}</option>)}
+                </select>
+              </label>
+              <label className={fieldTw}>Período
+                <select className={schoolTw.select} value={enrollForm.period} onChange={(e) => setEnrollForm({ ...enrollForm, period: e.target.value })}>
+                  <option value="MANHA">Manhã</option><option value="TARDE">Tarde</option><option value="NOITE">Noite</option>
+                </select>
+              </label>
+              <label className={fieldTw}>Ciclo
+                <select className={schoolTw.select} value={enrollForm.tuitionCycle} onChange={(e) => setEnrollForm({ ...enrollForm, tuitionCycle: e.target.value })}>
+                  <option value="MONTHLY">Mensal</option><option value="BIWEEKLY">Quinzenal</option><option value="WEEKLY">Semanal</option>
+                </select>
+              </label>
+              <label className={fieldTw}>Aulas contratadas<input className={inputTw} type="number" min={1} value={enrollForm.contractedSessions} onChange={(e) => setEnrollForm({ ...enrollForm, contractedSessions: e.target.value })} /></label>
+              <label className={fieldTw}>Valor mensal (centavos)<input className={inputTw} type="number" min={0} value={enrollForm.tuitionAmountCents} onChange={(e) => setEnrollForm({ ...enrollForm, tuitionAmountCents: e.target.value })} /></label>
+              <label className={fieldTw}>Valor total contrato (centavos)<input className={inputTw} type="number" min={0} value={enrollForm.contractTotalCents} onChange={(e) => setEnrollForm({ ...enrollForm, contractTotalCents: e.target.value })} /></label>
+              <label className={fieldTw}>Primeiro vencimento<input className={inputTw} type="date" value={enrollForm.tuitionNextDueDate} onChange={(e) => setEnrollForm({ ...enrollForm, tuitionNextDueDate: e.target.value })} /></label>
+            </div>
+            <label className={fieldTw}>Descrição da assinatura Asaas
+              <select className={schoolTw.select} value={enrollForm.description} onChange={(e) => setEnrollForm({ ...enrollForm, description: e.target.value })}>
+                <option value="">Selecione o curso/descrição</option>
+                {courses.filter((c) => c.active !== false).map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
+              </select>
+            </label>
+            <details className="rounded-xl border border-gray-100 bg-slate-50 p-3">
+              <summary className="cursor-pointer text-sm font-semibold text-slate-800">Desconto, juros e multa (Asaas)</summary>
+              <div className="mt-3 grid gap-3 sm:grid-cols-2">
+                <label className={fieldTw}>Desconto<input className={inputTw} type="number" min={0} step="0.01" value={enrollForm.discountValue} onChange={(e) => setEnrollForm({ ...enrollForm, discountValue: e.target.value })} /></label>
+                <label className={fieldTw}>Tipo desconto<select className={schoolTw.select} value={enrollForm.discountType} onChange={(e) => setEnrollForm({ ...enrollForm, discountType: e.target.value })}><option value="PERCENTAGE">Percentual</option><option value="FIXED">Fixo</option></select></label>
+                <label className={fieldTw}>Dias limite desconto<input className={inputTw} type="number" min={0} value={enrollForm.discountDueDateLimitDays} onChange={(e) => setEnrollForm({ ...enrollForm, discountDueDateLimitDays: e.target.value })} /></label>
+                <label className={fieldTw}>Juros mensal (%)<input className={inputTw} type="number" min={0} step="0.01" value={enrollForm.interestValue} onChange={(e) => setEnrollForm({ ...enrollForm, interestValue: e.target.value })} /></label>
+                <label className={fieldTw}>Multa<input className={inputTw} type="number" min={0} step="0.01" value={enrollForm.fineValue} onChange={(e) => setEnrollForm({ ...enrollForm, fineValue: e.target.value })} /></label>
+                <label className={fieldTw}>Tipo multa<select className={schoolTw.select} value={enrollForm.fineType} onChange={(e) => setEnrollForm({ ...enrollForm, fineType: e.target.value })}><option value="PERCENTAGE">Percentual</option><option value="FIXED">Fixo</option></select></label>
+              </div>
+              <p className={schoolTw.note}>Esses campos são enviados ao Asaas apenas ao criar a assinatura. Confirme as regras do Asaas antes de usar em produção.</p>
+            </details>
+            <label className={fieldTw}>Criar assinatura no Asaas
+              <select className={schoolTw.select} value={enrollForm.createAsaas} onChange={(e) => setEnrollForm({ ...enrollForm, createAsaas: e.target.value })} data-testid="school-enroll-create-asaas">
+                <option value="no">Não criar agora (apenas matrícula)</option>
+                <option value="yes">Criar assinatura no Asaas após matrícula</option>
+              </select>
+            </label>
+            <p className={schoolTw.note}>A matrícula é salva no sistema. A assinatura Asaas só é criada se você escolher a opção acima e o Asaas confirmar; nenhuma cobrança é marcada como paga por esta ação.</p>
+            {enrollError ? <p role="alert" className="m-0 rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600" data-testid="school-enroll-error">{enrollError}</p> : null}
+            {enrollNotice ? <p role="status" className="m-0 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700" data-testid="school-enroll-notice">{enrollNotice}</p> : null}
+          </form>
         </SchoolSheet>
       ) : null}
 

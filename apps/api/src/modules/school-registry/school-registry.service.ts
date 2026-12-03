@@ -349,8 +349,21 @@ export class SchoolRegistryService {
       set.add(e.studentId);
       counts.set(courseId, set);
     }
+    const allStudentIds = Array.from(new Set(enrollments.map((e) => e.studentId)));
+    const students = allStudentIds.length ? await this.prisma.schoolPerson.findMany({
+      where: { tenantId, id: { in: allStudentIds }, kind: "STUDENT" },
+      select: { id: true, name: true },
+    }) : [];
+    const studentNameById = new Map(students.map((st) => [st.id, st.name]));
     return {
-      items: items.map((c) => ({ ...c, enrolledStudents: counts.get(c.id)?.size || 0 })),
+      items: items.map((c) => {
+        const ids = Array.from(counts.get(c.id) || []);
+        return {
+          ...c,
+          enrolledStudents: ids.length,
+          enrolledStudentList: ids.map((id) => ({ id, name: studentNameById.get(id) || "Aluno" })).slice(0, 100),
+        };
+      }),
       total, page: currentPage, pageSize, pages,
     };
   }

@@ -1,4 +1,4 @@
-﻿import { BadRequestException, ForbiddenException } from "@nestjs/common";
+import { BadRequestException, ForbiddenException } from "@nestjs/common";
 import { TelephonyMissedCallFollowupController, normalizeMissedCallFollowupConfig } from "./telephony-missed-call-followup.controller";
 
 describe("Telephony missed-call follow-up config", () => {

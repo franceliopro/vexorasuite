@@ -1,4 +1,4 @@
-﻿import { BadGatewayException } from "@nestjs/common";
+import { BadGatewayException } from "@nestjs/common";
 import { MissedCallFollowupService } from "./telephony-missed-call-followup.service";
 
 describe("MissedCallFollowupService", () => {

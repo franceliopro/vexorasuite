@@ -1,4 +1,4 @@
-﻿import { BadRequestException, Body, Controller, Headers, Post, UnauthorizedException } from "@nestjs/common";
+import { BadRequestException, Body, Controller, Headers, Post, UnauthorizedException } from "@nestjs/common";
 import { timingSafeEqual } from "node:crypto";
 import { MissedCallFollowupService } from "./telephony-missed-call-followup.service";
 

@@ -1,4 +1,4 @@
-﻿-- CreateTable
+-- CreateTable
 CREATE TABLE "telephony_missed_call_followups" (
     "id" UUID NOT NULL,
     "tenant_id" UUID NOT NULL,

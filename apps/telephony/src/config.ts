@@ -12,6 +12,8 @@ export type TelephonyConfig = {
   toleranceSeconds: number;
   databaseUrl: string;
   tenants: Map<string, TenantConfig>;
+  followupUrl: string | null;
+  followupSecret: string | null;
 };
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -68,6 +70,22 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): TelephonyConfi
   if (!/^postgres(?:ql)?:\/\//.test(databaseUrl)) {
     throw new Error("DATABASE_URL deve apontar para o Postgres exclusivo deste serviço");
   }
+  const followupUrlRaw = env.TELEPHONY_FOLLOWUP_URL?.trim() || "";
+  const followupSecretRaw = env.TELEPHONY_FOLLOWUP_SECRET?.trim() || "";
+  if ((followupUrlRaw && !followupSecretRaw) || (!followupUrlRaw && followupSecretRaw)) {
+    throw new Error("TELEPHONY_FOLLOWUP_URL e TELEPHONY_FOLLOWUP_SECRET devem ser configurados juntos");
+  }
+  let followupUrl: string | null = null;
+  if (followupUrlRaw) {
+    try {
+      const parsed = new URL(followupUrlRaw);
+      if (!["http:", "https:"].includes(parsed.protocol)) throw new Error("protocol");
+      followupUrl = parsed.toString().replace(/\/$/, "");
+    } catch {
+      throw new Error("TELEPHONY_FOLLOWUP_URL deve ser uma URL http(s) válida");
+    }
+  }
+
   return {
     port: integer(env, "TELEPHONY_PORT", 3002, 1, 65535),
     host: env.TELEPHONY_HOST ?? "127.0.0.1",
@@ -76,6 +94,8 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): TelephonyConfi
     toleranceSeconds: integer(env, "TELEPHONY_WEBHOOK_TOLERANCE_SECONDS", 300, 30, 3600),
     databaseUrl,
     tenants: readTenants(env.TELEPHONY_TENANTS),
+    followupUrl,
+    followupSecret: followupSecretRaw || null,
   };
 }
 

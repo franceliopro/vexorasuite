@@ -66,7 +66,7 @@ export function normalizeCallEvent(input: {
   event: string;
   payload: Record<string, unknown>;
   correlationId: string;
-}): CallEvent {
+}): { event: CallEvent; partyPhone: string } {
   if (!isEventType(input.event)) {
     throw new TelephonyInputError("Tipo de evento de ligação não suportado");
   }
@@ -96,17 +96,20 @@ export function normalizeCallEvent(input: {
   const reason = rawReason ? rawReason.slice(0, 120) : null;
 
   return {
-    tenantId: input.tenantId,
-    provider: input.provider,
-    externalCallId,
-    eventType: input.event,
-    direction: rawDirection,
-    channel: "PHONE",
-    partyHash: partyHash(input.tenantId, party),
-    counterpartyHash: other ? partyHash(input.tenantId, other) : null,
-    occurredAt,
-    correlationId: input.correlationId,
-    reason,
+    event: {
+      tenantId: input.tenantId,
+      provider: input.provider,
+      externalCallId,
+      eventType: input.event,
+      direction: rawDirection,
+      channel: "PHONE",
+      partyHash: partyHash(input.tenantId, party),
+      counterpartyHash: other ? partyHash(input.tenantId, other) : null,
+      occurredAt,
+      correlationId: input.correlationId,
+      reason,
+    },
+    partyPhone: party,
   };
 }
 

@@ -125,7 +125,7 @@ export class SchoolRegistryService {
     kind: RegistryPersonKind,
     query?: RegistryListQuery,
     extraSearch?: (search: string) => Prisma.SchoolPersonWhereInput[],
-  ): Promise<RegistryListResult<ReturnType<typeof withNotes>>> {
+  ): Promise<RegistryListResult<ReturnType<typeof withNotes> & { enrollments?: any[] }>> {
     const { page, pageSize, search } = parseListQuery(query);
     const terms: Prisma.SchoolPersonWhereInput[] = search
       ? [
@@ -149,7 +149,57 @@ export class SchoolRegistryService {
       take: pageSize,
       select: PERSON_SELECT,
     });
-    return { items: items.map(withNotes), total, page: currentPage, pageSize, pages };
+    const base = items.map(withNotes);
+    if (kind !== "STUDENT" || base.length === 0) {
+      return { items: base, total, page: currentPage, pageSize, pages };
+    }
+    const studentIds = base.map((p) => p.id);
+    const enrollments = await this.prisma.schoolEnrollment.findMany({
+      where: { tenantId, studentId: { in: studentIds } },
+      select: {
+        id: true, studentId: true, classId: true, status: true, tuitionAmountCents: true, tuitionCycle: true,
+        contractPeriod: true, contractedSessions: true, asaasSubscriptionId: true, asaasSyncStatus: true,
+      },
+      orderBy: { createdAt: "desc" },
+    });
+    const classIds = [...new Set(enrollments.map((e) => e.classId))];
+    const classes = classIds.length ? await this.prisma.schoolClass.findMany({
+      where: { tenantId, id: { in: classIds } },
+      select: { id: true, name: true, courseId: true, weekday: true, startTime: true, period: true },
+    }) : [];
+    const courseIds = [...new Set(classes.map((c) => c.courseId))];
+    const courses = courseIds.length ? await this.prisma.schoolCourse.findMany({
+      where: { tenantId, id: { in: courseIds } },
+      select: { id: true, name: true },
+    }) : [];
+    const classById = new Map(classes.map((c) => [c.id, c]));
+    const courseById = new Map(courses.map((c) => [c.id, c]));
+    const byStudent = new Map<string, any[]>();
+    for (const e of enrollments) {
+      const cls = classById.get(e.classId);
+      const course = cls ? courseById.get(cls.courseId) : undefined;
+      const row = {
+        id: e.id,
+        status: e.status,
+        classId: e.classId,
+        className: cls?.name || null,
+        courseId: cls?.courseId || null,
+        courseName: course?.name || null,
+        weekday: cls?.weekday ?? null,
+        startTime: cls?.startTime ?? null,
+        period: cls?.period ?? null,
+        tuitionAmountCents: e.tuitionAmountCents,
+        tuitionCycle: e.tuitionCycle,
+        contractPeriod: e.contractPeriod,
+        contractedSessions: e.contractedSessions,
+        asaasSubscriptionId: e.asaasSubscriptionId,
+        asaasSyncStatus: e.asaasSyncStatus,
+      };
+      const arr = byStudent.get(e.studentId) || [];
+      arr.push(row);
+      byStudent.set(e.studentId, arr);
+    }
+    return { items: base.map((p) => ({ ...p, enrollments: byStudent.get(p.id) || [] })), total, page: currentPage, pageSize, pages };
   }
 
   private async createPerson(
@@ -280,7 +330,29 @@ export class SchoolRegistryService {
       skip: (currentPage - 1) * pageSize,
       take: pageSize,
     });
-    return { items, total, page: currentPage, pageSize, pages };
+    const courseIds = items.map((c) => c.id);
+    const classes = courseIds.length ? await this.prisma.schoolClass.findMany({
+      where: { tenantId, courseId: { in: courseIds } },
+      select: { id: true, courseId: true },
+    }) : [];
+    const classIds = classes.map((c) => c.id);
+    const enrollments = classIds.length ? await this.prisma.schoolEnrollment.findMany({
+      where: { tenantId, classId: { in: classIds }, status: "ACTIVE" },
+      select: { classId: true, studentId: true },
+    }) : [];
+    const classToCourse = new Map(classes.map((c) => [c.id, c.courseId]));
+    const counts = new Map<string, Set<string>>();
+    for (const e of enrollments) {
+      const courseId = classToCourse.get(e.classId);
+      if (!courseId) continue;
+      const set = counts.get(courseId) || new Set<string>();
+      set.add(e.studentId);
+      counts.set(courseId, set);
+    }
+    return {
+      items: items.map((c) => ({ ...c, enrolledStudents: counts.get(c.id)?.size || 0 })),
+      total, page: currentPage, pageSize, pages,
+    };
   }
 
   async createCourse(body: Record<string, unknown>, tenantId: string, role: RegistryRole, userId: string) {

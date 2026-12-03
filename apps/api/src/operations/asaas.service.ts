@@ -985,6 +985,10 @@ export class AsaasService {
    * segmento escolar, sem criar fonte paralela: grava em school_people
    * kind=STUDENT, reutiliza asaasCustomerId para reconciliar e nunca duplica
    * por nome. Tenant-scoped; não toca CRM/contatos. Não afirma pagamento.
+   *
+   * `asaasSyncStatus` usa o vocabulário escolar aceito pela constraint
+   * `school_people_asaas_sync_check`: PENDING, LINKED ou FAILED. O status
+   * "SYNCED" pertence ao metadata do contato e é recusado pelo Postgres aqui.
    */
   async syncCustomersAsStudents(tenantId: string, actorUserId: string): Promise<{
     created: number; updated: number; unchanged: number; skipped: number; ambiguous: number;
@@ -1082,7 +1086,7 @@ export class AsaasService {
             where: { id: current.id },
             data: {
               name: nextName, phone: nextPhone, email: nextEmail, cpf: nextCpf, addressLine: nextAddress,
-              active, asaasCustomerId: customer.id, asaasSyncStatus: "SYNCED", metadata: nextMeta as Prisma.InputJsonObject,
+              active, asaasCustomerId: customer.id, asaasSyncStatus: "LINKED", metadata: nextMeta as Prisma.InputJsonObject,
             },
           });
           current.asaasCustomerId = customer.id;
@@ -1094,7 +1098,7 @@ export class AsaasService {
           data: {
             tenantId, createdById: actorUserId, kind: "STUDENT", name,
             phone: phone || null, email, cpf: document || null, addressLine,
-            active, asaasCustomerId: customer.id, asaasSyncStatus: "SYNCED",
+            active, asaasCustomerId: customer.id, asaasSyncStatus: "LINKED",
             metadata: { source: "ASAAS", asaas: asaasMeta } as Prisma.InputJsonObject,
           },
         });

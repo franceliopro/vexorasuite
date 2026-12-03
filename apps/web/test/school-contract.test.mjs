@@ -12,25 +12,23 @@ const service = read("../../api/src/modules/school/school.service.ts");
 const rules = read("../../api/src/modules/school/school-rules.ts");
 const defaults = read("../../api/src/modules/school/music-school-defaults.ts");
 
-test("Gestão escolar é item único do menu, não herda CALENDAR e não aparece como Escola de Música", () => {
-  assert.match(page, /\{ label: "Gestão escolar", icon: "graduation-cap" \}/);
-  assert.ok(page.includes('"Gestão escolar":()=>import("./school-workspace")'));
-  assert.match(page, /'Gestão escolar':'SCHOOL'/);
-  assert.match(page, /active === "Gestão escolar" \? \(/);
-  assert.match(page, /canConfigure \? <SchoolWorkspace \/>/);
+test("a Gestão escolar antiga foi consolidada em Cadastros e o endereço anterior redireciona", () => {
+  assert.match(page, /\{ label: "Cadastros", icon: "graduation-cap" \}/);
+  assert.doesNotMatch(page, /"Gestão escolar":\(\)=>import\("\.\/school-workspace"\)/);
+  assert.match(page, /requested === "Gestão escolar"\) setActive\("Cadastros"\)/);
+  assert.doesNotMatch(page, /active === "Gestão escolar"/);
+  assert.match(page, /'Cadastros':'SCHOOL'/);
+  assert.doesNotMatch(page, /canConfigure \? <SchoolWorkspace \/>/);
   assert.doesNotMatch(page, /Escola de Música|music-school-workspace/);
   const override = read("../../api/src/operations/business-templates.ts");
-  const start = override.indexOf("label: 'Gestão escolar'");
-  const section = override.slice(start, override.indexOf("label: 'Matrículas'", start));
-  assert.ok(start >= 0, "item único da gestão escolar ausente no perfil");
-  assert.doesNotMatch(section, /children/);
+  assert.match(override, /label: 'Cadastros', target: 'Cadastros'/);
+  assert.doesNotMatch(override, /label: 'Gestão escolar'/);
   assert.ok(policy.includes('^school(?:\\/|$)'), "a política deve mapear school para SCHOOL");
   assert.ok(policy.includes('^school-registry(?:\\/|$)'), "a política deve mapear school-registry para SCHOOL");
-  assert.match(policy, /return \["SCHOOL"\]/);
+  assert.match(policy, /return \\["SCHOOL"\\]/);
   assert.ok(policy.includes('"SCHOOL"'), "SCHOOL deve ser um módulo explícito");
   assert.doesNotMatch(policy, /Escola de Música herda CALENDAR/);
 });
-
 test("a gestão enxuta usa somente endpoints tenant-scoped e upload autenticado", () => {
   for (const endpoint of [
     "school/snapshot",
@@ -132,7 +130,7 @@ test("todos os formulários ativos possuem data-testid estável", () => {
     "school-course-form", "school-course-photo", "school-teacher-form", "school-student-form",
     "school-enroll-form", "school-lesson-flow", "school-paired-attendance", "school-lesson-submit",
   ]) {
-    const source = testId.startsWith("school-lesson") || testId === "school-paired-attendance" ? experience : workspace;
+    const source = testId === "school-enroll-form" ? registry : testId.startsWith("school-lesson") || testId === "school-paired-attendance" ? experience : workspace;
     assert.ok(source.includes(`data-testid="${testId}"`), `formulário ausente: ${testId}`);
   }
   assert.match(workspace, /<details /);

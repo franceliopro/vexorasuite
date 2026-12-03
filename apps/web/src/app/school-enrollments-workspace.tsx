@@ -296,7 +296,7 @@ export function SchoolEnrollmentsWorkspace() {
                 </>
               )}
             </div>
-            <label className={schoolTw.label}>Mensagem de boas-vindas<textarea className={schoolTw.textarea} rows={3} value={linkForm.welcomeMessage} onChange={(event) => setLinkForm({ ...linkForm, welcomeMessage: event.target.value })} /></label>
+            <label className={schoolTw.label}>Mensagem de boas-vindas<textarea className={schoolTw.textarea} rows={3} value={linkForm.welcomeMessage} onChange={(event) => setLinkForm({ ...linkForm, welcomeMessage: event.target.value })} /><span className={schoolTw.note}>Exibida no topo do formulário público. O contrato e os avisos de assinatura usam mensagens próprias.</span></label>
             <button className={schoolTw.button} type="submit" disabled={busy}><Link2 size={16} aria-hidden="true" /> Criar link</button>
           </form>
         </details>

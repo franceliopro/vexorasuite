@@ -38,7 +38,7 @@ type Submission = {
 type Overview = {
   courses: Course[]; teachers: Teacher[]; templates: Template[]; links: LinkRow[]; submissions: Submission[];
   schedule: { slots: GridSlot[]; reservations: Reservation[] };
-  readiness: { contractTemplate: boolean; formTemplate: boolean; documenso: boolean; whatsapp: boolean };
+  readiness: { course: boolean; teacher: boolean; schedule: boolean; link: boolean; contractTemplate: boolean; formTemplate: boolean; documenso: boolean; documensoWebhook: boolean; whatsapp: boolean };
 };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -194,9 +194,14 @@ export function SchoolEnrollmentsWorkspace() {
     void run(event, "school-enrollments/links", { ...linkForm, availableSlots }, "Link criado. Copie e envie ao cliente.");
   };
   const readyItems = [
+    { label: "Curso cadastrado", ok: Boolean(readiness?.course), icon: <FileText size={16} aria-hidden="true" /> },
+    { label: "Professor cadastrado", ok: Boolean(readiness?.teacher), icon: <ShieldCheck size={16} aria-hidden="true" /> },
+    { label: "Horários publicados", ok: Boolean(readiness?.schedule), icon: <CalendarDays size={16} aria-hidden="true" /> },
+    { label: "Link ativo", ok: Boolean(readiness?.link), icon: <Link2 size={16} aria-hidden="true" /> },
     { label: "Modelo do contrato", ok: Boolean(readiness?.contractTemplate), icon: <FileText size={16} aria-hidden="true" /> },
     { label: "Modelo da ficha", ok: Boolean(readiness?.formTemplate), icon: <ClipboardCopy size={16} aria-hidden="true" /> },
-    { label: "Documenso", ok: Boolean(readiness?.documenso), icon: <ShieldCheck size={16} aria-hidden="true" /> },
+    { label: "Assinatura Documenso", ok: Boolean(readiness?.documenso), icon: <ShieldCheck size={16} aria-hidden="true" /> },
+    { label: "Retorno da assinatura", ok: Boolean(readiness?.documensoWebhook), icon: <RefreshCw size={16} aria-hidden="true" /> },
     { label: "WhatsApp conectado", ok: Boolean(readiness?.whatsapp), icon: <Send size={16} aria-hidden="true" /> },
   ];
 
@@ -206,7 +211,7 @@ export function SchoolEnrollmentsWorkspace() {
         <div>
           <p className="text-xs font-extrabold uppercase tracking-widest text-blue-700">Matrícula externa</p>
           <h2 className={schoolTw.heroTitle}>Do link à assinatura, com estado honesto</h2>
-          <p className={schoolTw.heroCopy}>O cliente preenche os dados no celular e assina no Documenso. Contrato e ficha só são gerados após confirmação da assinatura. Envio só aparece como concluído quando o WhatsApp confirmar.</p>
+          <p className={schoolTw.heroCopy}>Os modelos são preparados automaticamente para a Fermata. O aluno preenche o formulário, o responsável correto assina e, após a confirmação, a Véxora cria a ficha e ativa o cadastro escolar. Confira os itens pendentes abaixo antes de divulgar o link. Envio só aparece como concluído quando o WhatsApp confirmar.</p>
         </div>
         <button type="button" className={schoolTw.buttonSoft} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
       </div>

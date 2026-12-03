@@ -12,7 +12,7 @@ export class SchoolEnrollmentsController {
 
   @Get("overview")
   overview(@Req() req: AuthenticatedRequest) {
-    return this.service.overview(req.user.tenantId);
+    return this.service.overview(req.user.tenantId, req.user.sub);
   }
 
   @Post("templates")

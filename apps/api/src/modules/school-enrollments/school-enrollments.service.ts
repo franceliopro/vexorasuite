@@ -575,8 +575,14 @@ export class SchoolEnrollmentsService {
         take: 5000,
       }),
     ]);
-    let whatsappConfigured = true;
-    try { this.waha.assertConfigured(); } catch { whatsappConfigured = false; }
+    let whatsappConfigured = false;
+    try {
+      this.waha.assertConfigured();
+      whatsappConfigured = Boolean(await this.prisma.channelConnection.findFirst({
+        where: { tenantId, isActive: true, status: "CONNECTED" },
+        select: { id: true },
+      }));
+    } catch { whatsappConfigured = false; }
     const teacherName = new Map(teachers.map((item) => [item.id, item.name]));
     const occupancy = reservations.map((item) => ({
       teacherId: item.teacherId,
@@ -690,6 +696,7 @@ export class SchoolEnrollmentsService {
         contractTemplate: templates.some((item) => item.kind === "CONTRACT" && item.configuredAt),
         formTemplate: templates.some((item) => item.kind === "ENROLLMENT_FORM" && item.configuredAt),
         documenso: this.documenso.isConfigured(),
+        documensoWebhook: Boolean(process.env.DOCUMENSO_WEBHOOK_SECRET?.trim()),
         whatsapp: whatsappConfigured,
       },
     };

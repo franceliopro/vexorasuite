@@ -65,7 +65,7 @@ const maskPhone = (value: string) => {
   return valueDigits.replace(/^(\d{2})(\d)/, "($1) $2").replace(/^(\d{2})\s(\d{5})(\d)/, "$1 $2-$3");
 };
 const periodLabel = (value?: string | null) => ({ MANHA: "Manhã", TARDE: "Tarde", NOITE: "Noite" } as Record<string, string>)[value || ""] || "";
-const contractLabel = (value?: string | null) => ({ MONTHLY: "Mensal", QUARTERLY: "Trimestral", SEMESTER: "Semestral", YEARLY: "Anual" } as Record<string, string>)[value || ""] || "";
+const contractLabel = (value?: string | null) => ({ MONTHLY: "1 mês", QUARTERLY: "3 meses", SEMESTER: "6 meses", YEARLY: "12 meses" } as Record<string, string>)[value || ""] || "";
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch(`/api/backend/${path}`, {

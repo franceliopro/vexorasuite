@@ -6,7 +6,6 @@ import { schoolTw, StateBadge, dateLabel } from "./school-ui";
 
 type Course = { id: string; name: string; level?: string | null; imageUrl?: string | null };
 type Teacher = { id: string; name: string; phone?: string | null; email?: string | null };
-type Template = { id: string; kind: string; name: string; source: string; variables: unknown; configuredAt: string | null; driveFileId: string | null };
 type LinkRow = {
   id: string; token: string; url: string; status: string; ownerName: string; courseId: string | null;
   teacherId: string | null; weekday: number | null; startTime: string | null; durationMinutes: number | null;
@@ -36,7 +35,7 @@ type Submission = {
   enrollmentId: string | null; subscriptionId: string | null; enrollmentStatus: string | null;
 };
 type Overview = {
-  courses: Course[]; teachers: Teacher[]; templates: Template[]; links: LinkRow[]; submissions: Submission[];
+  courses: Course[]; teachers: Teacher[]; links: LinkRow[]; submissions: Submission[];
   schedule: { slots: GridSlot[]; reservations: Reservation[] };
   readiness: { course: boolean; teacher: boolean; schedule: boolean; link: boolean; contractTemplate: boolean; formTemplate: boolean; documenso: boolean; documensoWebhook: boolean; whatsapp: boolean };
 };
@@ -52,11 +51,10 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
   return body;
 }
 
-const emptyTemplate = { kind: "CONTRACT", name: "Contrato de matrícula", bodyHtml: "", driveFileId: "" };
 const emptyLink = {
   courseId: "", teacherId: "", weekday: "", startTime: "", durationMinutes: "50",
-  period: "MANHA", contractPeriod: "MONTHLY", contractedSessions: "12",
-  welcomeMessage: "", expiresAt: "",
+  period: "MANHA", contractPeriod: "", contractedSessions: "",
+  welcomeMessage: "Olá! Que bom ter você conosco. Preencha seus dados para iniciar sua matrícula. Após o envio, você receberá o contrato para assinatura. Se tiver dúvidas, fale conosco por este canal.", expiresAt: "",
 };
 const emptySlot = { teacherId: "", courseId: "", weekday: "", startTime: "", durationMinutes: "50", note: "" };
 const weekdays = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"];
@@ -72,7 +70,6 @@ export function SchoolEnrollmentsWorkspace() {
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
-  const [templateForm, setTemplateForm] = useState({ ...emptyTemplate });
   const [linkForm, setLinkForm] = useState({ ...emptyLink });
   const [linkSlotSelection, setLinkSlotSelection] = useState<string[] | null>(null);
   const [slotForm, setSlotForm] = useState({ ...emptySlot });
@@ -99,21 +96,6 @@ export function SchoolEnrollmentsWorkspace() {
       await load();
     } catch (runError) {
       setError(runError instanceof Error ? runError.message : "Falha na operação.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  const loadFermataTemplates = async () => {
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      const result = await api<{ message?: string }>("school-enrollments/templates/fermata", { method: "POST", body: "{}" });
-      setNotice(result?.message || "Modelos da Fermata carregados para esta empresa. Revise antes de usar em matrículas.");
-      await load();
-    } catch (loadError) {
-      setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar os modelos da Fermata.");
     } finally {
       setBusy(false);
     }
@@ -211,7 +193,7 @@ export function SchoolEnrollmentsWorkspace() {
         <div>
           <p className="text-xs font-extrabold uppercase tracking-widest text-blue-700">Matrícula externa</p>
           <h2 className={schoolTw.heroTitle}>Do link à assinatura, com estado honesto</h2>
-          <p className={schoolTw.heroCopy}>Os modelos são preparados automaticamente para a Fermata. O aluno preenche o formulário, o responsável correto assina e, após a confirmação, a Véxora cria a ficha e ativa o cadastro escolar. Confira os itens pendentes abaixo antes de divulgar o link. Envio só aparece como concluído quando o WhatsApp confirmar.</p>
+          <p className={schoolTw.heroCopy}>A Véxora prepara o contrato e a ficha automaticamente. Após a assinatura, eles ficam disponíveis na matrícula para consulta e envio. O Google Drive não está conectado a esta tela. Confira os itens pendentes antes de divulgar o link. Envio só aparece como concluído quando o WhatsApp confirmar; nenhum envio é reivindicado antes da confirmação.</p>
         </div>
         <button type="button" className={schoolTw.buttonSoft} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
       </div>
@@ -231,27 +213,6 @@ export function SchoolEnrollmentsWorkspace() {
       {notice ? <p role="status" className="rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-600">{notice}</p> : null}
 
       <div className={schoolTw.grid}>
-        <details className={schoolTw.card} data-testid="enrollment-template-form">
-          <summary className="cursor-pointer text-sm font-bold text-slate-950">Modelos do Drive com variáveis</summary>
-          <form className="grid gap-3" onSubmit={(event) => void run(event, "school-enrollments/templates", templateForm, "Modelo salvo para esta escola.")}>
-            <label className={schoolTw.label}>Tipo
-              <select className={schoolTw.select} value={templateForm.kind} onChange={(event) => setTemplateForm({ ...templateForm, kind: event.target.value })}>
-                <option value="CONTRACT">Contrato</option>
-                <option value="ENROLLMENT_FORM">Ficha de matrícula</option>
-              </select>
-            </label>
-            <label className={schoolTw.label}>Nome<input className={schoolTw.input} required value={templateForm.name} onChange={(event) => setTemplateForm({ ...templateForm, name: event.target.value })} /></label>
-            <label className={schoolTw.label}>ID do arquivo no Google Drive (opcional)<input className={schoolTw.input} placeholder="Somente identifique; a importação automática não é afirmada" value={templateForm.driveFileId} onChange={(event) => setTemplateForm({ ...templateForm, driveFileId: event.target.value })} /></label>
-            <label className={schoolTw.label}>Texto copiado do modelo<textarea className={schoolTw.textarea} required rows={6} placeholder={"Use variáveis como {{nome_aluno}}, {{curso}}, {{mensalidade}}"} value={templateForm.bodyHtml} onChange={(event) => setTemplateForm({ ...templateForm, bodyHtml: event.target.value })} /></label>
-            <p className={schoolTw.note}>Variáveis detectadas: {(templateForm.bodyHtml.match(/\{\{[a-z0-9_]+\}\}/gi) || []).length}</p>
-            <button className={schoolTw.button} type="submit" disabled={busy}>Salvar modelo</button>
-          </form>
-          <div className="grid gap-2 border-t border-line pt-3">
-            <p className={schoolTw.note}>Modelos de referência da Fermata Music (contrato e ficha) com variáveis pré-mapeadas. Disponíveis apenas para a empresa Fermata Music; não copiam dados para outras empresas.</p>
-            <button className={schoolTw.buttonSoft} type="button" disabled={busy} onClick={() => void loadFermataTemplates()} data-testid="load-fermata-templates">Carregar modelos da Fermata</button>
-          </div>
-        </details>
-
         <details className={schoolTw.card} data-testid="enrollment-link-form">
           <summary className="cursor-pointer text-sm font-bold text-slate-950">Novo link de matrícula</summary>
           <form className="grid gap-3" onSubmit={submitLink}>
@@ -290,12 +251,13 @@ export function SchoolEnrollmentsWorkspace() {
                   <option value="MANHA">Manhã</option><option value="TARDE">Tarde</option><option value="NOITE">Noite</option>
                 </select>
               </label>
-              <label className={schoolTw.label}>Período contratual
-                <select className={schoolTw.select} value={linkForm.contractPeriod} onChange={(event) => setLinkForm({ ...linkForm, contractPeriod: event.target.value })}>
-                  <option value="MONTHLY">Mensal</option><option value="QUARTERLY">Trimestral</option><option value="SEMESTER">Semestral</option><option value="YEARLY">Anual</option>
+              <label className={schoolTw.label}>Prazo do contrato
+                <select className={schoolTw.select} required value={linkForm.contractPeriod} onChange={(event) => setLinkForm({ ...linkForm, contractPeriod: event.target.value })}>
+                  <option value="">Selecione o prazo</option><option value="MONTHLY">1 mês</option><option value="QUARTERLY">3 meses</option><option value="SEMESTER">6 meses</option><option value="YEARLY">12 meses</option>
                 </select>
+                <span className={schoolTw.note}>Por quanto tempo este contrato vale. O ciclo de cobrança da mensalidade é definido separadamente no Financeiro.</span>
               </label>
-              <label className={schoolTw.label}>Aulas contratadas<input className={schoolTw.input} type="number" min={1} max={1000} required value={linkForm.contractedSessions} onChange={(event) => setLinkForm({ ...linkForm, contractedSessions: event.target.value })} /></label>
+              <label className={schoolTw.label}>Total de aulas neste contrato<input className={schoolTw.input} type="number" min={1} max={1000} required value={linkForm.contractedSessions} onChange={(event) => setLinkForm({ ...linkForm, contractedSessions: event.target.value })} /><span className={schoolTw.note}>Quantidade total de aulas incluídas no prazo acima. Ex.: 12 aulas ao longo de 3 meses.</span></label>
             </div>
             <div className="grid gap-2 rounded-xl border border-line p-3" data-testid="link-slot-picker">
               <p className="text-xs font-bold text-slate-600">Horários que este link oferece</p>
@@ -334,7 +296,7 @@ export function SchoolEnrollmentsWorkspace() {
                 </>
               )}
             </div>
-            <label className={schoolTw.label}>Mensagem de boas-vindas<textarea className={schoolTw.textarea} rows={3} value={linkForm.welcomeMessage} onChange={(event) => setLinkForm({ ...linkForm, welcomeMessage: event.target.value })} /></label>
+            <label className={schoolTw.label}>Mensagem de boas-vindas<textarea className={schoolTw.textarea} rows={3} value={linkForm.welcomeMessage} onChange={(event) => setLinkForm({ ...linkForm, welcomeMessage: event.target.value })} /><span className={schoolTw.note}>Exibida no topo do formulário público. O contrato e os avisos de assinatura usam mensagens próprias.</span></label>
             <button className={schoolTw.button} type="submit" disabled={busy}><Link2 size={16} aria-hidden="true" /> Criar link</button>
           </form>
         </details>

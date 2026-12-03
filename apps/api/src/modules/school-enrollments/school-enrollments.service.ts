@@ -941,10 +941,38 @@ export class SchoolEnrollmentsService {
     return { bytes: Buffer.from(asset.bytes), mimeType: asset.mimeType };
   }
 
+  /** Deixa a matrícula da Fermata pronta antes de o link chegar ao aluno.
+   * Só cria os modelos que ainda não existem; personalizações da escola são preservadas.
+   */
+  private async ensureFermataTemplates(tenantId: string, tenantName: string, integrations: unknown, userId: string) {
+    const brand = this.brandOf(integrations);
+    const company = String(brand.schoolName || tenantName || "").trim().toLowerCase();
+    if (!company.includes("fermata")) return;
+
+    for (const [kind, bodyHtml] of [
+      ["CONTRACT", FERMATA_CONTRACT_TEMPLATE],
+      ["ENROLLMENT_FORM", FERMATA_STUDENT_FORM_TEMPLATE],
+    ] as const) {
+      const configured = await this.prisma.schoolEnrollmentTemplate.findFirst({
+        where: { tenantId, kind, configuredAt: { not: null } },
+        select: { id: true },
+      });
+      if (configured) continue;
+      const name = kind === "CONTRACT" ? "Contrato Fermata Music" : "Ficha de matrícula Fermata Music";
+      const variables = variablesOf(bodyHtml);
+      await this.prisma.schoolEnrollmentTemplate.upsert({
+        where: { tenantId_kind_name: { tenantId, kind, name } },
+        create: { tenantId, kind, name, bodyHtml, variables, source: "DRIVE_MANUAL", configuredAt: new Date(), createdById: userId },
+        update: {},
+      });
+    }
+  }
+
   async publicForm(token: string) {
     const link = await this.findActiveLink(token);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: link.tenantId }, select: { id: true, name: true, slug: true, status: true, integrations: true } });
     if (!tenant || tenant.status !== "ACTIVE") throw new NotFoundException("Link de matrícula indisponível.");
+    await this.ensureFermataTemplates(link.tenantId, tenant.name, tenant.integrations, link.createdById);
     const [course, teacher, templates, availability] = await Promise.all([
       this.tenantCourse(link.tenantId, link.courseId),
       link.teacherId

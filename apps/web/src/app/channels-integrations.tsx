@@ -201,6 +201,84 @@ function MetaOficialCard({ onChanged }: { onChanged: () => void }) {
   </section>;
 }
 
+function MissedCallFollowupSettings({ inboxes }: { inboxes: { id: string; name: string; provider: string; status: string }[] }) {
+  const [config, setConfig] = useState<{ enabled: boolean; channelConnectionId: string | null; messageTemplate: string; cooldownMinutes: number; businessHoursOnly: boolean } | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const [notice, setNotice] = useState("");
+  const wahaChannels = inboxes.filter((inbox) => inbox.provider === "WAHA");
+
+  const load = useCallback(async () => {
+    setError("");
+    try {
+      const data = await api<{ enabled: boolean; channelConnectionId: string | null; messageTemplate: string; cooldownMinutes: number; businessHoursOnly: boolean }>("/api/backend/telephony/missed-call-followup");
+      setConfig(data);
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível carregar a configuração de chamada perdida.");
+    }
+  }, []);
+
+  useEffect(() => { void load(); }, [load]);
+
+  async function save() {
+    if (!config) return;
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      const saved = await api<typeof config>("/api/backend/telephony/missed-call-followup", {
+        method: "PUT",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify(config),
+      });
+      setConfig(saved);
+      setNotice("Configuração salva. O envio automático só ocorre quando um evento de chamada perdida for recebido do provedor configurado.");
+    } catch (e) {
+      setError(e instanceof Error ? e.message : "Não foi possível salvar a configuração.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return <section className={sectionTw}>
+    <div className={sectionHeadingTw}>
+      <span className={providerMarkTw}><Plug size={16} aria-hidden="true" /></span>
+      <div>
+        <h2 className={sectionHeadingTitleTw}>Chamada perdida → WhatsApp</h2>
+        <p>Quando o provedor de telefonia informar uma chamada não atendida, a Véxora pode enviar uma mensagem pelo WhatsApp conectado.</p>
+      </div>
+    </div>
+    {error ? <p className={formNoteTw} role="alert">{error}</p> : null}
+    {notice ? <p className={formNoteTw} role="status">{notice}</p> : null}
+    {!config ? <p className={formNoteTw} role="status">Carregando configuração…</p> : <div className={formTw}>
+      <label className={settingsToggleTw}>
+        <input className="h-4 w-4 flex-none accent-blue-600" type="checkbox" checked={config.enabled} onChange={(e) => setConfig({ ...config, enabled: e.target.checked })} />
+        <span>Ativar follow-up automático por WhatsApp para chamadas perdidas</span>
+      </label>
+      <label className={formLabelTw}>Canal WhatsApp (WAHA)
+        <select className={formInputTw} value={config.channelConnectionId || ""} onChange={(e) => setConfig({ ...config, channelConnectionId: e.target.value || null })}>
+          <option value="">Selecione um canal</option>
+          {wahaChannels.map((channel) => <option key={channel.id} value={channel.id}>{channel.name} · {statusText(channel.status)}</option>)}
+        </select>
+      </label>
+      <label className={formLabelTw}>Mensagem inicial
+        <textarea className={formInputTw} rows={4} maxLength={1000} value={config.messageTemplate} onChange={(e) => setConfig({ ...config, messageTemplate: e.target.value })} />
+      </label>
+      <label className={formLabelTw}>Intervalo mínimo por número (minutos)
+        <input className={formInputTw} type="number" min={5} max={1440} value={config.cooldownMinutes} onChange={(e) => setConfig({ ...config, cooldownMinutes: Number(e.target.value) })} />
+      </label>
+      <label className={settingsToggleTw}>
+        <input className="h-4 w-4 flex-none accent-blue-600" type="checkbox" checked={config.businessHoursOnly} onChange={(e) => setConfig({ ...config, businessHoursOnly: e.target.checked })} />
+        <span>Restringir por horário comercial (quando a regra de horário estiver disponível)</span>
+      </label>
+      <p className={formNoteTw}>Desligado por padrão. A Véxora só envia quando receber um evento de chamada perdida do provedor/PABX configurado. Não há discagem, SMS ou IA nesta configuração.</p>
+      <div className={inboxActionsTw}>
+        <button type="button" className={primaryButton} disabled={busy} onClick={() => void save()}>{busy ? "Salvando…" : "Salvar configuração"}</button>
+      </div>
+    </div>}
+  </section>;
+}
+
 export function ChannelsIntegrations(){
  const [diagnostic,setDiagnostic]=useState<Diagnostic|null>(null);
  const [loading,setLoading]=useState(true);
@@ -328,6 +406,7 @@ export function ChannelsIntegrations(){
   <div className={sectionTw}><div className={sectionHeadingTw}><span className={providerMarkTw}><Check size={15} aria-hidden="true" /></span><div><h2 className={sectionHeadingTitleTw}>Canais conectados</h2><p>Esses canais podem receber conversas, IA e automações.</p></div><span className={metricTw}>{inboxes.length + visibleSocialAccounts.length}</span></div>
   {(inboxes.length||visibleSocialAccounts.length)?<div className={inboxGridTw}>{visibleSocialAccounts.map(account=><article className={inboxCardTw} key={"social-"+account.accountId}><div className={inboxTitleTw}><div><strong className={inboxNameTw}>{account.username?`@${account.username.replace(/^@/,"")}`:account.name||"Conta social"}</strong><p className={inboxMetaTw}><span className={inboxPlatformTw} style={{color:platformColor(account.platform)}}><PlatformIcon platform={account.platform} size={22}/></span>{platformLabel(account.platform)} · {statusText(account.status)}</p></div><span className={statusPillTw}>{statusText(account.status)}</span></div><small className={inboxRouteTw}>Conta social desta empresa</small></article>)}{inboxes.map(inbox=><article className={inboxCardTw} key={inbox.id}><div className={inboxTitleTw}><div><input className={inboxNameInputTw} aria-label={"Nome do canal "+inbox.name} value={renameValues[inbox.id]??inbox.name} onChange={e=>setRenameValues(values=>({...values,[inbox.id]:e.target.value}))} onBlur={()=>{if((renameValues[inbox.id]??inbox.name).trim()!==inbox.name)void renameInbox(inbox.id);}}/><p className={inboxMetaTw}><span className={inboxPlatformTw} style={{color:platformColor(inbox.platform)}}><PlatformIcon platform={inbox.platform} size={22}/></span>{platformLabel(inbox.platform)} · {inbox.identity||"Identidade não confirmada"} · {statusText(inbox.status)}</p></div><button type="button" className={secondaryButton} onClick={()=>setEditingInbox(editingInbox===inbox.id?null:inbox.id)}>Ajustar</button></div><small className={inboxRouteTw}>{inbox.routing.mode==="HUMAN"?"Atendimento humano":inbox.routing.mode==="AUTOMATION"?"Automação":"Configuração da empresa"}{inbox.departmentName?" · "+inbox.departmentName:""}</small><div className={inboxActionsTw}>{inbox.provider==="WAHA"?<button type="button" className={secondaryButton} disabled={inboxBusy} onClick={()=>void openWahaSetup(inbox.id,inbox.name)}>Ler QR Code</button>:null}{inbox.provider==="ZERNIO"&&inbox.platform.toLowerCase()==="whatsapp"&&inbox.status==="CONNECTED"?<button type="button" className={textButton} disabled={inboxBusy} onClick={()=>void showWhatsAppTemplates(inbox)}>Templates aprovados</button>:null}<button type="button" className={textButton} disabled={inboxBusy} onClick={()=>void reconnectInbox(inbox)}>Reconectar</button><button type="button" className={textButton} disabled={inboxBusy} onClick={()=>void disconnectInbox(inbox)}>Desconectar</button><button type="button" className={dangerTextButton} disabled={inboxBusy} onClick={()=>void deleteInbox(inbox)}>Remover</button></div>{editingInbox===inbox.id?<div className={editorTw}><details className={helpTw}><summary className={helpSummaryTw}><CircleHelp size={15} aria-hidden="true"/><span>O que cada opção faz (e um exemplo)</span></summary><div className={helpBodyTw}><section><h4 className={sectionHeadingTitleTw}>O que este número atende</h4><dl><div><dt>Atendimento</dt><dd>As conversas aparecem na caixa de entrada dos atendentes.<small>Ex.: sem marcar, ninguém da equipe vê quem pediu humano.</small></dd></div><div><dt>IA</dt><dd>Libera a IA da Véxora para responder livremente quando o fluxo pede.<small>Ex.: usado em fluxos com bloco “Agente de IA”.</small></dd></div><div><dt>Chatbot</dt><dd><strong>Obrigatório para o robô funcionar:</strong> o fluxo publicado responde o cliente sozinho.<small>Ex.: o cliente manda “oi” e recebe a saudação do fluxo.</small></dd></div><div><dt>Site</dt><dd>Conecta o balão de chat do seu site a este número.<small>Ex.: o visitante fala pelo site e a conversa cai aqui.</small></dd></div></dl></section><section><h4 className={sectionHeadingTitleTw}>Atendimento</h4><dl><div><dt>Configuração da empresa (recomendado)</dt><dd>O robô atende pelo fluxo publicado e só passa para gente quando o fluxo manda.<small>Ex.: o cliente conversa com o robô; quando pede, o robô transfere para o setor certo. É o modo normal do chatbot.</small></dd></div><div><dt>Automação</dt><dd>Quando o robô sai de cena, a conversa cai direto no destino escolhido abaixo, sem atendente pegar primeiro.<small>Ex.: pediu pagamento → cai direto em Financeiro.</small></dd></div><div><dt>Atendimento humano</dt><dd>O robô nunca responde; toda mensagem cai direto para a equipe humana.<small>Ex.: usar em linhas só humanas (pós-venda com gerente).</small></dd></div></dl></section><section><h4 className={sectionHeadingTitleTw}>Destino e Escolha</h4><dl><div><dt>Destino</dt><dd>Para onde a conversa vai quando o robô sai (ou quando o cliente pede humano): Departamento, Atendente, Agente de IA ou Fluxo de automação.<small>Ex.: Departamento — o mais comum.</small></dd></div><div><dt>Escolha</dt><dd>Qual objeto do destino acima receberá a conversa.<small>Ex.: “Atendimento”, “Financeiro”, “Comercial”. Pode deixar “Selecione um destino” para o modo padrão da empresa.</small></dd></div></dl></section><section><h4 className={sectionHeadingTitleTw}>Exemplo de aplicação (WhatsApp respondendo clientes)</h4><ol><li>Marque <strong>Chatbot</strong> em “O que este número atende”.</li><li><strong>Atendimento</strong> → “Configuração da empresa”.</li><li>Flow Studio → <strong>Publicar</strong> o fluxo incluindo este número.</li><li>Mande “oi” de outro celular — o robô responde pela saudação do fluxo.</li><li>Para transferir para gente: o cliente digita “atendente” (ou o fluxo decide) e a conversa cai no setor em “Escolha”.</li></ol></section></div></details><fieldset className={attachFieldsetTw}><legend className={attachLegendTw}>O que este número atende</legend><div className={attachGridTw}>{([["INBOX","Atendimento"],["IA","IA"],["CHATBOT","Chatbot"],["SITE","Site"]] as const).map(([service,label])=><label key={service} className={attachToggleTw}><input className="h-4 w-4 flex-none accent-blue-600" type="checkbox" checked={!!inbox.attachments?.[service]} onChange={e=>void toggleAttachment(inbox,service,e.target.checked)}/><span>{label}</span></label>)}</div>{!inbox.attachments?.CHATBOT && !inbox.attachments?.IA?<p className={attachWarningTw}>Robô desligado neste número — o cliente não recebe resposta automática. Ative o Chatbot (e a IA) para o fluxo publicado responder.</p>:null}</fieldset><label className={formLabelTw}>Atendimento<select className={formInputTw} defaultValue={inbox.routing.mode} id={"mode-"+inbox.id}><option value="INHERIT">Configuração da empresa</option><option value="AUTOMATION">Automação</option><option value="HUMAN">Atendimento humano</option></select></label><label className={formLabelTw}>Destino<select className={formInputTw} value={targetTypes[inbox.id]??inbox.routing.targetType??"DEPARTMENT"} onChange={e=>setTargetTypes(values=>({...values,[inbox.id]:e.target.value}))} id={"target-type-"+inbox.id}><option value="DEPARTMENT">Departamento</option><option value="USER">Atendente</option><option value="AI">Agente de IA</option><option value="AUTOMATION">Fluxo de automação</option></select></label><label className={formLabelTw}>Escolha<select className={formInputTw} defaultValue={inbox.routing.targetId||""} id={"target-id-"+inbox.id}><option value="">Selecione um destino</option>{(targetTypes[inbox.id]??inbox.routing.targetType??"DEPARTMENT")==="USER"?inboxAgents.map(agent=><option key={agent.id} value={agent.id}>{agent.name}</option>):(targetTypes[inbox.id]??inbox.routing.targetType??"DEPARTMENT")==="AI"?inboxAiAgents.map(agent=><option key={agent.id} value={agent.id}>{agent.name}</option>):inboxDepartments.map(department=><option key={department.id} value={department.id}>{department.name}</option>)}</select></label><button type="button" className={primaryButton} disabled={inboxBusy} onClick={()=>{const mode=(document.getElementById("mode-"+inbox.id) as HTMLSelectElement).value;const targetType=(document.getElementById("target-type-"+inbox.id) as HTMLSelectElement).value;const targetId=(document.getElementById("target-id-"+inbox.id) as HTMLSelectElement).value||null;void saveInbox(inbox.id,mode,null,targetType,targetId,inbox.routing.revision);}}>Salvar</button></div>:null}</article>)}</div>:<p className={formNoteTw}>Nenhuma conexão encontrada. Adicione o primeiro canal acima.</p>}
   </div>
+  <MissedCallFollowupSettings inboxes={inboxes} />
   </div>
    <div className={connectionsColumnTw}>
   <div className={sectionTw}><div className={sectionHeadingTw}><span className={providerMarkTw}><GoogleGlyph size={19}/></span><div><h2 className={sectionHeadingTitleTw}>Google</h2><p>Gmail, Agenda e Drive ficam juntos nesta área de conexões.</p></div><span className={metricTw}>{googleConnections.length}</span></div><div className={googleGridTw}><GmailOAuthMailboxSettings />{(["calendar","drive"] as const).map(service=>{const rows=googleConnections.filter(account=>account.scopes.toLowerCase().includes(service));const isCalendar=service==="calendar";return <article className={googleCardTw} key={service}><div className={sectionHeadingTw}><span className={inboxPlatformTw} style={{color:isCalendar?"#4285F4":"#0F9D58"}}>{isCalendar?<CalendarDays size={22}/>:<HardDrive size={22}/>}</span><div><h3 className={sectionHeadingTitleTw}>{isCalendar?"Google Agenda":"Google Drive"}</h3><p>{rows.length?"Conta conectada":"Nenhuma conta conectada"}</p></div></div>{rows.length?<div className={connectedListTw}>{rows.map(account=><div className={googleAccountTw} key={account.id}><strong>{account.email}</strong>{account.renewable===false?<small className={renewableWarningTw}>Sem autorização offline: a sincronização pode parar. Clique em Reconectar.</small>:null}<div className={googleAccountActionsTw}><button type="button" className={secondaryButton} disabled={googleBusy||!googleConfig?.configured} onClick={()=>void connectGoogle(service)}>Reconectar</button><button type="button" className={secondaryButton} disabled={googleBusy} onClick={()=>void forgetGoogleService(account.id,service)}>Desconectar</button></div></div>)}</div>:null}<button type="button" className={primaryButton} disabled={googleBusy||!googleConfig?.configured||!googleConfig.encryptionConfigured} onClick={()=>void connectGoogle(service)}>{rows.length?"Conectar outra conta":"Conectar "+(isCalendar?"Agenda":"Drive")}</button></article>})}</div></div>

@@ -544,7 +544,9 @@ export class SchoolEnrollmentsService {
     });
   }
 
-  async overview(tenantId: string) {
+  async overview(tenantId: string, userId: string) {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, integrations: true } });
+    if (tenant) await this.ensureFermataTemplates(tenantId, tenant.name, tenant.integrations, userId);
     const [courses, teachers, templates, links, submissions, scheduleSlots, reservations, enrollments] = await Promise.all([
       this.prisma.schoolCourse.findMany({ where: { tenantId, active: true }, orderBy: { name: "asc" }, take: 200 }),
       this.prisma.schoolPerson.findMany({
@@ -739,7 +741,7 @@ export class SchoolEnrollmentsService {
           tenantId, kind, name, bodyHtml, variables, source: "DRIVE_MANUAL",
           configuredAt: new Date(), createdById: userId,
         },
-        update: { bodyHtml, variables, source: "DRIVE_MANUAL", configuredAt: new Date() },
+        update: {},
       });
       saved.push({ kind, name, variables });
     }

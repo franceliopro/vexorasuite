@@ -115,7 +115,7 @@ const STEPS = [
     {name:"studentCpf",label:"CPF",type:"text",required:true,placeholder:"000.000.000-00"},
     {name:"birthDate",label:"Data de nascimento",type:"date"},
     {name:"ageGroup",label:"Faixa etária",type:"select",options:["","Infantil (até 12)","Adolescente (13-17)","Adulto (18+)"]},
-    {name:"studentEmail",label:"E-mail",type:"email"},
+    {name:"studentEmail",label:"E-mail do aluno (necessário para assinatura)",type:"email"},
     {name:"studentPhone",label:"Telefone / WhatsApp",type:"tel",required:true},
     {name:"cep",label:"CEP",type:"text"},
     {name:"city",label:"Cidade / UF",type:"text"},
@@ -128,7 +128,7 @@ const STEPS = [
     {name:"guardianCpf",label:"CPF do responsável",type:"text"},
     {name:"guardianRelationship",label:"Parentesco",type:"select",options:["","Mãe","Pai","Responsável legal","Outro"]},
     {name:"guardianPhone",label:"Telefone do responsável",type:"tel"},
-    {name:"guardianEmail",label:"E-mail do responsável",type:"email"},
+    {name:"guardianEmail",label:"E-mail do responsável (necessário se o aluno for menor)",type:"email"},
   ]},
   { title:"Preferência de curso", fields:[
     {name:"level",label:"Nível desejado",type:"select",options:["","Básico","Intermediário","Avançado"]},
@@ -256,6 +256,19 @@ function validateStep() {
     if (f.required && !String(data[f.name]||"").trim()) { alert(`Preencha: ${f.label}`); return false; }
   }
   if (step === 2 && (data.availableSlots || []).length && !data.scheduleChoice) { alert("Escolha um horário disponível no calendário."); return false; }
+  if (step === 2) {
+    const dob = data.birthDate ? new Date(data.birthDate + "T00:00:00") : null;
+    const today = new Date();
+    let age = dob ? today.getFullYear() - dob.getFullYear() : null;
+    if (dob && (today.getMonth() < dob.getMonth() || (today.getMonth() === dob.getMonth() && today.getDate() < dob.getDate()))) age--;
+    const minor = /infantil|adolescente/i.test(data.ageGroup || "") || (age !== null && age < 18);
+    if (minor && (!String(data.guardianName || "").trim() || !String(data.guardianEmail || "").trim())) {
+      alert("Para aluno menor de idade, informe o nome e o e-mail do responsável legal para assinar o contrato."); return false;
+    }
+    if (!minor && !String(data.studentEmail || "").trim()) {
+      alert("Informe o e-mail do aluno para receber o contrato e concluir a matrícula."); return false;
+    }
+  }
   return true;
 }
 function goNext(){ if(!validateStep()) return; if(step<STEPS.length-1){ step++; renderStep(); } else { showReview(); } }

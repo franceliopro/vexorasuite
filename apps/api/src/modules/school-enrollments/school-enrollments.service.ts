@@ -538,6 +538,8 @@ export class SchoolEnrollmentsService {
       tuitionAmountCents: submission.tuitionAmountCents ?? course?.tuitionAmountCents ?? null,
       paymentMethod: submission.paymentMethod,
       observations: submission.observations,
+      signerName: typeof schedule.signerName === "string" ? schedule.signerName : submission.studentName,
+      signerCpf: typeof schedule.signerCpf === "string" ? schedule.signerCpf : submission.studentCpf,
       companyCnpj: defaults.companyCnpj,
       companyPhone: defaults.companyPhone,
       companyAddress: defaults.companyAddress,
@@ -1042,7 +1044,7 @@ export class SchoolEnrollmentsService {
     const currentDate = new Date();
     const birth = birthDate ? new Date(Date.UTC(birthDate.getUTCFullYear(), birthDate.getUTCMonth(), birthDate.getUTCDate())) : null;
     let age = birth ? currentDate.getUTCFullYear() - birth.getUTCFullYear() : null;
-    if (birth && (currentDate.getUTCMonth() < birth.getUTCMonth() || (currentDate.getUTCMonth() === birth.getUTCMonth() && currentDate.getUTCDate() < birth.getUTCDate()))) age!--;
+    if (birth && (currentDate.getUTCMonth() < birth.getUTCMonth() || (currentDate.getUTCMonth() === birth.getUTCMonth() && currentDate.getUTCDate() < birth.getUTCDate()))) age = (age ?? 0) - 1;
     const minorStudent = /infantil|adolescente/i.test(ageGroup ?? "") || (age !== null && age < 18);
     if (minorStudent && (!guardianName || !guardianEmail)) throw new BadRequestException("Para aluno menor de idade, informe o nome e o e-mail do responsável legal para assinar o contrato.");
     const signerName = minorStudent ? guardianName! : studentName;
@@ -1119,6 +1121,8 @@ export class SchoolEnrollmentsService {
               submittedName: studentName,
               linkTokenPrefix: token.slice(0, 8),
               billingMode,
+              signerName,
+              signerCpf: minorStudent ? guardianCpf : studentCpf,
               weekday,
               startTime,
               durationMinutes,
@@ -1204,6 +1208,8 @@ export class SchoolEnrollmentsService {
       tuitionAmountCents: course?.tuitionAmountCents ?? null,
       paymentMethod,
       observations,
+      signerName,
+      signerCpf: minorStudent ? guardianCpf : studentCpf,
       companyCnpj: submitDefaults.companyCnpj,
       companyPhone: submitDefaults.companyPhone,
       companyAddress: submitDefaults.companyAddress,

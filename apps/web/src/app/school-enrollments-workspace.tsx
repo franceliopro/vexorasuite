@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
-import { CalendarDays, ChevronDown, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck, Trash2, Wallet } from "lucide-react";
+import { AlertTriangle, CalendarDays, CheckCircle2, ChevronDown, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck, Trash2, Wallet } from "lucide-react";
 import { schoolTw, StateBadge, dateLabel } from "./school-ui";
 
 type Course = { id: string; name: string; level?: string | null; imageUrl?: string | null };
@@ -164,6 +164,7 @@ export function SchoolEnrollmentsWorkspace() {
 
   const SIGNED_STATUSES = ["SIGNED_CONFIRMED", "GENERATED", "COMPLETED", "DELIVERY_FAILED"];
 
+  const readiness = data?.readiness;
   const teacherGrid = (data?.schedule.slots || []).filter((slot) => slot.teacherId === linkForm.teacherId && slot.active);
   const gridSelection = linkSlotSelection ?? teacherGrid.map(slotKey);
   const courseName = (courseId: string | null | undefined) => data?.courses.find((item) => item.id === courseId)?.name || "Todos os cursos";

@@ -131,7 +131,7 @@ export class MissedCallFollowupService {
           return { duplicate: false as const, skipped: true as const, status: "SKIPPED" as FollowupStatus, id: record.id };
         }
 
-        let contact = await resolveContactIdentity(tx, {
+        const contact = await resolveContactIdentity(tx, {
           tenantId: input.tenantId,
           provider: "WAHA",
           externalId: chatId,

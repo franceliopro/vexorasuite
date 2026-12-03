@@ -1042,7 +1042,7 @@ export class SchoolEnrollmentsService {
     const guardianRelationship = optionalInList(body?.guardianRelationship, ["MAE", "PAI", "RESPONSAVEL", "OUTRO"], "Parentesco");
     const guardianPhone = phone(body?.guardianPhone, "WhatsApp do responsável");
     const guardianEmail = optionalText(body?.guardianEmail, 160, "E-mail do responsável");
-    if (guardianEmail && !/^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$/.test(guardianEmail)) throw new BadRequestException("E-mail do responsável inválido.");
+    if (guardianEmail && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(guardianEmail)) throw new BadRequestException("E-mail do responsável inválido.");
     const birthDate = isoDate(body?.birthDate, "Data de nascimento");
     const ageGroup = optionalText(body?.ageGroup, 80, "Faixa etária");
     const currentDate = new Date();

@@ -1,4 +1,4 @@
-﻿import { BadRequestException, Body, Controller, ForbiddenException, Get, Put, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Put, Req, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "../auth/auth.guard";
 import type { AuthenticatedRequest } from "../auth/auth.types";
 import { Prisma } from "../generated/prisma/client";

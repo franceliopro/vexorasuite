@@ -40,7 +40,6 @@ const FinanceWorkspace=dynamic(()=>import("./finance-workspace").then(module=>mo
 const FinanceProviderWorkspace=dynamic(()=>import("./finance-provider-workspace").then(module=>module.FinanceProviderWorkspace),{loading:()=> <p role="status">Carregando módulo…</p>});
 const ChannelsIntegrations=dynamic(()=>import("./channels-integrations").then(module=>module.ChannelsIntegrations),{loading:()=> <p role="status">Carregando módulo…</p>});
 const CalendarWorkspace=dynamic(()=>import("./calendar-workspace").then(module=>module.CalendarWorkspace),{loading:()=> <p role="status">Carregando módulo…</p>});
-const SchoolWorkspace=dynamic(()=>import("./school-workspace").then(module=>module.SchoolWorkspace),{loading:()=> <p role="status">Carregando módulo…</p>});
 const TasksWorkspace=dynamic(()=>import("./tasks-workspace").then(module=>module.TasksWorkspace),{loading:()=> <p role="status">Carregando módulo…</p>});
 const ChatbotWorkspace=dynamic(()=>import("./chatbot-workspace").then(module=>module.ChatbotWorkspace),{loading:()=> <p role="status">Carregando módulo…</p>});
 const AiAgentsWorkspace=dynamic(()=>import("./ai-agents-workspace").then(module=>module.AiAgentsWorkspace));
@@ -51,7 +50,6 @@ const workspacePreloaders:Partial<Record<string,()=>Promise<unknown>>>={
   "CRM":()=>import("./crm-workspace"),
   "Calendários":()=>import("./calendar-workspace"),
   "Agenda":()=>import("./calendar-workspace"),
-  "Gestão escolar":()=>import("./school-workspace"),
   "Cadastros":()=>import("./school-registry-workspace"),
   "Alunos":()=>import("./school-registry-workspace"),
   "Cursos":()=>import("./school-registry-workspace"),
@@ -269,14 +267,17 @@ type NavigationChild = { label: string; target?: string; icon?: keyof typeof ico
 type NavigationItem = { label: string; target?: string; icon: keyof typeof iconMap; children?: NavigationChild[] };
 const navigationIcon = (value?: string): keyof typeof iconMap => value && value in iconMap ? value as keyof typeof iconMap : "more";
 const targetOf = (item: { label: string; target?: string }) => item.target || item.label;
-const navigationForProfile = (items: SegmentNavigationItem[]): NavigationItem[] => items.map((item) => ({
-  label: item.label,
-  target: targetOf(item),
-  icon: navigationIcon(item.icon),
-  children: item.children?.map((child) => ({ label: child.label, target: targetOf(child), icon: navigationIcon(child.icon) })),
-}));
+const navigationForProfile = (items: SegmentNavigationItem[]): NavigationItem[] => items.map((item) => {
+  const legacySchoolModule = item.label === "Gestão escolar" || targetOf(item) === "Gestão escolar";
+  return {
+    label: legacySchoolModule ? "Cadastros" : item.label,
+    target: legacySchoolModule ? "Cadastros" : targetOf(item),
+    icon: legacySchoolModule ? "graduation-cap" : navigationIcon(item.icon),
+    children: item.children?.map((child) => ({ label: child.label, target: targetOf(child), icon: navigationIcon(child.icon) })),
+  };
+});
 const navigation: { section: string; items: NavigationItem[] }[] = [
-  { section: "OPERAÇÃO", items: [{ label: "Visão geral", icon: "layout-dashboard" }, { label: "Atendimento", icon: "messages" }, { label: "CRM", icon: "users" }, { label: "Calendários", icon: "calendar" }, { label: "Gestão escolar", icon: "graduation-cap" }, { label: "Tarefas", icon: "tasks" }, { label: "Relatórios", icon: "chart" }] },
+  { section: "OPERAÇÃO", items: [{ label: "Visão geral", icon: "layout-dashboard" }, { label: "Atendimento", icon: "messages" }, { label: "CRM", icon: "users" }, { label: "Calendários", icon: "calendar" }, { label: "Cadastros", icon: "graduation-cap" }, { label: "Tarefas", icon: "tasks" }, { label: "Relatórios", icon: "chart" }] },
   { section: "RESULTADOS", items: [
     { label: "Automação", icon: "workflow", children: [{ label: "Chatbots", icon: "sparkles" }, { label: "Workflows", icon: "workflow" }, { label: "Agentes de IA", icon: "sparkles" }] },
     { label: "Financeiro", icon: "wallet", children: [{ label: "Asaas", icon: "wallet" }, { label: "InfinitePay", icon: "sparkles" }, { label: "Stripe", icon: "globe" }] },
@@ -364,6 +365,7 @@ export default function HomePage() {
     const params = new URLSearchParams(window.location.search);
     const requested = params.get("module");
     if (["Gestão", "Financeiro", "asaas", "ASAAS"].includes(requested || "")) setActive(paymentProviderLabel);
+    else if (requested === "Gestão escolar") setActive("Cadastros");
     else if (requested === "Integrações (API)") setActive("Configurações");
     else if (requested === "Origem dos Leads") setActive("CRM");
     else if (requested === "Inteligência Operacional") { setActive("CRM"); params.set("crmTab", "reports"); }
@@ -534,7 +536,7 @@ export default function HomePage() {
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
-  const moduleForLabel:Record<string,string>={'Visão geral':'INBOX','Atendentes':'SETTINGS','Atendimento':'INBOX','CRM':'CRM','Calendários':'CALENDAR','Agenda':'CALENDAR','Gestão escolar':'SCHOOL','Cadastros':'SCHOOL','Alunos':'SCHOOL','Cursos':'SCHOOL','Matrículas':'SCHOOL','Tarefas':'TASKS','Automação':'AUTOMATION','Chatbots':'AUTOMATION','Workflows':'AUTOMATION','Agentes de IA':'AUTOMATION','Relatórios':'INBOX','Clientes':'SETTINGS','Canais e integrações':'CHANNELS','E-mails':'EMAIL','Biblioteca de referências':'SETTINGS','Referências criativas':'SETTINGS','Google Drive':'SETTINGS','Planos e preços':'PLANS','Financeiro':'FINANCE','Asaas':'FINANCE','Stripe':'FINANCE','InfinitePay':'FINANCE','Documentos':'CRM','Conexões':'CHANNELS','Catálogo':'SETTINGS','Configurações':'SETTINGS'};
+  const moduleForLabel:Record<string,string>={'Visão geral':'INBOX','Atendentes':'SETTINGS','Atendimento':'INBOX','CRM':'CRM','Calendários':'CALENDAR','Agenda':'CALENDAR','Cadastros':'SCHOOL','Alunos':'SCHOOL','Cursos':'SCHOOL','Matrículas':'SCHOOL','Tarefas':'TASKS','Automação':'AUTOMATION','Chatbots':'AUTOMATION','Workflows':'AUTOMATION','Agentes de IA':'AUTOMATION','Relatórios':'INBOX','Clientes':'SETTINGS','Canais e integrações':'CHANNELS','E-mails':'EMAIL','Biblioteca de referências':'SETTINGS','Referências criativas':'SETTINGS','Google Drive':'SETTINGS','Planos e preços':'PLANS','Financeiro':'FINANCE','Asaas':'FINANCE','Stripe':'FINANCE','InfinitePay':'FINANCE','Documentos':'CRM','Conexões':'CHANNELS','Catálogo':'SETTINGS','Configurações':'SETTINGS'};
   const moduleVisible=(label:string)=>{
     if(label==="Visão geral")return true;
     const required=moduleForLabel[label];
@@ -738,8 +740,6 @@ export default function HomePage() {
             <TasksWorkspace />
           ) : active === "Calendários" || active === "Agenda" ? (
             <CalendarWorkspace />
-          ) : active === "Gestão escolar" ? (
-            canConfigure ? <SchoolWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem operar a Gestão escolar.</p></section>
           ) : active === "Cadastros" || active === "Alunos" || active === "Cursos" ? (
             canConfigure ? <SchoolRegistryWorkspace key={active} schoolName={session?.tenant.name || ""} initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar cadastros escolares.</p></section>
           ) : active === "Matrículas" ? (
@@ -831,7 +831,7 @@ export default function HomePage() {
           </>
         ) : (
           <>
-            <button type="button" className={dockItemClass(active === "Gestão escolar", false)} onPointerEnter={()=>preloadWorkspace("Gestão escolar")} onFocus={()=>preloadWorkspace("Gestão escolar")} onClick={() => { preloadWorkspace("Gestão escolar");setActive("Gestão escolar"); setMenuOpen(false); }}><Icon name="graduation-cap" size={20}/><span>Escola</span></button>
+            <button type="button" className={dockItemClass(active === "Cadastros", false)} onPointerEnter={()=>preloadWorkspace("Cadastros")} onFocus={()=>preloadWorkspace("Gestão escolar")} onClick={() => { preloadWorkspace("Gestão escolar");setActive("Cadastros"); setMenuOpen(false); }}><Icon name="graduation-cap" size={20}/><span>Cadastros</span></button>
             <button type="button" className={dockItemClass(active === "Financeiro", false)} onPointerEnter={()=>preloadWorkspace("Financeiro")} onFocus={()=>preloadWorkspace("Financeiro")} onClick={() => { preloadWorkspace("Financeiro");setActive("Financeiro"); setMenuOpen(false); }}><Icon name="wallet" size={20}/><span>Financeiro</span></button>
             <button type="button" className={dockItemClass(active === "Visão geral", menuOpen)} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Icon name="more" size={20} className={dockIconClass(active === "Visão geral" && menuOpen) || undefined}/><span>Mais</span></button>
           </>

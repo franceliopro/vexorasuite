@@ -1,6 +1,7 @@
 import { Module } from "@nestjs/common";
 import { JwtModule } from "@nestjs/jwt";
 import { SitesController } from "./sites.controller";
+import { PublicSiteAssetsController } from "./public-site-assets.controller";
 import { SitesService } from "./sites.service";
 import { SiteLayoutVisionService } from "./site-layout-vision.service";
 import { AuthModule } from "../../auth/auth.module";
@@ -11,7 +12,7 @@ import { AiModule } from "../../ai/ai.module";
 // (mesmo padrão de OperationsModule, SitesDeployModule e SiteEditorModule).
 @Module({
   imports: [AuthModule, JwtModule.register({}), PrismaModule, AiModule],
-  controllers: [SitesController],
+  controllers: [SitesController, PublicSiteAssetsController],
   providers: [SitesService, SiteLayoutVisionService],
   exports: [SitesService],
 })

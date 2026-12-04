@@ -519,37 +519,6 @@ export function SchoolRegistryWorkspace({
     resetPages();
   };
 
-  const submitEnrollment = async (event: FormEvent) => {
-    event.preventDefault();
-    setBusy(true);
-    setError("");
-    setNotice("");
-    try {
-      await api("school/records", {
-        method: "POST",
-        body: JSON.stringify({
-          kind: "ENROLLMENT",
-          studentId: enrollmentForm.studentId,
-          courseId: enrollmentForm.courseId,
-          teacherId: enrollmentForm.teacherId,
-          contractedSessions: Number(enrollmentForm.contractedSessions),
-          purchasedSessions: 0,
-          tuitionAmountCents: enrollmentForm.tuitionAmountCents ? Number(enrollmentForm.tuitionAmountCents) : null,
-          tuitionNextDueDate: enrollmentForm.tuitionNextDueDate || null,
-          contractTotalCents: enrollmentForm.contractTotalCents ? Number(enrollmentForm.contractTotalCents) : 0,
-        }),
-      });
-      setNotice("Matrícula individual registrada. Nenhuma cobrança foi enviada.");
-      setEnrollmentOpen(false);
-      setEnrollmentForm({ studentId: "", courseId: "", teacherId: "", contractedSessions: "8", tuitionAmountCents: "", tuitionNextDueDate: "", contractTotalCents: "" });
-      await load();
-    } catch (submitError) {
-      setError(submitError instanceof Error ? submitError.message : "Não foi possível registrar a matrícula.");
-    } finally {
-      setBusy(false);
-    }
-  };
-
   const changePageSize = (size: number) => {
     setPageSize(size);
     resetPages();

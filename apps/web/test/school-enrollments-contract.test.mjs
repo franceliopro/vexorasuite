@@ -80,7 +80,7 @@ test("a semana usa 1=Segunda ... 7=Domingo em regras, API, migração e formulá
   assert.match(publicForm, /\[1, 2, 3, 4, 5, 6, 7\]\.map\(\(day\)/);
 });
 
-test("o link público carrega curso, professor, horário e período sem expor plano interno", () => {
+test("o link público carrega curso, professor e horário sem exibir turno redundante ou plano interno", () => {
   assert.match(service, /courseId: course\.id/);
   assert.match(service, /teacherId: teacher\.id/);
   assert.match(service, /const contractPeriod = inList\(body\?\.contractPeriod, CONTRACT_PERIODS, "Prazo do contrato"\)/);
@@ -89,8 +89,10 @@ test("o link público carrega curso, professor, horário e período sem expor pl
   assert.doesNotMatch(service, /classId: item\.classId/);
   assert.doesNotMatch(service, /schoolClass\?\.name/);
   assert.doesNotMatch(publicForm, /schoolClass|classId|Turma|turma/);
+  assert.match(publicForm, /Horário:/);
+  assert.doesNotMatch(publicForm, /Período:/);
   for (const token of [
-    "Professor:", "Período:", "Professor responsável", "Dia da semana", "Horário",
+    "Professor:", "Professor responsável", "Dia da semana", "Horário",
     "Prazo do contrato", "Total de aulas neste contrato", "billingMode",
   ]) {
     assert.ok(workspace.includes(token) || publicForm.includes(token), `campo ausente: ${token}`);

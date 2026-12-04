@@ -70,11 +70,7 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
     const history = [...messages, { role: "user" as const, text: message }];
     setMessages(history); setInput(""); setBusy(true); setError("");
     try {
-      const result = await request<{ answer?: string }>("assistant/ask", {
-        method: "POST", headers: { "content-type": "application/json" },
-        body: JSON.stringify({ question: `Você é o assistente do Véxora Studio da empresa ${companyName}. Converse em português, com frases curtas e faça uma pergunta por vez para ajudar a definir objetivo, tipo de entrega, público, conteúdo aprovado, identidade da marca e destino: conversas da Véxora, site ou formulário, redes sociais ou outro. Não alegue que uma publicação, integração ou envio foi executado. Histórico: ${history.slice(-12).map((item) => item.role + ": " + item.text).join("\n")}` }),
-      });
-      setMessages((current) => [...current, { role: "assistant", text: result.answer || "Entendi. Qual é o próximo detalhe que devemos definir?" }]);
+      const result = await request<{ answer?: string }>("studio/conversation", {\n        method: "POST", headers: { "content-type": "application/json" },\n        body: JSON.stringify({ messages: history }),\n      });\n      setMessages((current) => [...current, { role: "assistant", text: result.answer || "Entendi. Qual é o próximo detalhe que devemos definir?" }]);
     } catch (cause) {
       setMessages((current) => [...current, { role: "assistant", text: "Não consegui acessar a IA agora. Você ainda pode preencher as decisões do projeto ao lado." }]);
       setError(cause instanceof Error ? cause.message : "A IA não respondeu.");

@@ -83,7 +83,7 @@ export class VexoraStudioProductionController {
     };
 
     if (stage === "research") {
-      const apiKey = process.env.TAVILY_API_KEY?.trim();
+      const apiKey = providerApiKey("tavily", tenant.integrations, req.user.tenantId);
       if (!apiKey) throw new BadRequestException("A pesquisa web precisa da variável TAVILY_API_KEY no serviço da API.");
       const response = await fetch("https://api.tavily.com/search", { method: "POST", headers: { authorization: "Bearer " + apiKey, "content-type": "application/json" }, body: JSON.stringify({ query: project.objective + " " + project.channelFormat, search_depth: "basic", max_results: 5, include_answer: true, include_raw_content: false, topic: "general", country: "brazil" }) });
       if (!response.ok) throw new BadRequestException("A pesquisa Tavily falhou (HTTP " + response.status + ").");

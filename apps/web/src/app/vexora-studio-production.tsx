@@ -61,7 +61,8 @@ export function StudioProduction({ projects, onRefresh }: { projects: Project[];
 
   const readyFor = (id: StageId) => {
     if (id === "briefing" || id === "research" || id === "copy") return true;
-    if (id === "art" || id === "landing" || id === "review") return Boolean(outputs.copy);
+    if (id === "landing") return Boolean(outputs.copy) && project?.destination === "PUBLIC_SITE";
+    if (id === "art" || id === "review") return Boolean(outputs.copy);
     return Boolean(outputs.review);
   };
   const execute = async (id: StageId) => {

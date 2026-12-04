@@ -97,6 +97,9 @@ jobs:
     needs: config
     runs-on: windows-latest
     timeout-minutes: 60
+    env:
+      WINDOWS_SIGNING_CERTIFICATE_BASE64: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_BASE64 }}
+      WINDOWS_SIGNING_CERTIFICATE_PASSWORD: ${{ secrets.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
     steps:
       - name: Checkout
         uses: actions/checkout@v4
@@ -117,8 +120,30 @@ jobs:
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
 
+      - name: Generate desktop icons from the supplied Véxora logo
+        run: pnpm --filter @vexorasuite/shell icon
+
       - name: Build NSIS installer
         run: pnpm --filter @vexorasuite/shell exec tauri build --ci --bundles nsis
+
+      - name: Sign and verify Windows executables
+        if: ${{ env.WINDOWS_SIGNING_CERTIFICATE_BASE64 && env.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+        shell: pwsh
+        run: |
+          $pfx = Join-Path $env:RUNNER_TEMP 'vexora-signing.pfx'
+          [IO.File]::WriteAllBytes($pfx, [Convert]::FromBase64String($env:WINDOWS_SIGNING_CERTIFICATE_BASE64))
+          $sdkRoot = [Environment]::GetFolderPath('ProgramFilesX86')
+          $signtool = Get-ChildItem (Join-Path $sdkRoot 'Windows Kits\10\bin') -Filter signtool.exe -Recurse -ErrorAction Stop | Sort-Object FullName -Descending | Select-Object -First 1
+          if (-not $signtool) { throw 'Windows SDK SignTool was not found.' }
+          $executables = Get-ChildItem 'apps/shell/src-tauri/target/release' -Filter '*.exe' -File -Recurse
+          if (-not $executables) { throw 'No Windows executables were produced.' }
+          foreach ($file in $executables) {
+            & $signtool.FullName sign /f $pfx /p $env:WINDOWS_SIGNING_CERTIFICATE_PASSWORD /fd SHA256 /tr 'http://timestamp.digicert.com' /td SHA256 $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw 'Signing failed.' }
+            & $signtool.FullName verify /pa /v $file.FullName
+            if ($LASTEXITCODE -ne 0) { throw 'Signature verification failed.' }
+          }
+          Remove-Item -LiteralPath $pfx -Force
 
       - name: Verify NSIS artifact
         shell: pwsh
@@ -134,7 +159,8 @@ jobs:
           if-no-files-found: error
 
       - name: No signing or release
-        run: echo "Unsigned NSIS artifact only; no code signing, release or publication."
+        if: ${{ !env.WINDOWS_SIGNING_CERTIFICATE_BASE64 || !env.WINDOWS_SIGNING_CERTIFICATE_PASSWORD }}
+        run: echo "Unsigned NSIS artifact; configure WINDOWS_SIGNING_CERTIFICATE_BASE64 and WINDOWS_SIGNING_CERTIFICATE_PASSWORD to sign it. No release is published."
 
   android:
     name: Android build check (signed preview APK)
@@ -178,6 +204,9 @@ jobs:
 
       - name: Install dependencies
         run: pnpm install --no-frozen-lockfile
+
+      - name: Generate Android icons from the supplied Véxora logo
+        run: pnpm --filter @vexorasuite/shell icon
 
       - name: Initialize Android project
         run: pnpm --filter @vexorasuite/shell exec tauri android init --ci --skip-targets-install

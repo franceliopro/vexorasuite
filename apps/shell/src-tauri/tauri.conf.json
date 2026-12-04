@@ -25,7 +25,9 @@
     ],
     "security": {
       "csp": null,
-      "capabilities": ["main-local"]
+      "capabilities": [
+        "main-local"
+      ]
     },
     "withGlobalTauri": false
   },
@@ -41,6 +43,15 @@
       "icons/icon.png",
       "icons/icon.ico",
       "icons/icon.icns"
-    ]
+    ],
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "languages": [
+          "PortugueseBR"
+        ],
+        "displayLanguageSelector": false
+      }
+    }
   }
 }

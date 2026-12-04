@@ -16,8 +16,8 @@ export type EngineDecision = {
 const normalize = (value: string) => value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").toLowerCase().replace(/\s+/g, " ").trim();
 const patterns: { intent: Exclude<EngineIntent, "unknown">; terms: RegExp; nextStep: EngineDecision["nextStep"]; message: string }[] = [
   { intent: "payment", terms: /\b(pagar|pagamento|pix|boleto|segunda via|2a via|mensalidade|fatura)\b/, nextStep: "ask_payment_option", message: "Você deseja pagar uma cobrança? Posso orientar o próximo passo ou encaminhar ao Financeiro." },
-  { intent: "finance", terms: /\b(financeiro|cobranca|vencimento|nota fiscal)\b/, nextStep: "ask_platform", message: "Qual plataforma você utiliza: Ceeb Vision, Link ou Rastreabem?" },
-  { intent: "support", terms: /\b(suporte|tecnico|rastreador|localizacao|veiculo|instalacao|sem sinal|bloqueio)\b/, nextStep: "ask_platform", message: "Para o suporte técnico, qual plataforma você utiliza: Ceeb Vision, Link ou Rastreabem?" },
+  { intent: "finance", terms: /\b(financeiro|cobranca|vencimento|nota fiscal)\b/, nextStep: "ask_platform", message: "Qual plataforma você utiliza?" },
+  { intent: "support", terms: /\b(suporte|tecnico|rastreador|localizacao|veiculo|instalacao|sem sinal|bloqueio)\b/, nextStep: "ask_platform", message: "Para o suporte técnico, qual plataforma você utiliza?" },
   { intent: "sales", terms: /\b(comercial|comprar|contratar|vendas|orcamento|plano|preco)\b/, nextStep: "ask_customer_type", message: "O atendimento comercial é para Pessoa Física ou Jurídica?" },
   { intent: "administration", terms: /\b(administrativo|administracao|gerencia|diretoria)\b/, nextStep: "administration_contact", message: "Vou direcionar sua solicitação ao contato administrativo configurado." },
 ];
@@ -35,24 +35,7 @@ export function routeIntelligence(input: { text: string; selectedIntent?: Engine
 export function proposeWorkflow(text: string) {
   const request = normalize(text);
   if (!request || request.length > 2000) throw new Error("Descrição inválida");
-  const rastreabem = /rastreabem|ceeb vision|rastreamento veicular/.test(request);
   const marketing = /carrossel|instagram|campanha|marketing|palavra.chave/.test(request);
-  if (rastreabem) return {
-    template: "rastreabem-triage", status: "draft", requiresApproval: true, active: false,
-    title: "Triagem de atendimento Rastreabem",
-    steps: [
-      { id: "start", type: "trigger", label: "Mensagem recebida em canal autorizado" },
-      { id: "sector", type: "choice", label: "Financeiro, Suporte, Comercial ou Administrativo" },
-      { id: "finance", type: "choice", label: "Financeiro: selecionar plataforma e Pagar ou Atendente" },
-      { id: "payment", type: "skill", skill: "asaas.payment.lookup", label: "Diálogo financeiro Asaas com verificação de identidade" },
-      { id: "support", type: "route", label: "Suporte: selecionar plataforma e equipe" },
-      { id: "sales", type: "choice", label: "Comercial: Pessoa Física ou Jurídica" },
-      { id: "admin", type: "route", label: "Administrativo: contato configurado" },
-      { id: "human", type: "handoff", label: "Encaminhamento humano quando necessário" },
-    ],
-    missing: ["Destinos reais de cada setor", "Contato comercial PF/PJ", "Contato administrativo", "Credenciais Asaas e validação sandbox", "Configuração dos canais e permissões"],
-    estimatedLlmTokens: 0,
-  };
   if (marketing) return {
     template: "marketing-carousel", status: "draft", requiresApproval: true, active: false,
     title: "Campanha de carrossel com resposta por palavra-chave",

@@ -1,4 +1,4 @@
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Patch, Req, UseGuards } from "@nestjs/common";
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "../../auth/auth.guard";
 import { AuthenticatedRequest } from "../../auth/auth.types";
 import { PrismaService } from "../../prisma/prisma.service";
@@ -6,6 +6,21 @@ import { PrismaService } from "../../prisma/prisma.service";
 const FONTS = new Set(["Inter", "Roboto", "Montserrat", "Poppins", "Open Sans", "Lato", "Nunito Sans", "Source Sans 3", "Merriweather", "Playfair Display", "system-ui"]);
 const HEX = /^#[0-9A-Fa-f]{6}$/;
 const defaults = { logoUrl: null, primaryColor: "#2563EB", secondaryColor: "#0F172A", accentColor: "#F59E0B", headingFontFamily: "Inter", bodyFontFamily: "Inter" };
+const object = (value: unknown): Record<string, unknown> => value && typeof value === "object" && !Array.isArray(value) ? value as Record<string, unknown> : {};
+function cleanText(value: unknown, key: string, max: number): string {
+  if (typeof value !== "string" || !value.trim()) throw new BadRequestException(`${key} é obrigatório.`);
+  const result = value.trim();
+  if (result.length > max) throw new BadRequestException(`${key} excede ${max} caracteres.`);
+  return result;
+}
+function cleanConversation(value: unknown) {
+  if (!Array.isArray(value)) return [] as { role: string; text: string }[];
+  return value.slice(-30).flatMap((entry) => {
+    const row = object(entry);
+    if ((row.role !== "user" && row.role !== "assistant") || typeof row.text !== "string") return [];
+    return [{ role: row.role, text: row.text.trim().slice(0, 2000) }];
+  });
+}
 
 @UseGuards(AuthGuard)
 @Controller("studio")
@@ -49,6 +64,45 @@ export class VexoraStudioController {
       where: { tenantId: req.user.tenantId },
       create: { tenantId: req.user.tenantId, ...data },
       update: data,
+    });
+  }
+
+  @Get("projects")
+  listProjects(@Req() req: AuthenticatedRequest) {
+    return this.prisma.studioProject.findMany({
+      where: { tenantId: req.user.tenantId },
+      orderBy: { createdAt: "desc" },
+      take: 50,
+    });
+  }
+
+  @Post("projects")
+  async createProject(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    if (!["OWNER", "ADMIN", "MANAGER"].includes(req.user.role)) throw new ForbiddenException("Somente responsáveis podem criar projetos.");
+    const destination = cleanText(body.destination, "Destino", 60);
+    if (!["CONVERSATION", "PUBLIC_SITE", "SOCIAL", "OTHER"].includes(destination)) throw new BadRequestException("Escolha um destino disponível.");
+    const deadlineText = cleanText(body.deadline, "Prazo", 10);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(deadlineText)) throw new BadRequestException("Informe uma data válida para o prazo.");
+    const deadline = new Date(`${deadlineText}T00:00:00.000Z`);
+    if (Number.isNaN(deadline.getTime()) || deadline.toISOString().slice(0, 10) !== deadlineText) throw new BadRequestException("Informe uma data válida para o prazo.");
+    const profile = await this.prisma.studioBrandProfile.findUnique({ where: { tenantId: req.user.tenantId } });
+    return this.prisma.studioProject.create({
+      data: {
+        tenantId: req.user.tenantId,
+        title: cleanText(body.title, "Nome do projeto", 120),
+        objective: cleanText(body.objective, "Objetivo", 2000),
+        deliverable: cleanText(body.deliverable, "Tipo de entrega", 80),
+        channelFormat: cleanText(body.channelFormat, "Formato", 500),
+        destination,
+        destinationDetails: typeof body.destinationDetails === "string" ? body.destinationDetails.trim().slice(0, 1000) || null : null,
+        approvedSource: cleanText(body.approvedSource, "Referência", 4000),
+        approver: cleanText(body.approver, "Aprovador", 160),
+        deadline,
+        brandSnapshot: (profile ? { ...profile, updatedById: undefined } : defaults) as any,
+        conversation: cleanConversation(body.conversation) as any,
+        status: "DRAFT",
+        createdById: req.user.sub,
+      },
     });
   }
 }

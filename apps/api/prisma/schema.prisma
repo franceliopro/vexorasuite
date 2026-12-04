@@ -2102,6 +2102,7 @@ model StudioProject {
   approver           String
   deadline           DateTime @db.Date
   brandSnapshot      Json     @map("brand_snapshot")
+  workflow           Json     @default("{}")
   conversation       Json     @default("[]")
   status             String   @default("DRAFT")
   createdById        String   @map("created_by_id") @db.Uuid

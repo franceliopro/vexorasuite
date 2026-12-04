@@ -4,10 +4,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { Check, FolderOpen, ImagePlus, MessageCircle, Palette, Send, Sparkles } from "lucide-react";
 import { FileManager } from "./file-manager";
 import { FileImagePicker } from "./file-image-picker";
+import { StudioProduction } from "./vexora-studio-production";
 
 type Brand = { logoUrl: string | null; primaryColor: string; secondaryColor: string; accentColor: string; headingFontFamily: string; bodyFontFamily: string };
 type Message = { role: "assistant" | "user"; text: string };
-type Project = { id: string; title: string; destination: string; status: string; createdAt: string };
+type Project = { id: string; title: string; objective?: string; deliverable?: string; destination: string; status: string; createdAt: string; workflow?: any };
 type Destination = "CONVERSATION" | "PUBLIC_SITE" | "SOCIAL" | "OTHER";
 const emptyBrand: Brand = { logoUrl: null, primaryColor: "#2563EB", secondaryColor: "#0F172A", accentColor: "#F59E0B", headingFontFamily: "Inter", bodyFontFamily: "Inter" };
 const fontOptions = ["Inter", "Roboto", "Montserrat", "Poppins", "Open Sans", "Lato", "Nunito Sans", "Source Sans 3", "Merriweather", "Playfair Display", "system-ui"];
@@ -31,10 +32,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { tenantId: string; companyName: string; canManage: boolean }) {
   const [brand, setBrand] = useState<Brand>(emptyBrand);
-  const [activeTab, setActiveTab] = useState<"conversa" | "marca" | "arquivos" | "projetos">("conversa");
+  const [activeTab, setActiveTab] = useState<"conversa" | "marca" | "arquivos" | "projetos" | "producao">("conversa");
   const [logoPickerOpen, setLogoPickerOpen] = useState(false);
-  useEffect(() => { const key = "vexora-studio-tab:" + tenantId; const saved = window.localStorage.getItem(key); if (saved === "conversa" || saved === "marca" || saved === "arquivos" || saved === "projetos") setActiveTab(saved); }, [tenantId]);
-  const selectTab = (tab: "conversa" | "marca" | "arquivos" | "projetos") => { setActiveTab(tab); window.localStorage.setItem("vexora-studio-tab:" + tenantId, tab); };
+  useEffect(() => { const key = "vexora-studio-tab:" + tenantId; const saved = window.localStorage.getItem(key); if (saved === "conversa" || saved === "marca" || saved === "arquivos" || saved === "projetos" || saved === "producao") setActiveTab(saved); }, [tenantId]);
+  const selectTab = (tab: "conversa" | "marca" | "arquivos" | "projetos" | "producao") => { setActiveTab(tab); window.localStorage.setItem("vexora-studio-tab:" + tenantId, tab); };
   const [projects, setProjects] = useState<Project[]>([]);
   const [messages, setMessages] = useState<Message[]>([{ role: "assistant", text: `Olá! Vamos organizar uma ideia para ${companyName}. O que você quer criar e onde quer que isso aconteça?` }]);
   const [input, setInput] = useState("");
@@ -119,7 +120,7 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
     </header>
 
     <nav className="sticky top-0 z-20 flex gap-1 overflow-x-auto rounded-token border border-line bg-surface p-1 shadow-token-sm" aria-label="Seções do Véxora Studio">
-      {([["conversa","Assistente"],["marca","Identidade da marca"],["arquivos","Arquivos"],["projetos","Projetos"]] as const).map(([id,label]) => <button key={id} type="button" aria-current={activeTab===id?"page":undefined} onClick={()=>selectTab(id)} className={"min-h-control shrink-0 rounded-token-sm px-4 text-body font-bold transition-colors " + (activeTab===id?"bg-blue-600 text-white shadow-token-sm":"text-ink-secondary hover:bg-hover hover:text-ink")}>{label}</button>)}
+      {([["conversa","Assistente"],["marca","Identidade da marca"],["arquivos","Arquivos"],["producao","Produção"],["projetos","Projetos"]] as const).map(([id,label]) => <button key={id} type="button" aria-current={activeTab===id?"page":undefined} onClick={()=>selectTab(id)} className={"min-h-control shrink-0 rounded-token-sm px-4 text-body font-bold transition-colors " + (activeTab===id?"bg-blue-600 text-white shadow-token-sm":"text-ink-secondary hover:bg-hover hover:text-ink")}>{label}</button>)}
     </nav>
 
     {!canManage ? <section className={surface}><h2>Acesso restrito</h2><p>Somente responsáveis pela empresa podem criar projetos e editar a marca.</p></section> : <>
@@ -148,6 +149,8 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
           <button className={primary} disabled={brandBusy}><Check size={16}/>{brandBusy?"Salvando…":"Salvar marca"}</button>
         </form>
       </div>
+
+      <div className={activeTab === "producao" ? "" : "hidden"}><StudioProduction projects={projects} onRefresh={async()=>{const rows=await request<Project[]>("studio/projects");setProjects(rows);}}/></div>
 
       <form className={surface + (activeTab === "projetos" ? "" : " hidden")} onSubmit={(event) => void saveProject(event)}>
         <div><p className="m-0 text-2xs font-extrabold uppercase tracking-widest text-blue-700">Novo projeto</p><h2 className="mt-1 text-body-lg font-bold">Transforme a conversa em um plano claro</h2></div>

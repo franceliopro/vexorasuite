@@ -636,7 +636,8 @@ export function SchoolRegistryWorkspace({
               <button type="button" className={schoolTw.button} onClick={() => { openTab("professores"); openDialog("teacher", "create"); }} data-testid="school-registry-overview-teacher-create">Novo professor</button>
             </div>
           </article>
-                  </>
+        </div>
+        </>
       ) : null}
 
       {tab === "alunos" ? (

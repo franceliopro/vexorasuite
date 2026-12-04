@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
+import { cpfCnpjMask, moneyDigits, moneyMask, phoneMask } from "./school-masks";
 import {
   BookOpen,
   BriefcaseBusiness,
@@ -358,9 +359,9 @@ export function SchoolRegistryWorkspace({
     if (!dialog || dialog.mode === "view") return;
     const path = entityPath(dialog.entity);
     const payload = dialog.entity === "student"
-      ? { name: form.name, email: form.email || null, phone: form.phone || null, cpf: form.cpf || null, addressLine: form.addressLine || null, notes: form.notes || null, active: form.active !== "false" }
+      ? { name: form.name, email: form.email || null, phone: /\d/.test(form.phone || "") ? form.phone : null, cpf: form.cpf || null, addressLine: form.addressLine || null, notes: form.notes || null, active: form.active !== "false" }
       : dialog.entity === "teacher"
-        ? { name: form.name, email: form.email || null, phone: form.phone || null, cpf: form.cpf || null, formation: form.formation || null, notes: form.notes || null, active: form.active !== "false" }
+        ? { name: form.name, email: form.email || null, phone: /\d/.test(form.phone || "") ? form.phone : null, cpf: form.cpf || null, formation: form.formation || null, notes: form.notes || null, active: form.active !== "false" }
         : { name: form.name, summary: form.summary || null, whatWillBeTaught: form.whatWillBeTaught || null, level: form.level || null, durationLabel: form.durationLabel || null, tuitionAmountCents: form.tuitionAmountCents === "" ? null : Number(form.tuitionAmountCents), imageUrl: form.imageUrl || null, active: form.active !== "false" };
     setBusy(true);
     setError("");
@@ -691,7 +692,6 @@ export function SchoolRegistryWorkspace({
                     onOpen={() => openDialog("course", "view", course)}
                   />
                   <div className="flex flex-wrap gap-2" data-testid={`school-registry-course-actions-${course.id}`}>
-                    <button type="button" className={smallButtonTw} onClick={() => openDialog("course", "view", course)} aria-label={`Ver detalhes de ${course.name}`} data-testid={`course-view-${course.id}`}><Eye size={14} aria-hidden="true" /> Ver detalhes</button>
                     {onOpenEnrollments ? <button type="button" className={smallButtonTw} onClick={onOpenEnrollments} aria-label={`Criar link de matrícula para ${course.name}`} data-testid={`course-enroll-${course.id}`}><GraduationCap size={14} aria-hidden="true" /> Matricular</button> : null}
                     <button type="button" className={smallButtonTw} onClick={() => openDialog("course", "edit", course)} aria-label={`Editar ${course.name}`} data-testid={`course-edit-${course.id}`}><Pencil size={14} aria-hidden="true" /> Editar</button>
                     <button type="button" className={dangerButtonTw} onClick={() => setConfirmDelete({ entity: "course", id: course.id, name: course.name })} aria-label={`Excluir ${course.name}`} data-testid={`course-delete-${course.id}`}><Trash2 size={14} aria-hidden="true" /> Excluir</button>
@@ -842,8 +842,8 @@ export function SchoolRegistryWorkspace({
                 <>
                   <div className="grid gap-3 sm:grid-cols-2">
                     <label className={fieldTw}>E-mail<input className={inputTw} type="email" value={form.email || ""} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
-                    <label className={fieldTw}>Telefone<input className={inputTw} value={form.phone || ""} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
-                    <label className={fieldTw}>CPF<input className={inputTw} value={form.cpf || ""} onChange={(event) => setForm({ ...form, cpf: event.target.value })} /></label>
+                    <label className={fieldTw}>Celular<input className={inputTw} type="tel" inputMode="tel" autoComplete="tel" placeholder="+55 (66) 99999-9999" value={phoneMask(form.phone || "")} onChange={(event) => setForm({ ...form, phone: phoneMask(event.target.value) })} /></label>
+                    <label className={fieldTw}>CPF ou CNPJ<input className={inputTw} inputMode="numeric" autoComplete="off" placeholder="999.999.999-99" value={cpfCnpjMask(form.cpf || "")} onChange={(event) => setForm({ ...form, cpf: cpfCnpjMask(event.target.value) })} /></label>
                     {dialog.entity === "teacher" ? <label className={fieldTw}>Formação<input className={inputTw} value={form.formation || ""} onChange={(event) => setForm({ ...form, formation: event.target.value })} /></label> : null}
                   </div>
                   {dialog.entity === "student" ? <label className={fieldTw}>Endereço<input className={inputTw} value={form.addressLine || ""} onChange={(event) => setForm({ ...form, addressLine: event.target.value })} /></label> : null}
@@ -988,8 +988,8 @@ export function SchoolRegistryWorkspace({
                 </select>
               </label>
               <label className={fieldTw}>Aulas contratadas<input className={inputTw} type="number" min={1} value={enrollForm.contractedSessions} onChange={(e) => setEnrollForm({ ...enrollForm, contractedSessions: e.target.value })} /></label>
-              <label className={fieldTw}>Valor mensal (centavos)<input className={inputTw} type="number" min={0} value={enrollForm.tuitionAmountCents} onChange={(e) => setEnrollForm({ ...enrollForm, tuitionAmountCents: e.target.value })} /></label>
-              <label className={fieldTw}>Valor total contrato (centavos)<input className={inputTw} type="number" min={0} value={enrollForm.contractTotalCents} onChange={(e) => setEnrollForm({ ...enrollForm, contractTotalCents: e.target.value })} /></label>
+              <label className={fieldTw}>Valor mensal<input className={inputTw} inputMode="numeric" autoComplete="off" placeholder="R$ 0,00" value={moneyMask(enrollForm.tuitionAmountCents)} onChange={(e) => setEnrollForm({ ...enrollForm, tuitionAmountCents: moneyDigits(e.target.value) })} /></label>
+              <label className={fieldTw}>Valor total do contrato<input className={inputTw} inputMode="numeric" autoComplete="off" placeholder="R$ 0,00" value={moneyMask(enrollForm.contractTotalCents)} onChange={(e) => setEnrollForm({ ...enrollForm, contractTotalCents: moneyDigits(e.target.value) })} /></label>
               <label className={fieldTw}>Primeiro vencimento<input className={inputTw} type="date" value={enrollForm.tuitionNextDueDate} onChange={(e) => setEnrollForm({ ...enrollForm, tuitionNextDueDate: e.target.value })} /></label>
             </div>
             <label className={fieldTw}>Descrição da assinatura Asaas

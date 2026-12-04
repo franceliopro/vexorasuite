@@ -703,6 +703,14 @@ export class SchoolEnrollmentsService {
     };
   }
 
+  async verifyDocumenso(role: string) {
+    this.assertManager(role);
+    if (!this.documenso.isConfigured()) {
+      throw new ServiceUnavailableException("Configure DOCUMENSO_API_URL e DOCUMENSO_API_TOKEN no ambiente da API da Véxora.");
+    }
+    return this.documenso.verifyConnection();
+  }
+
   async saveTemplate(body: Record<string, unknown>, tenantId: string, role: string, userId: string) {
     this.assertManager(role);
     const kind = inList(body?.kind, TEMPLATE_KINDS, "Tipo de modelo");
@@ -1610,3 +1618,4 @@ export class SchoolEnrollmentsService {
     };
   }
 }
+

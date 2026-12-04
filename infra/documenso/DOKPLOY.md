@@ -36,6 +36,18 @@ Não existe `NEXT_PRIVATE_DOCUMENSO_LICENSE_KEY` nesta stack: a edição Communi
 
 O token de API para integração com a Véxora deve ser criado **dentro do Documenso** quando a integração for implementada, e guardado somente no cofre do Dokploy da Véxora. Nunca commitar esse token e nunca pedi-lo no chat.
 
+## Integração com a API da Véxora
+
+Cadastre estas variáveis no serviço **API da Véxora** no Dokploy (não no container do Documenso):
+
+| Variável | Valor |
+| --- | --- |
+| `DOCUMENSO_API_URL` | URL da instância, com ou sem o sufixo `/api/v2` |
+| `DOCUMENSO_API_TOKEN` | Token de API criado no Documenso; guardar como segredo |
+| `DOCUMENSO_WEBHOOK_SECRET` | Segredo aleatório compartilhado pelo webhook |
+
+Configure no Documenso o webhook para `https://<domínio-da-véxora>/api/backend/school-enrollments/webhook/documenso` e envie o segredo no cabeçalho `x-documenso-secret`. A matrícula exibe o botão **Testar conexão Documenso** para validar URL, token e acesso à API sem criar ou enviar um documento.
+
 ## Configuração no Dokploy
 
 1. Criar um projeto novo, separado, apontando para a branch aprovada.
@@ -51,3 +63,4 @@ O token de API para integração com a Véxora deve ser criado **dentro do Docum
 - Mantido o volume exclusivo, voltar à imagem anterior alterando apenas `DOCUMENSO_IMAGE` no cofre.
 - Nunca trocar as chaves de criptografia sem plano de re-encriptação: isso pode tornar documentos antigos ilegíveis.
 - Nunca apagar o volume para “corrigir” um erro de configuração sem backup.
+

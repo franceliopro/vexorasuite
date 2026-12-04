@@ -33,7 +33,6 @@ type ClassRow = {
   weekday: number;
   startTime: string;
   durationMinutes: number;
-  period?: string | null;
   active: boolean;
 };
 type Snapshot = { courses: Course[]; people: Person[]; classes: ClassRow[] };
@@ -170,7 +169,6 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
         payload.weekday = Number(form.weekday);
         payload.startTime = form.startTime;
         payload.durationMinutes = Number(form.durationMinutes);
-        payload.period = form.period || null;
         payload.active = form.active !== "false";
       }
       await request("school/records", { method: "PATCH", body: JSON.stringify(payload) });
@@ -276,7 +274,7 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
               <p className={metaTw}>{courses.find((course) => course.id === item.courseId)?.name || "Curso"} · {teachers.find((person) => person.id === item.teacherId)?.name || "Professor"} · {item.startTime}</p>
               <button type="button" className={tinyButtonTw} onClick={() => openEdit(
                 { kind: "CLASS", id: item.id, title: `Editar ${item.name}` },
-                { name: item.name, courseId: item.courseId, teacherId: item.teacherId, weekday: String(item.weekday), startTime: item.startTime, durationMinutes: String(item.durationMinutes), period: item.period || "", active: String(item.active) },
+                { name: item.name, courseId: item.courseId, teacherId: item.teacherId, weekday: String(item.weekday), startTime: item.startTime, durationMinutes: String(item.durationMinutes), active: String(item.active) },
               )}>Ver e editar plano</button>
             </article>
           )) : <p className={schoolTw.empty}>Nenhum plano individual cadastrado.</p>}
@@ -370,7 +368,6 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
                 <label className={fieldTw}>Dia da semana<select className={schoolTw.select} value={form.weekday || "1"} onChange={(event) => setForm({ ...form, weekday: event.target.value })}>{["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"].map((label, index) => <option key={label} value={index + 1}>{label}</option>)}</select></label>
                 <label className={fieldTw}>Horário<input className={inputTw} type="time" value={form.startTime || ""} onChange={(event) => setForm({ ...form, startTime: event.target.value })} /></label>
                 <label className={fieldTw}>Duração (min)<input className={inputTw} type="number" min={30} max={240} value={form.durationMinutes || "50"} onChange={(event) => setForm({ ...form, durationMinutes: event.target.value })} /></label>
-                <label className={fieldTw}>Período<input className={inputTw} value={form.period || ""} onChange={(event) => setForm({ ...form, period: event.target.value })} /></label>
               </div>
             </> : null}
             <label className={fieldTw}>Situação<select className={schoolTw.select} value={form.active || "true"} onChange={(event) => setForm({ ...form, active: event.target.value })}><option value="true">Ativo</option><option value="false">Inativo</option></select></label>
@@ -396,3 +393,4 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
     </div>
   );
 }
+

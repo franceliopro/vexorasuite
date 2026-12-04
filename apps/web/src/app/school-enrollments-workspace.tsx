@@ -9,7 +9,7 @@ type Teacher = { id: string; name: string; phone?: string | null; email?: string
 type LinkRow = {
   id: string; token: string; url: string; status: string; ownerName: string; courseId: string | null;
   teacherId: string | null; weekday: number | null; startTime: string | null; durationMinutes: number | null;
-  period: string | null; contractPeriod: string | null; contractedSessions: number | null;
+  contractPeriod: string | null; contractedSessions: number | null;
   expiresAt: string | null; createdAt: string; availableCount: number; totalSlots: number;
   availableSlots: ScheduleSlot[];
 };
@@ -53,11 +53,12 @@ async function api<T>(path: string, init?: RequestInit): Promise<T> {
 
 const emptyLink = {
   courseId: "", teacherId: "", weekday: "", startTime: "", durationMinutes: "50",
-  period: "MANHA", contractPeriod: "", contractedSessions: "",
+  contractPeriod: "", contractedSessions: "",
   welcomeMessage: "Olá! Que bom ter você conosco. Preencha seus dados para iniciar sua matrícula. Após o envio, você receberá o contrato para assinatura. Se tiver dúvidas, fale conosco por este canal.", expiresAt: "",
 };
 const emptySlot = { teacherId: "", courseId: "", weekday: "", startTime: "", durationMinutes: "50", note: "" };
 const weekdays = ["Segunda-feira", "Terça-feira", "Quarta-feira", "Quinta-feira", "Sexta-feira", "Sábado", "Domingo"];
+const contractLabel = (value: string | null | undefined) => ({ MONTHLY: "1 mês", QUARTERLY: "3 meses", SEMESTER: "6 meses", YEARLY: "12 meses" } as Record<string, string>)[value || ""] || "prazo a definir";
 const slotKey = (slot: { weekday: number; startTime: string }) => `${slot.weekday}-${slot.startTime.slice(0, 5)}`;
 const EXTERNAL_FORM_BASE = (typeof window !== "undefined" ? window.location.origin : "") + "/matricula-fermata.html";
 function externalFormUrl(token: string) {
@@ -73,6 +74,8 @@ export function SchoolEnrollmentsWorkspace() {
   const [linkForm, setLinkForm] = useState({ ...emptyLink });
   const [linkSlotSelection, setLinkSlotSelection] = useState<string[] | null>(null);
   const [slotForm, setSlotForm] = useState({ ...emptySlot });
+  const [documensoCheck, setDocumensoCheck] = useState("");
+  const [documensoBusy, setDocumensoBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -143,6 +146,19 @@ export function SchoolEnrollmentsWorkspace() {
     }
   };
 
+  const verifyDocumenso = async () => {
+    setDocumensoBusy(true);
+    setDocumensoCheck("");
+    try {
+      const result = await api<{ message: string }>("school-enrollments/documenso/verify");
+      setDocumensoCheck(result.message);
+    } catch (checkError) {
+      setDocumensoCheck(checkError instanceof Error ? checkError.message : "Não foi possível validar a conexão com o Documenso.");
+    } finally {
+      setDocumensoBusy(false);
+    }
+  };
+
   const createSubscription = async (enrollmentId: string) => {
     if (!confirm("Criar a assinatura recorrente desta matrícula no Asaas? A recorrência passa a existir no provedor; nenhuma mensalidade é paga por esta ação.")) return;
     setBusy(true);
@@ -189,6 +205,12 @@ export function SchoolEnrollmentsWorkspace() {
 
       {error ? <p role="status" className="rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600">{error}</p> : null}
       {notice ? <p role="status" className="rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-600">{notice}</p> : null}
+      <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-token-sm">
+        <button type="button" className={schoolTw.buttonSoft} onClick={() => void verifyDocumenso()} disabled={documensoBusy}>
+          <ShieldCheck size={16} aria-hidden="true" /> {documensoBusy ? "Verificando Documenso…" : "Testar conexão Documenso"}
+        </button>
+        {documensoCheck ? <p role="status" className={schoolTw.note}>{documensoCheck}</p> : <p className={schoolTw.note}>Valide a assinatura eletrônica antes de enviar links de matrícula.</p>}
+      </div>
 
       <div className={schoolTw.grid}>
         <details className={schoolTw.card} data-testid="enrollment-link-form" open>
@@ -229,11 +251,6 @@ export function SchoolEnrollmentsWorkspace() {
               </label>
               <label className={schoolTw.label}>Horário<input className={schoolTw.input} type="time" required value={linkForm.startTime} onChange={(event) => setLinkForm({ ...linkForm, startTime: event.target.value })} /></label>
               <label className={schoolTw.label}>Duração da aula (minutos)<input className={schoolTw.input} type="number" min={30} max={240} required value={linkForm.durationMinutes} onChange={(event) => setLinkForm({ ...linkForm, durationMinutes: event.target.value })} /></label>
-              <label className={schoolTw.label}>Turno
-                <select className={schoolTw.select} value={linkForm.period} onChange={(event) => setLinkForm({ ...linkForm, period: event.target.value })}>
-                  <option value="MANHA">Manhã</option><option value="TARDE">Tarde</option><option value="NOITE">Noite</option>
-                </select>
-              </label>
               <label className={schoolTw.label}>Prazo do contrato
                 <select className={schoolTw.select} required value={linkForm.contractPeriod} onChange={(event) => setLinkForm({ ...linkForm, contractPeriod: event.target.value })}>
                   <option value="">Selecione o prazo</option><option value="MONTHLY">1 mês</option><option value="QUARTERLY">3 meses</option><option value="SEMESTER">6 meses</option><option value="YEARLY">12 meses</option>
@@ -375,7 +392,7 @@ export function SchoolEnrollmentsWorkspace() {
                   <strong className="truncate text-sm font-bold text-slate-950">{link.ownerName} · {data?.courses.find((item) => item.id === link.courseId)?.name || "Curso aberto"}</strong>
                   <code className="block truncate text-xs text-slate-500">{link.url || `/m/${link.token}`}</code>
                   <span className={schoolTw.note}>
-                    {link.weekday ? weekdays[link.weekday - 1] : "Dia a definir"}{link.startTime ? ` · ${link.startTime}` : ""} · {link.contractPeriod || "período a definir"}
+                    {link.weekday ? weekdays[link.weekday - 1] : "Dia a definir"}{link.startTime ? ` · ${link.startTime}` : ""} · Contrato {contractLabel(link.contractPeriod)}{link.contractedSessions ? ` · ${link.contractedSessions} aulas` : ""}
                     {" · "}{link.availableCount}/{link.totalSlots} horários livres
                     {" · "}Criado em {dateLabel(link.createdAt)} · status {link.status}
                   </span>
@@ -458,3 +475,4 @@ export function SchoolEnrollmentsWorkspace() {
     </section>
   );
 }
+

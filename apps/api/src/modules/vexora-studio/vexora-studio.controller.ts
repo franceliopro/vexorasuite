@@ -2,6 +2,9 @@ import { BadRequestException, Body, Controller, ForbiddenException, Get, Patch, 
 import { AuthGuard } from "../../auth/auth.guard";
 import { AuthenticatedRequest } from "../../auth/auth.types";
 import { PrismaService } from "../../prisma/prisma.service";
+import { AiService } from "../../ai/ai.service";
+import { economicalProviders } from "../../ai/economical-providers";
+import { dailyAiLimit, reserveAiExecution } from "../../ai/ai-budget";
 
 const FONTS = new Set(["Inter", "Roboto", "Montserrat", "Poppins", "Open Sans", "Lato", "Nunito Sans", "Source Sans 3", "Merriweather", "Playfair Display", "system-ui"]);
 const HEX = /^#[0-9A-Fa-f]{6}$/;
@@ -25,7 +28,7 @@ function cleanConversation(value: unknown) {
 @UseGuards(AuthGuard)
 @Controller("studio")
 export class VexoraStudioController {
-  constructor(private readonly prisma: PrismaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly ai: AiService) {}
 
   @Get("brand-profile")
   async getBrand(@Req() req: AuthenticatedRequest) {
@@ -65,6 +68,28 @@ export class VexoraStudioController {
       create: { tenantId: req.user.tenantId, ...data },
       update: data,
     });
+  }
+
+  @Post("conversation")
+  async converse(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    if (!["OWNER", "ADMIN", "MANAGER"].includes(req.user.role)) throw new ForbiddenException("Somente responsáveis podem usar o assistente do Studio.");
+    const tenant = await this.prisma.tenant.findUniqueOrThrow({ where: { id: req.user.tenantId }, select: { integrations: true } });
+    const integrations = object(tenant.integrations);
+    const assistant = object(integrations.assistant);
+    if (assistant.enabled !== true) throw new ForbiddenException("Ative o assistente de IA desta empresa para conversar no Studio.");
+    const history = cleanConversation(body.messages);
+    if (!history.length) throw new BadRequestException("Escreva uma mensagem para iniciar a conversa.");
+    const providers = economicalProviders(assistant, undefined, integrations, req.user.tenantId);
+    if (!providers.length) throw new BadRequestException("Configure um modelo de IA nas conexões do assistente.");
+    const limit = dailyAiLimit(assistant.dailyAiLimit);
+    await this.prisma.$transaction((tx) => reserveAiExecution(tx, req.user.tenantId, limit, "studio_conversation", req.user.sub));
+    const profile = await this.prisma.studioBrandProfile.findUnique({ where: { tenantId: req.user.tenantId } });
+    const brand = profile ? `Marca: logo ${profile.logoUrl || "não informado"}; cores ${profile.primaryColor}, ${profile.secondaryColor}, ${profile.accentColor}; títulos em ${profile.headingFontFamily}, textos em ${profile.bodyFontFamily}.` : "A empresa ainda não cadastrou sua identidade de marca.";
+    const generated = await this.ai.generate([
+      { role: "system", content: `Você é o assistente de planejamento do Véxora Studio para a empresa ${req.user.tenantId}. Fale em português, com linguagem simples e amigável. Faça uma pergunta por vez para entender objetivo, tipo de entrega, público, conteúdo aprovado, identidade da empresa e destino (Conversas da Véxora, site/formulário público, redes sociais ou outro). Ajude a montar um plano claro e use a identidade da empresa abaixo como referência. Não execute nem afirme ter executado publicação, envio, criação de chatbot/site ou conexão externa. Ao concluir, resuma as escolhas para a pessoa preencher ou revisar no projeto. ${brand}` },
+      ...history.map((item) => ({ role: item.role as "user" | "assistant", content: item.text })),
+    ], providers);
+    return { answer: generated.text, provider: generated.provider, model: generated.model, usedAi: true, customerMessageSent: false };
   }
 
   @Get("projects")

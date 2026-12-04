@@ -35,6 +35,7 @@ export function routeIntelligence(input: { text: string; selectedIntent?: Engine
 export function proposeWorkflow(text: string) {
   const request = normalize(text);
   if (!request || request.length > 2000) throw new Error("Descrição inválida");
+  const marketing = /carrossel|instagram|campanha|marketing|palavra.chave/.test(request);
   if (marketing) return {
     template: "marketing-carousel", status: "draft", requiresApproval: true, active: false,
     title: "Campanha de carrossel com resposta por palavra-chave",

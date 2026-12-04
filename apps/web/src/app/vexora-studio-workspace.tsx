@@ -1,7 +1,9 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, MessageCircle, Palette, Send, Sparkles } from "lucide-react";
+import { Check, FolderOpen, ImagePlus, MessageCircle, Palette, Send, Sparkles } from "lucide-react";
+import { FileManager } from "./file-manager";
+import { FileImagePicker } from "./file-image-picker";
 
 type Brand = { logoUrl: string | null; primaryColor: string; secondaryColor: string; accentColor: string; headingFontFamily: string; bodyFontFamily: string };
 type Message = { role: "assistant" | "user"; text: string };
@@ -29,6 +31,10 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { tenantId: string; companyName: string; canManage: boolean }) {
   const [brand, setBrand] = useState<Brand>(emptyBrand);
+  const [activeTab, setActiveTab] = useState<"conversa" | "marca" | "arquivos" | "projetos">("conversa");
+  const [logoPickerOpen, setLogoPickerOpen] = useState(false);
+  useEffect(() => { const key = "vexora-studio-tab:" + tenantId; const saved = window.localStorage.getItem(key); if (saved === "conversa" || saved === "marca" || saved === "arquivos" || saved === "projetos") setActiveTab(saved); }, [tenantId]);
+  const selectTab = (tab: "conversa" | "marca" | "arquivos" | "projetos") => { setActiveTab(tab); window.localStorage.setItem("vexora-studio-tab:" + tenantId, tab); };
   const [projects, setProjects] = useState<Project[]>([]);
   const [messages, setMessages] = useState<Message[]>([{ role: "assistant", text: `Olá! Vamos organizar uma ideia para ${companyName}. O que você quer criar e onde quer que isso aconteça?` }]);
   const [input, setInput] = useState("");
@@ -112,12 +118,16 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
       </div>
     </header>
 
+    <nav className="sticky top-0 z-20 flex gap-1 overflow-x-auto rounded-token border border-line bg-surface p-1 shadow-token-sm" aria-label="Seções do Véxora Studio">
+      {([["conversa","Assistente"],["marca","Identidade da marca"],["arquivos","Arquivos"],["projetos","Projetos"]] as const).map(([id,label]) => <button key={id} type="button" aria-current={activeTab===id?"page":undefined} onClick={()=>selectTab(id)} className={"min-h-control shrink-0 rounded-token-sm px-4 text-body font-bold transition-colors " + (activeTab===id?"bg-blue-600 text-white shadow-token-sm":"text-ink-secondary hover:bg-hover hover:text-ink")}>{label}</button>)}
+    </nav>
+
     {!canManage ? <section className={surface}><h2>Acesso restrito</h2><p>Somente responsáveis pela empresa podem criar projetos e editar a marca.</p></section> : <>
       {error && <p role="alert" className="m-0 rounded-token border border-red-300 bg-red-50 p-3 text-body text-red-800">{error}</p>}
       {notice && <p role="status" className="m-0 rounded-token border border-blue-200 bg-blue-50 p-3 text-body text-blue-900">{notice}</p>}
 
-      <div className="grid min-w-0 items-start gap-token xl:grid-cols-[minmax(0,1fr)_minmax(21rem,.85fr)]">
-        <section className={surface} aria-label="Conversa com a IA">
+      <div className={"grid min-w-0 items-start gap-token xl:grid-cols-[minmax(0,1fr)_minmax(21rem,.85fr)] " + (activeTab === "conversa" || activeTab === "marca" ? "" : "hidden")}>
+        <section className={surface + (activeTab === "conversa" ? "" : " hidden")} aria-label="Conversa com a IA">
           <div className="flex items-center gap-3"><span className="grid size-10 place-items-center rounded-full bg-blue-50 text-blue-700"><Sparkles size={19}/></span><div><h2 className="m-0 text-body-lg font-bold">Converse sobre sua ideia</h2><p className="m-0 text-small text-ink-secondary">A IA organiza os próximos passos com você.</p></div></div>
           <div className="grid max-h-[32rem] gap-3 overflow-auto rounded-token border border-line bg-surface-2 p-3" aria-live="polite">
             {messages.map((item, index) => <p key={index} className={`m-0 max-w-[88%] rounded-token-sm px-3 py-2.5 text-body leading-relaxed ${item.role === "assistant" ? "justify-self-start bg-surface text-ink" : "justify-self-end bg-blue-600 text-white"}`}>{item.text}</p>)}
@@ -127,10 +137,10 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
           <p className="m-0 text-2xs leading-relaxed text-ink-secondary">A IA orienta. Você escolhe o destino, confere o projeto e mantém a decisão de publicar ou enviar.</p>
         </section>
 
-        <form className={surface} aria-label="Identidade da marca" onSubmit={(event) => void saveBrand(event)}>
+        <form className={surface + (activeTab === "marca" ? "" : " hidden")} aria-label="Identidade da marca" onSubmit={(event) => void saveBrand(event)}>
           <div className="flex items-center gap-2"><Palette size={18} className="text-blue-700"/><div><h2 className="m-0 text-body-lg font-bold">Marca da empresa</h2><p className="m-0 text-small text-ink-secondary">Identidade própria, salva separadamente para cada empresa.</p></div></div>
-          {brand.logoUrl ? <div className="grid min-h-20 place-items-center rounded-token border border-line bg-surface-2 p-3"><img src={brand.logoUrl} alt={companyName} className="max-h-14 max-w-full object-contain"/></div> : <p className="m-0 rounded-token border border-dashed border-line-strong bg-surface-2 p-3 text-small text-ink-secondary">Informe a URL completa ou o caminho público do logo no File Manager.</p>}
-          <label className={label}>Logo<input className={field} value={brand.logoUrl || ""} onChange={(event) => setBrand((current) => ({ ...current, logoUrl: event.target.value || null }))} placeholder="https://app.vexorasuite.com.br/..." /></label>
+          {brand.logoUrl ? <div className="grid min-h-28 place-items-center gap-3 rounded-token border border-line bg-surface-2 p-3"><img src={brand.logoUrl} alt={companyName} className="max-h-16 max-w-full object-contain"/><button type="button" className={button} onClick={()=>setBrand(current=>({...current,logoUrl:null}))}>Remover logo</button></div> : <p className="m-0 rounded-token border border-dashed border-line-strong bg-surface-2 p-3 text-small text-ink-secondary">Escolha uma imagem já salva ou envie do computador ou celular.</p>}
+          <button type="button" className={button} onClick={()=>setLogoPickerOpen(true)}><ImagePlus size={16}/> Escolher imagem no File Manager</button>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">{(["primaryColor","secondaryColor","accentColor"] as const).map((key,index) => <label key={key} className={label}>{["Principal","Secundária","Destaque"][index]}<span className="flex gap-2"><input type="color" className="h-10 w-11 rounded border border-line bg-surface" value={brand[key]} onChange={(event) => changeColor(key,event.target.value)}/><input className={field} value={brand[key]} pattern="^#[0-9A-Fa-f]{6}$" onChange={(event) => changeColor(key,event.target.value)} aria-label={["Cor principal","Cor secundária","Cor de destaque"][index]}/></span></label>)}</div>
           <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">{(["headingFontFamily","bodyFontFamily"] as const).map((key,index) => <label key={key} className={label}>{index===0?"Fonte dos títulos":"Fonte dos textos"}<select className={field} value={brand[key]} onChange={(event) => setBrand((current) => ({ ...current,[key]:event.target.value }))}>{fontOptions.map((font) => <option key={font}>{font}</option>)}</select></label>)}</div>
           <div className="rounded-token border border-line bg-surface-2 p-3" style={{ color: brand.secondaryColor, fontFamily: brand.bodyFontFamily }}><p className="m-0 text-small" style={{ fontFamily: brand.headingFontFamily, color: brand.primaryColor }}>Prévia da identidade de marca</p><span className="text-small">Título e texto usam as fontes selecionadas.</span><span className="ml-2 inline-block size-3 rounded-full" style={{ background: brand.accentColor }} aria-label="Cor de destaque"/></div>
@@ -139,7 +149,7 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
         </form>
       </div>
 
-      <form className={surface} onSubmit={(event) => void saveProject(event)}>
+      <form className={surface + (activeTab === "projetos" ? "" : " hidden")} onSubmit={(event) => void saveProject(event)}>
         <div><p className="m-0 text-2xs font-extrabold uppercase tracking-widest text-blue-700">Novo projeto</p><h2 className="mt-1 text-body-lg font-bold">Transforme a conversa em um plano claro</h2></div>
         <div className="grid grid-cols-1 gap-token md:grid-cols-2 xl:grid-cols-3">
           <label className={label}>Nome<input className={field} required maxLength={120} value={title} onChange={(event)=>setTitle(event.target.value)} placeholder="Ex.: Campanha de matrícula"/></label>
@@ -156,9 +166,15 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
         <div className="flex flex-wrap items-center justify-between gap-3"><p className="m-0 max-w-2xl text-2xs leading-relaxed text-ink-secondary">Salvar cria um rascunho. Ainda não publica sites, agenda posts ou envia mensagens.</p><button className={primary} disabled={busy||!destination||!deliverable}><Check size={16}/>{busy?"Salvando…":"Salvar projeto"}</button></div>
       </form>
 
-      <section className={surface} aria-label="Projetos recentes"><div><h2 className="m-0 text-body-lg font-bold">Projetos desta empresa</h2><p className="mt-1 text-small text-ink-secondary">Rascunhos recentes, acessíveis apenas no ambiente desta empresa.</p></div>
+      <section className={surface + (activeTab === "projetos" ? "" : " hidden")} aria-label="Projetos recentes"><div><h2 className="m-0 text-body-lg font-bold">Projetos desta empresa</h2><p className="mt-1 text-small text-ink-secondary">Rascunhos recentes, acessíveis apenas no ambiente desta empresa.</p></div>
         {projects.length ? <div className="grid gap-2">{projects.map((project)=><article key={project.id} className="flex flex-wrap items-center justify-between gap-3 rounded-token-sm border border-line bg-surface-2 p-3"><div><strong>{project.title}</strong><p className="m-0 text-small text-ink-secondary">{destinationOptions.find((item)=>item.id===project.destination)?.label || project.destination} · {project.status}</p></div><time className="text-2xs text-ink-secondary">{new Date(project.createdAt).toLocaleDateString("pt-BR")}</time></article>)}</div> : <p className="m-0 text-small text-ink-secondary">Seus projetos salvos aparecerão aqui.</p>}
       </section>
+
+      <section className={surface + (activeTab === "arquivos" ? "" : " hidden")} aria-label="Gerenciador de arquivos">
+        <div className="flex items-start gap-3"><span className="grid size-10 shrink-0 place-items-center rounded-token bg-blue-50 text-blue-700"><FolderOpen size={19}/></span><div><h2 className="m-0 text-body-lg font-bold">Arquivos da empresa</h2><p className="m-0 text-small text-ink-secondary">Envie pelo computador ou celular, organize pastas, visualize, renomeie, mova e exclua arquivos.</p></div></div>
+        <FileManager onNotice={setNotice}/>
+      </section>
+      <FileImagePicker open={logoPickerOpen} onClose={()=>setLogoPickerOpen(false)} title="Escolher logo da empresa" onSelect={(urls)=>setBrand(current=>({...current,logoUrl:urls[0]||null}))}/>
     </>}
   </main>;
 }

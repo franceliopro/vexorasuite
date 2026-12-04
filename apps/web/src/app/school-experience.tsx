@@ -301,7 +301,7 @@ export function SchoolExperience({
     }
   };
 
-  const openPayment = (enrollmentId: string) => {
+  const openPayment = (enrollmentId = "") => {
     setPayment({ enrollmentId, amountCents: "", paidAt: today(), source: "CASH", externalReference: "" });
     setSheet("payment");
   };
@@ -557,6 +557,9 @@ export function SchoolExperience({
               <h2 className={schoolTw.heroTitle}>Financeiro por aluno e consolidado</h2>
               <p className={schoolTw.heroCopy}>Valores informados por pessoas, com recebimentos registrados. Nenhuma cobrança é reivindicada como enviada sem confirmação.</p>
             </div>
+            <button type="button" className={schoolTw.buttonPrimary} disabled={!enrollments.length} onClick={() => openPayment()} data-testid="finance-register-receipt">
+              <Wallet size={17} aria-hidden="true" /> Registrar recebimento
+            </button>
           </div>
           <div className={schoolTw.metricGrid}>
             <MetricTile icon={<Wallet size={20} />} label="Recebido" value={money(paidCents)} hint="Soma dos recebimentos" testId="finance-paid" tone="green" />
@@ -585,7 +588,7 @@ export function SchoolExperience({
                         </div>
                       </div>
                       <div className={schoolTw.actions}>
-                        <button type="button" className={schoolTw.buttonSoft} onClick={() => openPayment(balance.enrollmentId)}>Baixa</button>
+                        <button type="button" className={schoolTw.buttonPrimary} onClick={() => openPayment(balance.enrollmentId)}>Registrar recebimento</button>
                         <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => void markOverdue(balance.enrollmentId)}>Marcar atraso</button>
                         {!balance.asaasSubscriptionId ? (
                           <button type="button" className={schoolTw.button} disabled={busy} onClick={() => void createSubscription(balance.enrollmentId)} data-testid={`finance-subscription-${balance.studentId}`}>
@@ -684,3 +687,4 @@ export function SchoolExperience({
     </section>
   );
 }
+

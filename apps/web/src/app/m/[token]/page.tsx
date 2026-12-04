@@ -20,6 +20,7 @@ import { StateBadge, money, schoolTw, weekdayLabel } from "../../school-ui";
 type PublicForm = {
   tenantName: string;
   tenantSlug: string;
+  brand?: { schoolName?: string; logoUrl?: string; primaryColor?: string };
   ownerName: string;
   welcomeMessage: string;
   course: {
@@ -28,7 +29,7 @@ type PublicForm = {
   } | null;
   lesson: {
     teacherId: string | null; teacherName: string; weekday: number | null; startTime: string | null;
-    durationMinutes: number | null; period: string | null; contractPeriod: string | null;
+    durationMinutes: number | null; contractPeriod: string | null;
     contractedSessions: number | null;
   };
   templateStatus: { contract: boolean; enrollmentForm: boolean };
@@ -64,7 +65,6 @@ const maskPhone = (value: string) => {
   if (valueDigits.length <= 10) return valueDigits.replace(/^(\d{2})(\d)/, "($1) $2").replace(/(\d{4})(\d)/, "$1-$2");
   return valueDigits.replace(/^(\d{2})(\d)/, "($1) $2").replace(/^(\d{2})\s(\d{5})(\d)/, "$1 $2-$3");
 };
-const periodLabel = (value?: string | null) => ({ MANHA: "Manhã", TARDE: "Tarde", NOITE: "Noite" } as Record<string, string>)[value || ""] || "";
 const contractLabel = (value?: string | null) => ({ MONTHLY: "1 mês", QUARTERLY: "3 meses", SEMESTER: "6 meses", YEARLY: "12 meses" } as Record<string, string>)[value || ""] || "";
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -124,15 +124,15 @@ export default function SchoolEnrollmentPage({ params }: { params: Promise<{ tok
 
   return (
     <main className="mx-auto grid min-h-dvh w-full max-w-3xl gap-4 bg-zinc-100 px-4 py-5 sm:px-6 sm:py-10">
-      <header className="grid gap-2 rounded-2xl border border-gray-200 bg-white p-5 shadow-token-sm">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="grid size-11 place-items-center rounded-xl bg-amber-100 text-amber-600" aria-hidden="true"><GraduationCap size={22} /></span>
+      <header className="grid gap-3 rounded-2xl border border-neutral-800 bg-neutral-950 p-4 text-white shadow-token-sm sm:p-5">
+        <div className="flex min-w-0 items-center gap-3">
+          {data?.brand?.logoUrl ? <img src={data.brand.logoUrl} alt={`Logo ${data.brand.schoolName || data.tenantName}`} className="h-12 w-12 flex-none rounded-xl border border-neutral-700 bg-neutral-900 p-1 object-contain" /> : <span className="grid size-12 flex-none place-items-center rounded-xl border border-neutral-700 bg-neutral-900 text-amber-300" aria-hidden="true"><GraduationCap size={22} /></span>}
           <div className="grid min-w-0">
-            <p className="m-0 text-[11px] font-extrabold uppercase tracking-widest text-amber-600">{data?.tenantName || "Escola"} · Matrícula</p>
-            <p className="m-0 text-xs text-slate-600">Formulário seguro enviado por {data?.ownerName || "sua escola"}</p>
+            <p className="m-0 break-words text-sm font-extrabold uppercase tracking-wide text-white">{data?.brand?.schoolName || data?.tenantName || "Fermata Music"} · Matrícula</p>
+            <p className="m-0 text-xs leading-relaxed text-neutral-300">Formulário seguro enviado por {data?.ownerName || "sua escola"}</p>
           </div>
         </div>
-        {data ? <p className="m-0 rounded-xl bg-blue-50 px-4 py-3 text-sm leading-relaxed text-blue-700">{data.welcomeMessage}</p> : null}
+        {data ? <p className="m-0 rounded-xl border border-neutral-800 bg-neutral-900 px-4 py-3 text-sm leading-relaxed text-neutral-200">{data.welcomeMessage}</p> : null}
       </header>
 
       {error ? <p role="status" className="rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600">{error}</p> : null}
@@ -178,7 +178,6 @@ export default function SchoolEnrollmentPage({ params }: { params: Promise<{ tok
               {data.course?.level ? <span className={schoolTw.chip}><Sparkles size={13} aria-hidden="true" /> {data.course.level}</span> : null}
               {data.course?.durationLabel ? <span className={schoolTw.chip}><Clock3 size={13} aria-hidden="true" /> {data.course.durationLabel}</span> : null}
               {data.lesson?.weekday || data.lesson?.startTime ? <span className={schoolTw.chip}><CalendarDays size={13} aria-hidden="true" /> {data.lesson.weekday ? weekdayLabel(data.lesson.weekday) : "Dia a definir"}{data.lesson.startTime ? ` · ${data.lesson.startTime}` : ""}</span> : null}
-              {data.lesson?.period ? <span className={schoolTw.chip}><Clock3 size={13} aria-hidden="true" /> {periodLabel(data.lesson.period)}</span> : null}
               {data.lesson?.durationMinutes ? <span className={schoolTw.chip}>{data.lesson.durationMinutes} min</span> : null}
               {data.course?.tuitionAmountCents != null ? <span className={schoolTw.chip}><Wallet size={13} aria-hidden="true" /> {money(data.course.tuitionAmountCents)}</span> : null}
             </div>
@@ -223,7 +222,7 @@ export default function SchoolEnrollmentPage({ params }: { params: Promise<{ tok
           <details className={`${schoolTw.card} sm:p-5`} data-testid="public-class-section">
             <summary className="cursor-pointer text-sm font-extrabold text-slate-950">Matéria, horário e pagamento</summary>
             <p className={schoolTw.note}>
-              Professor: {data.lesson?.teacherName || data.ownerName}. Período: {periodLabel(data.lesson?.period) || "a definir"}.
+              Professor: {data.lesson?.teacherName || data.ownerName}. Horário: {data.lesson?.weekday ? weekdayLabel(data.lesson.weekday) : "a definir"}{data.lesson?.startTime ? ` · ${data.lesson.startTime}` : ""}{data.lesson?.durationMinutes ? ` · ${data.lesson.durationMinutes} min` : ""}.
               {data.lesson?.contractPeriod ? ` ${contractLabel(data.lesson.contractPeriod)} · ${data.lesson.contractedSessions ?? "—"} aula(s) contratada(s).` : ""}
             </p>
             <div className="grid gap-3 sm:grid-cols-2">
@@ -277,3 +276,4 @@ export default function SchoolEnrollmentPage({ params }: { params: Promise<{ tok
     </main>
   );
 }
+

@@ -725,23 +725,27 @@ const jarvisQuickActions = [
   { label: "Minhas tarefas", question: "Quais são minhas tarefas pendentes e prioridades?" },
   { label: "Agenda dos próximos 7 dias", question: "Agenda dos próximos 7 dias" },
 ];
+const ZOOM_STEPS = [50, 75, 100, 125, 150, 200, 250];
+type FileViewer = { name: string; kind: "pdf" | "html"; blobUrl: string; zoom: number };
 
 export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
   const [question, setQuestion] = useState("");
-  const [requests, setRequests] = useState<{ question: string; answer: string; attachments?:{name:string;url:string}[];sources?:{title:string;url:string}[];job?:{id:string;status:string};automation?:{id:string;carousel:{title:string;caption:string;slides:{title:string;body:string}[]};channels:{id:string;name:string}[]} }[]>([]);
+  const [requests, setRequests] = useState<{ question: string; answer: string; attachments?:{name:string;url:string}[];sources?:{title:string;url:string}[];automation?:{id:string;carousel:{title:string;caption:string;slides:{title:string;body:string}[]};channels:{id:string;name:string}[]} }[]>([]);
   const [busy, setBusy] = useState(false);
   const [name, setName] = useState("Véxora");
   const [voiceProvider,setVoiceProvider]=useState("browser");
-  const [agentsAvailable,setAgentsAvailable]=useState<{id:string;name:string;stt?:{provider:string;model:string};tts?:{provider:string;model:string}}[]>([]);
+  const [agentsAvailable,setAgentsAvailable]=useState<{id:string;name:string;stt?:{provider:string;model:string}}[]>([]);
   const [activeAgent,setActiveAgent]=useState("");
-  const [ttsProvider,setTtsProvider]=useState("browser");
   const [voiceStatus,setVoiceStatus]=useState("");
   const [listening,setListening]=useState(false);
-  const [replyByVoice,setReplyByVoice]=useState(false);
+  const [maximized,setMaximized]=useState(false);
+  const [viewer,setViewer]=useState<FileViewer | null>(null);
+  const [viewerError,setViewerError]=useState("");
   const recognitionRef=useRef<{stop:()=>void}|null>(null);
   const endRef=useRef<HTMLDivElement|null>(null);
   useEffect(()=>()=>{recognitionRef.current?.stop()},[]);
   useEffect(()=>{endRef.current?.scrollIntoView({block:"end"})},[requests,busy]);
+  useEffect(()=>()=>{if(viewer)URL.revokeObjectURL(viewer.blobUrl)},[viewer]);
   function dictate(){
    const Speech=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
    if(!Speech){setVoiceStatus("Ditado indisponível neste navegador. Use o campo de texto.");return;}
@@ -751,7 +755,7 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
    recognition.onerror=()=>{setListening(false);setVoiceStatus("Não foi possível receber o ditado. Confira a permissão do microfone.")};
    recognition.onend=()=>{recognitionRef.current=null;setListening(false)};recognitionRef.current=recognition;recognition.start();setListening(true);setVoiceStatus("Ouvindo…");
   }
-  useEffect(() => { fetch("/api/backend/assistant/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(data => { if(data?.name)setName(data.name);setVoiceProvider(data?.stt?.provider||"browser");setTtsProvider(data?.tts?.provider||"browser");setAgentsAvailable((data?.agents||[]).filter((a:any)=>a.enabled).map((a:any)=>({id:String(a.id),name:a.name,stt:a.stt,tts:a.tts}))); }).catch(() => {}); }, []);
+  useEffect(() => { fetch("/api/backend/assistant/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(data => { if(data?.name)setName(data.name);setVoiceProvider(data?.stt?.provider||"browser");setAgentsAvailable((data?.agents||[]).filter((a:any)=>a.enabled).map((a:any)=>({id:String(a.id),name:a.name,stt:a.stt}))); }).catch(() => {}); }, []);
   const ask = async (question: string) => {
     setBusy(true);
     try {
@@ -760,34 +764,40 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
       const response = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       const data = await response.json();
       const answer = response.ok ? data.answer : (Array.isArray(data.message) ? data.message.join(" ") : data.message || "Consulta indisponível");
-      setRequests(items => [...items, { question, job:response.ok?data.job:undefined, automation:response.ok?data.automation:undefined, sources:response.ok?data.sources:undefined, attachments:response.ok?data.attachments:undefined, answer }]);
-      if (response.ok && replyByVoice) void speak(answer);
+      setRequests(items => [...items, { question, automation:response.ok?data.automation:undefined, sources:response.ok?data.sources:undefined, attachments:response.ok?data.attachments:undefined, answer }]);
     } catch { setRequests(items => [...items, { question, answer: "Falha de conexão com a API." }]); }
     finally { setBusy(false); }
   };
-  async function transcribe(file:File){setBusy(true);try{const form=new FormData();form.set("file",file);if(activeAgent)form.set("agentId",activeAgent);const r=await fetch("/api/backend/assistant/voice/transcribe",{method:"POST",body:form});const d=await r.json();if(!r.ok)throw Error(d.message||"Transcrição indisponível");setQuestion(d.text);setVoiceStatus("Áudio transcrito. Revise e envie.");}catch(e){setVoiceStatus(e instanceof Error?e.message:"Falha ao transcrever")}finally{setBusy(false)}}
-  async function speak(text:string){
-    const selectedTts=agentsAvailable.find(item=>item.id===activeAgent)?.tts;
-    const provider=activeAgent?(selectedTts?.provider||ttsProvider):ttsProvider;
-    if(provider==="browser"){
-      if(!("speechSynthesis" in window)){setVoiceStatus("Voz do navegador indisponível.");return;}
-      const speech=new SpeechSynthesisUtterance(text);speech.lang="pt-BR";speech.pitch=0.6;speech.rate=0.95;speech.onerror=()=>setVoiceStatus("O navegador não conseguiu reproduzir a voz.");
-      window.speechSynthesis.cancel();window.speechSynthesis.speak(speech);return;
-    }
+  async function openFile(file:{name:string;url:string}){
+    setViewerError("");
+    const kind = /\.html$/i.test(file.name) || /\/html$/.test(file.url) ? "html" : /\.pdf$/i.test(file.name) || /\/pdf$/.test(file.url) ? "pdf" : null;
+    if(!kind){setViewerError("Este arquivo só pode ser baixado.");return;}
     try{
-      setVoiceStatus("Gerando voz…");
-      const route=activeAgent?"/api/backend/assistant/voice/speak-preview":"/api/backend/assistant/voice/speak";
-      const response=await fetch(route,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text:text.slice(0,1500),...(activeAgent?{agentId:activeAgent}:{})})});
-      if(!response.ok)throw Error((await response.json()).message||"Voz indisponível");
-      const url=URL.createObjectURL(await response.blob()),audio=new Audio(url);
-      audio.onended=()=>{URL.revokeObjectURL(url);setVoiceStatus("");};
-      audio.onerror=()=>{URL.revokeObjectURL(url);setVoiceStatus("O áudio não pôde ser reproduzido.");};
-      await audio.play();setVoiceStatus("Falando…");
-    }catch(error){setVoiceStatus(error instanceof Error?error.message:"Falha ao gerar voz");}
+      const response=await fetch(file.url,{credentials:"include",cache:"no-store"});
+      if(!response.ok)throw Error("HTTP "+response.status);
+      const blob=new Blob([await response.arrayBuffer()],{type:kind==="pdf"?"application/pdf":"text/html"});
+      const blobUrl=URL.createObjectURL(blob);
+      setViewer(current=>{if(current)URL.revokeObjectURL(current.blobUrl);return {name:file.name,kind,blobUrl,zoom:100};});
+    }catch(error){
+      setViewerError("Não foi possível abrir "+file.name+" ("+(error instanceof Error?error.message:"erro")+"). Tente gerar o relatório novamente.");
+    }
   }
+  function downloadFile(){
+    if(!viewer)return;
+    const link=document.createElement("a");link.href=viewer.blobUrl;link.download=viewer.name;document.body.appendChild(link);link.click();link.remove();
+  }
+  function closeViewer(){setViewer(current=>{if(current)URL.revokeObjectURL(current.blobUrl);return null;});setViewerError("");}
+  function stepZoom(direction:number){
+    setViewer(current=>{if(!current)return current;const index=ZOOM_STEPS.indexOf(current.zoom);const next=ZOOM_STEPS[Math.min(ZOOM_STEPS.length-1,Math.max(0,(index<0?2:index)+direction))]??current.zoom;return {...current,zoom:next};});
+  }
+  async function transcribe(file:File){setBusy(true);try{const form=new FormData();form.set("file",file);if(activeAgent)form.set("agentId",activeAgent);const r=await fetch("/api/backend/assistant/voice/transcribe",{method:"POST",body:form});const d=await r.json();if(!r.ok)throw Error(d.message||"Transcrição indisponível");setQuestion(d.text);setVoiceStatus("Áudio transcrito. Revise e envie.");}catch(e){setVoiceStatus(e instanceof Error?e.message:"Falha ao transcrever")}finally{setBusy(false)}}
   const submit = () => { const text = question.trim(); if (!text || busy) return; setQuestion(""); void ask(text); };
   const micOn = listening;
-  return <aside data-assistant-panel="true" aria-label="Assistente pessoal" style={{position:"fixed",right:16,bottom:16,zIndex:60,display:"flex",flexDirection:"column",width:"min(440px, calc(100vw - 32px))",height:"min(720px, calc(100dvh - 32px))",borderRadius:18,border:`1px solid ${jarvis.line}`,background:jarvis.panel,color:jarvis.ink,boxShadow:`0 0 0 1px rgba(34,211,238,.06), 0 30px 90px -20px rgba(34,211,238,.45)`,overflow:"hidden"}}>
+  const size = maximized
+    ? { right: 16, bottom: 16, width: "calc(100vw - 32px)", height: "calc(100dvh - 32px)" }
+    : { right: 16, bottom: 16, width: "min(440px, calc(100vw - 32px))", height: "min(720px, calc(100dvh - 32px))" };
+  const iconButton = { width: 32, height: 32, display: "grid", placeItems: "center", borderRadius: 10, border: `1px solid ${jarvis.line}`, background: "transparent", color: jarvis.cyan, cursor: "pointer", fontSize: 14 } as const;
+  return <aside data-assistant-panel="true" aria-label="Assistente pessoal" style={{position:"fixed",right:size.right,bottom:size.bottom,zIndex:60,display:"flex",flexDirection:"column",width:size.width,height:size.height,borderRadius:18,border:`1px solid ${jarvis.line}`,background:jarvis.panel,color:jarvis.ink,boxShadow:`0 0 0 1px rgba(34,211,238,.06), 0 30px 90px -20px rgba(34,211,238,.45)`,overflow:"hidden"}}>
     <style>{jarvisKeyframes}</style>
     <div aria-hidden="true" style={{position:"absolute",inset:0,pointerEvents:"none",backgroundImage:"repeating-linear-gradient(0deg, rgba(34,211,238,.035) 0 1px, transparent 1px 3px)"}}/>
     <div aria-hidden="true" style={{position:"absolute",left:0,right:0,height:90,pointerEvents:"none",background:"linear-gradient(180deg, transparent, rgba(34,211,238,.06), transparent)",animation:"vxScan 6s linear infinite"}}/>
@@ -801,37 +811,47 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
       </div>
       <div style={{flex:1,minWidth:0}}>
         <strong style={{display:"block",fontSize:15,letterSpacing:".18em",textTransform:"uppercase",color:jarvis.ink}}>{name}</strong>
-        <small style={{display:"block",fontSize:11,letterSpacing:".12em",textTransform:"uppercase",color:jarvis.muted}}>{busy?"processando…":voiceStatus||"sistema online · texto ou voz"}</small>
+        <small style={{display:"block",fontSize:11,letterSpacing:".12em",textTransform:"uppercase",color:jarvis.muted}}>{busy?"processando…":voiceStatus||"sistema online · texto ou ditado"}</small>
       </div>
-      <label style={{display:"flex",alignItems:"center",gap:6,fontSize:11,color:jarvis.muted,cursor:"pointer",userSelect:"none"}}>
-        <input type="checkbox" checked={replyByVoice} onChange={e=>setReplyByVoice(e.target.checked)} aria-label="Responder em voz"/> voz
-      </label>
-      <button type="button" aria-label="Fechar assistente" onClick={onClose} style={{width:32,height:32,display:"grid",placeItems:"center",borderRadius:10,border:`1px solid ${jarvis.line}`,background:"transparent",color:jarvis.cyan,cursor:"pointer"}}><X size={16} aria-hidden="true"/></button>
+      <button type="button" aria-label={maximized?"Restaurar tamanho":"Maximizar assistente"} onClick={()=>setMaximized(v=>!v)} style={iconButton}>{maximized?"⤡":"⤢"}</button>
+      <button type="button" aria-label="Fechar assistente" onClick={onClose} style={iconButton}><X size={16} aria-hidden="true"/></button>
     </header>
     <div style={{position:"relative",display:"flex",gap:6,flexWrap:"wrap",padding:"10px 14px",borderBottom:`1px solid ${jarvis.line}`}}>
       {jarvisQuickActions.map(action=><button key={action.label} type="button" disabled={busy} onClick={()=>void ask(action.question)} style={{fontSize:11.5,padding:"5px 10px",borderRadius:999,border:`1px solid ${jarvis.line}`,background:jarvis.cyanSoft,color:jarvis.ink,cursor:busy?"not-allowed":"pointer"}}>{action.label}</button>)}
     </div>
     <div style={{position:"relative",flex:1,minHeight:0,overflowY:"auto",padding:"14px 14px 6px",display:"grid",alignContent:"start",gap:12}}>
-      {requests.length===0&&<div style={{fontSize:13,lineHeight:1.6,color:jarvis.muted,border:`1px dashed ${jarvis.line}`,borderRadius:14,padding:12}}>Olá, chefe. Posso gerar relatórios em PDF, HTML com gráficos e planilhas, consultar atendimento, financeiro, tarefas e agenda. Digite ou use o ditado.</div>}
+      {requests.length===0&&<div style={{fontSize:13,lineHeight:1.6,color:jarvis.muted,border:`1px dashed ${jarvis.line}`,borderRadius:14,padding:12}}>Olá, chefe. Posso gerar relatórios em PDF e HTML com gráficos, e consultar atendimento, financeiro, tarefas e agenda. Digite ou use o ditado.</div>}
       {requests.map((q,i)=><div key={i} style={{display:"grid",gap:8,animation:"vxRise .35s ease-out both"}}>
         <div style={{justifySelf:"end",maxWidth:"86%",padding:"8px 12px",borderRadius:"14px 14px 4px 14px",background:"rgba(34,211,238,.14)",border:`1px solid ${jarvis.line}`,fontSize:13.5}}>{q.question}</div>
         <div style={{justifySelf:"start",maxWidth:"94%",padding:"10px 12px",borderRadius:"14px 14px 14px 4px",background:"rgba(4,14,24,.72)",border:`1px solid ${jarvis.line}`,fontSize:13.5,lineHeight:1.6,whiteSpace:"pre-wrap"}}>
           {q.answer}
           {(q.attachments?.length||q.sources?.length)?<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:10}}>
-            {q.attachments?.map(file=><a key={file.url} href={file.url} download style={{fontSize:11.5,padding:"5px 10px",borderRadius:8,border:`1px solid ${jarvis.cyan}`,color:jarvis.cyan,textDecoration:"none"}}>⤓ {file.name}</a>)}
+            {q.attachments?.map(file=><button key={file.url} type="button" onClick={()=>void openFile(file)} style={{fontSize:11.5,padding:"5px 10px",borderRadius:8,border:`1px solid ${jarvis.cyan}`,background:"transparent",color:jarvis.cyan,cursor:"pointer"}}>▣ {file.name}</button>)}
             {q.sources?.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer" style={{fontSize:11.5,color:jarvis.cyan}}>{source.title}</a>)}
           </div>:null}
-          <div style={{display:"flex",gap:8,marginTop:8}}>
-            <button type="button" onClick={()=>void speak(q.answer)} style={{fontSize:11,color:jarvis.muted,background:"none",border:"none",cursor:"pointer",padding:0}}>▶ ouvir</button>
-          </div>
           {q.automation&&<CarouselPublication automation={q.automation}/>}
         </div>
       </div>)}
+      {viewerError&&<p role="alert" style={{margin:0,fontSize:12.5,color:"#fca5a5"}}>{viewerError}</p>}
       {busy&&<div aria-live="polite" style={{justifySelf:"start",display:"flex",gap:5,padding:"8px 12px",borderRadius:12,border:`1px solid ${jarvis.line}`}}>
         {[0,1,2].map(n=><span key={n} style={{width:6,height:6,borderRadius:"50%",background:jarvis.cyan,animation:`vxPulse 1s ${n*0.2}s ease-in-out infinite`}}/>)}
       </div>}
       <div ref={endRef}/>
     </div>
+    {viewer&&<section aria-label={"Visualizador: "+viewer.name} style={{position:"absolute",inset:0,zIndex:2,display:"flex",flexDirection:"column",background:"rgba(3,8,17,.97)"}}>
+      <header style={{display:"flex",alignItems:"center",gap:8,padding:"10px 12px",borderBottom:`1px solid ${jarvis.line}`}}>
+        <strong style={{flex:1,minWidth:0,overflow:"hidden",textOverflow:"ellipsis",whiteSpace:"nowrap",fontSize:13,letterSpacing:".06em"}}>{viewer.name}</strong>
+        {viewer.kind==="pdf"&&<>
+          <button type="button" aria-label="Diminuir zoom" onClick={()=>stepZoom(-1)} style={iconButton}>−</button>
+          <span aria-live="polite" style={{fontSize:12,minWidth:44,textAlign:"center",color:jarvis.muted}}>{viewer.zoom}%</span>
+          <button type="button" aria-label="Aumentar zoom" onClick={()=>stepZoom(1)} style={iconButton}>+</button>
+          <button type="button" aria-label="Zoom 100%" onClick={()=>setViewer(v=>v?{...v,zoom:100}:v)} style={{...iconButton,width:"auto",padding:"0 8px",fontSize:11}}>100%</button>
+        </>}
+        <button type="button" aria-label="Baixar arquivo" onClick={downloadFile} style={{...iconButton,width:"auto",padding:"0 10px",fontSize:11}}>Baixar</button>
+        <button type="button" aria-label="Fechar visualizador" onClick={closeViewer} style={iconButton}><X size={16} aria-hidden="true"/></button>
+      </header>
+      <iframe title={viewer.name} src={viewer.kind==="pdf"?viewer.blobUrl+"#zoom="+viewer.zoom+"&toolbar=1&navpanes=0":viewer.blobUrl} style={{flex:1,width:"100%",border:"none",background:"#fff"}}/>
+    </section>}
     <form onSubmit={e=>{e.preventDefault();submit();}} style={{position:"relative",display:"grid",gap:8,padding:12,borderTop:`1px solid ${jarvis.line}`}}>
       <div style={{display:"flex",gap:8,alignItems:"center"}}>
         <input aria-label="Solicitação para a assistente" value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Diga algo, chefe…" disabled={busy} style={{flex:1,minWidth:0,height:40,padding:"0 12px",borderRadius:12,border:`1px solid ${jarvis.line}`,background:"rgba(2,10,18,.8)",color:jarvis.ink,fontSize:14,outline:"none"}}/>

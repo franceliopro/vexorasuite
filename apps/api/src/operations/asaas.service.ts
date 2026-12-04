@@ -359,7 +359,7 @@ export class AsaasService {
     return { environment: (await this.credentials(tenantId)).sandbox ? "SANDBOX" : "PRODUCTION", customers: matches.slice(0, 20) };
   }
 
-  async createSubscription(tenantId: string, input: { contactId?: unknown; customerId?: unknown; document?: unknown; customerName?: unknown; customerEmail?: unknown; customerPhone?: unknown; catalogItemId?: unknown; service?: unknown; value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown; userId?: string; persistService?: boolean }) {
+  async createSubscription(tenantId: string, input: { contactId?: unknown; customerId?: unknown; document?: unknown; customerName?: unknown; customerEmail?: unknown; customerPhone?: unknown; catalogItemId?: unknown; service?: unknown; value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown; userId?: string; persistService?: boolean; discount?: unknown; interest?: unknown; fine?: unknown }) {
     let service = typeof input.service === "string" ? input.service.trim().slice(0, 120) : "";
     let value = Number(input.value);
     let catalogItemId: string | null = null;
@@ -419,12 +419,28 @@ export class AsaasService {
         customerId = created.id;
       }
     }
+    const discount = input.discount && typeof input.discount === "object" && !Array.isArray(input.discount) ? input.discount as Record<string, unknown> : null;
+    const interest = input.interest && typeof input.interest === "object" && !Array.isArray(input.interest) ? input.interest as Record<string, unknown> : null;
+    const fine = input.fine && typeof input.fine === "object" && !Array.isArray(input.fine) ? input.fine as Record<string, unknown> : null;
+    const discountValue = discount ? Number(discount.value) : NaN;
+    const discountPayload = discount && Number.isFinite(discountValue) && discountValue > 0 ? {
+      value: discountValue,
+      dueDateLimitDays: Number.isFinite(Number(discount.dueDateLimitDays)) ? Math.max(0, Math.trunc(Number(discount.dueDateLimitDays))) : 0,
+      type: discount.type === "FIXED" ? "FIXED" : "PERCENTAGE",
+    } : null;
+    const interestValue = interest ? Number(interest.value) : NaN;
+    const interestPayload = interest && Number.isFinite(interestValue) && interestValue > 0 ? { value: interestValue } : null;
+    const fineValue = fine ? Number(fine.value) : NaN;
+    const finePayload = fine && Number.isFinite(fineValue) && fineValue > 0 ? { value: fineValue, type: fine.type === "FIXED" ? "FIXED" : "PERCENTAGE" } : null;
     const result = await this.request<{ id?: string; description?: string; value?: number; cycle?: string; status?: string; nextDueDate?: string; endDate?: string }>(tenantId, "/subscriptions", {
       method: "POST",
       body: JSON.stringify({
         customer: customerId, billingType, value, cycle, nextDueDate,
         description: service, externalReference: contactId ? "vexora:" + contactId : undefined,
         ...(endDate ? { endDate } : {}),
+        ...(discountPayload ? { discount: discountPayload } : {}),
+        ...(interestPayload ? { interest: interestPayload } : {}),
+        ...(finePayload ? { fine: finePayload } : {}),
       }),
     });
     if (!result?.id) throw new ServiceUnavailableException("O Asaas não retornou o identificador da assinatura.");
@@ -449,7 +465,7 @@ export class AsaasService {
   async createEnrollmentSubscription(
     tenantId: string,
     enrollmentId: string,
-    input: { value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown },
+    input: { value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown; description?: unknown; service?: unknown; discount?: unknown; interest?: unknown; fine?: unknown },
     userId: string,
   ) {
     const id = typeof enrollmentId === "string" ? enrollmentId.trim() : "";
@@ -543,13 +559,18 @@ export class AsaasService {
     const paymentMethod = submission?.paymentMethod;
     const defaultBilling = paymentMethod === "PIX" ? "PIX" : paymentMethod === "BOLETO" ? "BOLETO" : "UNDEFINED";
 
-    const result = await this.createSubscription(tenantId, {
+        const serviceDescription = typeof input?.description === "string" && input.description.trim()
+      ? input.description.trim().slice(0, 120)
+      : typeof input?.service === "string" && input.service.trim()
+        ? input.service.trim().slice(0, 120)
+        : (course?.name || "Mensalidade escolar").slice(0, 120);
+const result = await this.createSubscription(tenantId, {
       customerId: enrollment.asaasCustomerId || undefined,
       document: person.cpf || undefined,
       customerName: person.name,
       customerEmail: person.email || undefined,
       customerPhone: person.phone || undefined,
-      service: (course?.name || "Mensalidade escolar").slice(0, 120),
+      service: serviceDescription,
       value: amountCents / 100,
       cycle: typeof input?.cycle === "string" && input.cycle ? input.cycle : enrollment.tuitionCycle || "MONTHLY",
       nextDueDate: nextDueDate || undefined,
@@ -558,6 +579,9 @@ export class AsaasService {
       userId,
       // Um desconto pontual não pode reescrever o preço do curso no catálogo.
       persistService: false,
+      discount: input?.discount,
+      interest: input?.interest,
+      fine: input?.fine,
     });
     const { subscription } = result;
 

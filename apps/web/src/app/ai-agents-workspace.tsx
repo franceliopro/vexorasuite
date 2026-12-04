@@ -788,7 +788,7 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
   }
   function closeViewer(){setViewer(current=>{if(current)URL.revokeObjectURL(current.blobUrl);return null;});setViewerError("");}
   function stepZoom(direction:number){
-    setViewer(current=>{if(!current)return current;const index=ZOOM_STEPS.indexOf(current.zoom);const next=ZOOM_STEPS[Math.min(ZOOM_STEPS.length-1,Math.max(0,(index<0?2:index)+direction))];return {...current,zoom:next};});
+    setViewer(current=>{if(!current)return current;const index=ZOOM_STEPS.indexOf(current.zoom);const next=ZOOM_STEPS[Math.min(ZOOM_STEPS.length-1,Math.max(0,(index<0?2:index)+direction))]??current.zoom;return {...current,zoom:next};});
   }
   async function transcribe(file:File){setBusy(true);try{const form=new FormData();form.set("file",file);if(activeAgent)form.set("agentId",activeAgent);const r=await fetch("/api/backend/assistant/voice/transcribe",{method:"POST",body:form});const d=await r.json();if(!r.ok)throw Error(d.message||"Transcrição indisponível");setQuestion(d.text);setVoiceStatus("Áudio transcrito. Revise e envie.");}catch(e){setVoiceStatus(e instanceof Error?e.message:"Falha ao transcrever")}finally{setBusy(false)}}
   const submit = () => { const text = question.trim(); if (!text || busy) return; setQuestion(""); void ask(text); };

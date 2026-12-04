@@ -78,7 +78,7 @@ export class SchoolEnrollmentsService {
   }
 
   private publicBase(): string {
-    return (process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "").trim().replace(/\/$/, "");
+    return (process.env.WEB_PUBLIC_URL || process.env.PUBLIC_APP_URL || process.env.NEXT_PUBLIC_APP_URL || process.env.APP_URL || "https://app.vexorasuite.com.br").trim().replace(/\/$/, "");
   }
 
   private async tenantCourse(tenantId: string, courseId: string | null) {
@@ -947,7 +947,7 @@ export class SchoolEnrollmentsService {
 
   publicCoverUrl(token: string, imageUrl: string | null | undefined): string | null {
     return this.tenantCoverAssetId(imageUrl)
-      ? `/api/backend/school-enrollments/public/${token}/cover`
+      ? `${this.publicBase()}/api/backend/school-enrollments/public/${token}/cover`
       : imageUrl ?? null;
   }
 

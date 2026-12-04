@@ -119,14 +119,14 @@ test("os blocos das abas do agente têm respiro entre si", () => {
   }
 });
 
-test("as Informações ficam centralizadas na aba Agentes", () => {
-  assert.doesNotMatch(ai, /"Conhecimento"/);
-  assert.ok(ai.includes('useState<"Agentes"|"Configuração geral"|"Testar">("Agentes")'));
-  assert.ok(ai.includes('{workspaceTab==="Agentes"&&<section className={adminCardTw}>'));
-  assert.ok(ai.includes('<BrainCircuit size={19}/> Informações da empresa'));
-  assert.ok(ai.includes('<summary><strong>Editar informações e documentos</strong></summary>'));
-  assert.ok(ai.includes('<RichPromptEditor label={"Informações importantes"}'));
-  assert.ok(ai.includes('para informações de toda a empresa, use a seção Informações nesta aba'));
+test("a navegação interna de IA separa Agentes, Assistentes, Conexões e Configurações", () => {
+  assert.ok(ai.includes('useState<"Agentes"|"Assistentes"|"Conexões de IA"|"Configurações de IA"|"Testar">("Agentes")'));
+  for (const tab of ["Assistentes","Conexões de IA","Configurações de IA"]) assert.ok(ai.includes('name: "'+tab+'"'), 'aba ausente: '+tab);
+  assert.ok(ai.includes('{workspaceTab==="Conexões de IA"&&'));
+  assert.ok(ai.includes('{workspaceTab==="Assistentes"&&'));
+  assert.ok(ai.includes('{workspaceTab==="Configurações de IA"&&'));
+  assert.ok(ai.includes('Conhecimento da empresa'));
+  assert.ok(ai.includes('Correção de texto'));
 });
 
 test("os contratos de acessibilidade do workspace permanecem intactos", () => {

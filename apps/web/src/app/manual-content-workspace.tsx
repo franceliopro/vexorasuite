@@ -226,7 +226,7 @@ function renderConnectionToggle(connection:PublicationConnection, selected:boole
       const data=await api("marketing/designs/redesign",{instagramUrl:redesignUrl.trim()||undefined,referenceImages:redesignImages.map(i=>i.url),question:redesignQuestion.trim()||undefined,format:redesignFormat});
       const result={approvalPath:String(data?.approvalPath||""),title:String(data?.title||"Design"),whatsappSent:Number(data?.whatsappSent||0)};
       setRedesignResult(result);
-      setRedesignNotice(result.whatsappSent>0?`Design criado e o link de aprovação foi enviado para ${result.whatsappSent} celular(es) autorizado(s).`:"Design criado. Abra o link abaixo para aprovar (nenhum celular autorizado recebeu o envio — defina telefones em Agentes de IA → Configuração geral).");
+      setRedesignNotice(result.whatsappSent>0?`Design criado e o link de aprovação foi enviado para ${result.whatsappSent} celular(es) autorizado(s).`:"Design criado. Abra o link abaixo para aprovar (nenhum celular autorizado recebeu o envio — defina telefones em Agentes de IA → Assistentes).");
     }catch(e){setRedesignNotice(e instanceof Error?e.message:"Não foi possível recriar o carrossel.")}finally{setRedesignBusy(false)}
   }} />}
  {mode==="wizard"&&<div className={agentGridTw}>

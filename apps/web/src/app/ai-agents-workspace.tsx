@@ -20,6 +20,7 @@ import {
   Cpu,
   RefreshCw,
   Link2,
+  Plug,
 } from "lucide-react";
 import { PlatformIcon } from "./platform-icon";
 import { applyPhoneMask } from "../hooks/useGlobalPhoneMask";
@@ -191,7 +192,7 @@ export function AiAgentsWorkspace() {
   const [configAvailable,setConfigAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("Perfil");
-  const [workspaceTab,setWorkspaceTab]=useState<"Agentes"|"Configuração geral"|"Testar">("Agentes");
+  const [workspaceTab,setWorkspaceTab]=useState<"Agentes"|"Assistentes"|"Conexões de IA"|"Configurações de IA"|"Testar">("Agentes");
   const [engineStatus,setEngineStatus]=useState<EngineStatus|null>(null);
   type InboxOption = { id:string; name:string; provider?:string; platform?:string; accountName?:string; handle?:string; status?:string };
   const [inboxes,setInboxes]=useState<InboxOption[]>([]);
@@ -380,7 +381,9 @@ export function AiAgentsWorkspace() {
       <nav className={workspaceNavTw} role="tablist" aria-label="Áreas de configuração da inteligência">
       {([
         { name: "Agentes", icon: Bot },
-        { name: "Configuração geral", icon: Cpu },
+        { name: "Assistentes", icon: Sparkles },
+        { name: "Conexões de IA", icon: Plug },
+        { name: "Configurações de IA", icon: Cpu },
         { name: "Testar", icon: Zap },
       ] as const).map(({ name: item, icon: Icon }) => {
         const tabId="ai-workspace-tab-"+item.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -448,7 +451,7 @@ export function AiAgentsWorkspace() {
               {allowedPhones.length===0?<p className={adminNoteTw}>Nenhum celular autorizado.</p>:<ul className={phoneListTw}>{allowedPhones.map(phone=>{const rule=personalAssistantRules.find(item=>item.phone===phone)??{phone,allowed:"",forbidden:""};return <li key={phone} className={phoneCardTw}><div className={phoneHeadTw}><span className={phoneNumberTw}><Phone size={14} aria-hidden="true"/>{applyPhoneMask(phone)}</span><button type="button" className={phoneRemoveTw} aria-label={"Remover "+applyPhoneMask(phone)} onClick={()=>{setAllowedPhones(items=>items.filter(item=>item!==phone));setPersonalAssistantRules(items=>items.filter(item=>item.phone!==phone));}}><Trash2 size={14} aria-hidden="true"/> Remover</button></div><label className={phoneRuleTw}>O que pode ver e fazer<textarea rows={2} maxLength={2000} placeholder="Ex.: ver o resumo do dia, compromissos e avisos importantes" value={rule.allowed} onChange={e=>setPersonalAssistantRules(items=>{const rest=items.filter(item=>item.phone!==phone);return [...rest,{phone,allowed:e.target.value,forbidden:rule.forbidden}]})}/></label><label className={phoneRuleTw}>O que é proibido — sempre, mesmo por pedido<textarea rows={2} maxLength={2000} placeholder="Ex.: dados financeiros, cadastros de clientes, cobranças, alterações no sistema" value={rule.forbidden} onChange={e=>setPersonalAssistantRules(items=>{const rest=items.filter(item=>item.phone!==phone);return [...rest,{phone,allowed:rule.allowed,forbidden:e.target.value}]})}/></label></li>})}</ul>}
             </section>
           </>}
-          {tab==="Modelos e Voz" && <><p className={helpTw}>Escolha o modelo que este agente usa em cada tarefa. Sem escolha, ele usa o modelo da configuração geral. A voz do navegador funciona sem chave de API.</p>{(["llm","stt","tts"] as const).map(kind=>{const value=kind==="llm"?(agent.llm||primaryModel):(agent[kind]||(kind==="stt"?globalStt:globalTts));const title=kind==="llm"?"Texto e raciocínio (LLM)":kind==="stt"?"Ouvir áudio e transformar em texto (STT)":"Falar a resposta em áudio (TTS)";const patch=(v:Partial<NonNullable<typeof value>>)=>update({[kind]:{...value,...(kind==="llm"?{tier:agent.tier}:{}),...v}});return <fieldset key={kind} className={modelGroupTw}><legend><strong>{title}</strong></legend>{kind==="llm"&&<button type="button" className={secondaryTw} onClick={()=>update({llm:undefined})}>Usar modelo da configuração geral</button>}<label>Provedor<select value={value?.provider||(kind==="llm"?"openrouter":"browser")} onChange={e=>patch({provider:e.target.value,model:kind==="llm"?"":voiceModel(kind,e.target.value),...(kind==="tts"?{voice:undefined}:{})})}>{(kind==="llm"?Object.keys(llmLabels):["browser","local","openai"]).map(x=><option key={x} value={x}>{kind==="llm"?llmLabels[x]:x}</option>)}</select></label>{kind==="llm"?<><AiModelPicker label="Nome do modelo" provider={value?.provider||primaryModel.provider} value={value?.model||""} models={catalog.models||[]} onChange={model=>patch({model})}/>{catalog.services?.filter(s=>s.provider===(value?.provider||primaryModel.provider)&&!s.available).map(s=><p role="status" key={s.provider}>{s.message}</p>)}</>:<><AiVoiceModelPicker label="Nome do modelo" kind={kind} provider={value?.provider||"browser"} value={value?.model||"browser"} models={catalog.models||[]} onChange={model=>patch({model,...(kind==="tts"?{voice:undefined}:{})})}/>{catalog.services?.filter(s=>s.provider===(value?.provider+"-"+kind)&&!s.available).map(s=><p role="status" key={s.provider}>{s.message}</p>)}</>}{kind==="llm"&&<label>Perfil de custo<select value={agent.tier} onChange={e=>{update({tier:e.target.value as Agent["tier"],llm:{provider:value?.provider||"openrouter",model:value?.model||"",tier:e.target.value,endpoint:'endpoint' in value&&typeof value.endpoint==='string'?value.endpoint:undefined}})}}><option>Econômico</option><option>Equilíbrio</option><option>Inteligente</option></select></label>}{kind==="tts"&&<><TtsVoicePicker provider={value.provider} model={value.model} value={(agent.tts||globalTts).voice||""} voices={catalog.voiceOptions||[]} onChange={voice=>update({tts:{...(agent.tts||globalTts),voice:voice||undefined}})}/><p className={adminNoteTw}>Voz do navegador funciona por clique. OpenAI usa o modelo configurado e a chave protegida da empresa ou do servidor; pode consumir seu orçamento de IA.</p></>}</fieldset>})}</>}
+          {tab==="Modelos e Voz" && <><p className={helpTw}>Escolha o modelo que este agente usa em cada tarefa. Sem escolha, ele Usa o modelo principal de Configurações de IA quando não houver escolha própria.</p>{(["llm","stt","tts"] as const).map(kind=>{const value=kind==="llm"?(agent.llm||primaryModel):(agent[kind]||(kind==="stt"?globalStt:globalTts));const title=kind==="llm"?"Texto e raciocínio (LLM)":kind==="stt"?"Ouvir áudio e transformar em texto (STT)":"Falar a resposta em áudio (TTS)";const patch=(v:Partial<NonNullable<typeof value>>)=>update({[kind]:{...value,...(kind==="llm"?{tier:agent.tier}:{}),...v}});return <fieldset key={kind} className={modelGroupTw}><legend><strong>{title}</strong></legend>{kind==="llm"&&<button type="button" className={secondaryTw} onClick={()=>update({llm:undefined})}>Usar modelo principal</button>}<label>Provedor<select value={value?.provider||(kind==="llm"?"openrouter":"browser")} onChange={e=>patch({provider:e.target.value,model:kind==="llm"?"":voiceModel(kind,e.target.value),...(kind==="tts"?{voice:undefined}:{})})}>{(kind==="llm"?Object.keys(llmLabels):["browser","local","openai"]).map(x=><option key={x} value={x}>{kind==="llm"?llmLabels[x]:x}</option>)}</select></label>{kind==="llm"?<><AiModelPicker label="Nome do modelo" provider={value?.provider||primaryModel.provider} value={value?.model||""} models={catalog.models||[]} onChange={model=>patch({model})}/>{catalog.services?.filter(s=>s.provider===(value?.provider||primaryModel.provider)&&!s.available).map(s=><p role="status" key={s.provider}>{s.message}</p>)}</>:<><AiVoiceModelPicker label="Nome do modelo" kind={kind} provider={value?.provider||"browser"} value={value?.model||"browser"} models={catalog.models||[]} onChange={model=>patch({model,...(kind==="tts"?{voice:undefined}:{})})}/>{catalog.services?.filter(s=>s.provider===(value?.provider+"-"+kind)&&!s.available).map(s=><p role="status" key={s.provider}>{s.message}</p>)}</>}{kind==="llm"&&<label>Perfil de custo<select value={agent.tier} onChange={e=>{update({tier:e.target.value as Agent["tier"],llm:{provider:value?.provider||"openrouter",model:value?.model||"",tier:e.target.value,endpoint:'endpoint' in value&&typeof value.endpoint==='string'?value.endpoint:undefined}})}}><option>Econômico</option><option>Equilíbrio</option><option>Inteligente</option></select></label>}{kind==="tts"&&<><TtsVoicePicker provider={value.provider} model={value.model} value={(agent.tts||globalTts).voice||""} voices={catalog.voiceOptions||[]} onChange={voice=>update({tts:{...(agent.tts||globalTts),voice:voice||undefined}})}/><p className={adminNoteTw}>Voz do navegador funciona por clique. OpenAI usa o modelo configurado e a chave protegida da empresa ou do servidor; pode consumir seu orçamento de IA.</p></>}</fieldset>})}</>}
           {tab==="Referências"&&<>
             <p className={helpTw}><strong>Para que serve:</strong> adicione links que este agente pode consultar como inspiração, um por vez. Eles valem só para este agente; para informações de toda a empresa, use a seção Informações nesta aba.</p>
             <section className={surfaceFieldsTw}>
@@ -546,49 +549,103 @@ export function AiAgentsWorkspace() {
           </div>
         </div> : <p>Crie um agente para configurar.</p>}
     </section>}
-    {workspaceTab==="Agentes"&&<section className={adminCardTw}>
-      <div className={adminHeadingTw}><h2 className={adminHeadingTitleTw}><BrainCircuit size={19}/> Informações da empresa</h2><small className={agentCountTw}>Compartilhada por todos os agentes</small></div>
-      <p className={adminNoteTw}>Centralize aqui o que todos os agentes podem usar: escopo, limites, informações importantes e documentos. Salve a configuração para aplicar.</p>
-      <details className={disclosureTw}>
-        <summary><strong>Editar informações e documentos</strong></summary>
-        <div className={adminFieldsTw}>
-          <RichPromptEditor label={"Escopo e limites da empresa"} rows={4} maxLength={4000} placeholder="Exemplo: Somos uma clínica de estética. Responda sobre nossos serviços e políticas cadastradas. Não dê diagnóstico nem prometa resultados; encaminhe dúvidas clínicas à equipe." value={companyRules} onChange={value=>setCompanyRules(value)}/>
-          <div className={prohibitionsBlockTw}>
-            <RichPromptEditor label={"Regras gerais do que a Véxora nunca faz"} rows={6} maxLength={4000} placeholder={"Exemplo:\n- Nunca prometa reembolso ou cancelamento.\n- Nunca invente preços ou prazos.\n- Se não tiver certeza, encaminhe para a equipe."} value={companyProhibitions} onChange={value=>setCompanyProhibitions(value)}/>
-            <div className={prohibitionsActionsTw}>
-              <button type="button" className={secondaryTw} onClick={()=>{setCompanyProhibitions(DEFAULT_COMPANY_PROHIBITIONS);setNotice("Padrão da Véxora restaurado. Salve para aplicar.");}}><ShieldCheck size={14} aria-hidden="true"/> Restaurar padrão da Véxora</button>
-              <small className={adminNoteTw}>Estes limites valem para a IA em todos os canais, inclusive quando fala por você (Assistente Pessoal). O botão preenche o padrão usado pelas melhores operações de atendimento; ajuste à sua realidade e salve.</small>
-            </div>
-          </div>
-          <RichPromptEditor label={"Informações importantes"} rows={7} maxLength={30000} placeholder="Exemplo:\nServiços: limpeza de pele, hidratação e avaliação.\nHorários: segunda a sexta, das 9h às 18h.\nAgendamento: solicite nome e período preferido; confirme disponibilidade antes de marcar.\nPolíticas: use somente as regras aprovadas pela empresa." value={companyKnowledge} onChange={value=>setCompanyKnowledge(value)}/>
-          <label>Adicionar documentos à base de conhecimento<input type="file" multiple accept=".pdf,.txt,.md,.csv,.json,.rtf,.html,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,application/pdf,text/plain,text/markdown,text/csv,application/json" disabled={knowledgeDocuments.length>=10} onChange={e=>{void addKnowledgeFiles(e.currentTarget.files);e.currentTarget.value="";}}/></label>
-          <p className={adminNoteTw}>Selecione vários documentos de uma vez: PDF, TXT, MD, CSV, JSON, RTF, HTML, DOCX, XLSX, PPTX, ODT, ODS e ODP. Até 10 arquivos, 5 MB por arquivo e 8.000 caracteres por documento. DOC, XLS e PPT antigos precisam ser salvos no formato atual antes do envio. Arquivos com senha ou digitalizados como imagem não são extraídos.</p>
-          {knowledgeDocuments.length>0&&<ul>{knowledgeDocuments.map(doc=><li key={doc.id} style={{display:"flex",gap:8,alignItems:"center",marginTop:8}}><span>{doc.name} · {doc.content.length.toLocaleString("pt-BR")} caracteres</span><button type="button" className={secondaryTw} aria-label={"Remover "+doc.name} onClick={()=>setKnowledgeDocuments(items=>items.filter(item=>item.id!==doc.id))}><Trash2 size={15}/> Remover</button></li>)}</ul>}
-          <button type="button" className={primaryTw} onClick={()=>void save()} disabled={saving||loading||!configAvailable}><Save size={15}/> Salvar conhecimento</button>
-        </div>
-      </details>
-    </section>}
-    {workspaceTab==="Configuração geral"&&<div className={adminGridTw}><ProviderConnections/>
+    {workspaceTab==="Conexões de IA"&&<div className={adminGridTw}>
       <section className={adminCardTw}>
-        <h2><Sparkles size={19}/> Configuração geral da IA</h2>
-        {canApplyGeminiPreset ? (
-          <div className={freePresetTw} role="status">
-            <div className={freePresetTextTw}>
-              <strong>Sugestão grátis Véxora</strong>
-              <span>gemini-3.8-flash no Web Designer (site/relayout) e gemini-3.5-flash-lite na configuração geral — ambos no free tier do Google AI Studio.</span>
-            </div>
-            <button type="button" className={primaryTw} onClick={applyGeminiPreset}>Aplicar sugestão</button>
-          </div>
-        ) : geminiModels.length === 0 ? (
-          <p className={adminNoteTw}>Para aplicar a sugestão grátis (Web Designer = gemini-3.8-flash e geral = gemini-3.5-flash-lite), cadastre a chave do Gemini em <strong>Conexões de IA</strong> (aistudio.google.com → API Keys).</p>
-        ) : null}
+        <div className={adminHeadingTw}><h2 className={adminHeadingTitleTw}><Plug size={19}/> Conexões de IA</h2></div>
+        <p className={adminNoteTw}>Conecte os provedores de IA e pesquisa usados pelos assistentes e agentes. As chaves ficam protegidas nesta empresa.</p>
+      </section>
+      <ProviderConnections/>
+    </div>}
+
+    {workspaceTab==="Assistentes"&&<div className={adminGridTw}>
+      <section className={adminCardTw}>
+        <div className={adminHeadingTw}><h2 className={adminHeadingTitleTw}><Sparkles size={19}/> Véxora</h2></div>
+        <p className={adminNoteTw}>Assistente interna principal da empresa. Responde automaticamente apenas quando houver fluxo publicado e canal conectado.</p>
         <div className={adminFieldsTw}>
-          {(["stt","tts"] as const).map(kind=>{const value=kind==="stt"?globalStt:globalTts;const set=kind==="stt"?setGlobalStt:setGlobalTts;return <fieldset key={kind} className={fieldsetSpacingTw}><legend>{kind==="stt"?"Entrada de voz da assistente":"Saída de voz da assistente"}</legend><select aria-label={kind} value={value.provider} onChange={e=>set({provider:e.target.value,model:voiceModel(kind,e.target.value)})}><option value="browser">Navegador · sem LLM</option><option value="local">Whisper/Kokoro · servidor local</option><option value="openai">OpenAI · chave protegida</option></select><AiVoiceModelPicker label={"Modelo "+kind} kind={kind} provider={value.provider} value={value.model} models={catalog.models||[]} onChange={model=>set(v=>({...v,model,voice:undefined}))}/>{kind==="tts"&&<TtsVoicePicker provider={value.provider} model={value.model} value={value.voice||""} voices={catalog.voiceOptions||[]} onChange={voice=>setGlobalTts(v=>({...v,voice:voice||undefined}))}/>}</fieldset>})}
-          <label>Nome padrão<input value={assistantName} onChange={e => setAssistantName(e.target.value)}/></label>
-          <label>Comando de ativação<input value={wakeWord} onChange={e => setWakeWord(e.target.value)}/></label>
+          <label>Nome da assistente<input value={assistantName} onChange={e => setAssistantName(e.target.value)}/></label>
+          <label>Comando de ativação<input value={wakeWord} onChange={e => setWakeWord(e.target.value)} placeholder="Ex.: Olá Véxora"/></label>
           <label>Ativação<select value={activation} onChange={e => setActivation(e.target.value)}><option>Clique ou texto</option><option>Ditado por clique</option></select></label>
-          <label>Limite diário de execuções com IA<input type="number" min={0} max={10000} value={dailyAiLimit} onChange={e=>setDailyAiLimit(Number(e.target.value))}/><small>0 desativa chamadas a modelos. Regras, consultas e Skills continuam funcionando.</small></label>{aiUsage && <p className={adminNoteTw} role="status">IA usada em {aiUsage.month}: <strong>{aiUsage.used}</strong> execuções{aiUsage.limit != null ? ` de ${aiUsage.limit} incluídas no plano deste mês` : " (sem cota mensal contratada)"}. O limite diário acima é a proteção real; a cota mensal não bloqueia nada — só avisa.</p>}<fieldset className={fieldsetSpacingTw}><legend>Correção de texto no compositor</legend><p className={adminNoteTw}><Sparkles size={12} aria-hidden="true"/> Escolha qual modelo o botão <strong>Melhorar com IA</strong> usa no Atendimento. Deixe vazio para usar o modelo principal da assistente.</p><label>Provedor<select value={copilotModel.provider} onChange={e=>setCopilotModel(v=>({...v,provider:e.target.value,model:""}))}>{Object.entries(llmLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><AiModelPicker label="Modelo de correção de texto" provider={copilotModel.provider} value={copilotModel.model} models={catalog.models||[]} onChange={model=>setCopilotModel(v=>({...v,model}))}/><button type="button" className={secondaryTw} onClick={()=>setCopilotModel({provider:primaryModel.provider||"openrouter",model:"",tier:primaryModel.tier||"Econômico"})}>Usar modelo principal</button></fieldset><p className={adminNoteTw}>Ollama gera texto. Para ouvir e falar, configure também o serviço de voz local. Os modelos abaixo são os encontrados no servidor; o perfil indica tamanho aproximado, não garante qualidade ou velocidade.</p><div className={modelPresetsTw}>{(["Econômico","Equilíbrio","Inteligente"] as const).map(tier=>{const model=(catalog.models||[]).find(model=>model.provider==="ollama"&&model.tier===tier);return <button type="button" className={secondaryTw} key={tier} disabled={!model} onClick={()=>{if(model){setPrimaryModel({provider:"ollama",model:model.id,tier})}}}>{tier}{model?" · "+model.id:" · nenhum instalado"}</button>})}</div>{(catalog.services||[]).filter(service=>service.provider!=="openrouter"&&!service.available).map(service=><p role="status" key={service.provider}>{service.provider}: {service.message}</p>)}<label>Provedor<select value={primaryModel.provider} onChange={e=>{setPrimaryModel({provider:e.target.value,model:"",tier:"Econômico"})}}>{Object.entries(llmLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label><AiModelPicker label="Modelo principal da assistente" provider={primaryModel.provider} value={primaryModel.model} models={catalog.models||[]} onChange={model=>setPrimaryModel(m=>({...m,model}))}/>
-          <p className={adminNoteTw}>Escolha os modelos que podem assumir quando o principal falhar, inclusive de outro provedor.</p>
+          <label className={toggleTw}><input type="checkbox" checked={assistantEnabled} onChange={async e => { const value = e.target.checked; setAssistantEnabled(value); const ok = await save({ enabled: value }); if (!ok) setAssistantEnabled(current => current === value ? !value : current); }}/> Permitir IA da Véxora nesta empresa</label>
+          <section className={subtleCardTw}>
+            <h3>Atendimento aos clientes</h3>
+            <p>{engineStatus?.automaticCustomerReplies?"Há fluxo de IA publicado e respostas automáticas habilitadas.":"Nenhum fluxo de IA publicado no momento. O teste não envia mensagens."}</p>
+            <a className={secondaryTw} href="/?module=Chatbots">Abrir fluxos de atendimento</a>
+          </section>
+        </div>
+      </section>
+
+      <section className={adminCardTw}>
+        <div className={adminHeadingTw}><h2 className={adminHeadingTitleTw}><Sparkles size={19}/> Correção de texto</h2></div>
+        <p className={adminNoteTw}>Modelo usado pelo botão <strong>Melhorar com IA</strong> no compositor. Deixe vazio para usar o modelo principal.</p>
+        <div className={adminFieldsTw}>
+          <label>Provedor<select value={copilotModel.provider} onChange={e=>setCopilotModel(v=>({...v,provider:e.target.value,model:""}))}>{Object.entries(llmLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+          <AiModelPicker label="Modelo de correção de texto" provider={copilotModel.provider} value={copilotModel.model} models={catalog.models||[]} onChange={model=>setCopilotModel(v=>({...v,model}))}/>
+          <div className={workspaceActionsTw}>
+            <button type="button" className={secondaryTw} onClick={()=>setCopilotModel({provider:primaryModel.provider||"openrouter",model:"",tier:primaryModel.tier||"Econômico"})}>Usar modelo principal</button>
+            <button type="button" className={primaryTw} onClick={() => void save()} disabled={saving || loading || !configAvailable}><Save size={15}/> {saving?"Salvando...":"Salvar"}</button>
+          </div>
+        </div>
+      </section>
+      <section className={adminCardTw}>
+        <div className={adminHeadingTw}><h2 className={adminHeadingTitleTw}><BrainCircuit size={19}/> Conhecimento da empresa</h2></div>
+        <p className={adminNoteTw}>Contexto compartilhado por todos os assistentes e agentes.</p>
+        <details className={disclosureTw}>
+          <summary><strong>Editar conhecimento</strong></summary>
+          <div className={adminFieldsTw}>
+            <RichPromptEditor label={"Escopo e limites"} rows={3} maxLength={4000} placeholder="O que a empresa faz, o que a IA pode responder e quando deve encaminhar." value={companyRules} onChange={value=>setCompanyRules(value)}/>
+            <div className={prohibitionsBlockTw}>
+              <RichPromptEditor label={"O que a Véxora nunca faz"} rows={4} maxLength={4000} placeholder="Limites absolutos: não prometer, não inventar, não expor dados..." value={companyProhibitions} onChange={value=>setCompanyProhibitions(value)}/>
+              <div className={prohibitionsActionsTw}><button type="button" className={secondaryTw} onClick={()=>{setCompanyProhibitions(DEFAULT_COMPANY_PROHIBITIONS);setNotice("Padrão restaurado. Salve para aplicar.");}}><ShieldCheck size={14} aria-hidden="true"/> Restaurar padrão</button></div>
+            </div>
+            <RichPromptEditor label={"Informações importantes"} rows={5} maxLength={30000} placeholder="Serviços, horários, políticas, preços aprovados..." value={companyKnowledge} onChange={value=>setCompanyKnowledge(value)}/>
+            <label>Documentos (PDF, TXT, DOCX...)<input type="file" multiple accept=".pdf,.txt,.md,.csv,.json,.rtf,.html,.doc,.docx,.xls,.xlsx,.ppt,.pptx,.odt,.ods,.odp,application/pdf,text/plain,text/markdown,text/csv,application/json" disabled={knowledgeDocuments.length>=10} onChange={e=>{void addKnowledgeFiles(e.currentTarget.files);e.currentTarget.value="";}}/></label>
+            <p className={adminNoteTw}>Até 10 arquivos, 5 MB e 8.000 caracteres por documento.</p>
+            {knowledgeDocuments.length>0&&<ul>{knowledgeDocuments.map(doc=><li key={doc.id} style={{display:"flex",gap:8,alignItems:"center",marginTop:8}}><span>{doc.name} · {doc.content.length.toLocaleString("pt-BR")} caracteres</span><button type="button" className={secondaryTw} aria-label={"Remover "+doc.name} onClick={()=>setKnowledgeDocuments(items=>items.filter(item=>item.id!==doc.id))}><Trash2 size={15}/> Remover</button></li>)}</ul>}
+            <button type="button" className={primaryTw} onClick={()=>void save()} disabled={saving||loading||!configAvailable}><Save size={15}/> {saving?"Salvando...":"Salvar conhecimento"}</button>
+          </div>
+        </details>
+      </section>
+
+      <section className={adminCardTw}>
+        <div className={adminHeadingTw}><h2 className={adminHeadingTitleTw}><Phone size={19}/> Acesso e testes</h2></div>
+        <p className={adminNoteTw}>Controle quem pode testar e quem pode usar a Assistente Pessoal no WhatsApp.</p>
+        <details className={disclosureTw}>
+          <summary><strong>Gerenciar acesso</strong></summary>
+          <div className={adminFieldsTw}>
+            <section className={surfaceFieldsTw}>
+              <h3>Celulares de teste</h3>
+              <label className={toggleTw}><input type="checkbox" checked={testAccessEnabled} onChange={e=>setTestAccessEnabled(e.target.checked)}/> Limitar testes a estes celulares</label>
+              <div className={inlineLinkFieldTw}>
+                <label className={growFieldTw}>Celular<input type="tel" inputMode="tel" placeholder="(11) 99999-9999" value={testPhoneDraft} onChange={e=>setTestPhoneDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();addTestPhone();}}}/></label>
+                <button type="button" className={secondaryTw} onClick={addTestPhone}><Plus size={15}/> Adicionar</button>
+              </div>
+              {testPhones.length===0?<p className={adminNoteTw}>Nenhum celular de teste.</p>:<ul className={referenceListTw}>{testPhones.map(phone=><li key={phone} className={routingItemTw}><span className={phoneNumberTw}><Phone size={14} aria-hidden="true"/>{applyPhoneMask(phone)}</span><button type="button" className={phoneRemoveTw} aria-label={"Remover "+applyPhoneMask(phone)} onClick={()=>setTestPhones(items=>items.filter(item=>item!==phone))}><Trash2 size={14} aria-hidden="true"/> Remover</button></li>)}</ul>}
+            </section>
+            <section className={surfaceFieldsTw}>
+              <h3>Assistente Pessoal no WhatsApp</h3>
+              <p className={adminNoteTw}>Somente celulares autorizados. Defina o que cada um pode e não pode fazer.</p>
+              <div className={inlineLinkFieldTw}>
+                <label className={growFieldTw}>Número com DDD<input type="tel" inputMode="tel" autoComplete="tel" placeholder="(11) 99999-9999" value={phoneDraft} onChange={e=>setPhoneDraft(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"){e.preventDefault();addPhone();}}}/></label>
+                <button type="button" className={secondaryTw} onClick={addPhone}><Plus size={15}/> Autorizar</button>
+              </div>
+              {allowedPhones.length===0?<p className={adminNoteTw}>Nenhum celular autorizado.</p>:<ul className={phoneListTw}>{allowedPhones.map(phone=>{const rule=personalAssistantRules.find(item=>item.phone===phone)??{phone,allowed:"",forbidden:""};return <li key={phone} className={phoneCardTw}><div className={phoneHeadTw}><span className={phoneNumberTw}><Phone size={14} aria-hidden="true"/>{applyPhoneMask(phone)}</span><button type="button" className={phoneRemoveTw} aria-label={"Remover "+applyPhoneMask(phone)} onClick={()=>{setAllowedPhones(items=>items.filter(item=>item!==phone));setPersonalAssistantRules(items=>items.filter(item=>item.phone!==phone));}}><Trash2 size={14} aria-hidden="true"/> Remover</button></div><label className={phoneRuleTw}>Pode ver/fazer<textarea rows={2} maxLength={2000} value={rule.allowed} onChange={e=>setPersonalAssistantRules(items=>{const rest=items.filter(item=>item.phone!==phone);return [...rest,{phone,allowed:e.target.value,forbidden:rule.forbidden}]})}/></label><label className={phoneRuleTw}>Proibido (sempre)<textarea rows={2} maxLength={2000} value={rule.forbidden} onChange={e=>setPersonalAssistantRules(items=>{const rest=items.filter(item=>item.phone!==phone);return [...rest,{phone,allowed:rule.allowed,forbidden:e.target.value}]})}/></label></li>})}</ul>}
+            </section>
+            <button type="button" className={primaryTw} onClick={()=>void save()} disabled={saving||loading||!configAvailable}><Save size={15}/> {saving?"Salvando...":"Salvar acesso"}</button>
+          </div>
+        </details>
+      </section>
+    </div>}
+
+    {workspaceTab==="Configurações de IA"&&<div className={adminGridTw}>
+      <section className={adminCardTw}>
+        <div className={adminHeadingTw}><h2 className={adminHeadingTitleTw}><Cpu size={19}/> Modelos e limites</h2></div>
+        <p className={adminNoteTw}>Modelo principal, contingências, limite diário e voz global.</p>
+        <div className={adminFieldsTw}>
+          <label>Limite diário de execuções com IA<input type="number" min={0} max={10000} value={dailyAiLimit} onChange={e=>setDailyAiLimit(Number(e.target.value))}/><small>0 desativa chamadas a modelos.</small></label>
+          {aiUsage && <p className={adminNoteTw} role="status">Uso em {aiUsage.month}: <strong>{aiUsage.used}</strong>{aiUsage.limit != null ? " de " + aiUsage.limit : ""} execuções.</p>}
+          <label>Modelo principal<select value={primaryModel.provider} onChange={e=>{setPrimaryModel({provider:e.target.value,model:"",tier:"Econômico"})}}>{Object.entries(llmLabels).map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+          <AiModelPicker label="Modelo principal" provider={primaryModel.provider} value={primaryModel.model} models={catalog.models||[]} onChange={model=>setPrimaryModel(m=>({...m,model}))}/>
+          <p className={adminNoteTw}>Contingências opcionais quando o principal falhar.</p>
           {[0, 1].map(index => {
             const saved = fallbackModels[index];
             const provider = saved?.provider || "";
@@ -601,29 +658,28 @@ export function AiAgentsWorkspace() {
                 return next;
               });
             };
-            const missing = catalog.models && model && model !== "openrouter/free" && !models.some(entry => entry.provider === provider && entry.id === model);
             return <fieldset key={index} className={fieldsetSpacingTw}>
-              <legend>Contingência {index + 1} · opcional</legend>
+              <legend>Contingência {index + 1}</legend>
               <label>Provedor<select value={provider} onChange={event => setFallback(event.target.value, "")}>
                 <option value="">Sem contingência</option>
-                {provider && !llmLabels[provider] && <option value={provider}>{provider}</option>}
                 {Object.entries(llmLabels).map(([id, label]) => <option key={id} value={id}>{label}</option>)}
               </select></label>
               {provider && <AiModelPicker label="Modelo" provider={provider} value={model} models={models} onChange={value => setFallback(provider, value)}/>}
-              {missing && <small>{model} · salvo, mas não retornado pelo catálogo do provedor.</small>}
             </fieldset>;
           })}
-          <label className={toggleTw}><input type="checkbox" checked={assistantEnabled} onChange={async e => { const value = e.target.checked; setAssistantEnabled(value); const ok = await save({ enabled: value }); if (!ok) setAssistantEnabled(current => current === value ? !value : current); }}/> Permitir IA da Véxora nesta empresa (salva imediatamente)</label><p className={adminNoteTw}>Este controle libera a IA configurada. Para responder clientes, ainda é preciso publicar um fluxo e associá-lo ao canal correto. O teste nesta tela não envia mensagens.</p>
-          <section className={subtleCardTw}>
-            <h3>Atendimento aos clientes</h3>
-            <p>{engineStatus?.automaticCustomerReplies?"Há fluxo de IA publicado e respostas automáticas habilitadas nesta empresa.":"Nenhum fluxo de IA publicado no momento. O teste nesta tela usa simulação e não envia mensagens."}</p>
-            <p className={adminNoteTw}>Um agente habilitado fica disponível para entrar em um fluxo. Ele só conversa automaticamente depois que o fluxo é publicado com um canal conectado.</p>
-            <a className={secondaryTw} href="/?module=Chatbots">Abrir fluxos de atendimento</a>
-          </section>
-          <button type="button" className={primaryTw} onClick={() => void save()} disabled={saving || loading || !configAvailable}><Save size={15}/> Salvar configuração</button>
+        </div>
+      </section>
+
+      <section className={adminCardTw}>
+        <div className={adminHeadingTw}><h2 className={adminHeadingTitleTw}><Cpu size={19}/> Voz</h2></div>
+        <p className={adminNoteTw}>Entrada e saída de voz. A voz do navegador funciona sem chave de API.</p>
+        <div className={adminFieldsTw}>
+          {(["stt","tts"] as const).map(kind=>{const value=kind==="stt"?globalStt:globalTts;const set=kind==="stt"?setGlobalStt:setGlobalTts;return <fieldset key={kind} className={fieldsetSpacingTw}><legend>{kind==="stt"?"Entrada de voz (STT)":"Saída de voz (TTS)"}</legend><select aria-label={kind} value={value.provider} onChange={e=>set({provider:e.target.value,model:voiceModel(kind,e.target.value)})}><option value="browser">Navegador</option><option value="local">Servidor local (Whisper/Kokoro)</option><option value="openai">OpenAI</option></select><AiVoiceModelPicker label={"Modelo "+kind.toUpperCase()} kind={kind} provider={value.provider} value={value.model} models={catalog.models||[]} onChange={model=>set(v=>({...v,model,voice:undefined}))}/>{kind==="tts"&&<TtsVoicePicker provider={value.provider} model={value.model} value={value.voice||""} voices={catalog.voiceOptions||[]} onChange={voice=>setGlobalTts(v=>({...v,voice:voice||undefined}))}/>}</fieldset>})}
+          <button type="button" className={primaryTw} onClick={() => void save()} disabled={saving || loading || !configAvailable}><Save size={15}/> {saving?"Salvando...":"Salvar configurações"}</button>
         </div>
       </section>
     </div>}
+
     {workspaceTab==="Testar"&&<section className={adminCardTw} style={{marginTop:16}}>
       <h2><Sparkles size={19}/> Teste privado do agente</h2>
       <p className={adminNoteTw}>Converse com o modelo configurado, revise a resposta e teste a voz. A prévia não altera conversas nem envia mensagens a clientes. Os testes de texto e áudio usam o limite diário de IA.</p>

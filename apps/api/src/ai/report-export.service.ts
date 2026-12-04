@@ -56,6 +56,71 @@ export async function reportPdf(report:ExportReport):Promise<Buffer> {
  for(const row of report.rows){if(doc.y>735){page();tableHeader();}let x=44;const y=doc.y;row.forEach((v,i)=>{doc.font('Helvetica').fontSize(8).fillColor('#191D28').text(typeof v==='number'?v.toLocaleString('pt-BR',{maximumFractionDigits:2}):v,x+5,y,{width:widths[i]!-10,height:24,ellipsis:true});x+=widths[i]!;});doc.y=y+30;}
  doc.end();return result;
 }
+/** Self-contained HTML report with inline SVG charts: no external assets, opens offline. */
+export function reportHtml(report:ExportReport):string {
+ const esc=(v:unknown)=>String(v).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;");
+ const chart=report.chart.slice(0,12);
+ const max=Math.max(1,...chart.map(item=>Math.abs(Number(item.value)||0)));
+ const bars=chart.map((item,index)=>{
+  const value=Number(item.value)||0;
+  const height=Math.max(2,Math.round(180*Math.abs(value)/max));
+  const x=24+index*76;
+  const y=232-height;
+  return `<g><rect x="${x}" y="${y}" width="46" height="${height}" rx="6" fill="url(#barGrad)"></rect><text x="${x+23}" y="${y-8}" text-anchor="middle" class="v">${esc(value.toLocaleString("pt-BR",{maximumFractionDigits:2}))}</text><text x="${x+23}" y="252" text-anchor="middle" class="l">${esc(item.label).slice(0,12)}</text></g>`;
+ }).join("");
+ const total=chart.reduce((sum,item)=>sum+(Number(item.value)||0),0)||1;
+ let offset=0;
+ const donut=chart.slice(0,6).map((item,index)=>{
+  const value=Math.abs(Number(item.value)||0);
+  const fraction=value/total;
+  const dash=fraction*326;
+  const color=["#5573d8","#38bdf8","#7c5cff","#34d399","#f59e0b","#f472b6"][index%6];
+  const circle=`<circle cx="110" cy="110" r="52" fill="none" stroke="${color}" stroke-width="20" stroke-dasharray="${dash} 326" stroke-dashoffset="${-offset}" transform="rotate(-90 110 110)"></circle>`;
+  offset+=dash;
+  return circle;
+ }).join("");
+ const legend=chart.slice(0,6).map((item,index)=>`<li><span class="dot" style="background:${["#5573d8","#38bdf8","#7c5cff","#34d399","#f59e0b","#f472b6"][index%6]}"></span>${esc(item.label)} <strong>${esc((Number(item.value)||0).toLocaleString("pt-BR",{maximumFractionDigits:2}))}</strong></li>`).join("");
+ const head=report.headers.map(header=>`<th>${esc(header)}</th>`).join("");
+ const body=report.rows.map(row=>`<tr>${row.map(cell=>`<td>${esc(typeof cell==="number"?cell.toLocaleString("pt-BR",{maximumFractionDigits:2}):cell)}</td>`).join("")}</tr>`).join("");
+ return `<!DOCTYPE html>
+<html lang="pt-BR"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>${esc(report.title)} · Véxora</title>
+<style>
+:root{--bg:#05060f;--panel:#0d1120;--line:#1e2742;--ink:#e8ecf8;--muted:#8b97b8;--accent:#5573d8;}
+*{box-sizing:border-box}
+body{margin:0;background:radial-gradient(1200px 600px at 20% -10%,#141a35 0%,var(--bg) 60%);color:var(--ink);font:15px/1.55 "Segoe UI",system-ui,-apple-system,sans-serif;padding:32px}
+.wrap{max-width:960px;margin:0 auto}
+.eyebrow{letter-spacing:.32em;font-size:11px;font-weight:800;color:#7c8bff;text-transform:uppercase}
+h1{font-size:30px;margin:8px 0 4px}
+.meta{color:var(--muted);font-size:13px}
+.card{background:linear-gradient(180deg,#0f1426,#0a0e1c);border:1px solid var(--line);border-radius:18px;padding:22px;margin-top:18px;box-shadow:0 24px 60px -40px rgba(85,115,216,.9)}
+.summary{font-size:16px}
+.basis{color:var(--muted);font-size:12.5px;margin-top:8px}
+.grid{display:grid;grid-template-columns:1.4fr 1fr;gap:18px;align-items:center}
+svg text{font:11px "Segoe UI",sans-serif}
+.l{fill:var(--muted)}.v{fill:var(--ink);font-weight:700}
+ul.legend{list-style:none;margin:0;padding:0;display:grid;gap:8px;font-size:13px}
+ul.legend li{display:flex;align-items:center;gap:8px}
+.dot{width:11px;height:11px;border-radius:3px;display:inline-block}
+table{width:100%;border-collapse:collapse;margin-top:12px;font-size:13px}
+th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--line)}
+th{color:#aab6de;font-size:11px;letter-spacing:.06em;text-transform:uppercase}
+tr:hover td{background:#101733}
+footer{color:var(--muted);font-size:11.5px;margin-top:22px;text-align:center}
+@media print{body{background:#fff;color:#000}}
+</style></head>
+<body><div class="wrap">
+<p class="eyebrow">Véxora Intelligence Engine</p>
+<h1>${esc(report.title)}</h1>
+<p class="meta">${esc(report.from)} a ${esc(report.to)} · ${esc(report.source)}</p>
+<div class="card"><p class="summary">${esc(report.summary)}</p><p class="basis">${esc(report.basis)}</p></div>
+<div class="card"><div class="grid">
+<div><h3>Comparativo · ${esc(report.unit)}</h3><svg viewBox="0 0 620 270" width="100%" role="img" aria-label="Gráfico de barras">${bars}</svg></div>
+<div><h3>Distribuição</h3><svg viewBox="0 0 220 220" width="200" height="200" role="img" aria-label="Gráfico de rosca">${donut}</svg><ul class="legend">${legend}</ul></div>
+</div></div>
+<div class="card"><table><thead><tr>${head}</tr></thead><tbody>${body}</tbody></table></div>
+<footer>Relatório gerado pela Véxora · dados determinísticos, sem uso de IA. Valores refletem a consulta atual.</footer>
+</div></body></html>`;
+}
 @Injectable()
 export class ReportExportService {
  constructor(private readonly prisma:PrismaService,private readonly reports:ReportsController,private readonly finance:FinanceController,private readonly asaas:AsaasService){}

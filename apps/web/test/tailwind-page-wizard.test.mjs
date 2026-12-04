@@ -100,7 +100,7 @@ test("os contratos funcionais da home permanecem", () => {
     'closest(".sidebar")',
     'closest(".mobile-menu")',
     'closest(\'[data-testid="sidebar-color-popover"]\')',
-    'closest(".ai-assistant-panel,.ai-assistant-trigger")',
+    'closest("[data-assistant-panel],.ai-assistant-trigger")',
     "useGlobalPhoneMask()",
     'fetch("/api/backend/auth/me", { cache: "no-store" })',
     "applyBrandAll", "wcagRatio", "HYBRID_SIDEBAR_DEFAULTS",

@@ -13,6 +13,7 @@ import { DashboardWelcome } from "./dashboard-welcome";
 const DocumentsWorkspace=dynamic(()=>import("./documents-workspace").then(module=>module.DocumentsWorkspace),{loading:()=> <p role="status">Carregando módulo.</p>});
 const CourseWorkspace=dynamic(()=>import("./course-workspace").then(module=>module.CourseWorkspace),{loading:()=> <p role="status">Carregando curso.</p>});
 const WorkflowsWorkspace=dynamic(()=>import("./workflows-workspace").then(m=>m.WorkflowsWorkspace));
+const VexoraStudioWorkspace=dynamic(()=>import("./vexora-studio-workspace").then(m=>m.VexoraStudioWorkspace),{loading:()=> <p role="status">Carregando Véxora Studio…</p>});
 import { applyBrandAll, sanitizeHex, wcagRatio, HYBRID_SIDEBAR_DEFAULTS } from "../lib/brand-theme";
 import { TailwindColorPicker, TailwindPalettePreview } from "./tailwind-color-picker";
 import { applyThemeColor } from "../lib/theme-color";
@@ -47,6 +48,7 @@ const PersonalAssistantPanel=dynamic(()=>import("./ai-agents-workspace").then(mo
 
 const workspacePreloaders:Partial<Record<string,()=>Promise<unknown>>>={
   "Atendimento":()=>import("./inbox-workspace"),
+  "Véxora Studio":()=>import("./vexora-studio-workspace"),
   "CRM":()=>import("./crm-workspace"),
   "Calendários":()=>import("./calendar-workspace"),
   "Agenda":()=>import("./calendar-workspace"),
@@ -282,6 +284,7 @@ const navigation: { section: string; items: NavigationItem[] }[] = [
     { label: "Automação", icon: "workflow", children: [{ label: "Chatbots", icon: "sparkles" }, { label: "Workflows", icon: "workflow" }, { label: "Agentes de IA", icon: "sparkles" }] },
     { label: "Financeiro", icon: "wallet", children: [{ label: "Asaas", icon: "wallet" }, { label: "InfinitePay", icon: "sparkles" }, { label: "Stripe", icon: "globe" }] },
     { label: "Documentos", icon: "file-text" },
+    { label: "Véxora Studio", icon: "sparkles" },
   ] },
   { section: "ADMINISTRAÇÃO", items: [{ label: "Atendentes", icon: "users" }, { label: "Conexões", icon: "share" }, { label: "Catálogo", icon: "package" }, { label: "Curso", icon: "graduation-cap" }, { label: "Planos e preços", icon: "sparkles" }, { label: "Configurações", icon: "settings" }] },
 ];
@@ -536,7 +539,7 @@ export default function HomePage() {
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
-  const moduleForLabel:Record<string,string>={'Visão geral':'INBOX','Atendentes':'SETTINGS','Atendimento':'INBOX','CRM':'CRM','Calendários':'CALENDAR','Agenda':'CALENDAR','Cadastros':'SCHOOL','Alunos':'SCHOOL','Cursos':'SCHOOL','Matrículas':'SCHOOL','Tarefas':'TASKS','Automação':'AUTOMATION','Chatbots':'AUTOMATION','Workflows':'AUTOMATION','Agentes de IA':'AUTOMATION','Relatórios':'INBOX','Clientes':'SETTINGS','Canais e integrações':'CHANNELS','E-mails':'EMAIL','Biblioteca de referências':'SETTINGS','Referências criativas':'SETTINGS','Google Drive':'SETTINGS','Planos e preços':'PLANS','Financeiro':'FINANCE','Asaas':'FINANCE','Stripe':'FINANCE','InfinitePay':'FINANCE','Documentos':'CRM','Conexões':'CHANNELS','Catálogo':'SETTINGS','Configurações':'SETTINGS'};
+  const moduleForLabel:Record<string,string>={'Visão geral':'INBOX','Atendentes':'SETTINGS','Atendimento':'INBOX','CRM':'CRM','Calendários':'CALENDAR','Agenda':'CALENDAR','Cadastros':'SCHOOL','Alunos':'SCHOOL','Cursos':'SCHOOL','Matrículas':'SCHOOL','Tarefas':'TASKS','Automação':'AUTOMATION','Chatbots':'AUTOMATION','Workflows':'AUTOMATION','Agentes de IA':'AUTOMATION','Relatórios':'INBOX','Clientes':'SETTINGS','Canais e integrações':'CHANNELS','E-mails':'EMAIL','Biblioteca de referências':'SETTINGS','Referências criativas':'SETTINGS','Google Drive':'SETTINGS','Planos e preços':'PLANS','Financeiro':'FINANCE','Asaas':'FINANCE','Stripe':'FINANCE','InfinitePay':'FINANCE','Documentos':'CRM','Conexões':'CHANNELS','Catálogo':'SETTINGS','Véxora Studio':'MARKETING','Configurações':'SETTINGS'};
   const moduleVisible=(label:string)=>{
     if(label==="Visão geral")return true;
     const required=moduleForLabel[label];
@@ -758,6 +761,8 @@ export default function HomePage() {
             canConfigure ? <AiAgentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
           ) : active === "Chatbots" ? (
             canConfigure ? <ChatbotWorkspace key={session?.tenant.id} tenantId={session?.tenant.id||""} /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
+          ) : active === "Véxora Studio" ? (
+            <VexoraStudioWorkspace key={session?.tenant.id} tenantId={session?.tenant.id || ""} companyName={session?.tenant.name || "Sua empresa"} canManage={canConfigure} />
           ) : active === "Biblioteca de referências" || active === "Referências criativas" || active === "Google Drive" ? (
             canManage ? <CreativeLibraryWorkspace key={active} initialTab={active==="Google Drive"?"drive":"references"} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente a administração pode gerenciar referências e arquivos do Drive.</p></section>
           ) : active === "Relatórios" ? (

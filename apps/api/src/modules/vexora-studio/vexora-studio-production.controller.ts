@@ -8,6 +8,7 @@ import { dailyAiLimit, reserveAiExecution } from "../../ai/ai-budget";
 import { providerApiKey } from "../../ai/provider-credentials";
 import { SitesService } from "../sites/sites.service";
 import sharp from "sharp";
+import { landingDocument } from "../sites/landing-template";
 
 const managers = new Set(["OWNER", "ADMIN", "MANAGER"]);
 const studioSkills = [
@@ -138,7 +139,7 @@ export class VexoraStudioProductionController {
       if (project.destination !== "PUBLIC_SITE") throw new BadRequestException("Defina Site ou formulário como destino antes de criar uma landing page.");
       const copy = object(outputs.copy);
       const name = project.title.slice(0, 90);
-      const document: any = require("../sites/landing-template").landingDocument(name, object(project.brandSnapshot).primaryColor || "#2563EB", object(project.brandSnapshot).accentColor || "#F59E0B", object(project.brandSnapshot).logoUrl || null);
+      const document: any = landingDocument(name, object(project.brandSnapshot).primaryColor || "#2563EB", object(project.brandSnapshot).accentColor || "#F59E0B", object(project.brandSnapshot).logoUrl || null);
       document.root = updateNode(document.root, { landing_hero_title: text(copy.headline, 140) || name, landing_hero_subtitle: text(copy.subtitle || copy.body, 280) || project.objective, landing_services_title: "O que você encontra", landing_benefits_title: "Uma solução feita para você", landing_process_title: "Como funciona", landing_contact_title: text(copy.cta, 80) || "Vamos conversar?" });
       const site = await this.sites.createWithDocument(req.user.tenantId, req.user.role, { name, kind: "LANDING", businessArea: project.deliverable.slice(0, 80), primaryColor: object(project.brandSnapshot).primaryColor || "#2563EB", accentColor: object(project.brandSnapshot).accentColor || "#F59E0B", logoUrl: object(project.brandSnapshot).logoUrl || null }, document);
       await save("landing", { siteId: site.id, siteName: site.name, editorPath: "/?module=Sites&siteId=" + site.id, status: "Rascunho criado. Revise no editor de Sites antes de publicar." });

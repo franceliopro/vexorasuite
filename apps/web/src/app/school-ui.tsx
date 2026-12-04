@@ -74,10 +74,10 @@ export const schoolTw = {
   note: "m-0 text-xs leading-relaxed text-slate-500",
   badge: "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-extrabold uppercase tracking-wide",
   backdrop: "fixed inset-0 z-[80] bg-slate-950/60 backdrop-blur-sm",
-  panel: "fixed inset-x-3 bottom-3 top-3 z-[81] mx-auto grid max-h-[94dvh] w-full max-w-2xl grid-rows-[auto_1fr_auto] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl sm:inset-x-auto sm:top-6 sm:bottom-6",
-  panelHead: "flex items-center justify-between gap-3 border-b border-gray-200 px-5 py-4",
-  panelBody: "min-h-0 overflow-y-auto px-5 py-4",
-  panelFoot: "flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 bg-zinc-100 px-5 py-3",
+  panel: "fixed left-1/2 right-auto bottom-3 top-3 z-[81] grid w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 grid-rows-[auto_1fr_auto] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl sm:top-6 sm:bottom-6",
+  panelHead: "flex items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-3.5 sm:px-6 sm:py-4",
+  panelBody: "min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6",
+  panelFoot: "flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 bg-zinc-100 px-4 py-3 sm:px-6",
   progress: "grid grid-cols-3 gap-2",
   progressStep: "h-1.5 rounded-full bg-gray-200",
   progressDone: "h-1.5 rounded-full bg-amber-600",
@@ -257,8 +257,8 @@ export function SchoolSheet({ title, subtitle, logo, onClose, children, footer, 
         style={{
           isolation: "isolate",
           zIndex: 261,
-          maxHeight: "calc(100vh - 16px)",
-          top: "calc(var(--top, 0px) + 8px)",
+          maxHeight: "calc(100dvh - max(16px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)))",
+          top: "max(calc(var(--top, 0px) + 8px), env(safe-area-inset-top))",
         }}
         onClick={(event) => event.stopPropagation()}
         data-testid={testId || "sheet"}

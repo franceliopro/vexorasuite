@@ -136,6 +136,7 @@ model Tenant {
   submissionDecisions  SiteHubSubmissionDecision[]
   creativeBriefs       CreativeBrief[]
   studioBrandProfile    StudioBrandProfile?
+  studioProjects        StudioProject[]
   musicClasses         MusicClass[]
   musicEnrollments     MusicEnrollment[]
   musicAttendances     MusicAttendance[]
@@ -2084,4 +2085,30 @@ model StudioBrandProfile {
   tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@map("studio_brand_profiles")
+}
+
+
+/// Projeto independente do Studio: registra briefing, destino e snapshot de marca por empresa.
+model StudioProject {
+  id                 String   @id @default(uuid()) @db.Uuid
+  tenantId           String   @map("tenant_id") @db.Uuid
+  title              String
+  objective          String   @db.Text
+  deliverable        String
+  channelFormat      String   @map("channel_format")
+  destination        String
+  destinationDetails String?  @map("destination_details") @db.Text
+  approvedSource     String   @map("approved_source") @db.Text
+  approver           String
+  deadline           DateTime @db.Date
+  brandSnapshot      Json     @map("brand_snapshot")
+  conversation       Json     @default("[]")
+  status             String   @default("DRAFT")
+  createdById        String   @map("created_by_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status, createdAt])
+  @@map("studio_projects")
 }

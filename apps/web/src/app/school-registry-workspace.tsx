@@ -231,7 +231,6 @@ export function SchoolRegistryWorkspace({
     billingMode: "STUDENT", description: "", discountValue: "", discountType: "PERCENTAGE", discountDueDateLimitDays: "0",
     interestValue: "", fineValue: "", fineType: "PERCENTAGE", createAsaas: "no",
   });
-  });
 
   const listUrl = useCallback((path: string, page: number) => {
     const params = new URLSearchParams({ page: String(page), pageSize: String(pageSize) });

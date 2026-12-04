@@ -54,7 +54,6 @@ test("a fatia usa só utilities do preset, sem remendos", () => {
     "flex w-full min-w-0 flex-col gap-1 rounded-token border border-line bg-surface-2 p-1.5 shadow-token",
     "grid min-w-0 content-start gap-token",
     "mt-3 grid w-full max-w-full grid-cols-ai-agents gap-2",
-    "fixed right-4 bottom-4 z-50 flex max-h-ai-panel w-ai-panel flex-col overflow-hidden rounded-token border border-line bg-surface shadow-token-lg",
     "grid gap-3 rounded-ai-phone border border-line bg-surface-2 p-3",
     "bg-blue-600 px-brand-pad text-body font-bold text-blue-50",
   ]) {
@@ -127,6 +126,13 @@ test("a navegação interna de IA separa Agentes, Assistentes, Conexões e Confi
   assert.ok(ai.includes('{workspaceTab==="Configurações de IA"&&'));
   assert.ok(ai.includes('Conhecimento da empresa'));
   assert.ok(ai.includes('Correção de texto'));
+});
+
+test("o painel da Véxora fica fora do clique externo e tem tema de HUD", () => {
+  assert.ok(ai.includes('<aside data-assistant-panel="true" aria-label="Assistente pessoal"'));
+  assert.ok(ai.includes("jarvisKeyframes"));
+  assert.ok(ai.includes('aria-label="Solicitação para a assistente"'));
+  assert.ok(ai.includes('aria-label="Fechar assistente"'));
 });
 
 test("os contratos de acessibilidade do workspace permanecem intactos", () => {

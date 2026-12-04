@@ -118,11 +118,6 @@ const subtleCardTw = "grid gap-4 rounded-xl border border-line bg-surface-2 p-3.
 const modelGroupTw = "mt-5 grid min-w-0 gap-4 rounded-xl border border-line bg-surface-2 px-3.5 py-3";
 const fieldsetSpacingTw = "mt-5";
 const modelPresetsTw = "flex flex-wrap gap-2";
-const assistantPanelTw = "fixed right-4 bottom-4 z-50 flex max-h-ai-panel w-ai-panel flex-col overflow-hidden rounded-token border border-line bg-surface shadow-token-lg";
-const assistantHeadTw = "flex items-center justify-between border-b border-line px-4 py-3";
-const assistantContentTw = "grid min-h-0 flex-1 auto-rows-start gap-2.5 overflow-y-auto p-3.5";
-const assistantMessageTw = "rounded-xl bg-surface-2 p-2.5";
-const assistantFormTw = "flex items-center gap-2";
 const disclosureTw = "mt-5";
 const creativeSlideListTw = "flex flex-wrap gap-3";
 const primaryTw = "inline-flex min-h-control items-center justify-center gap-2 rounded-token-sm bg-blue-600 px-brand-pad text-body font-bold text-blue-50 shadow-token-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60";
@@ -715,6 +710,22 @@ export function AiAgentsWorkspace() {
   </section>;
 }
 
+const jarvisKeyframes = "@keyframes vxSpin{to{transform:rotate(360deg)}}@keyframes vxPulse{0%,100%{opacity:.35}50%{opacity:1}}@keyframes vxScan{0%{transform:translateY(-100%)}100%{transform:translateY(100%)}}@keyframes vxRise{from{opacity:0;transform:translateY(6px)}to{opacity:1;transform:none}}";
+const jarvis = {
+  cyan: "#22d3ee",
+  cyanSoft: "rgba(34,211,238,.18)",
+  line: "rgba(34,211,238,.28)",
+  ink: "#d7f7ff",
+  muted: "#7fa6b8",
+  panel: "radial-gradient(120% 80% at 50% -10%, rgba(34,211,238,.16), transparent 60%), linear-gradient(180deg, #06121c 0%, #030811 100%)",
+};
+const jarvisQuickActions = [
+  { label: "Relatório de atendimento (30 dias)", question: "Relatório de desempenho do atendimento dos últimos 30 dias em PDF" },
+  { label: "Resumo financeiro do mês", question: "Resumo financeiro do mês atual" },
+  { label: "Minhas tarefas", question: "Quais são minhas tarefas pendentes e prioridades?" },
+  { label: "Agenda dos próximos 7 dias", question: "Agenda dos próximos 7 dias" },
+];
+
 export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
   const [question, setQuestion] = useState("");
   const [requests, setRequests] = useState<{ question: string; answer: string; attachments?:{name:string;url:string}[];sources?:{title:string;url:string}[];job?:{id:string;status:string};automation?:{id:string;carousel:{title:string;caption:string;slides:{title:string;body:string}[]};channels:{id:string;name:string}[]} }[]>([]);
@@ -725,16 +736,20 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
   const [activeAgent,setActiveAgent]=useState("");
   const [ttsProvider,setTtsProvider]=useState("browser");
   const [voiceStatus,setVoiceStatus]=useState("");
+  const [listening,setListening]=useState(false);
+  const [replyByVoice,setReplyByVoice]=useState(false);
   const recognitionRef=useRef<{stop:()=>void}|null>(null);
+  const endRef=useRef<HTMLDivElement|null>(null);
   useEffect(()=>()=>{recognitionRef.current?.stop()},[]);
+  useEffect(()=>{endRef.current?.scrollIntoView({block:"end"})},[requests,busy]);
   function dictate(){
    const Speech=(window as any).SpeechRecognition||(window as any).webkitSpeechRecognition;
    if(!Speech){setVoiceStatus("Ditado indisponível neste navegador. Use o campo de texto.");return;}
-   if(recognitionRef.current){recognitionRef.current.stop();recognitionRef.current=null;setVoiceStatus("");return;}
+   if(recognitionRef.current){recognitionRef.current.stop();recognitionRef.current=null;setListening(false);setVoiceStatus("");return;}
    const recognition=new Speech();recognition.lang="pt-BR";recognition.interimResults=false;recognition.continuous=false;
    recognition.onresult=(event:any)=>{setQuestion(event.results[0][0].transcript);setVoiceStatus("Ditado recebido. Revise e envie.")};
-   recognition.onerror=()=>setVoiceStatus("Não foi possível receber o ditado. Confira a permissão do microfone.");
-   recognition.onend=()=>{recognitionRef.current=null};recognitionRef.current=recognition;recognition.start();setVoiceStatus("Ouvindo… clique em Ditado para parar.");
+   recognition.onerror=()=>{setListening(false);setVoiceStatus("Não foi possível receber o ditado. Confira a permissão do microfone.")};
+   recognition.onend=()=>{recognitionRef.current=null;setListening(false)};recognitionRef.current=recognition;recognition.start();setListening(true);setVoiceStatus("Ouvindo…");
   }
   useEffect(() => { fetch("/api/backend/assistant/config", { cache: "no-store" }).then(r => r.ok ? r.json() : null).then(data => { if(data?.name)setName(data.name);setVoiceProvider(data?.stt?.provider||"browser");setTtsProvider(data?.tts?.provider||"browser");setAgentsAvailable((data?.agents||[]).filter((a:any)=>a.enabled).map((a:any)=>({id:String(a.id),name:a.name,stt:a.stt,tts:a.tts}))); }).catch(() => {}); }, []);
   const ask = async (question: string) => {
@@ -744,7 +759,9 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
       const payload=activeAgent?{message:question}:{question,requestKey:crypto.randomUUID()};
       const response = await fetch(endpoint, { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       const data = await response.json();
-      setRequests(items => [...items, { question, job:response.ok?data.job:undefined, automation:response.ok?data.automation:undefined, sources:response.ok?data.sources:undefined, attachments:response.ok?data.attachments:undefined, answer: response.ok ? data.answer : (Array.isArray(data.message) ? data.message.join(" ") : data.message || "Consulta indisponível") }]);
+      const answer = response.ok ? data.answer : (Array.isArray(data.message) ? data.message.join(" ") : data.message || "Consulta indisponível");
+      setRequests(items => [...items, { question, job:response.ok?data.job:undefined, automation:response.ok?data.automation:undefined, sources:response.ok?data.sources:undefined, attachments:response.ok?data.attachments:undefined, answer }]);
+      if (response.ok && replyByVoice) void speak(answer);
     } catch { setRequests(items => [...items, { question, answer: "Falha de conexão com a API." }]); }
     finally { setBusy(false); }
   };
@@ -754,7 +771,7 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
     const provider=activeAgent?(selectedTts?.provider||ttsProvider):ttsProvider;
     if(provider==="browser"){
       if(!("speechSynthesis" in window)){setVoiceStatus("Voz do navegador indisponível.");return;}
-      const speech=new SpeechSynthesisUtterance(text);speech.lang="pt-BR";speech.onerror=()=>setVoiceStatus("O navegador não conseguiu reproduzir a voz.");
+      const speech=new SpeechSynthesisUtterance(text);speech.lang="pt-BR";speech.pitch=0.6;speech.rate=0.95;speech.onerror=()=>setVoiceStatus("O navegador não conseguiu reproduzir a voz.");
       window.speechSynthesis.cancel();window.speechSynthesis.speak(speech);return;
     }
     try{
@@ -763,17 +780,69 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
       const response=await fetch(route,{method:"POST",headers:{"content-type":"application/json"},body:JSON.stringify({text:text.slice(0,1500),...(activeAgent?{agentId:activeAgent}:{})})});
       if(!response.ok)throw Error((await response.json()).message||"Voz indisponível");
       const url=URL.createObjectURL(await response.blob()),audio=new Audio(url);
-      audio.onended=()=>{URL.revokeObjectURL(url);setVoiceStatus("Voz concluída.");};
+      audio.onended=()=>{URL.revokeObjectURL(url);setVoiceStatus("");};
       audio.onerror=()=>{URL.revokeObjectURL(url);setVoiceStatus("O áudio não pôde ser reproduzido.");};
-      await audio.play();setVoiceStatus("Reproduzindo…");
+      await audio.play();setVoiceStatus("Falando…");
     }catch(error){setVoiceStatus(error instanceof Error?error.message:"Falha ao gerar voz");}
   }
-  return <aside className={assistantPanelTw} aria-label="Assistente pessoal">
-    <div className={assistantHeadTw}><div><strong><Sparkles size={18}/> {name}</strong><small>{voiceStatus||"Texto ou ditado por clique"}</small></div><button type="button" aria-label="Fechar assistente" onClick={onClose}><X size={16} aria-hidden="true" /></button></div>
-    <div className={assistantContentTw}><p>Olá! Posso ajudar com relatórios, financeiro, agenda e operações utilizando consultas disponíveis, sem ativar IA automaticamente.</p>{requests.map((q,i) => <div key={i} className={assistantMessageTw}><strong>Você:</strong> {q.question}<p>{q.answer}</p><button type="button" className={secondaryTw} onClick={()=>void speak(q.answer)}>Ouvir resposta · voz sintética</button>{q.attachments?.map(file=><a key={file.url} href={file.url} download className={secondaryTw}>{file.name}</a>)}{q.sources?.map(source=><p key={source.url}><a href={source.url} target="_blank" rel="noreferrer">{source.title}</a></p>)}{q.automation&&<CarouselPublication automation={q.automation}/>}</div>)}</div>
-    <label>Agente<select value={activeAgent} onChange={e=>setActiveAgent(e.target.value)}><option value="">Assistente Véxora</option>{agentsAvailable.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select></label>
-    {["openai","local"].includes(agentsAvailable.find(a=>a.id===activeAgent)?.stt?.provider||voiceProvider)&&<label>Transcrever áudio<input type="file" accept="audio/*,video/webm" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void transcribe(file)}}/></label>}
-    <form className={assistantFormTw} onSubmit={e => { e.preventDefault(); if (question.trim()) { void ask(question.trim()); setQuestion(""); } }}><input aria-label="Solicitação para a assistente" value={question} onChange={e => setQuestion(e.target.value)} placeholder="Peça um relatório ou consulta..." /><button type="button" onClick={dictate} disabled={busy}>Ditado</button><button type="submit" disabled={!question.trim() || busy}>Enviar</button></form>
+  const submit = () => { const text = question.trim(); if (!text || busy) return; setQuestion(""); void ask(text); };
+  const micOn = listening;
+  return <aside data-assistant-panel="true" aria-label="Assistente pessoal" style={{position:"fixed",right:16,bottom:16,zIndex:60,display:"flex",flexDirection:"column",width:"min(440px, calc(100vw - 32px))",height:"min(720px, calc(100dvh - 32px))",borderRadius:18,border:`1px solid ${jarvis.line}`,background:jarvis.panel,color:jarvis.ink,boxShadow:`0 0 0 1px rgba(34,211,238,.06), 0 30px 90px -20px rgba(34,211,238,.45)`,overflow:"hidden"}}>
+    <style>{jarvisKeyframes}</style>
+    <div aria-hidden="true" style={{position:"absolute",inset:0,pointerEvents:"none",backgroundImage:"repeating-linear-gradient(0deg, rgba(34,211,238,.035) 0 1px, transparent 1px 3px)"}}/>
+    <div aria-hidden="true" style={{position:"absolute",left:0,right:0,height:90,pointerEvents:"none",background:"linear-gradient(180deg, transparent, rgba(34,211,238,.06), transparent)",animation:"vxScan 6s linear infinite"}}/>
+    <header style={{position:"relative",display:"flex",alignItems:"center",gap:12,padding:"14px 16px",borderBottom:`1px solid ${jarvis.line}`}}>
+      <div style={{position:"relative",width:44,height:44,flex:"0 0 44px"}} aria-hidden="true">
+        <svg viewBox="0 0 44 44" width="44" height="44" style={{animation:busy?"vxSpin 1.2s linear infinite":"vxSpin 14s linear infinite"}}>
+          <circle cx="22" cy="22" r="20" fill="none" stroke={jarvis.cyan} strokeOpacity=".35" strokeDasharray="6 4"/>
+          <circle cx="22" cy="22" r="14" fill="none" stroke={jarvis.cyan} strokeWidth="2" strokeDasharray="30 58"/>
+        </svg>
+        <span style={{position:"absolute",inset:14,borderRadius:"50%",background:`radial-gradient(circle, ${jarvis.cyan}, rgba(34,211,238,.1))`,boxShadow:`0 0 14px ${jarvis.cyan}`,animation:"vxPulse 2.4s ease-in-out infinite"}}/>
+      </div>
+      <div style={{flex:1,minWidth:0}}>
+        <strong style={{display:"block",fontSize:15,letterSpacing:".18em",textTransform:"uppercase",color:jarvis.ink}}>{name}</strong>
+        <small style={{display:"block",fontSize:11,letterSpacing:".12em",textTransform:"uppercase",color:jarvis.muted}}>{busy?"processando…":voiceStatus||"sistema online · texto ou voz"}</small>
+      </div>
+      <label style={{display:"flex",alignItems:"center",gap:6,fontSize:11,color:jarvis.muted,cursor:"pointer",userSelect:"none"}}>
+        <input type="checkbox" checked={replyByVoice} onChange={e=>setReplyByVoice(e.target.checked)} aria-label="Responder em voz"/> voz
+      </label>
+      <button type="button" aria-label="Fechar assistente" onClick={onClose} style={{width:32,height:32,display:"grid",placeItems:"center",borderRadius:10,border:`1px solid ${jarvis.line}`,background:"transparent",color:jarvis.cyan,cursor:"pointer"}}><X size={16} aria-hidden="true"/></button>
+    </header>
+    <div style={{position:"relative",display:"flex",gap:6,flexWrap:"wrap",padding:"10px 14px",borderBottom:`1px solid ${jarvis.line}`}}>
+      {jarvisQuickActions.map(action=><button key={action.label} type="button" disabled={busy} onClick={()=>void ask(action.question)} style={{fontSize:11.5,padding:"5px 10px",borderRadius:999,border:`1px solid ${jarvis.line}`,background:jarvis.cyanSoft,color:jarvis.ink,cursor:busy?"not-allowed":"pointer"}}>{action.label}</button>)}
+    </div>
+    <div style={{position:"relative",flex:1,minHeight:0,overflowY:"auto",padding:"14px 14px 6px",display:"grid",alignContent:"start",gap:12}}>
+      {requests.length===0&&<div style={{fontSize:13,lineHeight:1.6,color:jarvis.muted,border:`1px dashed ${jarvis.line}`,borderRadius:14,padding:12}}>Olá, chefe. Posso gerar relatórios em PDF, HTML com gráficos e planilhas, consultar atendimento, financeiro, tarefas e agenda. Digite ou use o ditado.</div>}
+      {requests.map((q,i)=><div key={i} style={{display:"grid",gap:8,animation:"vxRise .35s ease-out both"}}>
+        <div style={{justifySelf:"end",maxWidth:"86%",padding:"8px 12px",borderRadius:"14px 14px 4px 14px",background:"rgba(34,211,238,.14)",border:`1px solid ${jarvis.line}`,fontSize:13.5}}>{q.question}</div>
+        <div style={{justifySelf:"start",maxWidth:"94%",padding:"10px 12px",borderRadius:"14px 14px 14px 4px",background:"rgba(4,14,24,.72)",border:`1px solid ${jarvis.line}`,fontSize:13.5,lineHeight:1.6,whiteSpace:"pre-wrap"}}>
+          {q.answer}
+          {(q.attachments?.length||q.sources?.length)?<div style={{display:"flex",gap:6,flexWrap:"wrap",marginTop:10}}>
+            {q.attachments?.map(file=><a key={file.url} href={file.url} download style={{fontSize:11.5,padding:"5px 10px",borderRadius:8,border:`1px solid ${jarvis.cyan}`,color:jarvis.cyan,textDecoration:"none"}}>⤓ {file.name}</a>)}
+            {q.sources?.map(source=><a key={source.url} href={source.url} target="_blank" rel="noreferrer" style={{fontSize:11.5,color:jarvis.cyan}}>{source.title}</a>)}
+          </div>:null}
+          <div style={{display:"flex",gap:8,marginTop:8}}>
+            <button type="button" onClick={()=>void speak(q.answer)} style={{fontSize:11,color:jarvis.muted,background:"none",border:"none",cursor:"pointer",padding:0}}>▶ ouvir</button>
+          </div>
+          {q.automation&&<CarouselPublication automation={q.automation}/>}
+        </div>
+      </div>)}
+      {busy&&<div aria-live="polite" style={{justifySelf:"start",display:"flex",gap:5,padding:"8px 12px",borderRadius:12,border:`1px solid ${jarvis.line}`}}>
+        {[0,1,2].map(n=><span key={n} style={{width:6,height:6,borderRadius:"50%",background:jarvis.cyan,animation:`vxPulse 1s ${n*0.2}s ease-in-out infinite`}}/>)}
+      </div>}
+      <div ref={endRef}/>
+    </div>
+    <form onSubmit={e=>{e.preventDefault();submit();}} style={{position:"relative",display:"grid",gap:8,padding:12,borderTop:`1px solid ${jarvis.line}`}}>
+      <div style={{display:"flex",gap:8,alignItems:"center"}}>
+        <input aria-label="Solicitação para a assistente" value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Diga algo, chefe…" disabled={busy} style={{flex:1,minWidth:0,height:40,padding:"0 12px",borderRadius:12,border:`1px solid ${jarvis.line}`,background:"rgba(2,10,18,.8)",color:jarvis.ink,fontSize:14,outline:"none"}}/>
+        <button type="button" aria-label={micOn?"Parar ditado":"Ditado por voz"} aria-pressed={micOn} onClick={dictate} disabled={busy} style={{width:40,height:40,borderRadius:12,border:`1px solid ${micOn?jarvis.cyan:jarvis.line}`,background:micOn?"rgba(34,211,238,.25)":"transparent",color:jarvis.cyan,cursor:"pointer",animation:micOn?"vxPulse 1s ease-in-out infinite":"none"}}>●</button>
+        <button type="submit" disabled={!question.trim()||busy} style={{height:40,padding:"0 14px",borderRadius:12,border:`1px solid ${jarvis.cyan}`,background:jarvis.cyan,color:"#02111a",fontWeight:800,letterSpacing:".06em",cursor:!question.trim()||busy?"not-allowed":"pointer",opacity:!question.trim()||busy?.5:1}}>ENVIAR</button>
+      </div>
+      {["openai","local"].includes(agentsAvailable.find(a=>a.id===activeAgent)?.stt?.provider||voiceProvider)&&<label style={{fontSize:11,color:jarvis.muted}}>Transcrever áudio<input type="file" accept="audio/*,video/webm" disabled={busy} onChange={e=>{const file=e.target.files?.[0];if(file)void transcribe(file)}} style={{marginLeft:8}}/></label>}
+      <label style={{fontSize:11,color:jarvis.muted,display:"flex",alignItems:"center",gap:8}}>Falar como
+        <select value={activeAgent} onChange={e=>setActiveAgent(e.target.value)} style={{background:"rgba(2,10,18,.8)",color:jarvis.ink,border:`1px solid ${jarvis.line}`,borderRadius:8,padding:"3px 6px",fontSize:11}}><option value="">Véxora</option>{agentsAvailable.map(a=><option key={a.id} value={a.id}>{a.name}</option>)}</select>
+      </label>
+    </form>
   </aside>;
 }
 

@@ -86,7 +86,7 @@ export class VexoraStudioController {
     const deadline = new Date(`${deadlineText}T00:00:00.000Z`);
     if (Number.isNaN(deadline.getTime()) || deadline.toISOString().slice(0, 10) !== deadlineText) throw new BadRequestException("Informe uma data válida para o prazo.");
     const profile = await this.prisma.studioBrandProfile.findUnique({ where: { tenantId: req.user.tenantId } });
-    const { updatedById: _updatedById, ...brandSnapshot } = profile ?? defaults;
+    const brandSnapshot = profile ? { logoUrl: profile.logoUrl, primaryColor: profile.primaryColor, secondaryColor: profile.secondaryColor, accentColor: profile.accentColor, headingFontFamily: profile.headingFontFamily, bodyFontFamily: profile.bodyFontFamily } : defaults;
     return this.prisma.studioProject.create({
       data: {
         tenantId: req.user.tenantId,

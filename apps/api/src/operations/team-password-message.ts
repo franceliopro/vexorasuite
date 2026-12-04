@@ -16,6 +16,7 @@ export function teamPasswordMessage(input: {
     : "Sua senha foi redefinida. Use os dados abaixo para entrar na Véxora Suite.";
   const greeting = "Olá, " + input.name + "!";
   const instruction = "Ao entrar, você deverá trocar a senha temporária por uma senha de sua escolha.";
+  const mobileInstall = input.reason === "create" ? "No celular, abra " + appUrl + " pelo Chrome (Android) ou Safari (iPhone) e escolha “Instalar app” ou “Adicionar à Tela de Início” no menu do navegador. O Véxora abre como um aplicativo e usa o mesmo login." : "";
   const rules = [
     "Use de " + PASSWORD_MIN_LENGTH + " a " + PASSWORD_MAX_LENGTH + " caracteres.",
     "Inclua uma letra maiúscula, uma minúscula e um número.",
@@ -28,7 +29,7 @@ export function teamPasswordMessage(input: {
   ];
   const text = [greeting, "", intro, "", "Acesse: " + appUrl,
     ...fields.map(([label, value]) => label + ": " + value), "",
-    instruction, ...rules.map(rule => "- " + rule), "", "Equipe Véxora Suite"].join("\n");
+    instruction, ...rules.map(rule => "- " + rule), "", ...(mobileInstall ? [mobileInstall, ""] : []), "Equipe Véxora Suite"].join("\n");
   const html = `<!doctype html>
 <html lang="pt-BR"><body style="margin:0;background:#f1f4f8;color:#16243a;font-family:Arial,sans-serif">
 <table role="presentation" width="100%" cellpadding="0" cellspacing="0"><tr><td align="center" style="padding:20px 12px">
@@ -42,6 +43,7 @@ export function teamPasswordMessage(input: {
 ${fields.map(([label, value]) => `<tr><td style="padding:10px 14px"><strong style="display:block;font-size:13px;margin-bottom:4px">${label}</strong><span style="word-break:break-word">${escapeHtml(value!)}</span></td></tr>`).join("")}
 </table>
 <p style="margin:22px 0"><a href="${appUrl}" style="display:inline-block;padding:12px 16px;background:#204f9c;color:#fff;text-decoration:none;border-radius:8px;font-weight:bold">Acessar a Véxora Suite</a></p>
+${mobileInstall ? `<p style="margin:0 0 20px;padding:14px;background:#eef4fb;border-radius:10px;line-height:1.5"><strong>Instalar no celular</strong><br>${escapeHtml(mobileInstall)}</p>` : ""}
 <h2 style="margin:0 0 8px;font-size:17px">Como escolher a nova senha</h2>
 <p style="margin:0;line-height:1.5">${instruction}</p>
 <ul style="margin:8px 0 20px;padding-left:20px;line-height:1.5">${rules.map(rule => "<li>" + escapeHtml(rule) + "</li>").join("")}</ul>

@@ -73,10 +73,10 @@ test("Rust shell is Tauri v2 with mobile library targets and no commands", () =>
 test("configured icons exist and are valid native assets from the Véxora logo", () => {
   assert.match(
     shellPackage.scripts.icon,
-    /logo-app\.svg --fit contain/
+    /vexora-icon\.svg --fit contain/
   );
   assert.ok(
-    existsSync(path.join(repoRoot, "sites", "institucional", "assets", "logo-app.svg"))
+    existsSync(path.join(tauriDir, "icons", "vexora-icon.svg"))
   );
 
   for (const icon of config.bundle.icon) {

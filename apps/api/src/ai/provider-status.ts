@@ -13,6 +13,8 @@ const CHECKS: Record<CredentialProvider, CheckSpec> = {
   deepseek: { url: "https://api.deepseek.com/models", headers: (key) => ({ authorization: "Bearer " + key }) },
   qwen: { url: "https://dashscope-intl.aliyuncs.com/compatible-mode/v1/models", headers: (key) => ({ authorization: "Bearer " + key }) },
   brave: { url: "https://api.search.brave.com/res/v1/web/search?q=test&count=1", headers: (key) => ({ "X-Subscription-Token": key, accept: "application/json" }) },
+  tavily: { url: "https://api.tavily.com/usage", headers: (key) => ({ authorization: "Bearer " + key }) },
+  zernio: { url: "https://zernio.com/api/v1/accounts", headers: (key) => ({ authorization: "Bearer " + key }) },
   groq: { url: "https://api.groq.com/openai/v1/models", headers: (key) => ({ authorization: "Bearer " + key }) },
   "vercel-gateway": { url: "https://ai-gateway.vercel.sh/v1/credits", headers: (key) => ({ authorization: "Bearer " + key }) },
   nvidia: { url: "https://integrate.api.nvidia.com/v1/models", headers: (key) => ({ authorization: "Bearer " + key }) },

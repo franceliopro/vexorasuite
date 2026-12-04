@@ -65,7 +65,8 @@ test("os estados externos são explícitos e nunca confundem preparado com envia
   assert.match(publicForm, /Envio não confirmado/);
   assert.match(publicForm, /Documentos ainda não gerados/);
   assert.match(publicForm, /Contrato e ficha só são gerados após confirmação da assinatura/);
-  assert.match(workspace, /Envio só aparece como concluído quando o WhatsApp confirmar/);
+  assert.doesNotMatch(workspace, /Envio só aparece como concluído quando o WhatsApp confirmar/);
+  assert.match(workspace, /Sem WhatsApp conectado, os documentos ficam gerados/);
   assert.match(workspace, /nenhum envio é reivindicado/);
 });
 
@@ -82,7 +83,7 @@ test("a semana usa 1=Segunda ... 7=Domingo em regras, API, migração e formulá
 test("o link público carrega curso, professor, horário e período sem expor plano interno", () => {
   assert.match(service, /courseId: course\.id/);
   assert.match(service, /teacherId: teacher\.id/);
-  assert.match(service, /const contractPeriod = inList\(body\?\.contractPeriod, CONTRACT_PERIODS, "Período contratual"\)/);
+  assert.match(service, /const contractPeriod = inList\(body\?\.contractPeriod, CONTRACT_PERIODS, "Prazo do contrato"\)/);
   assert.match(service, /const durationMinutes = integer\(body\?\.durationMinutes, 30, 240, "Duração da aula"\)/);
   assert.match(service, /lesson: \{/);
   assert.doesNotMatch(service, /classId: item\.classId/);
@@ -90,7 +91,7 @@ test("o link público carrega curso, professor, horário e período sem expor pl
   assert.doesNotMatch(publicForm, /schoolClass|classId|Turma|turma/);
   for (const token of [
     "Professor:", "Período:", "Professor responsável", "Dia da semana", "Horário",
-    "Período contratual", "Aulas contratadas", "billingMode",
+    "Prazo do contrato", "Total de aulas neste contrato", "billingMode",
   ]) {
     assert.ok(workspace.includes(token) || publicForm.includes(token), `campo ausente: ${token}`);
   }
@@ -109,7 +110,8 @@ test("o aluno entra após a assinatura e o Asaas permanece como vínculo pendent
   assert.doesNotMatch(rules, /turma:/);
 });
 
-test("modelos do Drive são manuais; importação automática não é afirmada", () => {
+test("a tela não afirma integração com Drive; os endpoints antigos não fingem importar arquivos", () => {
+  assert.doesNotMatch(workspace, /Modelos do Drive|driveFileId/);
   assert.match(service, /body\?\.driveFileId \? "DRIVE_MANUAL" : "DRIVE_MANUAL"/);
   assert.doesNotMatch(service, /source: "MANUAL"/);
   assert.match(migration, /CHECK \("source" IN \('DRIVE_MANUAL','DRIVE_API'\)\)/);

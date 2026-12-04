@@ -57,7 +57,7 @@
     <div class="logo">FM</div>
     <div>
       <h1>Fermata Music — Pré-matrícula</h1>
-      <p>Escolha um horário disponível e informe seus dados. O contrato será preparado para assinatura e a ficha do aluno será criada após a confirmação.</p>
+      <p id="welcomeMessage">Carregando informações da matrícula…</p>
     </div>
   </div>
 
@@ -132,7 +132,6 @@ const STEPS = [
   ]},
   { title:"Preferência de curso", fields:[
     {name:"level",label:"Nível desejado",type:"select",options:["","Básico","Intermediário","Avançado"]},
-    {name:"contractPeriod",label:"Período desejado",type:"select",options:["","Mensal","Trimestral","Semestral","Anual"]},
     {name:"observations",label:"Observações",type:"textarea",placeholder:"Ex.: Já toca piano. Preferência de horário, etc."},
   ]},
 ];
@@ -144,6 +143,8 @@ async function loadPublic() {
     const j = await r.json();
     if (!r.ok) throw new Error(j?.message || "Não foi possível carregar a matrícula.");
     PUBLIC = j;
+    const welcome = document.getElementById("welcomeMessage");
+    if (welcome) welcome.textContent = j.welcomeMessage || "Olá! Que bom ter você conosco. Preencha seus dados para iniciar sua matrícula.";
     if (j.course) data.courseName = j.course.name;
     if (j.lesson) {
       data.teacherName = j.lesson.teacherName || j.ownerName;
@@ -155,6 +156,7 @@ async function loadPublic() {
             : []);
       data.weekday = j.lesson.weekday; data.startTime = j.lesson.startTime; data.durationMinutes = j.lesson.durationMinutes;
       data.contractPeriod = j.lesson.contractPeriod || "";
+      data.contractedSessions = j.lesson.contractedSessions || "";
     }
     hide("loading");
     show("formWrap");
@@ -175,7 +177,7 @@ function renderStep() {
   $("progressBar").style.width = `${((step+1)/STEPS.length)*100}%`;
   let html = '<div class="grid">';
   if (step === 0 && PUBLIC) {
-    html += `<div class="info-box">Curso: <strong>${PUBLIC.course?.name || "—"}</strong><br/>Professor: <strong>${PUBLIC.lesson?.teacherName || PUBLIC.ownerName || "—"}</strong>`;
+    html += `<div class="info-box">Curso: <strong>${PUBLIC.course?.name || "—"}</strong><br/>Professor: <strong>${PUBLIC.lesson?.teacherName || PUBLIC.ownerName || "—"}</strong><br/>Prazo do contrato: <strong>${({MONTHLY:"1 mês",QUARTERLY:"3 meses",SEMESTER:"6 meses",YEARLY:"12 meses"})[PUBLIC.lesson?.contractPeriod] || "—"}</strong><br/>Total de aulas no contrato: <strong>${PUBLIC.lesson?.contractedSessions || "—"}</strong>`;
     const free = freeSlots();
     if (free.length) html += `<br/>Horários disponíveis: <strong>${free.map(slotLabel).join("; ")}</strong>`;
     const taken = (data.availableSlots || []).length - free.length;
@@ -294,7 +296,7 @@ function buildPayload() {
     guardianPhone: data.guardianPhone || null,
     guardianEmail: data.guardianEmail || null,
     level: data.level || null,
-    contractPeriod: ({ "Mensal":"MONTHLY","Trimestral":"QUARTERLY","Semestral":"SEMESTER","Anual":"YEARLY" })[data.contractPeriod] || null,
+    contractPeriod: data.contractPeriod || null,
     observations: data.observations || null,
     weekday: data.weekday,
     startTime: data.startTime,
@@ -308,7 +310,8 @@ function showReview() {
     ["E-mail", data.studentEmail], ["Telefone", data.studentPhone],
     ["Endereço", data.addressLine], ["Local de atendimento", data.attendanceLocation],
     ["Responsável", data.guardianName], ["Nível desejado", data.level],
-    ["Período desejado", data.contractPeriod], ["Observações", data.observations],
+    ["Prazo do contrato", ({ MONTHLY:"1 mês", QUARTERLY:"3 meses", SEMESTER:"6 meses", YEARLY:"12 meses" })[data.contractPeriod] || data.contractPeriod],
+    ["Total de aulas no contrato", data.contractedSessions], ["Observações", data.observations],
   ];
   let html=""; for (const [k,v] of items) if (String(v||"").trim()) html += `<dt>${k}</dt><dd>${v}</dd>`;
   $("review").innerHTML = html;

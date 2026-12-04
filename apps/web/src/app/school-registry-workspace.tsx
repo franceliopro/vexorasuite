@@ -7,6 +7,7 @@ import {
   ChevronLeft,
   ChevronRight,
   ClipboardList,
+  GraduationCap,
   Download,
   Eye,
   Pencil,
@@ -229,6 +230,7 @@ export function SchoolRegistryWorkspace({
     tuitionAmountCents: "", tuitionNextDueDate: "", tuitionCycle: "MONTHLY", contractPeriod: "MONTHLY",
     billingMode: "STUDENT", description: "", discountValue: "", discountType: "PERCENTAGE", discountDueDateLimitDays: "0",
     interestValue: "", fineValue: "", fineType: "PERCENTAGE", createAsaas: "no",
+  });
   });
 
   const listUrl = useCallback((path: string, page: number) => {
@@ -518,6 +520,37 @@ export function SchoolRegistryWorkspace({
     resetPages();
   };
 
+  const submitEnrollment = async (event: FormEvent) => {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setNotice("");
+    try {
+      await api("school/records", {
+        method: "POST",
+        body: JSON.stringify({
+          kind: "ENROLLMENT",
+          studentId: enrollmentForm.studentId,
+          courseId: enrollmentForm.courseId,
+          teacherId: enrollmentForm.teacherId,
+          contractedSessions: Number(enrollmentForm.contractedSessions),
+          purchasedSessions: 0,
+          tuitionAmountCents: enrollmentForm.tuitionAmountCents ? Number(enrollmentForm.tuitionAmountCents) : null,
+          tuitionNextDueDate: enrollmentForm.tuitionNextDueDate || null,
+          contractTotalCents: enrollmentForm.contractTotalCents ? Number(enrollmentForm.contractTotalCents) : 0,
+        }),
+      });
+      setNotice("Matrícula individual registrada. Nenhuma cobrança foi enviada.");
+      setEnrollmentOpen(false);
+      setEnrollmentForm({ studentId: "", courseId: "", teacherId: "", contractedSessions: "8", tuitionAmountCents: "", tuitionNextDueDate: "", contractTotalCents: "" });
+      await load();
+    } catch (submitError) {
+      setError(submitError instanceof Error ? submitError.message : "Não foi possível registrar a matrícula.");
+    } finally {
+      setBusy(false);
+    }
+  };
+
   const changePageSize = (size: number) => {
     setPageSize(size);
     resetPages();
@@ -575,6 +608,7 @@ export function SchoolRegistryWorkspace({
       ) : null}
 
       {tab === "cadastros" ? (
+        <>
         <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-3" data-testid="school-registry-overview">
           <article className={schoolTw.card}>
             <span className={schoolTw.metricIcon} aria-hidden="true"><UsersRound size={20} /></span>
@@ -603,7 +637,7 @@ export function SchoolRegistryWorkspace({
               <button type="button" className={schoolTw.button} onClick={() => { openTab("professores"); openDialog("teacher", "create"); }} data-testid="school-registry-overview-teacher-create">Novo professor</button>
             </div>
           </article>
-        </div>
+                  </>
       ) : null}
 
       {tab === "alunos" ? (
@@ -686,10 +720,10 @@ export function SchoolRegistryWorkspace({
                     course={course}
                     classInfo={`${course.enrolledStudents ?? 0} aluno(s) matriculado(s)`}
                     onOpen={() => openDialog("course", "view", course)}
-                    onEnroll={onOpenEnrollments}
                   />
-                  <div className={schoolTw.actions}>
+                  <div className="flex flex-wrap gap-2" data-testid={`school-registry-course-actions-${course.id}`}>
                     <button type="button" className={smallButtonTw} onClick={() => openDialog("course", "view", course)} aria-label={`Ver detalhes de ${course.name}`} data-testid={`course-view-${course.id}`}><Eye size={14} aria-hidden="true" /> Ver detalhes</button>
+                    {onOpenEnrollments ? <button type="button" className={smallButtonTw} onClick={onOpenEnrollments} aria-label={`Criar link de matrícula para ${course.name}`} data-testid={`course-enroll-${course.id}`}><GraduationCap size={14} aria-hidden="true" /> Matricular</button> : null}
                     <button type="button" className={smallButtonTw} onClick={() => openDialog("course", "edit", course)} aria-label={`Editar ${course.name}`} data-testid={`course-edit-${course.id}`}><Pencil size={14} aria-hidden="true" /> Editar</button>
                     <button type="button" className={dangerButtonTw} onClick={() => setConfirmDelete({ entity: "course", id: course.id, name: course.name })} aria-label={`Excluir ${course.name}`} data-testid={`course-delete-${course.id}`}><Trash2 size={14} aria-hidden="true" /> Excluir</button>
                   </div>

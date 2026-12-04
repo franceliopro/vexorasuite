@@ -4,11 +4,11 @@ import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 
-test("o workspace de matrículas expõe carregamento dos modelos da Fermata", () => {
+test("modelos base da Fermata são automáticos e a interface não promete integração com Drive", () => {
   const workspace = read("../src/app/school-enrollments-workspace.tsx");
-  assert.match(workspace, /data-testid="load-fermata-templates"/);
-  assert.match(workspace, /school-enrollments\/templates\/fermata/);
-  assert.match(workspace, /Carregar modelos da Fermata/);
+  assert.doesNotMatch(workspace, /Modelos do Drive|Carregar modelos da Fermata|driveFileId/);
+  assert.match(workspace, /Crie links públicos e gerencie os documentos enviados pelos alunos/);
+  assert.doesNotMatch(workspace, /metricGrid|readyItems|Matrícula externa/);
 });
 
 test("o contrato da Fermata usa variáveis mapeadas para dados do cliente", () => {

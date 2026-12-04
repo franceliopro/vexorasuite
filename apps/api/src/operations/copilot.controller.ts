@@ -17,6 +17,15 @@ const actions:Record<string,string>={
  summarize:"Resuma o atendimento para passagem de contexto: necessidade do cliente, fatos confirmados, pendências e próximo passo sugerido. Separe fatos de sugestões. Não acrescente informação."
 };
 /** Strict proofreader persona: correction only, never chat, never offer options. */
+/** Deterministic guard: a correction keeps roughly the draft's size and never asks, offers options or greets. */
+export function isPlainCorrection(draft:string,output:string){
+ const text=output.trim();
+ if(!text||text.length>draft.length*1.5+40)return false;
+ if(/\b(op[çc][ãa]o|alternativa|voc[êe] (gostaria|poderia|quer|prefere)|posso (ajudar|sugerir|reescrever)|claro[,!]|com certeza|aqui (est[áa]|vai)|segue (a|o|uma|um) )/i.test(text))return false;
+ if(/^\s*(\d+[.)]|[-*•])\s/m.test(text))return false;
+ if(/\?\s*$/.test(text)&&!/\?\s*$/.test(draft.trim()))return false;
+ return true;
+}
 export const correctorSystemPrompt="Você é um corretor de texto. Sua única função é corrigir ortografia, gramática e sintaxe, mantendo a intenção, o tom, a pontuação de sentido e todos os fatos. Não reescreva o conteúdo e não acrescente nem remova informações, promessas, descontos, prazos ou ações. Devolva somente o texto revisado: sem introdução, sem comentários, sem listas de opções e sem perguntas. Nunca converse com quem escreveu nem ofereça alternativas.";
 @AuditCovered()
 @Controller("conversations") @UseGuards(AuthGuard)
@@ -67,7 +76,7 @@ export class CopilotController{
   const result=await this.ai.generate([
    {role:"system",content:systemPrompt},
    {role:"user",content:JSON.stringify({draft:text,conversation:[...history].reverse().map(m=>({role:m.direction==="INBOUND"?"customer":"attendant",text:m.content.slice(0,2000)})),companyReference:knowledge})}
-  ],providers.map(p=>({...p,maxTokens:1800})),output=>!!output.trim()&&output.trim().length<=3900);
+  ],providers.map(p=>({...p,maxTokens:1800})),output=>!!output.trim()&&output.trim().length<=3900&&(action!=="improve"||isPlainCorrection(text,output))).catch(error=>{if(action==="improve")throw new ServiceUnavailableException("A IA não devolveu uma correção válida. Seu rascunho não foi alterado; tente novamente ou escolha outro modelo em Assistentes > Correção de texto.");throw error;});
   if(!await this.prisma.conversation.findFirst({where:{id,tenantId,deletedAt:null,archivedAt:null,...await this.scope(req)} as any,select:{id:true}}))throw new NotFoundException("O acesso ao atendimento mudou. Nenhum rascunho foi aplicado.");
   await this.prisma.auditLog.create({data:{tenantId,userId:req.user.sub,action:"copilot.generated",entityType:"conversation",entityId:id,details:{action,language,model:result.model,provider:result.provider,tokensUsed:result.usage.totalTokens}}});
   return {text:result.text.trim(),action,language,model:result.model,provider:result.provider,tokensUsed:result.usage.totalTokens,customerMessageSent:false};

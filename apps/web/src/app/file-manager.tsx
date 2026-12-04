@@ -26,7 +26,7 @@ const actionsTw = "flex flex-wrap items-center justify-end gap-1.5 border-t bord
 const renameInputTw = "w-full min-h-8 rounded-token-sm border border-line bg-surface-2 px-2 py-1.5 text-xs text-ink";
 
 /** Gerenciador de arquivos dos sites: criar/navegar/renomear/mover/excluir pastas e arquivos, com preview visual. */
-export function FileManager({ onNotice, onSelect, selectable }: { onNotice?: (v: string) => void; onSelect?: (url: string, name: string) => void; selectable?: boolean }) {
+export function FileManager({ onNotice, onSelect, selectable, initialFolder }: { onNotice?: (v: string) => void; onSelect?: (url: string, name: string) => void; selectable?: boolean; initialFolder?: string }) {
   const [listing, setListing] = useState<Listing | null>(null);
   const [allFolders, setAllFolders] = useState<FolderRow[]>([]);
   const [query, setQuery] = useState("");
@@ -42,7 +42,7 @@ export function FileManager({ onNotice, onSelect, selectable }: { onNotice?: (v:
   const [newFolderName, setNewFolderName] = useState("");
   const [preview, setPreview] = useState<Asset | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  const folder = listing?.folder ?? "/";
+  const folder = listing?.folder ?? initialFolder ?? "/";
   const flash = (v: string) => { setNotice(v); onNotice?.(v); window.setTimeout(() => setNotice(""), 3500); };
 
   const load = useCallback(async (target: string) => {

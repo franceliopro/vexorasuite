@@ -150,6 +150,16 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
         </form>
       </div>
 
+      <section className={surface + (activeTab === "marca" ? "" : " hidden")} aria-label="Arquivos da marca">
+        <div className="flex items-center gap-2"><FolderOpen size={18} className="text-blue-700"/><div><h2 className="m-0 text-body-lg font-bold">Arquivos da marca</h2><p className="m-0 text-small text-ink-secondary">Envie pelo computador ou celular. A IA lê estes caminhos sem adivinhar.</p></div></div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="rounded-token border border-line bg-surface-2 p-3"><strong className="text-body">Logo para fundo claro</strong><p className="m-0 text-2xs text-ink-secondary">Marca/logo-claro</p></div>
+          <div className="rounded-token border border-line bg-surface-2 p-3"><strong className="text-body">Logo para fundo escuro</strong><p className="m-0 text-2xs text-ink-secondary">Marca/logo-escuro</p></div>
+          <div className="rounded-token border border-line bg-surface-2 p-3"><strong className="text-body">Elementos visuais</strong><p className="m-0 text-2xs text-ink-secondary">Marca/elementos</p></div>
+        </div>
+        <FileManager initialFolder="Marca" onNotice={setNotice}/>
+      </section>
+
       <div className={activeTab === "producao" ? "" : "hidden"}><StudioProduction projects={projects} onRefresh={async()=>{const rows=await request<Project[]>("studio/projects");setProjects(rows);}}/></div>
 
       <form className={surface + (activeTab === "projetos" ? "" : " hidden")} onSubmit={(event) => void saveProject(event)}>

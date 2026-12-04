@@ -106,7 +106,8 @@ export function routeModules(path: string, method: string): string[] {
   // Compartilhamento da vitrine é leitura permitida a atendentes (INBOX) e administradores.
   if (/^storefront\/share$/.test(p)) return ["INBOX", "SETTINGS"];
   if (/^finance|^asaas|^integrations\/(?:asaas|stripe|infinitepay)(?:\/|$)/.test(p)) return ["FINANCE"];
-  if (/^studio(?:\/|$)/.test(p)) return ["MARKETING"];\n  if (/^assistant\/automations|^marketing/.test(p)) return ["MARKETING"];
+  if (/^studio(?:\/|$)/.test(p)) return ["MARKETING"];
+  if (/^assistant\/automations|^marketing/.test(p)) return ["MARKETING"];
   // Referências e Drive foram realocados para Configurações; MARKETING fica apenas
   // como compatibilidade com sessões antigas.
   if (/^creative-references|^drive-manager/.test(p)) return ["SETTINGS", "MARKETING"];

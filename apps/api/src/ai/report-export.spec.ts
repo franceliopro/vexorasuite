@@ -1,4 +1,4 @@
-import { ExportReport, reportCsv, reportPdf, reportPeriod, ReportExportService } from './report-export.service';
+import { ExportReport, reportCsv, reportHtml, reportPdf, reportPeriod, ReportExportService } from './report-export.service';
 import { writeFileSync } from 'node:fs';
 const report:ExportReport={title:'Desempenho do atendimento',from:'2026-10-01',to:'2026-10-27',source:'Inteligência Operacional',basis:'Dados de demonstração para validar o exportador; responsável atual.',summary:'120 atendimentos; 90 finalizados; 30 abertos.',headers:['Atendente','Total','Abertos','Pendentes','Finalizados'],rows:[['Ana',70,15,0,55],['João',50,15,0,35]],chart:[{label:'Ana',value:70},{label:'João',value:50}],unit:'Atendimentos'};
 describe('zero-token reports',()=>{
@@ -7,5 +7,7 @@ describe('zero-token reports',()=>{
  it('rejects invalid or ambiguous dates',()=>{expect(()=>reportPeriod('2026-02-30 a 2026-03-01')).toThrow();expect(()=>reportPeriod('dia 02/10')).toThrow();});
  it('escapes CSV formulas and quotes',()=>{const output=reportCsv({...report,rows:[['=CMD("x")',1,0,0,1]]}).toString();expect(output).toContain("'=CMD");expect(output).toContain('""x""');expect(output.startsWith('\ufeff')).toBe(true);});
  it('creates a readable PDF with vector chart',async()=>{const pdf=await reportPdf(report);expect(pdf.subarray(0,5).toString()).toBe('%PDF-');expect(pdf.length).toBeGreaterThan(1000);if(process.env.VEXORA_QA_OUTPUT)writeFileSync(process.env.VEXORA_QA_OUTPUT+'/report-qa.pdf',pdf);});
+ it('renders a self-contained HTML report with inline SVG charts and no external assets',()=>{const html=reportHtml(report);expect(html.startsWith('<!DOCTYPE html>')).toBe(true);expect(html).toContain('Desempenho do atendimento');expect(html).toContain('<svg');expect(html).toContain('stroke-dasharray');expect(html).toContain('<table>');expect(html).not.toMatch(/https?:\/\//);expect(html).not.toContain('<script');});
+ it('escapes HTML in labels, headers and rows',()=>{const html=reportHtml({...report,title:'A <b>bold</b>',headers:['x<img>'],rows:[['<script>alert(1)</script>',1,0,0,1]],chart:[{label:'<i>',value:3}]});expect(html).not.toContain('<script>alert');expect(html).toContain('&lt;script&gt;');expect(html).toContain('&lt;i&gt;');});
  it('denies agent access and scopes exports to tenant',async()=>{const prisma:any={auditLog:{findFirst:jest.fn().mockResolvedValue(null)}};const service=new ReportExportService(prisma,{} as any,{} as any,{} as any);expect(()=>service.authorize({user:{role:'AGENT'}} as any)).toThrow();await expect(service.read({user:{role:'OWNER',tenantId:'tenant'}} as any,'id')).rejects.toThrow();expect(prisma.auditLog.findFirst.mock.calls[0][0].where.tenantId).toBe('tenant');});
 });

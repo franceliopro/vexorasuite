@@ -124,4 +124,3 @@ export class SchoolEnrollmentsController {
     return this.service.handleWebhook(body, secret);
   }
 }
-

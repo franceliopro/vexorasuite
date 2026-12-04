@@ -475,4 +475,3 @@ export function SchoolEnrollmentsWorkspace() {
     </section>
   );
 }
-

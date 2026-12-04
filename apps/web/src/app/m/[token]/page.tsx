@@ -276,4 +276,3 @@ export default function SchoolEnrollmentPage({ params }: { params: Promise<{ tok
     </main>
   );
 }
-

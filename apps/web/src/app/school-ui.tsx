@@ -286,4 +286,3 @@ export function SchoolSheet({ title, subtitle, logo, onClose, children, footer, 
     document.body,
   );
 }
-

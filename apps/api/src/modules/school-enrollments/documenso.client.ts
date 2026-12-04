@@ -137,4 +137,3 @@ export class DocumensoClient {
     return { connected: true, message: "Conexão autenticada com a API do Documenso." };
   }
 }
-

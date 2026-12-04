@@ -393,4 +393,3 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
     </div>
   );
 }
-

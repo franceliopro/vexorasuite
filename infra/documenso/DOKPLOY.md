@@ -63,4 +63,3 @@ Configure no Documenso o webhook para `https://<domínio-da-véxora>/api/backend
 - Mantido o volume exclusivo, voltar à imagem anterior alterando apenas `DOCUMENSO_IMAGE` no cofre.
 - Nunca trocar as chaves de criptografia sem plano de re-encriptação: isso pode tornar documentos antigos ilegíveis.
 - Nunca apagar o volume para “corrigir” um erro de configuração sem backup.
-

@@ -15,6 +15,11 @@ export class SchoolEnrollmentsController {
     return this.service.overview(req.user.tenantId, req.user.sub);
   }
 
+  @Get("documenso/verify")
+  verifyDocumenso(@Req() req: AuthenticatedRequest) {
+    return this.service.verifyDocumenso(req.user.role);
+  }
+
   @Post("templates")
   saveTemplate(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
     return this.service.saveTemplate(body, req.user.tenantId, req.user.role, req.user.sub);

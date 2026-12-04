@@ -29,7 +29,12 @@ export class DocumensoClient {
     if (!["http:", "https:"].includes(url.protocol) || url.username || url.password) {
       throw new ServiceUnavailableException("DOCUMENSO_API_URL deve usar HTTP/HTTPS sem credenciais embutidas.");
     }
-    return { baseUrl: rawUrl.replace(/\/$/, ""), token };
+    const apiPath = url.pathname.replace(/\/+$/, "").replace(/\/api\/v2$/i, "");
+    const normalizedToken = token.replace(/^Bearer\s+/i, "").trim();
+    return {
+      baseUrl: `${url.origin}${apiPath}`,
+      token: normalizedToken.startsWith("api_") ? normalizedToken : `api_${normalizedToken}`,
+    };
   }
 
   isConfigured(): boolean {
@@ -91,7 +96,9 @@ export class DocumensoClient {
       },
     };
     const form = new FormData();
-    form.append("payload", new Blob([JSON.stringify(payload)], { type: "application/json" }), "payload.json");
+    // Documenso expects payload as a regular multipart text field. Sending a
+    // JSON Blob gives it a filename and makes the server parse it as a file.
+    form.append("payload", JSON.stringify(payload));
     form.append("files", new Blob([new Uint8Array(input.file)], { type: "application/pdf" }), input.filename);
     const response = await this.request("/api/v2/envelope/create", { method: "POST", body: form });
     const body = await response.json().catch(() => ({})) as { id?: unknown };
@@ -121,5 +128,12 @@ export class DocumensoClient {
     if (!/^envelope_item_[A-Za-z0-9_-]+$/.test(envelopeItemId)) throw new BadGatewayException("Item de envelope inválido.");
     const response = await this.request(`/api/v2/envelope/item/${encodeURIComponent(envelopeItemId)}/download`, { method: "GET" });
     return Buffer.from(await response.arrayBuffer());
+  }
+
+  async verifyConnection(): Promise<{ connected: true; message: string }> {
+    const response = await this.request("/api/v2/envelope?perPage=1", { method: "GET" });
+    const body = await response.json().catch(() => ({})) as { data?: unknown };
+    if (!Array.isArray(body.data)) throw new BadGatewayException("Documenso respondeu, mas o endpoint de envelopes não retornou o formato esperado.");
+    return { connected: true, message: "Conexão autenticada com a API do Documenso." };
   }
 }

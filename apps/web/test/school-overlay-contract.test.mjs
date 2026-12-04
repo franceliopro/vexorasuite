@@ -12,8 +12,8 @@ test("a janela de detalhes usa portal, camada alta e altura limitada", () => {
   assert.ok(sheet.includes("return createPortal("), "a janela não usa portal");
   assert.ok(sheet.includes("zIndex: 260"), "o backdrop ficou abaixo da topbar");
   assert.ok(sheet.includes("zIndex: 261"), "o painel ficou abaixo do backdrop");
-  assert.ok(sheet.includes('maxHeight: "calc(100vh - 16px)"'), "a janela não limita a altura");
-  assert.ok(sheet.includes('top: "calc(var(--top, 0px) + 8px)"'), "a janela não respeita a topbar");
+  assert.ok(sheet.includes('maxHeight: "calc(100dvh - max(16px, env(safe-area-inset-top)) - max(12px, env(safe-area-inset-bottom)))"'), "a janela não limita a altura nem considera as áreas seguras do mobile");
+  assert.ok(sheet.includes('top: "max(calc(var(--top, 0px) + 8px), env(safe-area-inset-top))"'), "a janela não respeita a topbar e a área segura");
   assert.ok(sheet.includes('"position: sticky"') || sheet.includes("position: \"sticky\", bottom: 0"), "o rodapé não fica visível");
 });
 

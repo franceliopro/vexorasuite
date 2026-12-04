@@ -125,6 +125,7 @@ export class VexoraStudioController {
         approver: cleanText(body.approver, "Aprovador", 160),
         deadline,
         brandSnapshot: brandSnapshot as any,
+        workflow: { skillIds: ["studio.copywriter", "creative.design.director", "studio.quality.reviewer"], customSkills: [], steps: { briefing: { status: "complete" } }, outputs: {} } as any,
         conversation: cleanConversation(body.conversation) as any,
         status: "DRAFT",
         createdById: req.user.sub,

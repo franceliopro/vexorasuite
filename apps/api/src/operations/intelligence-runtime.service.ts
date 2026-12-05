@@ -416,7 +416,6 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
             } else {
               if (step.id.startsWith('financeiro')) variables.setor = 'FINANCEIRO';
               if (step.id.startsWith('suporte')) variables.setor = 'SUPORTE';
-              if (['Ceeb Vision','Link','Rastreabem'].includes(option)) variables.plataforma = ({'Ceeb Vision':'CEEB_VISION','Link':'LINK','Rastreabem':'RASTREABEM'} as Record<string,string>)[option]!;
               step = followStep(step, option);
             }
           }

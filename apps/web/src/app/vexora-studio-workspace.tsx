@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
-import { Check, FolderOpen, ImagePlus, MessageCircle, Palette, Send, Sparkles } from "lucide-react";
+import { Check, FolderOpen, ImagePlus, Maximize2, MessageCircle, Palette, Send, Sparkles } from "lucide-react";
 import { FileManager } from "./file-manager";
 import { FileImagePicker } from "./file-image-picker";
 import { StudioProduction } from "./vexora-studio-production";
+import { StudioFocus } from "./vexora-studio-focus";
 
 type Brand = { logoUrl: string | null; primaryColor: string; secondaryColor: string; accentColor: string; headingFontFamily: string; bodyFontFamily: string };
 type Message = { role: "assistant" | "user"; text: string };
@@ -34,6 +35,7 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
   const [brand, setBrand] = useState<Brand>(emptyBrand);
   const [activeTab, setActiveTab] = useState<"conversa" | "marca" | "arquivos" | "projetos" | "producao">("conversa");
   const [logoPickerOpen, setLogoPickerOpen] = useState(false);
+  const [focusProject, setFocusProject] = useState<Project | null>(null);
   useEffect(() => { const key = "vexora-studio-tab:" + tenantId; const saved = window.localStorage.getItem(key); if (saved === "conversa" || saved === "marca" || saved === "arquivos" || saved === "projetos" || saved === "producao") setActiveTab(saved); }, [tenantId]);
   const selectTab = (tab: "conversa" | "marca" | "arquivos" | "projetos" | "producao") => { setActiveTab(tab); window.localStorage.setItem("vexora-studio-tab:" + tenantId, tab); };
   const [projects, setProjects] = useState<Project[]>([]);
@@ -116,6 +118,7 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="m-0 text-2xs font-extrabold uppercase tracking-widest text-blue-700">Estúdio de criação da empresa</p><h1 className="mt-1 text-h2 font-extrabold">Véxora Studio</h1><p className="mt-1 max-w-3xl text-body leading-relaxed text-ink-secondary">Uma área para conversar, definir a entrega, manter a marca consistente e acompanhar cada projeto.</p></div>
         <span className="inline-flex min-h-8 items-center gap-2 rounded-full bg-blue-50 px-3 text-small font-bold text-blue-800"><Sparkles size={15}/>{companyName}</span>
+        {projects[0] && <button type="button" className={button} onClick={() => setFocusProject(projects[0] ?? null)}><Maximize2 size={16} aria-hidden="true" /> Tela cheia</button>}
       </div>
     </header>
 
@@ -150,6 +153,16 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
         </form>
       </div>
 
+      <section className={surface + (activeTab === "marca" ? "" : " hidden")} aria-label="Arquivos da marca">
+        <div className="flex items-center gap-2"><FolderOpen size={18} className="text-blue-700"/><div><h2 className="m-0 text-body-lg font-bold">Arquivos da marca</h2><p className="m-0 text-small text-ink-secondary">Envie pelo computador ou celular. A IA lê estes caminhos sem adivinhar.</p></div></div>
+        <div className="grid gap-2 sm:grid-cols-3">
+          <div className="rounded-token border border-line bg-surface-2 p-3"><strong className="text-body">Logo para fundo claro</strong><p className="m-0 text-2xs text-ink-secondary">Marca/logo-claro</p></div>
+          <div className="rounded-token border border-line bg-surface-2 p-3"><strong className="text-body">Logo para fundo escuro</strong><p className="m-0 text-2xs text-ink-secondary">Marca/logo-escuro</p></div>
+          <div className="rounded-token border border-line bg-surface-2 p-3"><strong className="text-body">Elementos visuais</strong><p className="m-0 text-2xs text-ink-secondary">Marca/elementos</p></div>
+        </div>
+        <FileManager initialFolder="Marca" onNotice={setNotice}/>
+      </section>
+
       <div className={activeTab === "producao" ? "" : "hidden"}><StudioProduction projects={projects} onRefresh={async()=>{const rows=await request<Project[]>("studio/projects");setProjects(rows);}}/></div>
 
       <form className={surface + (activeTab === "projetos" ? "" : " hidden")} onSubmit={(event) => void saveProject(event)}>
@@ -178,6 +191,7 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
         <FileManager onNotice={setNotice}/>
       </section>
       <FileImagePicker open={logoPickerOpen} onClose={()=>setLogoPickerOpen(false)} title="Escolher logo da empresa" onSelect={(urls)=>setBrand(current=>({...current,logoUrl:urls[0]||null}))}/>
+      {focusProject && <StudioFocus project={focusProject} onClose={() => setFocusProject(null)}/>}
     </>}
   </main>;
 }

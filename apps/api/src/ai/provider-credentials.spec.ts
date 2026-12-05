@@ -21,6 +21,14 @@ describe('company provider credentials',()=>{
     expect(()=>providerApiKey('openai',{aiProviderCredentials:{openai:stored.aiProviderCredentials.openrouter}},'company-a')).toThrow();
     expect(encryptProviderKey('company-a','openrouter','company-router-key')).not.toBe(stored.aiProviderCredentials.openrouter!.encryptedKey);
   });
+  it('keeps each company Tavily key private and uses the server key only without an override',()=>{
+    process.env.TAVILY_API_KEY='shared-tavily-key';
+    const stored={aiProviderCredentials:{tavily:{encryptedKey:encryptProviderKey('company-a','tavily','company-tavily-key')}}};
+    expect(providerApiKey('tavily',stored,'company-a')).toBe('company-tavily-key');
+    expect(()=>providerApiKey('tavily',stored,'company-b')).toThrow();
+    expect(providerApiKey('tavily',{},'company-b')).toBe('shared-tavily-key');
+    delete process.env.TAVILY_API_KEY;
+  });
   it('never substitutes a shared key after a damaged company override',()=>{
     const damaged={aiProviderCredentials:{openrouter:{encryptedKey:'broken'}}};
     expect(()=>providerApiKey('openrouter',damaged,'company-a')).toThrow();

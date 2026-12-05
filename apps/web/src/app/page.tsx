@@ -287,6 +287,7 @@ const navigation: { section: string; items: NavigationItem[] }[] = [
     { label: "Financeiro", icon: "wallet", children: [{ label: "Asaas", icon: "wallet" }, { label: "InfinitePay", icon: "sparkles" }, { label: "Stripe", icon: "globe" }] },
     { label: "Documentos", icon: "file-text" },
     { label: "Véxora Studio", icon: "sparkles" },
+    { label: "Tráfego Pago", icon: "chart", external: true, url: process.env.NEXT_PUBLIC_TRAFFIC_URL || "https://traffic.vexorasuite.com.br" },
   ] },
   { section: "ADMINISTRAÇÃO", items: [{ label: "Atendentes", icon: "users" }, { label: "Conexões", icon: "share" }, { label: "Catálogo", icon: "package" }, { label: "Curso", icon: "graduation-cap" }, { label: "Planos e preços", icon: "sparkles" }, { label: "Configurações", icon: "settings" }] },
 ];

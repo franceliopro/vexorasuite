@@ -19,6 +19,7 @@ const destinationOptions: { id: Destination; label: string }[] = [
   { id: "SOCIAL", label: "Redes sociais" },
   { id: "OTHER", label: "Outro destino" },
 ];
+const emptyProject: Project = { id: "", title: "Novo projeto", destination: "", status: "", createdAt: "", workflow: {} };
 const surface = "grid min-w-0 gap-4 rounded-token-lg border border-line bg-surface p-pad text-ink shadow-token-sm";
 const button = "inline-flex min-h-control items-center justify-center gap-2 rounded-token-sm border border-line bg-surface-2 px-4 text-body font-bold text-ink transition-colors hover:border-blue-600 hover:bg-hover disabled:opacity-60";
 const primary = "inline-flex min-h-control items-center justify-center gap-2 rounded-token-sm bg-blue-600 px-4 text-body font-bold text-white shadow-token-sm transition-colors hover:bg-blue-700 disabled:opacity-60";
@@ -118,7 +119,7 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="m-0 text-2xs font-extrabold uppercase tracking-widest text-blue-700">Estúdio de criação da empresa</p><h1 className="mt-1 text-h2 font-extrabold">Véxora Studio</h1><p className="mt-1 max-w-3xl text-body leading-relaxed text-ink-secondary">Uma área para conversar, definir a entrega, manter a marca consistente e acompanhar cada projeto.</p></div>
         <span className="inline-flex min-h-8 items-center gap-2 rounded-full bg-blue-50 px-3 text-small font-bold text-blue-800"><Sparkles size={15}/>{companyName}</span>
-        <button type="button" className={button} onClick={() => setFocusProject(projects[0] ?? { id: "", title: "Novo projeto", workflow: {} })}><Maximize2 size={16} aria-hidden="true" /> Tela cheia</button>
+        <button type="button" className={button} onClick={() => setFocusProject(projects[0] ?? emptyProject)}><Maximize2 size={16} aria-hidden="true" /> Tela cheia</button>
       </div>
     </header>
 

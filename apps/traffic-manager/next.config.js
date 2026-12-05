@@ -12,11 +12,11 @@ const nextConfig = {
     return [
       {
         source: '/api/traffic/:path*',
-        destination: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/api/traffic/:path*`,
+        destination: `${process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/api/traffic/:path*`,
       },
       {
         source: '/api/instagram/:path*',
-        destination: `${process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/api/instagram/:path*`,
+        destination: `${process.env.API_INTERNAL_URL || process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000'}/api/instagram/:path*`,
       },
     ];
   },

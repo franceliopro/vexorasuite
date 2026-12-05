@@ -1128,12 +1128,6 @@ model DocumentTemplate {
   kind        String   @default("QUOTE")
   name        String
   description String   @default("")
-  variables   Json     @default("[]")
-  body        String
-  createdAt   DateTime @default(now()) @map("created_at")
-  updatedAt   DateTime @updatedAt @map("updated_at")
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-  documents   GeneratedDocument[]
 
   @@index([tenantId, kind])
   @@map("document_templates")
@@ -2156,13 +2150,6 @@ model User {
 
   @@unique([tenantId, email])
   @@index([tenantId])
-}
-
-// ============================================
-// SITES DEPLOY (existing)
-// ============================================
-
-  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 }
 
 // ============================================

@@ -6,6 +6,7 @@ import { FileManager } from "./file-manager";
 import { FileImagePicker } from "./file-image-picker";
 import { StudioProduction } from "./vexora-studio-production";
 import { StudioFocus } from "./vexora-studio-focus";
+import { StudioBoard } from "./vexora-studio-board";
 
 type Brand = { logoUrl: string | null; primaryColor: string; secondaryColor: string; accentColor: string; headingFontFamily: string; bodyFontFamily: string };
 type Message = { role: "assistant" | "user"; text: string };
@@ -33,11 +34,11 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
 
 export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { tenantId: string; companyName: string; canManage: boolean }) {
   const [brand, setBrand] = useState<Brand>(emptyBrand);
-  const [activeTab, setActiveTab] = useState<"conversa" | "marca" | "arquivos" | "projetos" | "producao">("conversa");
+  const [activeTab, setActiveTab] = useState<"inicio" | "conversa" | "marca" | "arquivos" | "projetos" | "producao">("inicio");
   const [logoPickerOpen, setLogoPickerOpen] = useState(false);
   const [focusProject, setFocusProject] = useState<Project | null>(null);
-  useEffect(() => { const key = "vexora-studio-tab:" + tenantId; const saved = window.localStorage.getItem(key); if (saved === "conversa" || saved === "marca" || saved === "arquivos" || saved === "projetos" || saved === "producao") setActiveTab(saved); }, [tenantId]);
-  const selectTab = (tab: "conversa" | "marca" | "arquivos" | "projetos" | "producao") => { setActiveTab(tab); window.localStorage.setItem("vexora-studio-tab:" + tenantId, tab); };
+  useEffect(() => { const key = "vexora-studio-tab:" + tenantId; const saved = window.localStorage.getItem(key); if (saved === "inicio" || saved === "conversa" || saved === "marca" || saved === "arquivos" || saved === "projetos" || saved === "producao") setActiveTab(saved); }, [tenantId]);
+  const selectTab = (tab: "inicio" | "conversa" | "marca" | "arquivos" | "projetos" | "producao") => { setActiveTab(tab); window.localStorage.setItem("vexora-studio-tab:" + tenantId, tab); };
   const [projects, setProjects] = useState<Project[]>([]);
   const [messages, setMessages] = useState<Message[]>([{ role: "assistant", text: `Olá! Vamos organizar uma ideia para ${companyName}. O que você quer criar e onde quer que isso aconteça?` }]);
   const [input, setInput] = useState("");
@@ -123,10 +124,10 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
     </header>
 
     <nav className="sticky top-0 z-20 flex gap-1 overflow-x-auto rounded-token border border-line bg-surface p-1 shadow-token-sm" aria-label="Seções do Véxora Studio">
-      {([["conversa","Assistente"],["marca","Identidade da marca"],["arquivos","Arquivos"],["producao","Produção"],["projetos","Projetos"]] as const).map(([id,label]) => <button key={id} type="button" aria-current={activeTab===id?"page":undefined} onClick={()=>selectTab(id)} className={"min-h-control shrink-0 rounded-token-sm px-4 text-body font-bold transition-colors " + (activeTab===id?"bg-blue-600 text-white shadow-token-sm":"text-ink-secondary hover:bg-hover hover:text-ink")}>{label}</button>)}
+      {([["inicio","Visão geral"],["conversa","Assistente"],["marca","Identidade da marca"],["arquivos","Arquivos"],["producao","Produção"],["projetos","Projetos"]] as const).map(([id,label]) => <button key={id} type="button" aria-current={activeTab===id?"page":undefined} onClick={()=>selectTab(id)} className={"min-h-control shrink-0 rounded-token-sm px-4 text-body font-bold transition-colors " + (activeTab===id?"bg-blue-600 text-white shadow-token-sm":"text-ink-secondary hover:bg-hover hover:text-ink")}>{label}</button>)}
     </nav>
 
-    {!canManage ? <section className={surface}><h2>Acesso restrito</h2><p>Somente responsáveis pela empresa podem criar projetos e editar a marca.</p></section> : <>
+    {activeTab!=="inicio" && !canManage ? <section className={surface}><h2>Acesso restrito</h2><p>Somente responsáveis pela empresa podem criar projetos e editar a marca.</p></section> : <>
       {error && <p role="alert" className="m-0 rounded-token border border-red-300 bg-red-50 p-3 text-body text-red-800">{error}</p>}
       {notice && <p role="status" className="m-0 rounded-token border border-blue-200 bg-blue-50 p-3 text-body text-blue-900">{notice}</p>}
 

@@ -589,6 +589,7 @@ export default function HomePage() {
                 const visibleChildren=(item.children||[]).filter(child=>moduleVisible(targetOf(child))&&providerVisible(targetOf(child)));
                 const childActive = visibleChildren.some((child) => targetOf(child) === active);
                 const familyActive = (target === "Automação" && workspaceTabKey(active) === "automation") || (target === "Conexões" && workspaceTabKey(active) === "connections");
+                if (item.external && item.url) return <a key={item.label} href={item.url} target="_blank" rel="noopener noreferrer" title={sidebarCollapsed ? item.label : undefined} className="nav-item flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-zinc-100 hover:text-slate-950"><Icon name={item.icon} size={18}/>{!sidebarCollapsed && <span className="flex-1">{item.label}</span>}<ExternalLink size={14} aria-hidden="true"/></a>;
                 return <div className={accordionClass(expanded)} key={item.label}>
                   <button type="button" title={sidebarCollapsed ? item.label : undefined} aria-expanded={item.children ? expanded : undefined} onPointerEnter={()=>{if(!item.children)preloadWorkspace(target)}} onFocus={()=>{if(!item.children)preloadWorkspace(target)}} className={navItemClass(active === target || childActive || familyActive)}
                     onClick={() => {

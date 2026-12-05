@@ -151,6 +151,7 @@ const iconMap = {
   finalize: CheckCircle2,
   "file-text": FileText,
   "graduation-cap": GraduationCap,
+  zap: Zap,
   "book-open": BookOpen,
   link: Link2,
 };
@@ -266,7 +267,7 @@ const SCHOOL_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typeo
 ];
 
 type NavigationChild = { label: string; target?: string; icon?: keyof typeof iconMap };
-type NavigationItem = { label: string; target?: string; icon: keyof typeof iconMap; children?: NavigationChild[] };
+type NavigationItem = { label: string; target?: string; icon: keyof typeof iconMap; children?: NavigationChild[]; external?: boolean; url?: string };
 const navigationIcon = (value?: string): keyof typeof iconMap => value && value in iconMap ? value as keyof typeof iconMap : "more";
 const targetOf = (item: { label: string; target?: string }) => item.target || item.label;
 const navigationForProfile = (items: SegmentNavigationItem[]): NavigationItem[] => items.map((item) => {

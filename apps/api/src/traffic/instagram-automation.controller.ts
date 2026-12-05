@@ -1,12 +1,9 @@
 import { Controller, Get, Post, Put, Delete, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { InstagramAutomationService } from './instagram-automation.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AuthGuard } from '../auth/auth.guard';
 
-@ApiTags('Instagram Automation')
-@ApiBearerAuth()
 @Controller('api/instagram/automations')
-@UseGuards(JwtAuthGuard)
+@UseGuards(AuthGuard)
 export class InstagramAutomationController {
   constructor(private readonly service: InstagramAutomationService) {}
 

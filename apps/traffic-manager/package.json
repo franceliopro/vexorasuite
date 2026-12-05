@@ -21,7 +21,6 @@
     "@tiptap/pm": "^3.0.0",
     "@tiptap/react": "^3.0.0",
     "@tiptap/starter-kit": "^3.0.0",
-    "@vexorasuite/shared-types": "workspace:*",
     "chart.js": "^4.4.1",
     "date-fns": "^3.3.1",
     "lucide-react": "^0.468.0",

@@ -118,7 +118,7 @@ export function VexoraStudioWorkspace({ tenantId, companyName, canManage }: { te
       <div className="flex flex-wrap items-start justify-between gap-3">
         <div><p className="m-0 text-2xs font-extrabold uppercase tracking-widest text-blue-700">Estúdio de criação da empresa</p><h1 className="mt-1 text-h2 font-extrabold">Véxora Studio</h1><p className="mt-1 max-w-3xl text-body leading-relaxed text-ink-secondary">Uma área para conversar, definir a entrega, manter a marca consistente e acompanhar cada projeto.</p></div>
         <span className="inline-flex min-h-8 items-center gap-2 rounded-full bg-blue-50 px-3 text-small font-bold text-blue-800"><Sparkles size={15}/>{companyName}</span>
-        {projects[0] && <button type="button" className={button} onClick={() => setFocusProject(projects[0] ?? null)}><Maximize2 size={16} aria-hidden="true" /> Tela cheia</button>}
+        <button type="button" className={button} onClick={() => setFocusProject(projects[0] ?? { id: "", title: "Novo projeto", workflow: {} })}><Maximize2 size={16} aria-hidden="true" /> Tela cheia</button>
       </div>
     </header>
 

@@ -123,7 +123,9 @@ import {
   Link2,
   LogOut,
   Palette,
-  X,, Zap } from "lucide-react";
+  X,
+  Zap,
+} from "lucide-react";
 
 const iconMap = {
   chart: Activity,

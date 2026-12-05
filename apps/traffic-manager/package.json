@@ -47,6 +47,9 @@
     "jsdom": "^26.1.0",
     "prisma": "^6.16.2",
     "typescript": "^5.9.3",
-    "typescript-eslint": "^8.46.0"
+    "typescript-eslint": "^8.46.0",
+    "tailwindcss": "4.3.5",
+    "@tailwindcss/postcss": "4.3.5",
+    "postcss": "8.4.49"
   }
 }

@@ -590,7 +590,6 @@ model InstagramContact {
   // Relations
   conversations       InstagramConversation[]
   ratings             AutomationRating[]
-  automations         InstagramAutomation[] // via executions
 
   @@index([tenantId])
   @@index([username])

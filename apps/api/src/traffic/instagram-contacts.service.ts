@@ -123,6 +123,7 @@ export class InstagramContactsService {
         return { success: true, updated: contacts.length };
 
       case 'sendDM':
+       {
         const automation = await this.prisma.instagramAutomation.findFirst({
           where: { tenantId, status: 'ACTIVE', triggerType: 'DM_RECEIVED' },
         });
@@ -131,6 +132,7 @@ export class InstagramContactsService {
           await this.igGraph.sendDM(tenantId, contact.instagramUserId, data.message);
         }
         return { success: true, sent: contacts.length };
+       }
     }
   }
 

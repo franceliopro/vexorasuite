@@ -93,19 +93,19 @@ export function Sidebar({
         {/* Logo & Tenant */}
         <div className="flex items-center justify-between h-16 px-4 border-b border-gray-200 dark:border-gray-800">
           {!collapsed && (
-            <Link href="/traffic" className="flex items-center gap-2">
+            <button onClick={() => onViewChange('overview')} className="flex items-center gap-2">
               <div className="w-8 h-8 rounded-xl bg-gradient-primary flex items-center justify-center">
                 <Zap className="w-5 h-5 text-white" />
               </div>
               <span className="font-bold text-xl text-gray-900 dark:text-white">Véxora Traffic</span>
-            </Link>
+            </button>
           )}
           {collapsed && (
-            <Link href="/traffic" className="flex justify-center">
+            <button onClick={() => onViewChange('overview')} className="flex justify-center">
               <div className="w-8 h-8 rounded-xl bg-gradient-primary flex items-center justify-center">
                 <Zap className="w-5 h-5 text-white" />
               </div>
-            </Link>
+            </button>
           )}
           <button
             onClick={() => setCollapsed(!collapsed)}
@@ -139,10 +139,9 @@ export function Sidebar({
             const href = viewConfig[item.key as View]?.href || item.href;
 
             return (
-              <Link
+              <button
                 key={item.key}
-                href={href}
-                onClick={onClose}
+                onClick={() => { onViewChange(item.key as View); onClose(); }}
                 className={`
                   flex items-center gap-3 px-3 py-2.5 rounded-xl text-sm font-medium transition-all duration-200
                   ${isActive
@@ -164,7 +163,7 @@ export function Sidebar({
                     )}
                   </>
                 )}
-              </Link>
+              </button>
             );
           })}
         </nav>

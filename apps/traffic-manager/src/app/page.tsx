@@ -56,6 +56,7 @@ export default function TrafficManagerPage() {
           currentView={currentView}
           viewConfig={viewConfig}
           onMenuClick={() => setSidebarOpen(true)}
+          onViewChange={setCurrentView}
           user={user}
         />
 

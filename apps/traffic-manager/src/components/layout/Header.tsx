@@ -21,6 +21,7 @@ interface HeaderProps {
   currentView: View;
   viewConfig: Record<View, { label: string; icon: string; href: string }>;
   onMenuClick: () => void;
+  onViewChange: (view: View) => void;
   user?: { name: string; email: string; avatar?: string } | null;
 }
 
@@ -28,6 +29,7 @@ export function Header({
   currentView,
   viewConfig,
   onMenuClick,
+  onViewChange,
   user,
 }: HeaderProps) {
   const [darkMode, setDarkMode] = useState(false);
@@ -92,7 +94,7 @@ export function Header({
             {Object.entries(viewConfig).map(([key, config]) => (
               <button
                 key={key}
-                onClick={() => window.location.href = config.href}
+                onClick={() => onViewChange(key as View)}
                 className={`px-3 py-1.5 rounded-lg text-sm font-medium transition-all duration-200 ${
                   key === currentView
                     ? 'bg-white dark:bg-gray-900 text-gray-900 dark:text-white shadow-sm'

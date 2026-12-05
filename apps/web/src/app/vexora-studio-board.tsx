@@ -1,7 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { ArrowRight, Check, Circle, Image as ImageIcon, LoaderCircle, Maximize2, Plus, RefreshCw, Sparkles, Trash2 } from "lucide-react";
+import { Check, Circle, Image as ImageIcon, LoaderCircle, Maximize2, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 
 type Project = { id: string; title: string; objective?: string; deliverable?: string; destination: string; status: string; createdAt: string; workflow?: any };
 type StageId = "research" | "copy" | "art" | "landing" | "review";
@@ -110,16 +110,25 @@ export function StudioBoard({ canManage }: { canManage: boolean }) {
           </div>
           <button type="button" className={secondaryTw} onClick={() => void load()} disabled={loading}><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
         </div>
-        {canManage && <details className="grid gap-3 rounded-token border border-line bg-surface-2 p-3">
-          <summary className="cursor-pointer text-body font-bold">Novo projeto</summary>
-          <div className="grid gap-3 md:grid-cols-2">
-            <label className={fieldTw}>Nome<input className={fieldTw} value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} placeholder="Ex.: Campanha de matrícula" /></label>
-            <label className={fieldTw}>Objetivo<input className={fieldTw} value={objective} maxLength={2000} onChange={(event) => setObjective(event.target.value)} placeholder="Ex.: gerar pedidos de orçamento" /></label>
-            <label className={fieldTw}>O que criar?<select className={fieldTw} value={deliverable} onChange={(event) => setDeliverable(event.target.value)}>{["Arte ou publicação", "Vídeo", "Site"].map((item) => <option key={item}>{item}</option>)}</select></label>
-            <label className={fieldTw}>Destino<select className={fieldTw} value={destination} onChange={(event) => setDestination(event.target.value)}><option value="PUBLIC_SITE">Site ou formulário</option><option value="SOCIAL">Redes sociais</option><option value="CONVERSATION">Conversas da Véxora</option></select></label>
+      {canManage && <section className="grid gap-3 rounded-token-lg border border-blue-200 bg-blue-50 p-pad">
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <p className="m-0 text-2xs font-extrabold uppercase tracking-widest text-blue-700">Briefing</p>
+            <h2 className="m-0 text-body-lg font-bold text-slate-950">O que você quer criar?</h2>
           </div>
-          <button type="button" className={primaryTw} onClick={() => void createProject()} disabled={creating}><Plus size={16} aria-hidden="true" /> {creating ? "Criando..." : "Criar projeto"}</button>
-        </details>}
+          <span className="text-2xs text-blue-800">A IA executa as etapas e você revisa antes de publicar.</span>
+        </div>
+        <textarea className="min-h-24 w-full rounded-token border border-blue-200 bg-white p-3 text-body text-slate-950 outline-hidden focus:border-blue-600" rows={3} maxLength={2000} value={objective} onChange={(event) => setObjective(event.target.value)} placeholder="Ex.: Divulgar a aula experimental de piano para adultos iniciantes, com foco em agendamento pelo WhatsApp." />
+        <div className="grid gap-3 sm:grid-cols-3">
+          <label className={fieldTw}>Nome do projeto<input className={fieldTw} value={title} maxLength={120} onChange={(event) => setTitle(event.target.value)} placeholder="Ex.: Aula experimental" /></label>
+          <label className={fieldTw}>O que criar?<select className={fieldTw} value={deliverable} onChange={(event) => setDeliverable(event.target.value)}>{["Arte ou publicação", "Vídeo", "Site"].map((item) => <option key={item}>{item}</option>)}</select></label>
+          <label className={fieldTw}>Destino<select className={fieldTw} value={destination} onChange={(event) => setDestination(event.target.value)}><option value="PUBLIC_SITE">Site ou formulário</option><option value="SOCIAL">Redes sociais</option><option value="CONVERSATION">Conversas da Véxora</option></select></label>
+        </div>
+        <div className="flex flex-wrap items-center gap-2">
+          <button type="button" className={primaryTw} onClick={() => void createProject()} disabled={creating || !objective.trim()}><Sparkles size={16} aria-hidden="true" /> {creating ? "Criando..." : "Criar e executar"}</button>
+          <span className="text-2xs text-blue-800">Cada etapa aparece abaixo e pode ser executada de novo.</span>
+        </div>
+      </section>}
       </header>
 
       {error && <p role="alert" className="m-0 rounded-token border border-red-300 bg-red-50 p-3 text-body text-red-800">{error}</p>}

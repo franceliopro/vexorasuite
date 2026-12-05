@@ -7,12 +7,12 @@ type Project = { id: string; title: string; objective?: string; deliverable?: st
 
 type StageId = "research" | "copy" | "art" | "landing" | "review";
 
-const agents: { id: StageId; name: string; caption: string }[] = [
-  { id: "research", name: "Pesquisador", caption: "Fontes atuais e contexto" },
-  { id: "copy", name: "Copywriter", caption: "Textos e chamadas" },
-  { id: "art", name: "Diretor de arte", caption: "Peça com a marca" },
-  { id: "landing", name: "Construtor", caption: "Página no Sites" },
-  { id: "review", name: "Revisor", caption: "Checagem final" },
+const agents: { id: string; stage: StageId; name: string; caption: string }[] = [
+  { id: "research", stage: "research", name: "Pesquisador", caption: "Fontes atuais e contexto de mercado" },
+  { id: "strategy", stage: "strategy", name: "Estrategista", caption: "Público, promessa e ângulo" },
+  { id: "copy", stage: "copy", name: "Copywriter", caption: "Títulos, textos e chamadas" },
+  { id: "build", stage: "landing", name: "Construtor", caption: "Estrutura do projeto Astro e páginas" },
+  { id: "design", stage: "art", name: "Designer", caption: "Direção visual e imagens" },
 ];
 
 const primaryTw = "inline-flex min-h-control items-center justify-center gap-2 rounded-token-sm bg-blue-600 px-4 text-body font-bold text-white shadow-token-sm transition-colors hover:bg-blue-700 disabled:opacity-60";
@@ -153,14 +153,14 @@ export function StudioBoard({ canManage }: { canManage: boolean }) {
           {selected && <div className="grid gap-2 rounded-token border border-line bg-surface-2 p-3">
             <h3 className="m-0 text-body font-bold">Esteira</h3>
             {agents.map((agent) => {
-              const state = steps[agent.id]?.status;
+              const state = steps[agent.stage]?.status;
               const done = state === "complete";
               const running = state === "running" || busy === agent.id;
               return (
                 <div key={agent.id} className="flex items-start gap-2 rounded-token border border-line bg-surface p-2">
                   {done ? <Check size={14} className="mt-0.5 text-emerald-700" aria-hidden="true" /> : running ? <LoaderCircle size={14} className="mt-0.5 animate-spin text-amber-700" aria-hidden="true" /> : <Circle size={14} className="mt-0.5 text-ink-secondary" aria-hidden="true" />}
                   <span className="min-w-0 flex-1"><strong className="block text-small font-bold">{agent.name}</strong><span className="text-2xs text-ink-secondary">{agent.caption}</span></span>
-                  <button type="button" className="text-2xs font-bold text-blue-700" onClick={() => void runStage(selected.id, agent.id)} disabled={!canManage || !!busy}>{running ? "…" : "Executar"}</button>
+                  <button type="button" className="text-2xs font-bold text-blue-700" onClick={() => void runStage(selected.id, agent.stage)} disabled={!canManage || !!busy}>{running ? "…" : "Executar"}</button>
                 </div>
               );
             })}

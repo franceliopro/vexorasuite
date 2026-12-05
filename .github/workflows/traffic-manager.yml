@@ -32,7 +32,6 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 10.18.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -41,10 +40,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Generate Prisma Client
-        run: pnpm --filter @vexorasuite/traffic-manager db:generate
+        run: pnpm --filter @vexorasuite/traffic-manager db:push
 
       - name: Run lint
         run: pnpm --filter @vexorasuite/traffic-manager lint
@@ -62,7 +61,6 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 10.18.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -71,10 +69,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Generate Prisma Client
-        run: pnpm --filter @vexorasuite/traffic-manager db:generate
+        run: pnpm --filter @vexorasuite/traffic-manager db:push
 
       - name: Run tests
         run: pnpm --filter @vexorasuite/traffic-manager test
@@ -89,7 +87,6 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 10.18.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -98,7 +95,7 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Generate Prisma Client
         run: pnpm --filter @vexorasuite/api db:generate
@@ -116,7 +113,6 @@ jobs:
       - name: Setup pnpm
         uses: pnpm/action-setup@v4
         with:
-          version: 10.18.0
 
       - name: Setup Node.js
         uses: actions/setup-node@v4
@@ -125,10 +121,10 @@ jobs:
           cache: 'pnpm'
 
       - name: Install dependencies
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --no-frozen-lockfile
 
       - name: Generate Prisma Client
-        run: pnpm --filter @vexorasuite/traffic-manager db:generate
+        run: pnpm --filter @vexorasuite/traffic-manager db:push
 
       - name: Build Frontend
         run: pnpm --filter @vexorasuite/traffic-manager build

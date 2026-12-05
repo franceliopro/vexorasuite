@@ -1,0 +1,608 @@
+'use client';
+
+import { useState, useEffect } from 'react';
+import {
+  Plus,
+  Search,
+  Filter,
+  Funnel,
+  Target,
+  DollarSign,
+  TrendingUp,
+  Eye,
+  Edit,
+  Trash2,
+  Play,
+  Pause,
+  MoreVertical,
+  ChevronDown,
+  RefreshCw,
+  Download,
+  ExternalLink,
+  Instagram,
+  Chrome,
+  Music,
+  ShoppingBag,
+} from 'lucide-react';
+
+interface Campaign {
+  id: string;
+  name: string;
+  platform: 'META' | 'GOOGLE' | 'TIKTOK' | 'INSTAGRAM';
+  status: 'ACTIVE' | 'PAUSED' | 'DRAFT' | 'PENDING_REVIEW' | 'REJECTED' | 'COMPLETED' | 'ERROR';
+  objective: string;
+  spend: number;
+  budget: number;
+  budgetType: 'DAILY' | 'LIFETIME';
+  impressions: number;
+  clicks: number;
+  conversions: number;
+  roas: number;
+  cpa: number;
+  ctr: number;
+  startDate: string;
+  endDate?: string;
+  externalId?: string;
+}
+
+const mockCampaigns: Campaign[] = [
+  {
+    id: '1',
+    name: 'Black Friday 2024 - Prospecting',
+    platform: 'META',
+    status: 'ACTIVE',
+    objective: 'CONVERSIONS',
+    spend: 4500,
+    budget: 200,
+    budgetType: 'DAILY',
+    impressions: 125000,
+    clicks: 2100,
+    conversions: 67,
+    roas: 4.2,
+    cpa: 67.16,
+    ctr: 1.68,
+    startDate: '2024-11-01',
+    endDate: '2024-11-30',
+    externalId: '120330000123456789',
+  },
+  {
+    id: '2',
+    name: 'Google Search - Marca',
+    platform: 'GOOGLE',
+    status: 'ACTIVE',
+    objective: 'CONVERSIONS',
+    spend: 3200,
+    budget: 150,
+    budgetType: 'DAILY',
+    impressions: 89000,
+    clicks: 4680,
+    conversions: 89,
+    roas: 5.8,
+    cpa: 35.96,
+    ctr: 5.26,
+    startDate: '2024-10-15',
+    externalId: '1234567890',
+  },
+  {
+    id: '3',
+    name: 'TikTok Spark Ads - Produto X',
+    platform: 'TIKTOK',
+    status: 'ACTIVE',
+    objective: 'TRAFFIC',
+    spend: 2100,
+    budget: 100,
+    budgetType: 'DAILY',
+    impressions: 189000,
+    clicks: 2835,
+    conversions: 34,
+    roas: 3.1,
+    cpa: 61.76,
+    ctr: 1.5,
+    startDate: '2024-11-10',
+    endDate: '2024-12-10',
+    externalId: '734567890123456789',
+  },
+  {
+    id: '4',
+    name: 'Instagram Reels - Retargeting',
+    platform: 'INSTAGRAM',
+    status: 'PAUSED',
+    objective: 'CONVERSIONS',
+    spend: 1800,
+    budget: 80,
+    budgetType: 'DAILY',
+    impressions: 56000,
+    clicks: 1120,
+    conversions: 42,
+    roas: 4.5,
+    cpa: 42.86,
+    ctr: 2.0,
+    startDate: '2024-11-05',
+    endDate: '2024-11-25',
+    externalId: '987654321098765432',
+  },
+  {
+    id: '5',
+    name: 'Meta Advantage+ Shopping',
+    platform: 'META',
+    status: 'ACTIVE',
+    objective: 'CATALOG_SALES',
+    spend: 5600,
+    budget: 250,
+    budgetType: 'DAILY',
+    impressions: 245000,
+    clicks: 4900,
+    conversions: 112,
+    roas: 3.8,
+    cpa: 50.00,
+    ctr: 2.0,
+    startDate: '2024-10-01',
+    externalId: '111222333444555666',
+  },
+  {
+    id: '6',
+    name: 'YouTube Shorts - Awareness',
+    platform: 'GOOGLE',
+    status: 'DRAFT',
+    objective: 'BRAND_AWARENESS',
+    spend: 0,
+    budget: 300,
+    budgetType: 'DAILY',
+    impressions: 0,
+    clicks: 0,
+    conversions: 0,
+    roas: 0,
+    cpa: 0,
+    ctr: 0,
+    startDate: '2024-12-01',
+    endDate: '2024-12-31',
+  },
+];
+
+const platformIcons = {
+  META: Instagram,
+  GOOGLE: Chrome,
+  TIKTOK: Music,
+  INSTAGRAM: Instagram,
+};
+
+const platformColors = {
+  META: 'bg-blue-600',
+  GOOGLE: 'bg-blue-500',
+  TIKTOK: 'bg-gray-900',
+  INSTAGRAM: 'bg-pink-600',
+};
+
+const platformLabels = {
+  META: 'Meta',
+  GOOGLE: 'Google',
+  TIKTOK: 'TikTok',
+  INSTAGRAM: 'Instagram',
+};
+
+const statusConfig = {
+  ACTIVE: { label: 'Ativa', class: 'badge-success', icon: Play },
+  PAUSED: { label: 'Pausada', class: 'badge-warning', icon: Pause },
+  DRAFT: { label: 'Rascunho', class: 'badge-gray', icon: Edit },
+  PENDING_REVIEW: { label: 'Em Análise', class: 'badge-primary', icon: Clock },
+  REJECTED: { label: 'Rejeitada', class: 'badge-danger', icon: AlertCircle },
+  COMPLETED: { label: 'Concluída', class: 'badge-purple', icon: CheckCircle },
+  ERROR: { label: 'Erro', class: 'badge-danger', icon: AlertTriangle },
+};
+
+import { Clock, CheckCircle, AlertCircle, AlertTriangle, Send } from 'lucide-react';
+
+export function CampaignsView({ tenantId }: { tenantId?: string }) {
+  const [campaigns, setCampaigns] = useState<Campaign[]>(mockCampaigns);
+  const [filteredCampaigns, setFilteredCampaigns] = useState<Campaign[]>(mockCampaigns);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState<string>('all');
+  const [platformFilter, setPlatformFilter] = useState<string>('all');
+  const [sortConfig, setSortConfig] = useState<{ key: keyof Campaign; direction: 'asc' | 'desc' }>({ key: 'spend', direction: 'desc' });
+  const [isLoading, setIsLoading] = useState(false);
+  const [showCreateModal, setShowCreateModal] = useState(false);
+  const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
+
+  useEffect(() => {
+    let result = [...campaigns];
+
+    if (searchQuery) {
+      const query = searchQuery.toLowerCase();
+      result = result.filter(c =>
+        c.name.toLowerCase().includes(query) ||
+        c.externalId?.toLowerCase().includes(query)
+      );
+    }
+
+    if (statusFilter !== 'all') {
+      result = result.filter(c => c.status === statusFilter);
+    }
+
+    if (platformFilter !== 'all') {
+      result = result.filter(c => c.platform === platformFilter);
+    }
+
+    result.sort((a, b) => {
+      const aVal = a[sortConfig.key];
+      const bVal = b[sortConfig.key];
+      if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
+      if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1;
+      return 0;
+    });
+
+    setFilteredCampaigns(result);
+  }, [campaigns, searchQuery, statusFilter, platformFilter, sortConfig]);
+
+  const handleSort = (key: keyof Campaign) => {
+    setSortConfig(prev => ({
+      key,
+      direction: prev.key === key && prev.direction === 'asc' ? 'desc' : 'asc',
+    }));
+  };
+
+  const handleStatusChange = (campaign: Campaign, newStatus: Campaign['status']) => {
+    setCampaigns(prev => prev.map(c => c.id === campaign.id ? { ...c, status: newStatus } : c));
+  };
+
+  const handleDelete = (id: string) => {
+    if (confirm('Tem certeza que deseja excluir esta campanha?')) {
+      setCampaigns(prev => prev.filter(c => c.id !== id));
+    }
+  };
+
+  const formatCurrency = (value: number) => {
+    return new Intl.NumberFormat('pt-BR', { style: 'currency', currency: 'BRL' }).format(value);
+  };
+
+  const formatNumber = (value: number) => {
+    return new Intl.NumberFormat('pt-BR').format(value);
+  };
+
+  return (
+    <div className="space-y-6 animate-fadeIn">
+      {/* Header */}
+      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4">
+        <div>
+          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">Campanhas de Tráfego</h2>
+          <p className="text-gray-500 dark:text-gray-400 mt-1">
+            Gerencie campanhas no Meta Ads, Google Ads e TikTok Ads
+          </p>
+        </div>
+        <div className="flex items-center gap-3">
+          <button className="btn btn-outline btn-sm">
+            <RefreshCw className="w-4 h-4" />
+            Sincronizar
+          </button>
+          <button className="btn btn-outline btn-sm">
+            <Download className="w-4 h-4" />
+            Exportar
+          </button>
+          <button className="btn btn-primary" onClick={() => setShowCreateModal(true)}>
+            <Plus className="w-4 h-4" />
+            Nova Campanha
+          </button>
+        </div>
+      </div>
+
+      {/* Filters & Search */}
+      <div className="card p-4">
+        <div className="flex flex-col sm:flex-row gap-4">
+          <div className="relative flex-1">
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+            <input
+              type="text"
+              placeholder="Buscar por nome, ID externo..."
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="input pl-10"
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <select
+              value={statusFilter}
+              onChange={(e) => setStatusFilter(e.target.value)}
+              className="input w-auto"
+            >
+              <option value="all">Todos os Status</option>
+              <option value="ACTIVE">Ativas</option>
+              <option value="PAUSED">Pausadas</option>
+              <option value="DRAFT">Rascunho</option>
+              <option value="PENDING_REVIEW">Em Análise</option>
+              <option value="REJECTED">Rejeitadas</option>
+              <option value="COMPLETED">Concluídas</option>
+            </select>
+            <select
+              value={platformFilter}
+              onChange={(e) => setPlatformFilter(e.target.value)}
+              className="input w-auto"
+            >
+              <option value="all">Todas Plataformas</option>
+              <option value="META">Meta</option>
+              <option value="GOOGLE">Google</option>
+              <option value="TIKTOK">TikTok</option>
+              <option value="INSTAGRAM">Instagram</option>
+            </select>
+            <button className="btn btn-outline btn-sm">
+              <Funnel className="w-4 h-4" />
+              Filtros Avançados
+            </button>
+          </div>
+        </div>
+      </div>
+
+      {/* Summary Cards */}
+      <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
+        {[
+          { label: 'Campanhas Ativas', value: campaigns.filter(c => c.status === 'ACTIVE').length, icon: Target, color: 'text-green-600' },
+          { label: 'Gasto Total', value: formatCurrency(campaigns.reduce((sum, c) => sum + c.spend, 0)), icon: DollarSign, color: 'text-blue-600' },
+          { label: 'Conversões Totais', value: formatNumber(campaigns.reduce((sum, c) => sum + c.conversions, 0)), icon: TrendingUp, color: 'text-purple-600' },
+          { label: 'ROAS Médio', value: campaigns.length > 0 ? (campaigns.reduce((sum, c) => sum + c.roas, 0) / campaigns.filter(c => c.roas > 0).length).toFixed(2) + 'x' : '0x', icon: TrendingUp, color: 'text-orange-600' },
+        ].map((stat, i) => (
+          <div key={i} className="card p-4">
+            <div className="flex items-center justify-between">
+              <div>
+                <p className="text-sm text-gray-500 dark:text-gray-400">{stat.label}</p>
+                <p className="text-2xl font-bold text-gray-900 dark:text-white mt-1">{stat.value}</p>
+              </div>
+              <div className={`p-3 rounded-xl bg-opacity-10 ${stat.color.replace('text-', 'bg-').replace('600', '100')}`}>
+                <stat.icon className="w-5 h-5" style={{ color: stat.color.replace('text-', '') }} />
+              </div>
+            </div>
+          </div>
+        ))}
+      </div>
+
+      {/* Campaigns Table */}
+      <div className="card overflow-hidden">
+        <div className="overflow-x-auto">
+          <table className="table">
+            <thead>
+              <tr>
+                {[
+                  { key: 'name', label: 'Campanha' },
+                  { key: 'platform', label: 'Plataforma' },
+                  { key: 'objective', label: 'Objetivo' },
+                  { key: 'status', label: 'Status' },
+                  { key: 'spend', label: 'Gasto' },
+                  { key: 'budget', label: 'Orçamento' },
+                  { key: 'impressions', label: 'Impressões' },
+                  { key: 'clicks', label: 'Cliques' },
+                  { key: 'conversions', label: 'Conversões' },
+                  { key: 'roas', label: 'ROAS' },
+                  { key: 'cpa', label: 'CPA' },
+                  { key: 'ctr', label: 'CTR' },
+                  { key: 'actions', label: 'Ações', sortable: false },
+                ].map((col) => (
+                  <th
+                    key={col.key}
+                    className={col.sortable !== false ? 'cursor-pointer hover:bg-gray-200 dark:hover:bg-gray-700' : ''}
+                    onClick={() => col.sortable !== false && handleSort(col.key as keyof Campaign)}
+                  >
+                    <div className="flex items-center gap-1">
+                      {col.label}
+                      {col.sortable !== false && sortConfig.key === col.key && (
+                        sortConfig.direction === 'asc' ? <ChevronDown className="w-4 h-4" /> : <ChevronDown className="w-4 h-4 rotate-180" />
+                      )}
+                    </div>
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {filteredCampaigns.length === 0 ? (
+                <tr>
+                  <td colSpan={13} className="text-center py-12 text-gray-500">
+                    Nenhuma campanha encontrada
+                  </td>
+                </tr>
+              ) : (
+                filteredCampaigns.map((campaign) => {
+                  const PlatformIcon = platformIcons[campaign.platform];
+                  const status = statusConfig[campaign.status];
+                  const StatusIcon = status.icon;
+
+                  return (
+                    <tr key={campaign.id} className="hover:bg-gray-50 dark:hover:bg-gray-800/50">
+                      <td className="font-medium text-gray-900 dark:text-white">
+                        <div className="flex items-center gap-2">
+                          <PlatformIcon className={`w-4 h-4 ${platformColors[campaign.platform]} text-white`} />
+                          <span className="truncate max-w-xs">{campaign.name}</span>
+                        </div>
+                        {campaign.externalId && (
+                          <p className="text-xs text-gray-400 mt-0.5 font-mono">{campaign.externalId}</p>
+                        )}
+                      </td>
+                      <td>
+                        <span className={`badge ${platformColors[campaign.platform].replace('bg-', 'badge-').replace('600', '')} text-white`}>
+                          {platformLabels[campaign.platform]}
+                        </span>
+                      </td>
+                      <td className="text-sm text-gray-600 dark:text-gray-400">{campaign.objective.replace('_', ' ')}</td>
+                      <td>
+                        <span className={`badge ${status.class} flex items-center gap-1`}>
+                          <StatusIcon className="w-3 h-3" />
+                          {status.label}
+                        </span>
+                      </td>
+                      <td className="font-medium text-gray-900 dark:text-white">{formatCurrency(campaign.spend)}</td>
+                      <td className="text-sm text-gray-600 dark:text-gray-400">
+                        {formatCurrency(campaign.budget)}/{campaign.budgetType === 'DAILY' ? 'dia' : 'total'}
+                      </td>
+                      <td className="text-sm text-gray-600 dark:text-gray-400">{formatNumber(campaign.impressions)}</td>
+                      <td className="text-sm text-gray-600 dark:text-gray-400">{formatNumber(campaign.clicks)}</td>
+                      <td className="font-medium text-green-600 dark:text-green-400">{formatNumber(campaign.conversions)}</td>
+                      <td className="font-bold text-purple-600 dark:text-purple-400">{campaign.roas.toFixed(2)}x</td>
+                      <td className="text-sm text-gray-600 dark:text-gray-400">{formatCurrency(campaign.cpa)}</td>
+                      <td className="text-sm text-gray-600 dark:text-gray-400">{campaign.ctr.toFixed(2)}%</td>
+                      <td>
+                        <div className="flex items-center gap-1">
+                          <button
+                            onClick={() => setEditingCampaign(campaign)}
+                            className="btn btn-ghost btn-icon btn-sm p-1.5"
+                            aria-label="Editar campanha"
+                          >
+                            <Eye className="w-4 h-4" />
+                          </button>
+                          <div className="relative">
+                            <button
+                              className="btn btn-ghost btn-icon btn-sm p-1.5"
+                              aria-label="Mais opções"
+                            >
+                              <MoreVertical className="w-4 h-4" />
+                            </button>
+                            <div className="dropdown">
+                              <button
+                                className="dropdown-item flex items-center gap-2"
+                                onClick={() => handleStatusChange(campaign, campaign.status === 'ACTIVE' ? 'PAUSED' : 'ACTIVE')}
+                              >
+                                {campaign.status === 'ACTIVE' ? <Pause className="w-4 h-4" /> : <Play className="w-4 h-4" />}
+                                {campaign.status === 'ACTIVE' ? 'Pausar' : 'Ativar'}
+                              </button>
+                              <button
+                                className="dropdown-item flex items-center gap-2"
+                                onClick={() => setEditingCampaign(campaign)}
+                              >
+                                <Edit className="w-4 h-4" />
+                                Editar
+                              </button>
+                              <button
+                                className="dropdown-item flex items-center gap-2"
+                                onClick={() => window.open(`/traffic/campaigns/${campaign.id}`, '_blank')}
+                              >
+                                <ExternalLink className="w-4 h-4" />
+                                Ver Detalhes
+                              </button>
+                              <div className="dropdown-divider" />
+                              <button
+                                className="dropdown-item flex items-center gap-2 danger"
+                                onClick={() => handleDelete(campaign.id)}
+                              >
+                                <Trash2 className="w-4 h-4" />
+                                Excluir
+                              </button>
+                            </div>
+                          </div>
+                        </div>
+                      </td>
+                    </tr>
+                  );
+                })
+              )}
+            </tbody>
+          </table>
+        </div>
+
+        {/* Pagination */}
+        <div className="px-4 py-3 border-t border-gray-200 dark:border-gray-800 flex items-center justify-between">
+          <p className="text-sm text-gray-500">
+            Mostrando {filteredCampaigns.length} de {campaigns.length} campanhas
+          </p>
+          <div className="flex items-center gap-2">
+            <button className="btn btn-outline btn-sm" disabled>Anterior</button>
+            <button className="btn btn-outline btn-sm" disabled>Próxima</button>
+          </div>
+        </div>
+      </div>
+
+      {/* Create/Edit Modal */}
+      {(showCreateModal || editingCampaign) && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+          <div className="overlay" onClick={() => { setShowCreateModal(false); setEditingCampaign(null); }} />
+          <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-scaleIn">
+            <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+              <h3 className="text-xl font-bold text-gray-900 dark:text-white">
+                {editingCampaign ? 'Editar Campanha' : 'Nova Campanha'}
+              </h3>
+              <button
+                onClick={() => { setShowCreateModal(false); setEditingCampaign(null); }}
+                className="btn btn-ghost btn-icon"
+              >
+                <X className="w-5 h-5" />
+              </button>
+            </div>
+            <form className="p-6 space-y-6" onSubmit={(e) => { e.preventDefault(); setShowCreateModal(false); setEditingCampaign(null); }}>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Nome da Campanha</label>
+                  <input type="text" className="input" placeholder="Ex: Black Friday 2024 - Prospecting" defaultValue={editingCampaign?.name} required />
+                </div>
+                <div>
+                  <label className="label">Plataforma</label>
+                  <select className="input" defaultValue={editingCampaign?.platform}>
+                    <option value="META">Meta Ads (Facebook/Instagram)</option>
+                    <option value="GOOGLE">Google Ads</option>
+                    <option value="TIKTOK">TikTok Ads</option>
+                    <option value="INSTAGRAM">Instagram Ads (Direto)</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Objetivo</label>
+                  <select className="input" defaultValue={editingCampaign?.objective}>
+                    <option value="CONVERSIONS">Conversões</option>
+                    <option value="TRAFFIC">Tráfego</option>
+                    <option value="BRAND_AWARENESS">Reconhecimento de Marca</option>
+                    <option value="REACH">Alcance</option>
+                    <option value="ENGAGEMENT">Engajamento</option>
+                    <option value="VIDEO_VIEWS">Visualizações de Vídeo</option>
+                    <option value="LEAD_GENERATION">Geração de Leads</option>
+                    <option value="MESSAGES">Mensagens</option>
+                    <option value="CATALOG_SALES">Vendas do Catálogo</option>
+                    <option value="STORE_VISITS">Visitas à Loja</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Status</label>
+                  <select className="input" defaultValue={editingCampaign?.status}>
+                    <option value="DRAFT">Rascunho</option>
+                    <option value="PENDING_REVIEW">Enviar para Análise</option>
+                    <option value="ACTIVE">Ativa</option>
+                    <option value="PAUSED">Pausada</option>
+                  </select>
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+                <div>
+                  <label className="label">Orçamento Diário (R$)</label>
+                  <input type="number" step="0.01" className="input" placeholder="200" defaultValue={editingCampaign?.budget} />
+                </div>
+                <div>
+                  <label className="label">Tipo de Orçamento</label>
+                  <select className="input" defaultValue={editingCampaign?.budgetType}>
+                    <option value="DAILY">Diário</option>
+                    <option value="LIFETIME">Vitalício</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="label">Data de Início</label>
+                  <input type="date" className="input" defaultValue={editingCampaign?.startDate} />
+                </div>
+              </div>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                <div>
+                  <label className="label">Data de Término (opcional)</label>
+                  <input type="date" className="input" defaultValue={editingCampaign?.endDate} />
+                </div>
+                <div>
+                  <label className="label">ID da Conta de Anúncios (opcional)</label>
+                  <input type="text" className="input" placeholder="act_123456789" defaultValue={editingCampaign?.externalId} />
+                </div>
+              </div>
+              <div className="pt-4 border-t border-gray-200 dark:border-gray-800 flex justify-end gap-3">
+                <button type="button" className="btn btn-secondary" onClick={() => { setShowCreateModal(false); setEditingCampaign(null); }}>
+                  Cancelar
+                </button>
+                <button type="submit" className="btn btn-primary">
+                  {editingCampaign ? 'Salvar Alterações' : 'Criar Campanha'}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+}
+
+import { X } from 'lucide-react';

@@ -26,6 +26,35 @@ services:
       retries: 3
       start_period: 30s
 
+  traffic-manager:
+    build:
+      context: .
+      dockerfile: apps/traffic-manager/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_TRAFFIC_URL:-https://traffic.vexorasuite.com.br}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.vexorasuite.com.br}
+      API_INTERNAL_URL: http://api:3001
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vexora}:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no Dokploy}@postgres:5432/${POSTGRES_DB:-vexorasuite}
+    expose:
+      - "3001"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.vexora-traffic.rule=Host(`traffic.vexorasuite.com.br`)"
+      - "traefik.http.routers.vexora-traffic.entrypoints=web,websecure"
+      - "traefik.http.routers.vexora-traffic.service=vexora-traffic"
+      - "traefik.http.services.vexora-traffic.loadbalancer.server.port=3001"
+    depends_on:
+      api:
+        condition: service_healthy
+    healthcheck:
+      test: ["CMD", "node", "-e", "fetch('http://127.0.0.1:3001').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
   # Runs schema migrations once before API and workers start. It is intentionally
   # one-shot so every runtime process uses the same completed migration barrier.
   migration:
@@ -54,7 +83,7 @@ services:
       # The HTTP API never runs periodic work in production. The scheduler-worker below owns it.
       # Override only for a deliberate maintenance or local-development scenario.
       SCHEDULER_MODE: ${SCHEDULER_MODE:-worker}
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://app.vexorasuite.com.br}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://app.vexorasuite.com.br,https://traffic.vexorasuite.com.br}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Configure JWT_ACCESS_SECRET no Dokploy}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-https://app.vexorasuite.com.br}
       # A API fala com o serviço WAHA pela rede interna do Compose. No Dokploy, sobrescreva apenas se o WAHA estiver fora deste stack.
@@ -93,10 +122,6 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_TOKEN_ENCRYPTION_KEY: ${GOOGLE_TOKEN_ENCRYPTION_KEY:-}
-      # Submissões: destino continua Directus até a validação real do Payload.
-      SUBMISSIONS_PROVIDER: ${SUBMISSIONS_PROVIDER:-directus}
-      PAYLOAD_URL: ${PAYLOAD_URL:-}
-      PAYLOAD_TOKEN: ${PAYLOAD_TOKEN:-}
       DATABASE_URL: postgresql://${POSTGRES_USER:-vexora}:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no Dokploy}@postgres:5432/${POSTGRES_DB:-vexorasuite}
       REDIS_URL: redis://redis:6379
       # Rate limit uses the shared Redis counter and reads the real client IP from the proxy.

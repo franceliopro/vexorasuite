@@ -620,7 +620,7 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
                           {[1, 2, 3, 4, 5].map(star => (
                             <Star
                               key={star}
-                              className={`w-4 h-4 ${star <= contact.rating ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300 dark:text-gray-600'}`}
+                              className={`w-4 h-4 ${star <= (contact.rating ?? 0) ? 'fill-yellow-400 text-yellow-400' : 'text-gray-300 dark:text-gray-600'}`}
                             />
                           ))}
                           <span className="text-sm font-medium text-gray-900 dark:text-white ml-1">{contact.rating}.0</span>
@@ -756,9 +756,9 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
                           {[1, 2, 3, 4, 5].map(star => (
                             <button
                               key={star}
-                              className={`p-1 rounded ${showDetailModal.rating >= star ? 'text-yellow-400' : 'text-gray-300 dark:text-gray-600'} hover:scale-110 transition-transform`}
+                              className={`p-1 rounded ${(showDetailModal.rating ?? 0) >= star ? 'text-yellow-400' : 'text-gray-300 dark:text-gray-600'} hover:scale-110 transition-transform`}
                             >
-                              <Star className={`w-6 h-6 ${showDetailModal.rating >= star ? 'fill-current' : ''}`} />
+                              <Star className={`w-6 h-6 ${(showDetailModal.rating ?? 0) >= star ? 'fill-current' : ''}`} />
                             </button>
                           ))}
                         </div>

@@ -27,6 +27,13 @@ interface Contact {
   ratingComment?: string;
   sourceAutomationId?: string;
   sourceCampaignId?: string;
+  businessCategory?: string;
+  businessEmail?: string;
+  businessPhone?: string;
+  sourcePostId?: string;
+  sourceCommentId?: string;
+  ratingSentToGoogle?: boolean;
+  googleReviewUrl?: string;
 }
 
 interface ContactDetailModalProps {

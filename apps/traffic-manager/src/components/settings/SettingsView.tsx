@@ -32,6 +32,14 @@ import {
   TestTube,
   Wrench,
   ExternalLink,
+  Clock,
+  Edit,
+  Target,
+  Users,
+  Sun,
+  Moon,
+  Monitor,
+  Download,
 } from 'lucide-react';
 
 interface IntegrationConfig {
@@ -821,7 +829,7 @@ export function SettingsView({ tenantId }: { tenantId?: string }) {
                     </label>
                     <label className="label flex items-center gap-3 cursor-pointer">
                       <input type="checkbox" className="w-5 h-5 rounded border-gray-300 text-pink-600 focus:ring-pink-500" defaultChecked />
-                      <span>Anonimizar dados de contatos inativos > 1 ano</span>
+                      <span>Anonimizar dados de contatos inativos &gt; 1 ano</span>
                     </label>
                     <label className="label flex items-center gap-3 cursor-pointer">
                       <input type="checkbox" className="w-5 h-5 rounded border-gray-300 text-pink-600 focus:ring-pink-500" />
@@ -875,5 +883,3 @@ export function SettingsView({ tenantId }: { tenantId?: string }) {
     </div>
   );
 }
-
-import { Monitor, CheckCircle } from 'lucide-react';

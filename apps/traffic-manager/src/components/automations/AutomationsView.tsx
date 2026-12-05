@@ -70,6 +70,24 @@ interface AutomationAction {
   order: number;
 }
 
+const actionLabels: Record<string, string> = {
+  REPLY_COMMENT: 'Responder Comentário',
+  SEND_DM: 'Enviar DM Simples',
+  SEND_DM_WITH_BUTTON: 'Enviar DM com Botão',
+  SEND_DM_WITH_MEDIA: 'Enviar DM com Mídia',
+  FOLLOW_USER: 'Seguir Usuário',
+  UNFOLLOW_USER: 'Deixar de Seguir',
+  LIKE_COMMENT: 'Curtir Comentário',
+  HIDE_COMMENT: 'Ocultar Comentário',
+  DELETE_COMMENT: 'Excluir Comentário',
+  SEND_WHATSAPP_LINK: 'Enviar Link WhatsApp',
+  SEND_TELEGRAM_LINK: 'Enviar Link Telegram',
+  ASSIGN_AGENT: 'Atribuir Atendente',
+  SEND_FOLLOW_UP: 'Follow-up Automático',
+  REQUEST_RATING: 'Solicitar Avaliação',
+  AUTO_REPLY_FAQ: 'Auto-resposta FAQ',
+};
+
 const mockAutomations: Automation[] = [
   {
     id: '1',
@@ -203,7 +221,7 @@ const triggerTypes = [
   { value: 'COMMENT_REEL', label: 'Comentário em Reels', icon: Video },
   { value: 'COMMENT_STORY', label: 'Resposta no Story', icon: Image },
   { value: 'COMMENT_REMIX', label: 'Comentário em Remix', icon: Music },
-  { value: 'COMMENT_LIVE', label: 'Comentário na Live', icon: Broadcast },
+  { value: 'COMMENT_LIVE', label: 'Comentário na Live', icon: Radio },
   { value: 'NEW_FOLLOWER', label: 'Novo Seguidor', icon: UserPlus },
   { value: 'DM_RECEIVED', label: 'DM Recebida', icon: Send },
   { value: 'MENTION', label: 'Menção (@)', icon: AtSign },
@@ -211,7 +229,7 @@ const triggerTypes = [
   { value: 'REACTION', label: 'Reação (coração, fogo, etc)', icon: Heart },
 ];
 
-import { Video, Image, Music, Broadcast, AtSign, Reply, X } from 'lucide-react';
+import { Video, Image, Music, Radio, AtSign, Reply, X } from 'lucide-react';
 
 const actionTypes = [
   { value: 'REPLY_COMMENT', label: 'Responder Comentário', icon: MessageSquare },
@@ -451,6 +469,7 @@ export function AutomationsView({ tenantId }: { tenantId?: string }) {
               const status = statusConfig[automation.status];
               const StatusIcon = status.icon;
               const trigger = triggerTypes.find(t => t.value === automation.triggerType);
+              const TriggerIcon = trigger?.icon;
 
               return (
                 <div key={automation.id} className="p-6 hover:bg-gray-50 dark:hover:bg-gray-800/50 transition-colors">
@@ -467,7 +486,7 @@ export function AutomationsView({ tenantId }: { tenantId?: string }) {
                             {status.label}
                           </span>
                           <span className="badge badge-purple flex items-center gap-1">
-                            <trigger?.icon className="w-3 h-3" />
+                            {TriggerIcon ? <TriggerIcon className="w-3 h-3" /> : null}
                             {trigger?.label || automation.triggerType}
                           </span>
                           {automation.followToUnlock && (
@@ -609,20 +628,20 @@ function AutomationBuilder({
       order: actions.length + 1,
     };
     setActions([...actions, newAction]);
-    setAutomation(prev => ({ ...prev, actions: [...actions, newAction] }));
+    setAutomation((prev: any) => ({ ...prev, actions: [...actions, newAction] }));
   };
 
   const removeAction = (index: number) => {
     const newActions = actions.filter((_, i) => i !== index).map((a, i) => ({ ...a, order: i + 1 }));
     setActions(newActions);
-    setAutomation(prev => ({ ...prev, actions: newActions }));
+    setAutomation((prev: any) => ({ ...prev, actions: newActions }));
   };
 
   const updateActionConfig = (index: number, config: Record<string, any>) => {
     const newActions = [...actions];
-    newActions[index] = { ...newActions[index], config };
+    newActions[index] = { ...(newActions[index] as any), config } as any;
     setActions(newActions);
-    setAutomation(prev => ({ ...prev, actions: newActions }));
+    setAutomation((prev: any) => ({ ...prev, actions: newActions }));
   };
 
   if (step === 1) {
@@ -660,14 +679,14 @@ function AutomationBuilder({
               <label className="label">Gatilho (Trigger) *</label>
               <p className="text-sm text-gray-500 mt-1 mb-3">O que vai iniciar esta automação?</p>
               <div className="grid grid-cols-2 md:grid-cols-3 gap-3">
-                {triggerTypes.map(trigger => {
+                {triggerTypes.map((trigger: any) => {
                   const Icon = trigger.icon;
                   const isSelected = selectedTrigger === trigger.value;
                   return (
                     <button
                       key={trigger.value}
                       type="button"
-                      onClick={() => { setSelectedTrigger(trigger.value); setAutomation(prev => ({...prev, triggerType: trigger.value, triggerConfig: {} })); }}
+                      onClick={() => { setSelectedTrigger(trigger.value); setAutomation((prev: any) => ({...prev, triggerType: trigger.value, triggerConfig: {} })); }}
                       className={`p-4 rounded-xl border-2 text-left transition-all ${isSelected ? 'border-pink-500 bg-pink-50 dark:bg-pink-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-pink-300'}`}
                     >
                       <div className="flex items-center gap-3">
@@ -728,7 +747,7 @@ function AutomationBuilder({
                 </div>
               ) : (
                 <div className="p-4 bg-gray-50 dark:bg-gray-800 rounded-xl">
-                  <p className="text-gray-600 dark:text-gray-400">Configurações específicas para {triggerTypes.find(t => t.value === selectedTrigger)?.label} serão adicionadas aqui.</p>
+                  <p className="text-gray-600 dark:text-gray-400">Configurações específicas para {triggerTypes.find((t: any) => t.value === selectedTrigger)?.label} serão adicionadas aqui.</p>
                 </div>
               )}
             </div>
@@ -768,7 +787,7 @@ function AutomationBuilder({
             <div className="mb-6">
               <h4 className="font-medium text-gray-900 dark:text-white mb-3">Adicionar Ação</h4>
               <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
-                {actionTypes.map(action => {
+                {actionTypes.map((action: any) => {
                   const Icon = action.icon;
                   return (
                     <button
@@ -804,7 +823,7 @@ function AutomationBuilder({
               ) : (
                 <div className="space-y-3 automation-flow">
                   {actions.map((action, index) => {
-                    const ActionIcon = actionTypes.find(t => t.value === action.type)?.icon;
+                    const ActionIcon = actionTypes.find((t: any) => t.value === action.type)?.icon;
                     return (
                       <div key={index} className="automation-step">
                         <div className="flex items-start gap-3 p-4 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700">
@@ -1013,5 +1032,3 @@ function AutomationBuilder({
 
   return null;
 }
-
-import { useState } from 'react';

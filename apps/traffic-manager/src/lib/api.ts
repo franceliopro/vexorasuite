@@ -86,7 +86,7 @@ export const trafficApi = {
       const searchParams = new URLSearchParams();
       if (params) {
         Object.entries(params).forEach(([key, value]) => {
-          if (value) searchParams.append(key, value);
+          if (value) searchParams.append(key, String(value));
         });
       }
       return request(`/api/traffic/campaigns/dashboard?${searchParams.toString()}`);
@@ -180,7 +180,7 @@ export const trafficApi = {
       const searchParams = new URLSearchParams();
       if (params) {
         Object.entries(params).forEach(([key, value]) => {
-          if (value) searchParams.append(key, value);
+          if (value) searchParams.append(key, String(value));
         });
       }
       return request(`/api/instagram/automations?${searchParams.toString()}`);
@@ -231,7 +231,7 @@ export const trafficApi = {
       const searchParams = new URLSearchParams();
       if (params) {
         Object.entries(params).forEach(([key, value]) => {
-          if (value) searchParams.append(key, value);
+          if (value) searchParams.append(key, String(value));
         });
       }
       return request(`/api/instagram/contacts?${searchParams.toString()}`);

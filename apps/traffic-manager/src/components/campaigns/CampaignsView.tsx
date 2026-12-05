@@ -5,7 +5,6 @@ import {
   Plus,
   Search,
   Filter,
-  Funnel,
   Target,
   DollarSign,
   TrendingUp,
@@ -223,8 +222,8 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
     }
 
     result.sort((a, b) => {
-      const aVal = a[sortConfig.key];
-      const bVal = b[sortConfig.key];
+      const aVal: any = a[sortConfig.key];
+      const bVal: any = b[sortConfig.key];
       if (aVal < bVal) return sortConfig.direction === 'asc' ? -1 : 1;
       if (aVal > bVal) return sortConfig.direction === 'asc' ? 1 : -1;
       return 0;
@@ -323,7 +322,7 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
               <option value="INSTAGRAM">Instagram</option>
             </select>
             <button className="btn btn-outline btn-sm">
-              <Funnel className="w-4 h-4" />
+              <Filter className="w-4 h-4" />
               Filtros Avançados
             </button>
           </div>

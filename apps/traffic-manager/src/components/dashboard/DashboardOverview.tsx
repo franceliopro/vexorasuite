@@ -48,13 +48,14 @@ interface KPIData {
   value: string | number;
   change: number;
   changeLabel: string;
-  icon: React.ComponentType<{ className?: string }>;
+  icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>;
   color: string;
   trend: 'up' | 'down' | 'neutral';
 }
 
 interface ChartDataPoint {
   date: string;
+  fullDate: string;
   spend: number;
   impressions: number;
   clicks: number;
@@ -228,7 +229,7 @@ export function DashboardOverview({ tenantId }: { tenantId?: string }) {
 
   const currentData = chartData[chartData.length - 1];
   const previousData = chartData[chartData.length - 2];
-  const metricChange = previousData
+  const metricChange = currentData && previousData
     ? ((currentData[chartMetric] - previousData[chartMetric]) / previousData[chartMetric] * 100)
     : 0;
 
@@ -322,7 +323,7 @@ export function DashboardOverview({ tenantId }: { tenantId?: string }) {
           <div className="chart-container" style={{ height: 320 }}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={chartData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" darkStroke="#334155" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis
                   dataKey="date"
                   tick={{ fill: '#64748b', fontSize: 11 }}
@@ -420,9 +421,9 @@ export function DashboardOverview({ tenantId }: { tenantId?: string }) {
                     yAxisId="left"
                     dataKey="conversions"
                     fill="#f59e0b"
-                    radius={[4, 4, 0, 0]}
+                    radius={[4, 4, 0, 0] as [number, number, number, number]}
                     name="conversions"
-                    maxBarWidth={40}
+                    maxBarSize={40}
                   />
                 )}
                 {chartMetric === 'roas' && (
@@ -616,7 +617,7 @@ export function DashboardOverview({ tenantId }: { tenantId?: string }) {
                     <div
                       className="h-full absolute top-0 left-0 rounded"
                       style={{
-                        width: `${(([13200, 856, 436][index] || 1) / [724000, 13200, 856][index]) * 100}%`,
+                        width: `${(([13200, 856, 436][index] || 1) / ([724000, 13200, 856][index] || 1)) * 100}%`,
                         background: `linear-gradient(90deg, ${step.color}, ${['#8b5cf6', '#10b981', '#f59e0b'][index]})`,
                       }}
                     />

@@ -14,7 +14,6 @@ import {
   Activity,
   Zap,
   BarChart3,
-  PieChart,
   LineChart as LineChartIcon,
   RefreshCw,
   ChevronLeft,
@@ -45,6 +44,7 @@ import { ptBR } from 'date-fns/locale';
 
 interface AnalyticsDataPoint {
   date: string;
+  fullDate: string;
   spend: number;
   impressions: number;
   clicks: number;
@@ -195,7 +195,7 @@ export function AnalyticsView({ tenantId }: { tenantId?: string }) {
 
   const currentData = aggregatedData[aggregatedData.length - 1];
   const previousData = aggregatedData[aggregatedData.length - 2];
-  const metricChange = previousData && previousData[chartMetric] > 0
+  const metricChange = currentData && previousData && previousData[chartMetric] > 0
     ? ((currentData[chartMetric] - previousData[chartMetric]) / previousData[chartMetric] * 100)
     : 0;
 
@@ -320,7 +320,7 @@ export function AnalyticsView({ tenantId }: { tenantId?: string }) {
           <div className="chart-container" style={{ height: 350 }}>
             <ResponsiveContainer width="100%" height="100%">
               <ComposedChart data={aggregatedData}>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" darkStroke="#334155" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis
                   dataKey="date"
                   tick={{ fill: '#64748b', fontSize: 11 }}
@@ -374,7 +374,7 @@ export function AnalyticsView({ tenantId }: { tenantId?: string }) {
                   <Line yAxisId="left" type="monotone" dataKey="clicks" stroke="#10b981" strokeWidth={2} dot={{ r: 3 }} activeDot={{ r: 5 }} name="clicks" />
                 )}
                 {chartMetric === 'conversions' && (
-                  <Bar yAxisId="left" dataKey="conversions" fill="#f59e0b" radius={[4, 4, 0, 0]} name="conversions" maxBarWidth={30} />
+                  <Bar yAxisId="left" dataKey="conversions" fill="#f59e0b" radius={[4, 4, 0, 0] as any} name="conversions" maxBarSize={30} />
                 )}
                 {chartMetric === 'roas' && (
                   <Line yAxisId="right" type="monotone" dataKey="roas" stroke="#ec4899" strokeWidth={3} dot={{ r: 4, fill: '#ec4899' }} activeDot={{ r: 6 }} name="roas" />
@@ -483,7 +483,7 @@ export function AnalyticsView({ tenantId }: { tenantId?: string }) {
                 <p className="text-sm text-gray-500">{step.value.toLocaleString('pt-BR')}</p>
                 {index < funnelData.length - 1 && (
                   <div className="w-10 h-1 bg-gray-200 dark:bg-gray-700 mt-2 relative">
-                    <div className="h-full absolute top-0 left-0 rounded" style={{ width: `${funnelData[index + 1].rate}%`, background: `linear-gradient(90deg, ${COLORS[index % COLORS.length]}, ${COLORS[(index + 1) % COLORS.length]})` }} />
+                    <div className="h-full absolute top-0 left-0 rounded" style={{ width: `${funnelData[index + 1]?.rate ?? 0}%`, background: `linear-gradient(90deg, ${COLORS[index % COLORS.length]}, ${COLORS[(index + 1) % COLORS.length]})` }} />
                   </div>
                 )}
               </div>
@@ -495,11 +495,11 @@ export function AnalyticsView({ tenantId }: { tenantId?: string }) {
             <div className="chart-container" style={{ height: 250 }}>
               <ResponsiveContainer width="100%" height="100%">
                 <BarChart data={funnelData} layout="vertical">
-                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" darkStroke="#334155" />
+                  <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                   <XAxis type="number" tick={{ fill: '#64748b', fontSize: 11 }} tickFormatter={v => v.toLocaleString('pt-BR')} />
                   <YAxis dataKey="stage" type="category" tick={{ fill: '#64748b', fontSize: 12 }} width={100} />
                   <Tooltip contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-primary)', borderRadius: 'var(--radius-lg)' }} formatter={(value: number) => [value.toLocaleString('pt-BR'), 'Volume']} />
-                  <Bar dataKey="value" fill="#3b82f6" radius={[0, 4, 4, 0]} maxBarWidth={40} />
+                  <Bar dataKey="value" fill="#3b82f6" radius={[0, 4, 4, 0] as any} maxBarSize={40} />
                 </BarChart>
               </ResponsiveContainer>
             </div>
@@ -518,7 +518,7 @@ export function AnalyticsView({ tenantId }: { tenantId?: string }) {
           <div className="chart-container" style={{ height: 350 }}>
             <ResponsiveContainer width="100%" height="100%">
               <ScatterChart>
-                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" darkStroke="#334155" />
+                <CartesianGrid strokeDasharray="3 3" stroke="#e2e8f0" />
                 <XAxis dataKey="cpa" name="CPA (R$)" tick={{ fill: '#64748b', fontSize: 11 }} tickFormatter={v => `R$ ${v}`} />
                 <YAxis dataKey="roas" name="ROAS" tick={{ fill: '#64748b', fontSize: 11 }} tickFormatter={v => `${v}x`} />
                 <Tooltip contentStyle={{ background: 'var(--bg-card)', border: '1px solid var(--border-primary)', borderRadius: 'var(--radius-lg)' }} formatter={(value: number, name: string) => name === 'cpa' ? [`R$ ${value.toFixed(2)}`, 'CPA'] : [`${value.toFixed(2)}x`, 'ROAS']} />
@@ -642,5 +642,3 @@ export function AnalyticsView({ tenantId }: { tenantId?: string }) {
     </div>
   );
 }
-
-import { Users } from 'lucide-react';

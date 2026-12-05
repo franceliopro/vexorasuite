@@ -22,7 +22,7 @@ import {
   Moon,
   Sun,
 } from 'lucide-react';
-import { View, viewConfig } from '@/app/page';
+import { View, viewConfig } from '@/lib/views';
 
 interface SidebarProps {
   open: boolean;
@@ -134,7 +134,7 @@ export function Sidebar({
         {/* Navigation */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Menu principal">
           {navigationItems.map((item) => {
-            const Icon = icons[item.icon];
+            const Icon = icons[item.icon] ?? LayoutDashboard;
             const isActive = currentView === item.key;
             const href = viewConfig[item.key as View]?.href || item.href;
 

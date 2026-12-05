@@ -1,4 +1,5 @@
 import { Module } from '@nestjs/common';
+import { JwtModule } from '@nestjs/jwt';
 import { TrafficCampaignsController } from './traffic-campaigns.controller';
 import { TrafficCampaignsService } from './traffic-campaigns.service';
 import { TrafficInsightsController } from './traffic-insights.controller';
@@ -13,9 +14,10 @@ import { InstagramGraphService } from './instagram-graph.service';
 import { TrafficWebhookController } from './traffic-webhook.controller';
 import { PrismaModule } from '../prisma/prisma.module';
 import { OperationsModule } from '../operations/operations.module';
+import { AuthModule } from '../auth/auth.module';
 
 @Module({
-  imports: [PrismaModule, OperationsModule],
+  imports: [PrismaModule, OperationsModule, AuthModule, JwtModule.register({})],
   controllers: [
     TrafficCampaignsController,
     TrafficInsightsController,

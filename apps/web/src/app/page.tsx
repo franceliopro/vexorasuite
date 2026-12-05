@@ -124,6 +124,7 @@ import {
   LogOut,
   Palette,
   X,
+  Zap,
 } from "lucide-react";
 
 const iconMap = {
@@ -151,6 +152,7 @@ const iconMap = {
   finalize: CheckCircle2,
   "file-text": FileText,
   "graduation-cap": GraduationCap,
+  zap: Zap,
   "book-open": BookOpen,
   link: Link2,
 };
@@ -266,7 +268,7 @@ const SCHOOL_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typeo
 ];
 
 type NavigationChild = { label: string; target?: string; icon?: keyof typeof iconMap };
-type NavigationItem = { label: string; target?: string; icon: keyof typeof iconMap; children?: NavigationChild[] };
+type NavigationItem = { label: string; target?: string; icon: keyof typeof iconMap; children?: NavigationChild[]; external?: boolean; url?: string };
 const navigationIcon = (value?: string): keyof typeof iconMap => value && value in iconMap ? value as keyof typeof iconMap : "more";
 const targetOf = (item: { label: string; target?: string }) => item.target || item.label;
 const navigationForProfile = (items: SegmentNavigationItem[]): NavigationItem[] => items.map((item) => {
@@ -588,6 +590,7 @@ export default function HomePage() {
                 const visibleChildren=(item.children||[]).filter(child=>moduleVisible(targetOf(child))&&providerVisible(targetOf(child)));
                 const childActive = visibleChildren.some((child) => targetOf(child) === active);
                 const familyActive = (target === "Automação" && workspaceTabKey(active) === "automation") || (target === "Conexões" && workspaceTabKey(active) === "connections");
+                if (item.external && item.url) return <a key={item.label} href={item.url} target="_blank" rel="noopener noreferrer" title={sidebarCollapsed ? item.label : undefined} className="nav-item flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-zinc-100 hover:text-slate-950"><Icon name={item.icon} size={18}/>{!sidebarCollapsed && <span className="flex-1">{item.label}</span>}<ExternalLink size={14} aria-hidden="true"/></a>;
                 return <div className={accordionClass(expanded)} key={item.label}>
                   <button type="button" title={sidebarCollapsed ? item.label : undefined} aria-expanded={item.children ? expanded : undefined} onPointerEnter={()=>{if(!item.children)preloadWorkspace(target)}} onFocus={()=>{if(!item.children)preloadWorkspace(target)}} className={navItemClass(active === target || childActive || familyActive)}
                     onClick={() => {

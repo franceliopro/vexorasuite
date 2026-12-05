@@ -1,0 +1,44 @@
+import { Module } from '@nestjs/common';
+import { TrafficCampaignsController } from './traffic-campaigns.controller';
+import { TrafficCampaignsService } from './traffic-campaigns.service';
+import { TrafficInsightsController } from './traffic-insights.controller';
+import { TrafficInsightsService } from './traffic-insights.service';
+import { TrafficIntegrationsController } from './traffic-integrations.controller';
+import { TrafficIntegrationsService } from './traffic-integrations.service';
+import { InstagramAutomationController } from './instagram-automation.controller';
+import { InstagramAutomationService } from './instagram-automation.service';
+import { InstagramContactsController } from './instagram-contacts.controller';
+import { InstagramContactsService } from './instagram-contacts.service';
+import { InstagramGraphService } from './instagram-graph.service';
+import { TrafficWebhookController } from './traffic-webhook.controller';
+import { PrismaModule } from '../prisma/prisma.module';
+import { ZernioModule } from '../operations/zernio.module';
+
+@Module({
+  imports: [PrismaModule, ZernioModule],
+  controllers: [
+    TrafficCampaignsController,
+    TrafficInsightsController,
+    TrafficIntegrationsController,
+    InstagramAutomationController,
+    InstagramContactsController,
+    TrafficWebhookController,
+  ],
+  providers: [
+    TrafficCampaignsService,
+    TrafficInsightsService,
+    TrafficIntegrationsService,
+    InstagramAutomationService,
+    InstagramContactsService,
+    InstagramGraphService,
+  ],
+  exports: [
+    TrafficCampaignsService,
+    TrafficInsightsService,
+    TrafficIntegrationsService,
+    InstagramAutomationService,
+    InstagramContactsService,
+    InstagramGraphService,
+  ],
+})
+export class TrafficModule {}

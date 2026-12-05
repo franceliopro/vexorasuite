@@ -134,7 +134,7 @@ export class TrafficCampaignsService {
         startDate: dto.startDate ? new Date(dto.startDate) : undefined,
         endDate: dto.endDate ? new Date(dto.endDate) : undefined,
         targeting: dto.targeting,
-      },
+      } as any,
     });
 
     return updated;
@@ -191,6 +191,7 @@ export class TrafficCampaignsService {
 
   private async pushToPlatform(tenantId: string, campaignId: string, dto: any) {
     const campaign = await this.prisma.trafficCampaign.findUnique({ where: { id: campaignId } });
+    if (!campaign) throw new NotFoundException('Campanha não encontrada');
     const integration = await this.integrationsService.getIntegration(tenantId, campaign.platform);
 
     // TODO: Implementar criação real na API da plataforma
@@ -216,7 +217,7 @@ export class TrafficCampaignsService {
     // TODO: Implementar pause na API da plataforma
   }
 
-  async getDashboardStats(tenantId: string, dateRange?: { start: Date; end: Date }) {
+  async getDashboardStats(tenantId: string, dateRange?: { start?: Date; end?: Date }) {
     const start = dateRange?.start || new Date(Date.now() - 30 * 24 * 60 * 60 * 1000);
     const end = dateRange?.end || new Date();
 
@@ -276,7 +277,7 @@ export class TrafficCampaignsService {
     });
 
     return insights.reduce((acc, i) => {
-      const date = i.date.toISOString().split('T')[0];
+      const date = i.date.toISOString().slice(0, 10);
       if (!acc[date]) {
         acc[date] = { date, spend: 0, impressions: 0, clicks: 0, conversions: 0, roas: 0, cpa: 0, ctr: 0 };
       }

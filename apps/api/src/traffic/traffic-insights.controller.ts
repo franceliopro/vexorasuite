@@ -1,17 +1,13 @@
 import { Controller, Get, Query, UseGuards, Request } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { TrafficInsightsService } from './traffic-insights.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AuthGuard } from '../auth/auth.guard';
 
-@ApiTags('Traffic Insights')
-@ApiBearerAuth()
 @Controller('api/traffic/insights')
-@UseGuards(JwtAuthGuard)
+@UseGuards(AuthGuard)
 export class TrafficInsightsController {
   constructor(private readonly service: TrafficInsightsService) {}
 
   @Get('timeseries')
-  @ApiOperation({ summary: 'Série temporal de métricas' })
   async getTimeSeries(
     @Request() req: any,
     @Query('startDate') startDate: string,
@@ -30,7 +26,6 @@ export class TrafficInsightsController {
   }
 
   @Get('platform-comparison')
-  @ApiOperation({ summary: 'Comparativo entre plataformas' })
   async getPlatformComparison(
     @Request() req: any,
     @Query('startDate') startDate: string,
@@ -40,7 +35,6 @@ export class TrafficInsightsController {
   }
 
   @Get('funnel')
-  @ApiOperation({ summary: 'Funil de conversão' })
   async getFunnel(
     @Request() req: any,
     @Query('startDate') startDate: string,
@@ -51,7 +45,6 @@ export class TrafficInsightsController {
   }
 
   @Get('cohort')
-  @ApiOperation({ summary: 'Análise de coorte (retenção)' })
   async getCohort(
     @Request() req: any,
     @Query('months') months?: number,
@@ -60,7 +53,6 @@ export class TrafficInsightsController {
   }
 
   @Get('attribution')
-  @ApiOperation({ summary: 'Modelos de atribuição' })
   async getAttribution(
     @Request() req: any,
     @Query('model') model: 'last_click' | 'first_click' | 'linear' | 'time_decay' | 'data_driven',
@@ -71,7 +63,6 @@ export class TrafficInsightsController {
   }
 
   @Get('automations')
-  @ApiOperation({ summary: 'Performance das automações' })
   async getAutomationPerformance(
     @Request() req: any,
     @Query('startDate') startDate: string,

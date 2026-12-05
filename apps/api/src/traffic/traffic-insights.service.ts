@@ -124,7 +124,7 @@ export class TrafficInsightsService {
     // Simular diferentes modelos de atribuição
     const insights = await this.prisma.campaignInsight.findMany({
       where: { campaign: { tenantId }, date: { gte: startDate, lte: endDate } },
-      include: { campaign: { select: { platform: true, name: true } } },
+      include: { campaign: { select: { id: true, platform: true, name: true } } },
     });
 
     const byCampaign = insights.reduce((acc, i) => {
@@ -180,11 +180,11 @@ export class TrafficInsightsService {
     const grouped = insights.reduce((acc, i) => {
       let key: string;
       const date = new Date(i.date);
-      if (granularity === 'day') key = date.toISOString().split('T')[0];
+      if (granularity === 'day') key = date.toISOString().slice(0, 10);
       else if (granularity === 'week') {
         const weekStart = new Date(date);
         weekStart.setDate(date.getDate() - date.getDay());
-        key = weekStart.toISOString().split('T')[0];
+        key = weekStart.toISOString().slice(0, 10);
       } else {
         key = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}`;
       }

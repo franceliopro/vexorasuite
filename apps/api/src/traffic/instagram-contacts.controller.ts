@@ -1,17 +1,13 @@
 import { Controller, Get, Put, Post, Body, Param, Query, UseGuards, Request } from '@nestjs/common';
-import { ApiTags, ApiOperation, ApiBearerAuth } from '@nestjs/swagger';
 import { InstagramContactsService } from './instagram-contacts.service';
-import { JwtAuthGuard } from '../auth/jwt-auth.guard';
+import { AuthGuard } from '../auth/auth.guard';
 
-@ApiTags('Instagram Contacts')
-@ApiBearerAuth()
 @Controller('api/instagram/contacts')
-@UseGuards(JwtAuthGuard)
+@UseGuards(AuthGuard)
 export class InstagramContactsController {
   constructor(private readonly service: InstagramContactsService) {}
 
   @Get()
-  @ApiOperation({ summary: 'Listar contatos com filtros' })
   async findAll(
     @Request() req: any,
     @Query('search') search?: string,
@@ -25,13 +21,11 @@ export class InstagramContactsController {
   }
 
   @Get('tags')
-  @ApiOperation({ summary: 'Listar tags com contagem' })
   async getTags(@Request() req: any) {
     return this.service.getTags(req.user.tenantId);
   }
 
   @Get('ratings')
-  @ApiOperation({ summary: 'Listar avaliações' })
   async getRatings(
     @Request() req: any,
     @Query('automationId') automationId?: string,
@@ -50,19 +44,16 @@ export class InstagramContactsController {
   }
 
   @Get(':id')
-  @ApiOperation({ summary: 'Obter contato por ID' })
   async findOne(@Request() req: any, @Param('id') id: string) {
     return this.service.findOne(req.user.tenantId, id);
   }
 
   @Put(':id')
-  @ApiOperation({ summary: 'Atualizar contato' })
   async update(@Request() req: any, @Param('id') id: string, @Body() dto: any) {
     return this.service.update(req.user.tenantId, id, dto);
   }
 
   @Post('bulk')
-  @ApiOperation({ summary: 'Ação em lote (tags, DMs)' })
   async bulkAction(
     @Request() req: any,
     @Body() body: { action: 'addTag' | 'removeTag' | 'sendDM'; ids: string[]; data: any },
@@ -71,7 +62,6 @@ export class InstagramContactsController {
   }
 
   @Post('export/whatsapp')
-  @ApiOperation({ summary: 'Exportar contatos com WhatsApp para CSV' })
   async exportWhatsApp(@Request() req: any, @Body() body: { ids?: string[] }) {
     const contacts = await this.service.exportWhatsApp(req.user.tenantId, body.ids);
     // Return CSV format
@@ -83,7 +73,6 @@ export class InstagramContactsController {
   }
 
   @Post(':id/rating')
-  @ApiOperation({ summary: 'Enviar avaliação (1-5 estrelas)' })
   async submitRating(
     @Request() req: any,
     @Param('id') id: string,
@@ -93,7 +82,6 @@ export class InstagramContactsController {
   }
 
   @Put('ratings/:ratingId/review')
-  @ApiOperation({ summary: 'Aprovar/Rejeitar avaliação para Google (filtro empresa)' })
   async reviewRating(
     @Request() req: any,
     @Param('ratingId') ratingId: string,

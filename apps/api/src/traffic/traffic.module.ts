@@ -12,10 +12,10 @@ import { InstagramContactsService } from './instagram-contacts.service';
 import { InstagramGraphService } from './instagram-graph.service';
 import { TrafficWebhookController } from './traffic-webhook.controller';
 import { PrismaModule } from '../prisma/prisma.module';
-import { ZernioModule } from '../operations/zernio.module';
+import { OperationsModule } from '../operations/operations.module';
 
 @Module({
-  imports: [PrismaModule, ZernioModule],
+  imports: [PrismaModule, OperationsModule],
   controllers: [
     TrafficCampaignsController,
     TrafficInsightsController,

@@ -1,12 +1,10 @@
-import { Controller, Post, Body, Headers, RawBodyRequest, Req, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
-import { ApiTags, ApiOperation } from '@nestjs/swagger';
+import { Controller, Get, Post, Query, Body, Headers, RawBodyRequest, Req, HttpCode, HttpStatus, UseGuards } from '@nestjs/common';
 import { Request } from 'express';
 import { InstagramAutomationService } from './instagram-automation.service';
 import { ZernioService } from '../operations/zernio.service';
 import { PrismaService } from '../prisma/prisma.service';
 import { TrafficIntegrationsService } from './traffic-integrations.service';
 
-@ApiTags('Traffic Webhooks')
 @Controller('api/traffic/webhooks')
 export class TrafficWebhookController {
   constructor(
@@ -22,7 +20,6 @@ export class TrafficWebhookController {
 
   @Post('zernio')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Webhook Zernio (WhatsApp/Instagram)' })
   async handleZernioWebhook(
     @Req() req: RawBodyRequest<Request>,
     @Headers('x-zernio-signature') signature: string,
@@ -130,7 +127,6 @@ export class TrafficWebhookController {
   // ============================================
 
   @Get('instagram')
-  @ApiOperation({ summary: 'Verificação de webhook Instagram' })
   async verifyInstagramWebhook(
     @Query('hub.mode') mode: string,
     @Query('hub.verify_token') verifyToken: string,
@@ -153,7 +149,6 @@ export class TrafficWebhookController {
 
   @Post('instagram')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Webhook Instagram Graph API' })
   async handleInstagramWebhook(@Body() payload: any, @Req() req: Request) {
     // Identificar tenant pelo payload ou header
     const tenantId = await this.resolveTenantFromInstagramPayload(payload);
@@ -206,7 +201,6 @@ export class TrafficWebhookController {
 
   @Post('meta/ads')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Webhook Meta Ads (campanhas, leads, etc)' })
   async handleMetaAdsWebhook(@Body() payload: any) {
     // Verificar assinatura X-Hub-Signature-256
     // TODO: Implementar verificação HMAC
@@ -232,7 +226,6 @@ export class TrafficWebhookController {
 
   @Post('google/ads')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Webhook Google Ads (conversões, etc)' })
   async handleGoogleAdsWebhook(@Body() payload: any) {
     // Google Ads usa webhooks diferentes (Pub/Sub, etc)
     // Por enquanto, apenas log
@@ -246,7 +239,6 @@ export class TrafficWebhookController {
 
   @Post('tiktok/ads')
   @HttpCode(HttpStatus.OK)
-  @ApiOperation({ summary: 'Webhook TikTok Ads' })
   async handleTikTokAdsWebhook(@Body() payload: any) {
     // TikTok Ads webhook
     console.log('TikTok Ads webhook:', payload);
@@ -377,6 +369,7 @@ export class TrafficWebhookController {
           contactUsername: value.from?.username,
           contactName: value.from?.name,
           status: 'RUNNING',
+          executedActions: [],
         },
       });
       // Executar ações
@@ -386,7 +379,7 @@ export class TrafficWebhookController {
   private async processMetaLead(tenantId: string, lead: any) {
     // Criar/atualizar contato com dados do lead
     const contact = await this.prisma.instagramContact.upsert({
-      where: { tenantId_instagramUserId: { tenantId, instagramUserId: lead.leadgen_id } },
+      where: { instagramUserId: lead.leadgen_id },
       create: {
         tenantId,
         instagramUserId: lead.leadgen_id,
@@ -410,5 +403,3 @@ export class TrafficWebhookController {
     // TODO: Processar
   }
 }
-
-import { Query } from '@nestjs/common';

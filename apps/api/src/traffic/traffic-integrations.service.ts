@@ -143,7 +143,7 @@ export class TrafficIntegrationsService {
 
   async testConnection(tenantId: string, platform: string) {
     const integration = await this.getIntegration(tenantId, platform);
-    if (!integration?.connected) {
+    if (!integration) {
       throw new BadRequestException(`${platform} não está conectado`);
     }
 

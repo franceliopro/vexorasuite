@@ -163,6 +163,11 @@ model Tenant {
   schoolScheduleSlots       SchoolScheduleSlot[]
   schoolScheduleReservations SchoolScheduleReservation[]
   telephonyMissedCallFollowups TelephonyMissedCallFollowup[]
+  trafficCampaigns     TrafficCampaign[]
+  trafficIntegrations  TenantTrafficIntegration?
+  instagramContacts    InstagramContact[]
+  instagramAutomations InstagramAutomation[]
+  instagramConversations InstagramConversation[]
 
   @@map("tenants")
 }
@@ -1128,6 +1133,12 @@ model DocumentTemplate {
   kind        String   @default("QUOTE")
   name        String
   description String   @default("")
+  variables   Json     @default("[]")
+  body        String
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  documents   GeneratedDocument[]
 
   @@index([tenantId, kind])
   @@map("document_templates")
@@ -2108,50 +2119,6 @@ model StudioProject {
   @@map("studio_projects")
 }
 
-// Traffic Manager models
-// Véxora Suite - Prisma Schema (Master)
-// Combines: Sites Deploy + Traffic Manager + Instagram Automation + Core Tenant/User
-// ============================================
-// CORE: TENANT & USER (placeholder - expand as needed)
-// ============================================
-
-model Tenant {
-  id            String   @id @default(cuid())
-  name          String
-  slug          String   @unique
-  logo          String?
-  plan          String   @default("free")
-  settings      Json?
-  integrations  Json?
-  createdAt     DateTime @default(now())
-  updatedAt     DateTime @updatedAt
-
-  sites              Site[]
-  trafficCampaigns   TrafficCampaign[]
-  trafficIntegrations TenantTrafficIntegration?
-  instagramContacts  InstagramContact[]
-  instagramAutomations InstagramAutomation[]
-
-  @@index([slug])
-}
-
-model User {
-  id        String   @id @default(cuid())
-  tenantId  String
-  email     String
-  name      String
-  avatar    String?
-  role      String   @default("member")
-  settings  Json?
-  createdAt DateTime @default(now())
-  updatedAt DateTime @updatedAt
-
-  tenant Tenant @relation(fields: [tenantId], references: [id], onDelete: Cascade)
-
-  @@unique([tenantId, email])
-  @@index([tenantId])
-}
-
 // ============================================
 // TRAFFIC CAMPAIGNS (Meta, Google, TikTok)
 // ============================================
@@ -2741,15 +2708,6 @@ model InstagramConversation {
   @@index([lastMessageAt])
 }
 
-enum ConversationStatus {
-  OPEN
-  PENDING
-  RESOLVED
-  CLOSED
-  SPAM
-  BLOCKED
-}
-
 model InstagramMessage {
   id              String        @id @default(cuid())
   conversationId  String
@@ -2783,11 +2741,6 @@ model InstagramMessage {
   @@index([direction])
 }
 
-enum MessageDirection {
-  INBOUND
-  OUTBOUND
-}
-
 enum MessageType {
   TEXT
   IMAGE
@@ -2804,14 +2757,6 @@ enum MessageType {
   QUICK_REPLIES
   PRODUCT
   ORDER
-}
-
-enum MessageStatus {
-  SENT
-  DELIVERED
-  READ
-  FAILED
-  DELETED
 }
 
 // ============================================

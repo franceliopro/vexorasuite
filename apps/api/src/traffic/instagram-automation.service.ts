@@ -97,7 +97,7 @@ export class InstagramAutomationService {
         actions: dto.actions,
         followConfig: dto.followConfig,
         workingHours: dto.workingHours,
-      },
+      } as any,
     });
   }
 
@@ -124,7 +124,7 @@ export class InstagramAutomationService {
 
   async duplicate(tenantId: string, id: string, userId: string) {
     const automation = await this.findOne(tenantId, id);
-    const { id: _, createdAt, updatedAt, stats, ...data } = automation;
+    const { id: _, createdAt, updatedAt, campaign, executions, ratings, ...data } = automation;
 
     return this.prisma.instagramAutomation.create({
       data: {
@@ -135,7 +135,7 @@ export class InstagramAutomationService {
         totalTriggered: 0,
         totalExecuted: 0,
         totalFailed: 0,
-      },
+      } as any,
     });
   }
 
@@ -173,7 +173,7 @@ export class InstagramAutomationService {
           { triggerConfig: { path: ['postIds'], equals: [] } },
           { triggerConfig: { path: ['postIds'], equals: null } },
         ],
-      },
+      } as any,
     });
 
     for (const automation of automations) {
@@ -194,6 +194,7 @@ export class InstagramAutomationService {
           contactUsername: username,
           contactName: userName,
           status: 'RUNNING',
+          executedActions: [],
         },
       });
 
@@ -219,7 +220,7 @@ export class InstagramAutomationService {
     for (const automation of automations) {
       // Verificar FAQ match
       const faqMatch = this.matchFAQ(automation.triggerConfig, text);
-      if (!faqMatch && !automation.triggerConfig?.fallbackAction) continue;
+      if (!faqMatch && !(automation.triggerConfig as any)?.fallbackAction) continue;
 
       const execution = await this.prisma.automationExecution.create({
         data: {
@@ -228,6 +229,7 @@ export class InstagramAutomationService {
           contactUsername: username,
           contactName: userName,
           status: 'RUNNING',
+          executedActions: [],
         },
       });
 
@@ -255,6 +257,7 @@ export class InstagramAutomationService {
           contactUsername: username,
           contactName: userName,
           status: 'RUNNING',
+          executedActions: [],
         },
       });
 
@@ -333,7 +336,7 @@ export class InstagramAutomationService {
     } catch (error) {
       await this.prisma.automationExecution.update({
         where: { id: executionId },
-        data: { status: 'FAILED', errorMessage: error.message, executedActions },
+        data: { status: 'FAILED', errorMessage: (error as Error).message, executedActions },
       });
 
       await this.prisma.instagramAutomation.update({
@@ -553,7 +556,7 @@ export class InstagramAutomationService {
   }
 
   private timeToMinutes(timeStr: string): number {
-    const [hours, minutes] = timeStr.split(':').map(Number);
+    const [hours = 0, minutes = 0] = timeStr.split(':').map(Number);
     return hours * 60 + minutes;
   }
 }

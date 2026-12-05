@@ -27,7 +27,7 @@ export class InstagramGraphService {
     return config.config.businessAccountId;
   }
 
-  private async request<T>(tenantId: string, path: string, options: RequestInit = {}): Promise<T> {
+  private async request<T = any>(tenantId: string, path: string, options: RequestInit = {}): Promise<T> {
     const accessToken = await this.getAccessToken(tenantId);
     const url = `${GRAPH_API_BASE}${path}`;
 
@@ -91,7 +91,7 @@ export class InstagramGraphService {
     if (postIds.length === 0) {
       // Buscar posts recentes da conta
       const posts = await this.getRecentPosts(tenantId, 10);
-      const allComments = [];
+      const allComments: any[] = [];
       for (const post of posts.data) {
         const comments = await this.getComments(tenantId, post.id, since);
         allComments.push(...(comments.data || []).map((c: any) => ({ ...c, postId: post.id, postType: post.media_type })));
@@ -99,7 +99,7 @@ export class InstagramGraphService {
       return { data: allComments };
     }
 
-    const allComments = [];
+    const allComments: any[] = [];
     for (const postId of postIds) {
       const comments = await this.getComments(tenantId, postId, since);
       allComments.push(...(comments.data || []).map((c: any) => ({ ...c, postId })));

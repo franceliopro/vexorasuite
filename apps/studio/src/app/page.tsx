@@ -34,7 +34,7 @@ const NETWORKS: Network[] = [
 ];
 
 const THUMBS = ['#7c9cff', '#8d64ff', '#ff8791', '#e9bd60', '#64d9aa', '#06b6d4'];
-type Creative = { id: number; caption: string; day: string; time: string; networks: string[]; color: string };
+type Creative = { id: number; caption: string; day: string; time: string; networks: string[]; color: string; storageUrl?: string };
 function ymd(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function makeSix(theme: string): Creative[] {
   const base = new Date();
@@ -129,8 +129,40 @@ function Integrations() {
 }
 
 function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreatives: Dispatch<SetStateAction<Creative[]>> }) {
-  const [theme, setTheme] = useState('Clínica de estética — limpeza de pele');
-  function generate() { if (theme.trim()) setCreatives(makeSix(theme.trim())); }
+  const [theme, setTheme] = useState('Clínica de estética - limpeza de pele');
+  const [niche, setNiche] = useState('Estética');
+  async function generate() {
+    if (!theme.trim()) return;
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('vexora_token') : null;
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/studio/autopost`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ theme: theme.trim(), niche }),
+      });
+      if (res.ok) {
+        const items = (await res.json()) as Array<Record<string, unknown>>;
+        setCreatives(
+          items.map((c, i) => {
+            const meta = (c?.metadata || {}) as Record<string, unknown>;
+            return {
+              id: i + 1,
+              caption: typeof meta.caption === 'string' ? meta.caption : `${theme} (v${i + 1})`,
+              day: typeof meta.day === 'string' ? meta.day : ymd(new Date()),
+              time: typeof meta.time === 'string' ? meta.time : '09:00',
+              networks: Array.isArray(meta.networks) ? (meta.networks as string[]) : ['instagram'],
+              color: THUMBS[i % THUMBS.length]!,
+              storageUrl: typeof c?.storageUrl === 'string' ? c.storageUrl : '',
+            };
+          }),
+        );
+        return;
+      }
+    } catch {
+      /* fallback local */
+    }
+    setCreatives(makeSix(theme.trim()));
+  }
   function update(id: number, patch: Partial<Creative>) { setCreatives((p) => p.map((c) => (c.id === id ? { ...c, ...patch } : c))); }
   function toggle(id: number, net: string) { setCreatives((p) => p.map((c) => (c.id === id ? { ...c, networks: c.networks.includes(net) ? c.networks.filter((x) => x !== net) : [...c.networks, net] } : c))); }
   return (
@@ -147,7 +179,9 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {creatives.map((c) => (
               <div key={c.id} className="creative-card">
-                <div className="creative-thumb" style={{ background: c.color }}><ImageIcon className="h-6 w-6" /></div>
+                <div className="creative-thumb" style={{ background: c.color }}>
+                  {c.storageUrl ? <img src={c.storageUrl} alt="" className="h-full w-full object-cover" /> : <ImageIcon className="h-6 w-6" />}
+                </div>
                 <div className="grid gap-2 p-3">
                   <textarea className="input" rows={2} value={c.caption} onChange={(e) => update(c.id, { caption: e.target.value })} />
                   <div className="grid grid-cols-2 gap-2">

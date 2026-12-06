@@ -4,6 +4,7 @@ import { contactDisplayName, readablePhone } from "../lib/contact-identity";
 import { WhatsAppGlyph } from "./brand-glyph";
 import { tagForeground } from "../lib/tag-contrast";
 import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { ReviewCard } from "./review-card";
 import {
   Clock3,
   Compass,
@@ -405,6 +406,7 @@ export function ContactProfilePanel({
       data-bare={bare ? "true" : "false"}
       className={"flex min-w-0 flex-col overflow-hidden " + (bare ? "" : "rounded-xl border border-slate-200 bg-white dark:border-slate-700 dark:bg-slate-900 shadow-lg") + (!expanded ? " w-13" : "")}
     >
+      {expanded && !bare ? <ReviewCard contactId={contact.id} /> : null}
       {bare ? null : (
       <div data-testid="contact-profile-heading" className={"flex flex-none items-center gap-2.5 border-b border-slate-200 dark:border-slate-700 " + (expanded ? "px-3 pb-1.5 pt-3" : "justify-center p-2")}>
         {expanded ? (

@@ -111,6 +111,23 @@ function Overview() {
 }
 
 function Integrations() {
+  async function connect(net: string) {
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('vexora_token') : null;
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/channels/zernio/oauth/start/${net}`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+      });
+      const body = (await res.json().catch(() => ({}))) as { authorizationUrl?: string };
+      if (body?.authorizationUrl) {
+        window.location.assign(body.authorizationUrl);
+        return;
+      }
+      alert('Não foi possível iniciar a conexão com o Zernio.');
+    } catch {
+      alert('Falha ao conectar com o Zernio.');
+    }
+  }
   return (
     <Panel title="Integrações (Zernio)" actions={<span className="chip">6 redes</span>}>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
@@ -120,7 +137,7 @@ function Integrations() {
               <span className="net-dot" style={{ background: n.color }} />
               <strong className="text-sm">{n.label}</strong>
             </div>
-            <button className="btn secondary btn-sm">Conectar</button>
+            <button className="btn secondary btn-sm" onClick={() => void connect(n.id)}>Conectar</button>
           </div>
         ))}
       </div>

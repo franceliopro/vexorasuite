@@ -34,7 +34,7 @@ const NETWORKS: Network[] = [
 ];
 
 const THUMBS = ['#7c9cff', '#8d64ff', '#ff8791', '#e9bd60', '#64d9aa', '#06b6d4'];
-type Creative = { id: number; caption: string; day: string; time: string; networks: string[]; color: string; storageUrl?: string };
+type Creative = { id: number; caption: string; day: string; time: string; networks: string[]; color: string; storageUrl?: string; remoteId?: string };
 function ymd(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
 function makeSix(theme: string): Creative[] {
   const base = new Date();
@@ -153,6 +153,7 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
               networks: Array.isArray(meta.networks) ? (meta.networks as string[]) : ['instagram'],
               color: THUMBS[i % THUMBS.length]!,
               storageUrl: typeof c?.storageUrl === 'string' ? c.storageUrl : '',
+              remoteId: typeof c?.id === 'string' ? c.id : undefined,
             };
           }),
         );
@@ -165,6 +166,19 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
   }
   function update(id: number, patch: Partial<Creative>) { setCreatives((p) => p.map((c) => (c.id === id ? { ...c, ...patch } : c))); }
   function toggle(id: number, net: string) { setCreatives((p) => p.map((c) => (c.id === id ? { ...c, networks: c.networks.includes(net) ? c.networks.filter((x) => x !== net) : [...c.networks, net] } : c))); }
+  async function publish(c: Creative) {
+    if (!c.remoteId) return;
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('vexora_token') : null;
+      await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/studio/publish`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+        body: JSON.stringify({ creativeId: c.remoteId, networks: c.networks }),
+      });
+    } catch {
+      /* ignora */
+    }
+  }
   return (
     <div className="grid gap-4">
       <Panel title="Novo lote de 6 artes">
@@ -195,6 +209,7 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
                       </button>
                     ))}
                   </div>
+                  <button type="button" className="btn btn-sm" onClick={() => void publish(c)} disabled={!c.remoteId}><Send className="h-4 w-4" /> Publicar</button>
                 </div>
               </div>
             ))}

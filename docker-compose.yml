@@ -49,6 +49,27 @@ services:
       api:
         condition: service_healthy
 
+  studio:
+    build:
+      context: .
+      dockerfile: apps/studio/Dockerfile
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_STUDIO_URL:-https://studio.vexorasuite.com.br}
+      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.vexorasuite.com.br}
+    expose:
+      - "3002"
+    labels:
+      - "traefik.enable=true"
+      - "traefik.http.routers.vexora-studio.rule=Host(`studio.vexorasuite.com.br`)"
+      - "traefik.http.routers.vexora-studio.entrypoints=web,websecure"
+      - "traefik.http.routers.vexora-studio.service=vexora-studio"
+      - "traefik.http.services.vexora-studio.loadbalancer.server.port=3002"
+    depends_on:
+      api:
+        condition: service_healthy
+
   # Runs schema migrations once before API and workers start. It is intentionally
   # one-shot so every runtime process uses the same completed migration barrier.
   migration:
@@ -77,7 +98,7 @@ services:
       # The HTTP API never runs periodic work in production. The scheduler-worker below owns it.
       # Override only for a deliberate maintenance or local-development scenario.
       SCHEDULER_MODE: ${SCHEDULER_MODE:-worker}
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://app.vexorasuite.com.br,https://traffic.vexorasuite.com.br}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://app.vexorasuite.com.br,https://traffic.vexorasuite.com.br,https://studio.vexorasuite.com.br}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Configure JWT_ACCESS_SECRET no Dokploy}
       # Domínio do cookie de sessão (SSO Véxora + subdomínios, ex.: Traffic).
       SESSION_COOKIE_DOMAIN: ${SESSION_COOKIE_DOMAIN:-.vexorasuite.com.br}

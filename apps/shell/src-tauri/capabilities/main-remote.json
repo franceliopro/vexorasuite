@@ -1,7 +1,9 @@
 {
   "identifier": "main-remote",
   "description": "Permite que o webview remoto de produção (janela main) abra o Traffic Manager em uma nova janela nativa.",
-  "remote": true,
+  "remote": {
+    "urls": ["https://app.vexorasuite.com.br/*"]
+  },
   "windows": ["main"],
   "permissions": ["core:webview:allow-create", "core:window:allow-set-focus"]
 }

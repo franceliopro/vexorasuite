@@ -160,7 +160,7 @@ export function Header({
         {/* Right: Actions + User Menu */}
         <div className="flex items-center gap-2">
           {/* Create Campaign Button */}
-          <button className="hidden sm:flex items-center gap-2 px-4 py-2 bg-gradient-primary text-white rounded-xl font-medium hover:opacity-90 transition-opacity shadow-lg">
+          <button className="hidden sm:flex items-center gap-2 px-4 py-2 bg-gradient-primary text-white rounded-xl font-medium hover:opacity-90 transition-opacity shadow-lg" onClick={() => onViewChange('campaigns')}>
             <Plus className="w-4 h-4" />
             Nova Campanha
           </button>

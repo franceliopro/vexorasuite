@@ -245,6 +245,7 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
   const [sortConfig, setSortConfig] = useState<{ key: keyof Contact; direction: 'asc' | 'desc' }>({ key: 'lastInteractionAt', direction: 'desc' });
   const [selectedContacts, setSelectedContacts] = useState<string[]>([]);
   const [showDetailModal, setShowDetailModal] = useState<Contact | null>(null);
+  const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [showTagModal, setShowTagModal] = useState<string[]>([]);
 
   useEffect(() => {
@@ -646,11 +647,12 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
                           <Eye className="w-4 h-4" />
                         </button>
                         <div className="relative">
-                          <button className="btn btn-ghost btn-icon btn-sm" aria-label="Mais opções">
+                          <button className="btn btn-ghost btn-icon btn-sm" aria-label="Mais opções" onClick={() => setOpenMenu(openMenu === contact.id ? null : contact.id)}>
                             <MoreVertical className="w-4 h-4" />
                           </button>
-                          <div className="dropdown">
-                            <button className="dropdown-item flex items-center gap-2" onClick={() => setShowDetailModal(contact)}>
+                          {openMenu === contact.id && <div className="fixed inset-0 z-40" onClick={() => setOpenMenu(null)} />}
+                          {openMenu === contact.id && <div className="dropdown">
+                            <button className="dropdown-item flex items-center gap-2" onClick={() => { setShowDetailModal(contact); setOpenMenu(null); }}>
                               <Eye className="w-4 h-4" />
                               Ver Conversa
                             </button>
@@ -675,7 +677,7 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
                               <Trash2 className="w-4 h-4" />
                               Excluir
                             </button>
-                          </div>
+                          </div>}
                         </div>
                       </div>
                     </td>
@@ -701,7 +703,7 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
       {showDetailModal && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="overlay" onClick={() => setShowDetailModal(null)} />
-          <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto animate-scaleIn">
+          <div className="relative z-[60] bg-white dark:bg-gray-900 rounded-2xl shadow-xl max-w-4xl w-full max-h-[90vh] overflow-y-auto animate-scaleIn">
             <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between sticky top-0 bg-white dark:bg-gray-900 z-10">
               <div className="flex items-center gap-4">
                 <img src={showDetailModal.profilePicUrl} alt={showDetailModal.username} className="w-12 h-12 rounded-full" />

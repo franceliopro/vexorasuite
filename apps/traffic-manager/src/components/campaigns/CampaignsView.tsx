@@ -202,6 +202,25 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
 
+  type AdCreativeDraft = { id: string; name: string; format: 'IMAGE' | 'VIDEO' | 'CAROUSEL'; headline: string; text: string; mediaUrl: string };
+  type AdSetDraft = { id: string; name: string; budget: number; bidStrategy: string; ageMin: number; ageMax: number; genders: string; locations: string; interests: string; keywords: string; ads: AdCreativeDraft[] };
+  const HIERARCHY: Record<Campaign['platform'], { adSet: string; ad: string; stages: string[]; keywords: boolean }> = {
+    META: { adSet: 'Conjunto de Anúncios', ad: 'Anúncio (Criativo)', stages: ['Campanha', 'Conjunto de Anúncios', 'Anúncio'], keywords: false },
+    INSTAGRAM: { adSet: 'Conjunto de Anúncios', ad: 'Anúncio (Criativo)', stages: ['Campanha', 'Conjunto de Anúncios', 'Anúncio'], keywords: false },
+    GOOGLE: { adSet: 'Grupo de Anúncios', ad: 'Anúncio', stages: ['Campanha', 'Grupo de Anúncios', 'Anúncio'], keywords: true },
+    TIKTOK: { adSet: 'Grupo de Anúncios', ad: 'Anúncio', stages: ['Campanha', 'Grupo de Anúncios', 'Anúncio'], keywords: false },
+  };
+  const [platform, setPlatform] = useState<Campaign['platform']>(editingCampaign?.platform || 'META');
+  const hier = HIERARCHY[platform] || HIERARCHY.META;
+  const [adSets, setAdSets] = useState<AdSetDraft[]>([]);
+  const uid = () => Math.random().toString(36).slice(2, 9);
+  const addAdSet = () => setAdSets(prev => [...prev, { id: uid(), name: '', budget: 0, bidStrategy: 'LOWEST_COST', ageMin: 18, ageMax: 65, genders: 'all', locations: '', interests: '', keywords: '', ads: [] }]);
+  const updateSet = (id: string, patch: Partial<AdSetDraft>) => setAdSets(prev => prev.map(s => s.id === id ? { ...s, ...patch } : s));
+  const removeSet = (id: string) => setAdSets(prev => prev.filter(s => s.id !== id));
+  const addAd = (setId: string) => setAdSets(prev => prev.map(s => s.id === setId ? { ...s, ads: [...s.ads, { id: uid(), name: '', format: 'IMAGE', headline: '', text: '', mediaUrl: '' }] } : s));
+  const updateAd = (setId: string, adId: string, patch: Partial<AdCreativeDraft>) => setAdSets(prev => prev.map(s => s.id === setId ? { ...s, ads: s.ads.map(a => a.id === adId ? { ...a, ...patch } : a) } : s));
+  const removeAd = (setId: string, adId: string) => setAdSets(prev => prev.map(s => s.id === setId ? { ...s, ads: s.ads.filter(a => a.id !== adId) } : s));
+
   useEffect(() => {
     let result = [...campaigns];
 
@@ -507,7 +526,7 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
       {(showCreateModal || editingCampaign) && (
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
           <div className="overlay" onClick={() => { setShowCreateModal(false); setEditingCampaign(null); }} />
-          <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-scaleIn">
+          <div className="relative z-[60] bg-white dark:bg-gray-900 rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-scaleIn">
             <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
               <h3 className="text-xl font-bold text-gray-900 dark:text-white">
                 {editingCampaign ? 'Editar Campanha' : 'Nova Campanha'}
@@ -527,7 +546,7 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
                 </div>
                 <div>
                   <label className="label">Plataforma</label>
-                  <select className="input" defaultValue={editingCampaign?.platform}>
+                  <select className="input" value={platform} onChange={e => setPlatform(e.target.value as Campaign['platform'])}>
                     <option value="META">Meta Ads (Facebook/Instagram)</option>
                     <option value="GOOGLE">Google Ads</option>
                     <option value="TIKTOK">TikTok Ads</option>
@@ -586,6 +605,69 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
                 <div>
                   <label className="label">ID da Conta de Anúncios (opcional)</label>
                   <input type="text" className="input" placeholder="act_123456789" defaultValue={editingCampaign?.externalId} />
+                </div>
+              </div>
+              <div className="pt-4 border-t border-gray-200 dark:border-gray-800">
+                <div className="flex items-center justify-between mb-3">
+                  <div>
+                    <h4 className="font-semibold text-gray-900 dark:text-white">{hier.adSet}</h4>
+                    <p className="text-xs text-gray-500">Campanha → {hier.adSet} → {hier.ad}</p>
+                  </div>
+                  <button type="button" className="btn btn-secondary btn-sm" onClick={addAdSet}>
+                    <Plus className="w-4 h-4" /> {hier.adSet === 'Grupo de Anúncios' ? 'Grupo' : 'Conjunto'}
+                  </button>
+                </div>
+                <div className="space-y-4">
+                  {adSets.map((set, si) => (
+                    <div key={set.id} className="border border-gray-200 dark:border-gray-700 rounded-xl p-4 space-y-3">
+                      <div className="flex items-center justify-between">
+                        <strong className="text-sm text-gray-900 dark:text-white">{hier.adSet} {si + 1}</strong>
+                        <button type="button" className="btn btn-ghost btn-sm text-red-600" onClick={() => removeSet(set.id)}>
+                          <Trash2 className="w-4 h-4" /> Remover
+                        </button>
+                      </div>
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                        <div><label className="label">Nome do {hier.adSet}</label><input className="input" value={set.name} onChange={e => updateSet(set.id, { name: e.target.value })} placeholder={platform === 'GOOGLE' || platform === 'TIKTOK' ? 'Ex: Grupo de Anúncios 1' : 'Ex: Público Lookalike 1%'} /></div>
+                        <div><label className="label">Orçamento (R$)</label><input type="number" step="0.01" className="input" value={set.budget} onChange={e => updateSet(set.id, { budget: Number(e.target.value) })} /></div>
+                        <div><label className="label">Idade Mín</label><input type="number" className="input" value={set.ageMin} onChange={e => updateSet(set.id, { ageMin: Number(e.target.value) })} /></div>
+                        <div><label className="label">Idade Máx</label><input type="number" className="input" value={set.ageMax} onChange={e => updateSet(set.id, { ageMax: Number(e.target.value) })} /></div>
+                        <div><label className="label">Gêneros</label><select className="input" value={set.genders} onChange={e => updateSet(set.id, { genders: e.target.value })}><option value="all">Todos</option><option value="male">Masculino</option><option value="female">Feminino</option></select></div>
+                        <div><label className="label">Estratégia de Lance</label><select className="input" value={set.bidStrategy} onChange={e => updateSet(set.id, { bidStrategy: e.target.value })}><option value="LOWEST_COST">Menor custo</option><option value="COST_CAP">Teto de custo</option><option value="ROAS">ROAS alvo</option></select></div>
+                        <div className="md:col-span-2"><label className="label">Localizações</label><input className="input" value={set.locations} onChange={e => updateSet(set.id, { locations: e.target.value })} placeholder="Ex: Brasil, São Paulo" /></div>
+                        <div className="md:col-span-2"><label className="label">Interesses</label><input className="input" value={set.interests} onChange={e => updateSet(set.id, { interests: e.target.value })} placeholder="Ex: Moda, Fitness" /></div>
+                        {hier.keywords && <div className="md:col-span-2"><label className="label">Palavras-chave</label><input className="input" value={set.keywords} onChange={e => updateSet(set.id, { keywords: e.target.value })} placeholder="Ex: tênis, corrida, fitness" /></div>}
+                      </div>
+                      <div className="pt-3 border-t border-gray-100 dark:border-gray-800">
+                        <div className="flex items-center justify-between mb-2">
+                          <h5 className="font-medium text-sm text-gray-900 dark:text-white">{hier.ad}</h5>
+                          <button type="button" className="btn btn-secondary btn-sm" onClick={() => addAd(set.id)}>
+                            <Plus className="w-4 h-4" /> Anúncio
+                          </button>
+                        </div>
+                        <div className="space-y-3">
+                          {set.ads.map((ad, ai) => (
+                            <div key={ad.id} className="border-l-2 border-blue-400 pl-3 space-y-2">
+                              <div className="flex items-center justify-between">
+                                <strong className="text-xs text-gray-700 dark:text-gray-300">Anúncio {ai + 1}</strong>
+                                <button type="button" className="btn btn-ghost btn-sm text-red-600" onClick={() => removeAd(set.id, ad.id)}>
+                                  <Trash2 className="w-4 h-4" />
+                                </button>
+                              </div>
+                              <div className="grid grid-cols-1 md:grid-cols-2 gap-2">
+                                <div><label className="label">Nome</label><input className="input" value={ad.name} onChange={e => updateAd(set.id, ad.id, { name: e.target.value })} /></div>
+                                <div><label className="label">Formato</label><select className="input" value={ad.format} onChange={e => updateAd(set.id, ad.id, { format: e.target.value as AdCreativeDraft['format'] })}><option value="IMAGE">Imagem</option><option value="VIDEO">Vídeo</option><option value="CAROUSEL">Carrossel</option></select></div>
+                                <div className="md:col-span-2"><label className="label">Título</label><input className="input" value={ad.headline} onChange={e => updateAd(set.id, ad.id, { headline: e.target.value })} /></div>
+                                <div className="md:col-span-2"><label className="label">Texto</label><textarea className="input" rows={2} value={ad.text} onChange={e => updateAd(set.id, ad.id, { text: e.target.value })} /></div>
+                                <div className="md:col-span-2"><label className="label">URL da Mídia</label><input className="input" value={ad.mediaUrl} onChange={e => updateAd(set.id, ad.id, { mediaUrl: e.target.value })} placeholder="https://..." /></div>
+                              </div>
+                            </div>
+                          ))}
+                          {set.ads.length === 0 && <p className="text-xs text-gray-400">Nenhum anúncio neste {hier.adSet}.</p>}
+                        </div>
+                      </div>
+                    </div>
+                  ))}
+                  {adSets.length === 0 && <p className="text-xs text-gray-400">Nenhum {hier.adSet}. Clique em “{hier.adSet === 'Grupo de Anúncios' ? 'Grupo' : 'Conjunto'}” para adicionar.</p>}
                 </div>
               </div>
               <div className="pt-4 border-t border-gray-200 dark:border-gray-800 flex justify-end gap-3">

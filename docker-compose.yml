@@ -116,6 +116,8 @@ services:
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       GOOGLE_TOKEN_ENCRYPTION_KEY: ${GOOGLE_TOKEN_ENCRYPTION_KEY:-}
+      # Link de avaliação do Google (convite pós-auditoria). Deixe vazio para desabilitar o convite.
+      GOOGLE_REVIEW_URL: ${GOOGLE_REVIEW_URL:-}
       # Submissões: destino continua Directus até a validação real do Payload.
       SUBMISSIONS_PROVIDER: ${SUBMISSIONS_PROVIDER:-directus}
       PAYLOAD_URL: ${PAYLOAD_URL:-}

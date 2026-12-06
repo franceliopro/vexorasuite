@@ -303,12 +303,26 @@ async function openTrafficManager() {
   if (isTauri) {
     try {
       const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
+      // Posiciona a nova janela no mesmo monitor da janela principal.
+      let pos: import("@tauri-apps/api/window").PhysicalPosition | undefined;
+      try {
+        pos = await WebviewWindow.getCurrent().outerPosition();
+      } catch {
+        pos = undefined;
+      }
       const existing = await WebviewWindow.getByLabel("traffic");
       if (existing) {
+        if (pos) {
+          try {
+            await existing.setPosition(pos);
+          } catch {
+            /* ignora */
+          }
+        }
         await existing.setFocus();
         return;
       }
-      new WebviewWindow("traffic", { url, title: "Tráfego Pago" });
+      new WebviewWindow("traffic", { url, title: "Tráfego Pago", ...(pos ? { x: pos.x, y: pos.y } : {}) });
       return;
     } catch {
       /* cai no fallback */

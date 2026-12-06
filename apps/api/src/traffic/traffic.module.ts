@@ -12,6 +12,8 @@ import { InstagramContactsController } from './instagram-contacts.controller';
 import { InstagramContactsService } from './instagram-contacts.service';
 import { InstagramGraphService } from './instagram-graph.service';
 import { TrafficWebhookController } from './traffic-webhook.controller';
+import { CreativesController } from './creatives.controller';
+import { CreativesService } from './creatives.service';
 import { PrismaModule } from '../prisma/prisma.module';
 import { OperationsModule } from '../operations/operations.module';
 import { AuthModule } from '../auth/auth.module';
@@ -25,6 +27,7 @@ import { AuthModule } from '../auth/auth.module';
     InstagramAutomationController,
     InstagramContactsController,
     TrafficWebhookController,
+    CreativesController,
   ],
   providers: [
     TrafficCampaignsService,
@@ -33,6 +36,7 @@ import { AuthModule } from '../auth/auth.module';
     InstagramAutomationService,
     InstagramContactsService,
     InstagramGraphService,
+    CreativesService,
   ],
   exports: [
     TrafficCampaignsService,
@@ -41,6 +45,7 @@ import { AuthModule } from '../auth/auth.module';
     InstagramAutomationService,
     InstagramContactsService,
     InstagramGraphService,
+    CreativesService,
   ],
 })
 export class TrafficModule {}

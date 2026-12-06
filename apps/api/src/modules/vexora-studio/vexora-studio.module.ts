@@ -6,9 +6,12 @@ import { PrismaModule } from "../../prisma/prisma.module";
 import { VexoraStudioController } from "./vexora-studio.controller";
 import { VexoraStudioProductionController } from "./vexora-studio-production.controller";
 import { SitesModule } from "../sites/sites.module";
+import { AutopostController } from "./autopost.controller";
+import { AutopostService } from "./autopost.service";
 
 @Module({
   imports: [AuthModule, JwtModule.register({}), PrismaModule, AiModule, SitesModule],
-  controllers: [VexoraStudioController, VexoraStudioProductionController],
+  controllers: [VexoraStudioController, VexoraStudioProductionController, AutopostController],
+  providers: [AutopostService],
 })
 export class VexoraStudioModule {}

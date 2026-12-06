@@ -168,6 +168,7 @@ model Tenant {
   instagramContacts    InstagramContact[]
   instagramAutomations InstagramAutomation[]
   instagramConversations InstagramConversation[]
+  reviewAudits         ReviewAudit[]
 
   @@map("tenants")
 }
@@ -2886,4 +2887,42 @@ model TenantTrafficIntegration {
   tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId])
+}
+
+// ============================================
+// REVIEW AUDIT (feedback de estrelas com auditoria da empresa)
+// Coleta interna -> auditoria (aprovar/rejeitar) -> convite ao Google (link).
+// Não publica avaliações no Google (o Google não permite criação via API).
+// ============================================
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  INVITED
+}
+
+model ReviewAudit {
+  id              String       @id @default(cuid())
+  tenantId        String       @db.Uuid
+  contactId       String?
+  conversationId  String?
+  contactName     String?
+  contactPhone    String?
+  rating          Int
+  comment         String?
+  origin          String       @default("WHATSAPP")
+  status          ReviewStatus @default(PENDING)
+  reviewerId      String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+  googleInvitedAt DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  tenant          Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@map("review_audits")
 }

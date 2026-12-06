@@ -2,6 +2,20 @@
 
 Plataforma SaaS modular e multiempresa, desenvolvida em repositório e ambiente separados da Véxora Matriz.
 
+## Downloads (Desktop)
+
+Instaladores gerados automaticamente pelo CI e publicados no Release **[latest](https://github.com/franceliopro/vexorasuite/releases/tag/latest)** (disponível na página inicial do repositório, seção **Releases**):
+
+- **Ubuntu e derivados** → `.deb`
+- **Fedora** → `.rpm`
+- **ArchLinux / portátil** → `.AppImage`
+- **Windows** → `.exe` (NSIS)
+- **macOS** → `.dmg`
+- **Android** → `.apk`
+- **iOS** → `.ipa` (não assinado)
+
+Para gerar/publicar a versão mais nova, rode o workflow **“Tauri v2 shell” → “Run workflow” (workflow_dispatch)** no GitHub Actions.
+
 ## Onde estamos (2026-11-23)
 
 - Núcleo de atendimento multi-tenant: Inbox, canais, CRM, tarefas, agenda, Financeiro/Asaas, relatórios e auditoria. Há implementação e testes no repositório; aceite com conversa real, aparelho e provedores externos ainda pendente.

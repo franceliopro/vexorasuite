@@ -28,7 +28,9 @@ test("Tauri config is v2 and keeps the web app canonical", () => {
   assert.match(config.build.beforeBuildCommand, /@vexorasuite\/web/);
   assert.equal(config.app.windows[0].label, "main");
   assert.equal(config.app.withGlobalTauri, false);
-  assert.equal(config.plugins, undefined);
+  assert.ok(config.plugins && config.plugins.updater, "updater plugin config missing");
+  assert.match(config.plugins.updater.pubkey, /^[A-Za-z0-9+/=]+$/);
+  assert.ok(Array.isArray(config.plugins.updater.endpoints));
 });
 
 test("capability is local-only and grants no remote IPC", () => {

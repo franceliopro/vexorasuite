@@ -3,6 +3,14 @@
   "productName": "Vexora Suite",
   "version": "0.1.0",
   "identifier": "br.com.vexorasuite.shell",
+  "plugins": {
+    "updater": {
+      "endpoints": [
+        "https://github.com/franceliopro/vexorasuite/releases/latest/download/latest.json"
+      ],
+      "pubkey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+    }
+  },
   "build": {
     "frontendDist": "https://app.vexorasuite.com.br",
     "devUrl": "http://localhost:3000",

@@ -154,6 +154,7 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
       const token = typeof window !== 'undefined' ? localStorage.getItem('vexora_token') : null;
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/studio/autopost`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ theme: theme.trim(), niche }),
       });

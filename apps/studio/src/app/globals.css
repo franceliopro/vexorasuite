@@ -151,3 +151,14 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; color: #dce4
   aspect-ratio: 1 / 1; display: grid; place-items: center; color: #fff; font-weight: 800;
 }
 .section-title { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
+
+/* ===== Autopost: calendário ===== */
+.cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.cal-cell { border: 1px solid var(--line); border-radius: 10px; min-height: 92px; padding: 6px; background: #0d1320; }
+.cal-day { font-size: 11px; font-weight: 800; color: var(--muted); margin-bottom: 4px; }
+.cal-thumb { width: 100%; aspect-ratio: 1 / 1; border-radius: 6px; display: grid; place-items: center; color: #fff; font-weight: 800; margin-bottom: 3px; }
+.net-dot { width: 8px; height: 8px; border-radius: 50%; display: inline-block; }
+.net-row { display: flex; gap: 3px; flex-wrap: wrap; }
+@media (max-width: 720px) {
+  .cal-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}

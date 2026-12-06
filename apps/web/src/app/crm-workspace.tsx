@@ -452,7 +452,7 @@ export function CrmWorkspace({initialSearch=""}:{initialSearch?:string}={}) {
         <strong className="text-h4 text-slate-950">Preparando seu pipeline</strong>
         <p className="text-small">Carregando os contatos da empresa…</p>
       </section> : view === "pipeline" ? (
-        <section data-testid="crm-pipeline" aria-label="Pipeline comercial" className="grid snap-x snap-proximity grid-flow-col auto-cols-[100%] md:auto-cols-crm-stage items-start gap-3.5 overflow-x-auto p-1 pb-3.5">
+        <section data-testid="crm-pipeline" aria-label="Pipeline comercial" className="grid snap-x snap-proximity grid-flow-col auto-cols-crm-stage max-md:auto-cols-[100%] items-start gap-3.5 overflow-x-auto p-1 pb-3.5">
           {stages.map((stage) => {
             const columnContacts = stage.id === "finalization" ? [] : visibleContacts.filter((contact) => isPipelineCard(contact) && stageOf(contact) === stage.id).sort(compareCards);
             const displayContacts = columnContacts.filter((contact) => contact.id !== draggingId);

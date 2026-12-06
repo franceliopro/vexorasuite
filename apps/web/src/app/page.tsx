@@ -299,7 +299,7 @@ const navigation: { section: string; items: NavigationItem[] }[] = [
  */
 async function openTrafficManager() {
   const url = process.env.NEXT_PUBLIC_TRAFFIC_URL || "https://traffic.vexorasuite.com.br";
-  const isTauri = typeof window !== "undefined" && ("isTauri" in window || "__TAURI__" in window);
+  const isTauri = typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window || "isTauri" in window);
   if (isTauri) {
     try {
       const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");

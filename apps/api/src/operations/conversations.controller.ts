@@ -17,6 +17,7 @@ import { EventsService } from "./events.service";
 import { CreateConversationDto } from "./dto/create-conversation.dto";
 import { SendMessageDto } from "./dto/send-message.dto";
 import { WahaService } from "./waha.service";
+import { ReviewsService } from "./reviews.service";
 import { ZernioService } from "./zernio.service";
 import { accessiblePipeline } from "./crm-pipelines.controller";
 import { EmailMailboxService } from "../mail/email-mailbox.service";
@@ -38,7 +39,7 @@ function isFinalizedConversation(metadata: unknown, conversationId: string): boo
 @Controller("conversations")
 @UseGuards(AuthGuard)
 export class ConversationsController {
-  constructor(private readonly prisma: PrismaService, private readonly events: EventsService, private readonly waha: WahaService, private readonly zernio: ZernioService, private readonly email: EmailMailboxService = null as unknown as EmailMailboxService, private readonly meta?: MetaService) {}
+  constructor(private readonly prisma: PrismaService, private readonly events: EventsService, private readonly waha: WahaService, private readonly zernio: ZernioService, private readonly email: EmailMailboxService = null as unknown as EmailMailboxService, private readonly meta?: MetaService, private readonly reviews?: ReviewsService) {}
 
   // Quick replies are stored per tenant so all agents in the same company share
   // the same catalog without browser-local storage or cross-tenant leakage.
@@ -515,6 +516,9 @@ export class ConversationsController {
       return next;
     });
     this.events.publish(tenantId, "conversation.updated", { id, status: updated.status });
+    if (status === "RESOLVED" && this.reviews) {
+      void this.reviews.triggerAfterConversation(tenantId, id).catch(() => undefined);
+    }
     return updated;
   }
 

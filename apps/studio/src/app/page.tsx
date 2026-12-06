@@ -148,6 +148,7 @@ function Integrations() {
 function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreatives: Dispatch<SetStateAction<Creative[]>> }) {
   const [theme, setTheme] = useState('Clínica de estética - limpeza de pele');
   const [niche, setNiche] = useState('Estética');
+  const [attachment, setAttachment] = useState('');
   async function generate() {
     if (!theme.trim()) return;
     try {
@@ -182,6 +183,31 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
     }
     setCreatives(makeSix(theme.trim()));
   }
+  async function generateFromAttachment() {
+    if (!attachment || !theme.trim()) return;
+    const base = new Date();
+    const items: Creative[] = Array.from({ length: 6 }, (_, i) => {
+      const d = new Date(base);
+      d.setDate(base.getDate() + i);
+      return { id: i + 1, caption: `${theme} — modelo ${i + 1}`, day: ymd(d), time: i % 2 === 0 ? '09:00' : '18:00', networks: ['instagram', 'facebook'], color: THUMBS[i % THUMBS.length]!, storageUrl: attachment };
+    });
+    try {
+      const token = typeof window !== 'undefined' ? localStorage.getItem('vexora_token') : null;
+      await Promise.all(
+        items.map((c) =>
+          fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/creatives`, {
+            method: 'POST',
+            credentials: 'include',
+            headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
+            body: JSON.stringify({ type: 'IMAGE', format: 'FEED', storageUrl: attachment, tags: [theme, 'modelo'], source: 'template', metadata: { caption: c.caption } }),
+          }),
+        ),
+      );
+    } catch {
+      /* best-effort */
+    }
+    setCreatives(items);
+  }
   function update(id: number, patch: Partial<Creative>) { setCreatives((p) => p.map((c) => (c.id === id ? { ...c, ...patch } : c))); }
   function toggle(id: number, net: string) { setCreatives((p) => p.map((c) => (c.id === id ? { ...c, networks: c.networks.includes(net) ? c.networks.filter((x) => x !== net) : [...c.networks, net] } : c))); }
   async function publish(c: Creative) {
@@ -204,6 +230,23 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <label>Tema / Nicho<input className="input" value={theme} onChange={(e) => setTheme(e.target.value)} /></label>
           <div className="flex items-end"><button className="btn w-full" onClick={generate}><Sparkles className="h-4 w-4" /> Gerar 6 artes</button></div>
+        </div>
+        <div className="mt-3 flex flex-wrap items-center gap-2">
+          <input
+            type="file"
+            accept="image/*"
+            className="input w-auto"
+            onChange={(e) => {
+              const f = e.target.files?.[0];
+              if (!f) return;
+              const r = new FileReader();
+              r.onload = () => setAttachment(String(r.result));
+              r.readAsDataURL(f);
+            }}
+          />
+          <button className="btn secondary" onClick={() => void generateFromAttachment()} disabled={!attachment}>
+            <ImageIcon className="h-4 w-4" /> Gerar 6 (modelo)
+          </button>
         </div>
       </Panel>
       {creatives.length > 0 && (

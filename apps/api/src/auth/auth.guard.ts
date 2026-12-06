@@ -21,7 +21,19 @@ export class AuthGuard implements CanActivate {
     if (handler && Reflect.getMetadata(PUBLIC_ROUTE, handler) === true) return true;
     const request = context.switchToHttp().getRequest();
     const authorization = request.headers?.authorization;
-    if (typeof authorization !== "string" || !authorization.startsWith("Bearer ")) {
+    let token: string | undefined;
+    if (typeof authorization === "string" && authorization.startsWith("Bearer ")) {
+      token = authorization.slice(7);
+    } else {
+      // SSO por cookie no domínio-pai (.vexorasuite.com.br): permite abrir o
+      // Traffic Manager (subdomínio) já autenticado, sem token na URL.
+      const cookieHeader = request.headers?.cookie;
+      if (typeof cookieHeader === "string") {
+        const entry = cookieHeader.split(";").map((part) => part.trim()).find((part) => part.startsWith("vexora_session="));
+        if (entry) token = decodeURIComponent(entry.slice("vexora_session=".length));
+      }
+    }
+    if (!token) {
       throw new UnauthorizedException("Token de acesso obrigatório.");
     }
 
@@ -32,7 +44,7 @@ export class AuthGuard implements CanActivate {
 
     let payload: AuthPayload;
     try {
-      payload = await this.jwt.verifyAsync<AuthPayload>(authorization.slice(7), { secret });
+      payload = await this.jwt.verifyAsync<AuthPayload>(token, { secret });
     } catch {
       throw new UnauthorizedException("Token inválido ou expirado.");
     }

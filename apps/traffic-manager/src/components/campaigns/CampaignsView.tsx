@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { trafficApi } from '@/lib/api';
 import {
   Plus,
   Search,
@@ -192,8 +193,8 @@ const statusConfig = {
 import { Clock, CheckCircle, AlertCircle, AlertTriangle, Send } from 'lucide-react';
 
 export function CampaignsView({ tenantId }: { tenantId?: string }) {
-  const [campaigns, setCampaigns] = useState<Campaign[]>(mockCampaigns);
-  const [filteredCampaigns, setFilteredCampaigns] = useState<Campaign[]>(mockCampaigns);
+  const [campaigns, setCampaigns] = useState<Campaign[]>([]);
+  const [filteredCampaigns, setFilteredCampaigns] = useState<Campaign[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [platformFilter, setPlatformFilter] = useState<string>('all');
@@ -220,6 +221,52 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
   const addAd = (setId: string) => setAdSets(prev => prev.map(s => s.id === setId ? { ...s, ads: [...s.ads, { id: uid(), name: '', format: 'IMAGE', headline: '', text: '', mediaUrl: '' }] } : s));
   const updateAd = (setId: string, adId: string, patch: Partial<AdCreativeDraft>) => setAdSets(prev => prev.map(s => s.id === setId ? { ...s, ads: s.ads.map(a => a.id === adId ? { ...a, ...patch } : a) } : s));
   const removeAd = (setId: string, adId: string) => setAdSets(prev => prev.map(s => s.id === setId ? { ...s, ads: s.ads.filter(a => a.id !== adId) } : s));
+
+  const mapCampaign = (c: any): Campaign => {
+    const latest = Array.isArray(c?.insights) && c.insights[0] ? c.insights[0] : {};
+    const spend = Number(latest.spend ?? 0);
+    const impressions = Number(latest.impressions ?? 0);
+    const clicks = Number(latest.clicks ?? 0);
+    const conversions = Number(latest.conversions ?? 0);
+    const revenue = Number(latest.conversionValue ?? 0);
+    return {
+      id: String(c.id),
+      name: String(c.name ?? ''),
+      platform: (c.platform ?? 'META') as Campaign['platform'],
+      status: (c.status ?? 'DRAFT') as Campaign['status'],
+      objective: String(c.objective ?? ''),
+      spend,
+      budget: Number(c.budgetAmount ?? 0),
+      budgetType: (c.budgetType ?? 'DAILY') as Campaign['budgetType'],
+      impressions,
+      clicks,
+      conversions,
+      roas: spend > 0 ? revenue / spend : 0,
+      cpa: conversions > 0 ? spend / conversions : 0,
+      ctr: impressions > 0 ? (clicks / impressions) * 100 : 0,
+      startDate: c.startDate ? String(c.startDate).slice(0, 10) : '',
+      endDate: c.endDate ? String(c.endDate).slice(0, 10) : undefined,
+      externalId: c.externalId ?? undefined,
+    };
+  };
+
+  const load = async () => {
+    setIsLoading(true);
+    try {
+      const res: any = await trafficApi.campaigns.list({ page: 1, limit: 100 });
+      const items = Array.isArray(res?.campaigns) ? res.campaigns : Array.isArray(res) ? res : [];
+      setCampaigns(items.map(mapCampaign));
+    } catch (error) {
+      console.error('Falha ao carregar campanhas', error);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    void load();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   useEffect(() => {
     let result = [...campaigns];
@@ -258,13 +305,25 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
     }));
   };
 
-  const handleStatusChange = (campaign: Campaign, newStatus: Campaign['status']) => {
-    setCampaigns(prev => prev.map(c => c.id === campaign.id ? { ...c, status: newStatus } : c));
+  const handleStatusChange = async (campaign: Campaign, newStatus: Campaign['status']) => {
+    try {
+      if (newStatus === 'ACTIVE' || newStatus === 'PAUSED') {
+        await trafficApi.campaigns.toggleStatus(campaign.id, newStatus);
+      }
+      await load();
+    } catch (error) {
+      console.error('Falha ao alterar status', error);
+    }
   };
 
-  const handleDelete = (id: string) => {
+  const handleDelete = async (id: string) => {
     if (confirm('Tem certeza que deseja excluir esta campanha?')) {
-      setCampaigns(prev => prev.filter(c => c.id !== id));
+      try {
+        await trafficApi.campaigns.delete(id);
+        await load();
+      } catch (error) {
+        console.error('Falha ao excluir campanha', error);
+      }
     }
   };
 
@@ -538,11 +597,43 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
                 <X className="w-5 h-5" />
               </button>
             </div>
-            <form className="p-6 space-y-6" onSubmit={(e) => { e.preventDefault(); setShowCreateModal(false); setEditingCampaign(null); }}>
+            <form className="p-6 space-y-6" onSubmit={async (e) => {
+              e.preventDefault();
+              const fd = new FormData(e.currentTarget);
+              const payload: any = {
+                name: String(fd.get('name') ?? ''),
+                platform,
+                objective: String(fd.get('objective') ?? 'CONVERSIONS'),
+                budgetType: String(fd.get('budgetType') ?? 'DAILY'),
+                budgetAmount: Number(fd.get('budget') ?? 0),
+                startDate: String(fd.get('startDate') || new Date().toISOString().slice(0, 10)),
+                endDate: fd.get('endDate') ? String(fd.get('endDate')) : undefined,
+                externalAccountId: fd.get('externalId') ? String(fd.get('externalId')) : undefined,
+                adSets: adSets.map(s => ({
+                  name: s.name,
+                  budget: s.budget,
+                  ageMin: s.ageMin,
+                  ageMax: s.ageMax,
+                  genders: s.genders,
+                  locations: s.locations,
+                  interests: s.interests,
+                  ads: s.ads.map(a => ({ name: a.name, format: a.format, headline: a.headline, text: a.text, mediaUrl: a.mediaUrl })),
+                })),
+              };
+              try {
+                await trafficApi.campaigns.create(payload);
+                setShowCreateModal(false);
+                setEditingCampaign(null);
+                setAdSets([]);
+                await load();
+              } catch (error) {
+                console.error('Falha ao criar campanha', error);
+              }
+            }}>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="label">Nome da Campanha</label>
-                  <input type="text" className="input" placeholder="Ex: Black Friday 2024 - Prospecting" defaultValue={editingCampaign?.name} required />
+                  <input type="text" name="name" className="input" placeholder="Ex: Black Friday 2024 - Prospecting" defaultValue={editingCampaign?.name} required />
                 </div>
                 <div>
                   <label className="label">Plataforma</label>
@@ -557,7 +648,7 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="label">Objetivo</label>
-                  <select className="input" defaultValue={editingCampaign?.objective}>
+                  <select className="input" name="objective" defaultValue={editingCampaign?.objective}>
                     <option value="CONVERSIONS">Conversões</option>
                     <option value="TRAFFIC">Tráfego</option>
                     <option value="BRAND_AWARENESS">Reconhecimento de Marca</option>
@@ -572,7 +663,7 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
                 </div>
                 <div>
                   <label className="label">Status</label>
-                  <select className="input" defaultValue={editingCampaign?.status}>
+                  <select className="input" name="status" defaultValue={editingCampaign?.status}>
                     <option value="DRAFT">Rascunho</option>
                     <option value="PENDING_REVIEW">Enviar para Análise</option>
                     <option value="ACTIVE">Ativa</option>
@@ -583,28 +674,28 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
               <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
                 <div>
                   <label className="label">Orçamento Diário (R$)</label>
-                  <input type="number" step="0.01" className="input" placeholder="200" defaultValue={editingCampaign?.budget} />
+                  <input type="number" step="0.01" name="budget" className="input" placeholder="200" defaultValue={editingCampaign?.budget} />
                 </div>
                 <div>
                   <label className="label">Tipo de Orçamento</label>
-                  <select className="input" defaultValue={editingCampaign?.budgetType}>
+                  <select className="input" name="budgetType" defaultValue={editingCampaign?.budgetType}>
                     <option value="DAILY">Diário</option>
                     <option value="LIFETIME">Vitalício</option>
                   </select>
                 </div>
                 <div>
                   <label className="label">Data de Início</label>
-                  <input type="date" className="input" defaultValue={editingCampaign?.startDate} />
+                  <input type="date" name="startDate" className="input" defaultValue={editingCampaign?.startDate} />
                 </div>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                 <div>
                   <label className="label">Data de Término (opcional)</label>
-                  <input type="date" className="input" defaultValue={editingCampaign?.endDate} />
+                  <input type="date" name="endDate" className="input" defaultValue={editingCampaign?.endDate} />
                 </div>
                 <div>
                   <label className="label">ID da Conta de Anúncios (opcional)</label>
-                  <input type="text" className="input" placeholder="act_123456789" defaultValue={editingCampaign?.externalId} />
+                  <input type="text" name="externalId" className="input" placeholder="act_123456789" defaultValue={editingCampaign?.externalId} />
                 </div>
               </div>
               <div className="pt-4 border-t border-gray-200 dark:border-gray-800">

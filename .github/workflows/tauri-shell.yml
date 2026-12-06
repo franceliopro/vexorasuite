@@ -261,3 +261,132 @@ jobs:
 
       - name: No store upload or automated release
         run: echo "Preview signature uses an ephemeral runner key; no Play Store upload or automated release."
+
+  linux-packages:
+    name: Linux installers (deb, rpm, AppImage)
+    if: github.event_name == 'workflow_dispatch'
+    needs: config
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.22.0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26.13.0
+      - name: Install Linux WebKit build dependencies
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y build-essential curl wget file libxdo-dev libssl-dev libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev patchelf
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Build Linux installers
+        run: pnpm --filter @vexorasuite/shell exec tauri build --ci --bundles deb,rpm,appimage
+      - name: Upload Linux artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: vexora-shell-linux
+          path: |
+            apps/shell/src-tauri/target/release/bundle/deb/*.deb
+            apps/shell/src-tauri/target/release/bundle/rpm/*.rpm
+            apps/shell/src-tauri/target/release/bundle/appimage/*.AppImage
+            apps/shell/src-tauri/target/release/bundle/appimage/*.appimage
+          if-no-files-found: error
+
+  macos:
+    name: macOS dmg
+    if: github.event_name == 'workflow_dispatch'
+    needs: config
+    runs-on: macos-latest
+    timeout-minutes: 45
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.22.0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26.13.0
+      - name: Install Rust
+        uses: dtolnay/rust-toolchain@stable
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Build macOS dmg
+        run: pnpm --filter @vexorasuite/shell exec tauri build --ci --bundles dmg
+      - name: Upload macOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vexora-shell-macos
+          path: apps/shell/src-tauri/target/release/bundle/dmg/*.dmg
+          if-no-files-found: error
+
+  ios:
+    name: iOS (unsigned ipa)
+    if: github.event_name == 'workflow_dispatch'
+    needs: config
+    runs-on: macos-latest
+    timeout-minutes: 60
+    continue-on-error: true
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 12.22.0
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 26.13.0
+      - name: Install Rust with iOS targets
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,x86_64-apple-ios
+      - name: Install dependencies
+        run: pnpm install --no-frozen-lockfile
+      - name: Initialize iOS project
+        run: pnpm --filter @vexorasuite/shell exec tauri ios init --ci --skip-targets-install
+      - name: Build iOS (unsigned)
+        run: pnpm --filter @vexorasuite/shell exec tauri ios build --ci --ipa
+      - name: Upload iOS artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: vexora-shell-ios
+          path: apps/shell/src-tauri/gen/apple/build/arm64/*.ipa
+          if-no-files-found: warn
+
+  release:
+    name: Publish rolling release (all platforms)
+    if: github.event_name == 'workflow_dispatch'
+    needs: [linux-packages, windows, android, macos, ios]
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    steps:
+      - name: Download all artifacts
+        uses: actions/download-artifact@v4
+        with:
+          path: dist
+          pattern: vexora-shell-*
+          merge-multiple: true
+      - name: List files
+        run: find dist -type f
+      - name: Publish release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest
+          name: "Véxora Suite — Instaladores (todas as plataformas)"
+          body: "Build automático (workflow_dispatch). Linux (.deb/.rpm/AppImage), Windows (.exe), macOS (.dmg), Android (.apk), iOS (.ipa não assinado)."
+          files: dist/**/*
+          overwrite_files: true

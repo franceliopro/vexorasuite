@@ -35,7 +35,11 @@
     "active": true,
     "category": "Business",
     "copyright": "Véxora Suite",
-    "targets": "all",
+    "targets": [
+      "deb",
+      "rpm",
+      "appimage"
+    ],
     "icon": [
       "icons/32x32.png",
       "icons/128x128.png",

@@ -14,6 +14,18 @@ interface CreateCampaignDto {
   targeting?: Record<string, any>;
   utmParams?: Record<string, string>;
   externalAccountId?: string;
+  adSets?: Array<{
+    name: string;
+    budget?: number;
+    budgetType?: 'DAILY' | 'LIFETIME';
+    startDate?: string;
+    ageMin?: number;
+    ageMax?: number;
+    genders?: string;
+    locations?: string;
+    interests?: string;
+    ads?: Array<{ name: string; format?: string; headline?: string; text?: string; mediaUrl?: string }>;
+  }>;
 }
 
 interface UpdateCampaignDto extends Partial<CreateCampaignDto> {
@@ -53,7 +65,33 @@ export class TrafficCampaignsService {
         externalAccountId: dto.externalAccountId || integration.config?.adAccountId,
         createdBy: userId,
         status: 'DRAFT',
-      },
+        ...(dto.adSets && dto.adSets.length
+          ? {
+              adSets: {
+                create: dto.adSets.map((set) => ({
+                  name: set.name,
+                  budgetAmount: set.budget ?? 0,
+                  budgetType: set.budgetType ?? 'DAILY',
+                  startDate: set.startDate ? new Date(set.startDate) : new Date(),
+                  ageMin: set.ageMin,
+                  ageMax: set.ageMax,
+                  genders: set.genders ? [set.genders] : [],
+                  locations: set.locations ? { value: set.locations } : undefined,
+                  interests: set.interests ? [set.interests] : [],
+                  ads: {
+                    create: (set.ads || []).map((ad) => ({
+                      name: ad.name,
+                      format: ad.format === 'IMAGE' ? 'SINGLE_IMAGE' : ad.format || 'SINGLE_IMAGE',
+                      headline: ad.headline,
+                      primaryText: ad.text,
+                      mediaUrls: ad.mediaUrl ? [ad.mediaUrl] : [],
+                    })),
+                  },
+                })),
+              },
+            }
+          : {}),
+      } as any,
     });
 
     return campaign;

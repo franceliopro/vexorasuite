@@ -79,6 +79,8 @@ services:
       SCHEDULER_MODE: ${SCHEDULER_MODE:-worker}
       CORS_ORIGINS: ${CORS_ORIGINS:-https://app.vexorasuite.com.br,https://traffic.vexorasuite.com.br}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Configure JWT_ACCESS_SECRET no Dokploy}
+      # Domínio do cookie de sessão (SSO Véxora + subdomínios, ex.: Traffic).
+      SESSION_COOKIE_DOMAIN: ${SESSION_COOKIE_DOMAIN:-.vexorasuite.com.br}
       PUBLIC_APP_URL: ${PUBLIC_APP_URL:-https://app.vexorasuite.com.br}
       # A API fala com o serviço WAHA pela rede interna do Compose. No Dokploy, sobrescreva apenas se o WAHA estiver fora deste stack.
       WAHA_BASE_URL: ${WAHA_BASE_URL:-http://waha:3000}

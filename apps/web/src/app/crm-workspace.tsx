@@ -452,7 +452,7 @@ export function CrmWorkspace({initialSearch=""}:{initialSearch?:string}={}) {
         <strong className="text-h4 text-slate-950">Preparando seu pipeline</strong>
         <p className="text-small">Carregando os contatos da empresa…</p>
       </section> : view === "pipeline" ? (
-        <section data-testid="crm-pipeline" aria-label="Pipeline comercial" className="grid snap-x snap-proximity grid-flow-col auto-cols-crm-stage items-start gap-3.5 overflow-x-auto p-1 pb-3.5">
+        <section data-testid="crm-pipeline" aria-label="Pipeline comercial" className="grid snap-x snap-proximity grid-flow-col auto-cols-crm-stage max-md:auto-cols-[100%] items-start gap-3.5 overflow-x-auto p-1 pb-3.5">
           {stages.map((stage) => {
             const columnContacts = stage.id === "finalization" ? [] : visibleContacts.filter((contact) => isPipelineCard(contact) && stageOf(contact) === stage.id).sort(compareCards);
             const displayContacts = columnContacts.filter((contact) => contact.id !== draggingId);
@@ -481,13 +481,13 @@ export function CrmWorkspace({initialSearch=""}:{initialSearch?:string}={}) {
                   {slotIndex === index ? <div data-testid="crm-drop-slot" aria-hidden="true" className={dropSlotTw}><span className={dropSlotLineTw} /><span className={dropSlotSparkTw} /></div> : null}
                   <article data-crm-card-id={contact.id} draggable onDragStart={(event) => startDrag(event, contact)} onDragEnd={() => { setDraggingId(""); setDropTarget(""); setDropSlot(null); }} className={"group relative grid min-h-crm-card min-w-0 gap-2 overflow-hidden rounded-2xl border border-gray-200 bg-zinc-100 p-3 shadow-token-sm transition-all duration-control hover:-translate-y-0.5 hover:border-gray-300 hover:shadow-token-lg " + (draggingId === contact.id ? "scale-105 cursor-grabbing opacity-60" : "cursor-grab")}>
                   <span aria-hidden="true" className={"pointer-events-none absolute inset-y-0 left-0 w-crm-accent bg-linear-to-b to-transparent opacity-0 transition-opacity group-hover:opacity-100 " + tone.dot} />
-                  <button type="button" className="flex w-full min-w-0 items-center gap-2.5 rounded-xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={()=>setFichaContact(contact)} aria-label={"Abrir ficha de " + contactName(contact)}>
+                  <div role="button" tabIndex={0} className="flex w-full min-w-0 cursor-pointer items-center gap-2.5 rounded-xl text-left focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-focus" onClick={()=>setFichaContact(contact)} onKeyDown={(e)=>{if(e.key==='Enter'||e.key===' '){e.preventDefault();setFichaContact(contact);}}} aria-label={"Abrir ficha de " + contactName(contact)}>
                     <ContactPhoto id={contact.id} name={contactName(contact)} version={contact.metadata?.avatarUrl} className="grid h-10 w-10 flex-none place-items-center overflow-hidden rounded-full bg-blue-600 text-body font-extrabold text-white shadow-token-sm ring-2 ring-zinc-100" />
                     <span className="grid min-w-0 gap-0.5">
                       <strong className="truncate text-h4 font-extrabold tracking-tight text-slate-950 group-hover:text-blue-800">{socialPlatformOfContact(contact) ? <PlatformIcon platform={socialPlatformOfContact(contact)} size={13} /> : null}{contactName(contact)}</strong>
                       <span className="mt-0.5 block max-w-full truncate text-2xs font-extrabold uppercase tracking-wide text-slate-600">{contact.source || "Contato"}</span>
                     </span>
-                  </button>
+                  </div>
                   {contactTags(contact).length?<span className="flex flex-wrap gap-1">{contactTags(contact).map((tag,index)=>{const color=tag.color||"#eeecff";return <span key={tag.name+index} style={{backgroundColor:color,borderColor:color,color:tagForeground(color)}} className="rounded-full border px-2 py-0.5 text-2xs font-extrabold uppercase">{tag.name}</span>})}</span>:null}
                   {contactFieldSummary(contact,fieldDefinitions).length?<span className="flex flex-wrap gap-3 text-small text-slate-600">{contactFieldSummary(contact,fieldDefinitions).map(item=><span key={item.field.key}><b className="font-extrabold text-slate-950">{item.field.name}:</b> {String(item.value)}</span>)}</span>:null}
                   {(contact.updatedAt||contactLeadOrigin(contact))?<span className="flex min-w-0 items-center gap-1.5 truncate text-2xs tabular-nums text-slate-600"><Clock3 size={11} aria-hidden="true" className="flex-none"/>Atualizado {relativeTime(contact.updatedAt)}{contactLeadOrigin(contact)?" · "+contactLeadOrigin(contact):""}</span>:null}

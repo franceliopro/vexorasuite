@@ -1,4 +1,5 @@
 import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import { createHmac } from 'node:crypto';
 import { PrismaService } from '../prisma/prisma.service';
 import { WahaService } from './waha.service';
 
@@ -83,6 +84,87 @@ export class ReviewsService {
     const message = `Obrigado pela sua avaliação! Se quiser, deixe sua nota no Google (leva menos de 1 min): ${url}`;
     await this.waha.sendText(channel as never, `${phone}@c.us`, message);
     return this.prisma.reviewAudit.update({ where: { id }, data: { status: 'INVITED', googleInvitedAt: new Date() } });
+  }
+
+  // ---------- Página pública (token assinado) ----------
+
+  private tokenSecret() {
+    const secret = process.env.REVIEW_TOKEN_SECRET || process.env.JWT_ACCESS_SECRET;
+    if (!secret || Buffer.byteLength(secret, 'utf8') < 32) {
+      throw new BadRequestException('Segredo de token não configurado.');
+    }
+    return secret;
+  }
+
+  private sign(data: string) {
+    return createHmac('sha256', this.tokenSecret()).update(data).digest('base64url');
+  }
+
+  createInviteToken(tenantId: string, conversationId: string, contactId?: string) {
+    const payload = Buffer.from(
+      JSON.stringify({ tenantId, conversationId, contactId: contactId || null, exp: Date.now() + 7 * 24 * 60 * 60 * 1000 }),
+    ).toString('base64url');
+    return `${payload}.${this.sign(payload)}`;
+  }
+
+  private verifyToken(token: string): { tenantId: string; conversationId: string; contactId?: string } {
+    const [payload, sig] = String(token || '').split('.');
+    if (!payload || !sig) throw new BadRequestException('Token inválido.');
+    const expected = this.sign(payload);
+    if (sig.length !== expected.length || sig !== expected) throw new BadRequestException('Token inválido.');
+    let data: Record<string, unknown>;
+    try {
+      data = JSON.parse(Buffer.from(payload, 'base64url').toString('utf8'));
+    } catch {
+      throw new BadRequestException('Token inválido.');
+    }
+    if (!data?.tenantId || !data?.conversationId) throw new BadRequestException('Token inválido.');
+    if (typeof data.exp === 'number' && Date.now() > data.exp) throw new BadRequestException('Token expirado.');
+    return data as never;
+  }
+
+  async submitPublic(token: string, input: { rating: number; comment?: string }) {
+    const data = this.verifyToken(token);
+    return this.submit(data.tenantId, {
+      rating: input.rating,
+      comment: input.comment,
+      contactId: data.contactId || undefined,
+      conversationId: data.conversationId,
+      origin: 'PUBLIC_PAGE',
+    });
+  }
+
+  // ---------- Gatilho automático ao encerrar conversa ----------
+
+  async triggerAfterConversation(tenantId: string, conversationId: string) {
+    const conversation = await this.prisma.conversation.findFirst({
+      where: { id: conversationId, tenantId },
+      select: {
+        id: true,
+        contactId: true,
+        contact: { select: { name: true, externalId: true } },
+        channelConnection: { select: { id: true, provider: true, isActive: true, status: true, name: true, sessionName: true, settings: true } },
+      },
+    });
+    if (!conversation) return { sent: false, reason: 'not_found' };
+
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { integrations: true } });
+    const settings = (tenant?.integrations || {}) as Record<string, unknown>;
+    if (settings.reviewAutomationEnabled === false) return { sent: false, reason: 'disabled' };
+
+    const channel = conversation.channelConnection;
+    if (!channel || channel.provider !== 'WAHA' || !channel.isActive || channel.status !== 'CONNECTED') {
+      return { sent: false, reason: 'no_whatsapp' };
+    }
+    const phone = String(conversation.contact?.externalId || '').replace(/\D/g, '');
+    if (!phone) return { sent: false, reason: 'no_phone' };
+
+    const base = (process.env.WEB_PUBLIC_URL || process.env.PUBLIC_APP_URL || 'https://app.vexorasuite.com.br').replace(/\/$/, '');
+    const token = this.createInviteToken(tenantId, conversationId, conversation.contactId || undefined);
+    const link = `${base}/avaliar/${token}`;
+    const message = `Obrigado por falar com a gente! Como foi seu atendimento? Dê uma nota de 1 a 5 (rápido): ${link}`;
+    await this.waha.sendText(channel as never, `${phone}@c.us`, message);
+    return { sent: true };
   }
 
   private async assertExists(tenantId: string, id: string) {

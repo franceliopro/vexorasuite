@@ -152,6 +152,21 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; color: #dce4
 }
 .section-title { font-size: 12px; font-weight: 800; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); }
 
+/* ===== Social suite: nav + kpi ===== */
+.mod-nav { display: flex; flex-direction: column; gap: 4px; }
+.mod-nav button {
+  display: flex; align-items: center; gap: 8px; padding: 8px 10px; border-radius: 10px;
+  border: 0; background: transparent; color: var(--muted); font: inherit; font-weight: 700;
+  cursor: pointer; text-align: left; width: 100%;
+}
+.mod-nav button:hover { background: #0d1320; color: var(--text); }
+.mod-nav button.on { background: var(--accent, #7c9cff); color: #fff; }
+.kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+@media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+.bar-row { display: flex; align-items: center; gap: 8px; }
+.bar-track { flex: 1; height: 8px; border-radius: 9999px; background: #0d1320; overflow: hidden; }
+.bar-fill { height: 100%; border-radius: 9999px; }
+
 /* ===== Autopost: calendário ===== */
 .cal-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
 .cal-cell { border: 1px solid var(--line); border-radius: 10px; min-height: 92px; padding: 6px; background: #0d1320; }

@@ -169,6 +169,7 @@ model Tenant {
   instagramAutomations InstagramAutomation[]
   instagramConversations InstagramConversation[]
   reviewAudits         ReviewAudit[]
+  creatives            Creative[]
 
   @@map("tenants")
 }
@@ -2925,4 +2926,28 @@ model ReviewAudit {
   @@index([tenantId, status])
   @@index([tenantId, createdAt])
   @@map("review_audits")
+}
+
+// ============================================
+// CREATIVE ASSETS (acervo compartilhado Studio <-> Traffic)
+// ============================================
+
+model Creative {
+  id           String   @id @default(cuid())
+  tenantId     String
+  type         String   @default("IMAGE")
+  format       String?
+  storageUrl   String   @map("storage_url")
+  thumbnailUrl String?  @map("thumbnail_url")
+  tags         String[] @default([])
+  source       String   @default("studio")
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, type])
+  @@map("creatives")
 }

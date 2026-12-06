@@ -8,10 +8,12 @@ import { VexoraStudioProductionController } from "./vexora-studio-production.con
 import { SitesModule } from "../sites/sites.module";
 import { AutopostController } from "./autopost.controller";
 import { AutopostService } from "./autopost.service";
+import { PublishController } from "./publish.controller";
+import { PublishService } from "./publish.service";
 
 @Module({
   imports: [AuthModule, JwtModule.register({}), PrismaModule, AiModule, SitesModule],
-  controllers: [VexoraStudioController, VexoraStudioProductionController, AutopostController],
-  providers: [AutopostService],
+  controllers: [VexoraStudioController, VexoraStudioProductionController, AutopostController, PublishController],
+  providers: [AutopostService, PublishService],
 })
 export class VexoraStudioModule {}

@@ -15,6 +15,7 @@ import {
   Play,
   Pause,
   MoreVertical,
+  Minus,
   ChevronDown,
   RefreshCw,
   Download,
@@ -201,6 +202,7 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
   const [sortConfig, setSortConfig] = useState<{ key: keyof Campaign; direction: 'asc' | 'desc' }>({ key: 'spend', direction: 'desc' });
   const [isLoading, setIsLoading] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
+  const [minimized, setMinimized] = useState(false);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
 
   type AdCreativeDraft = { id: string; name: string; format: 'IMAGE' | 'VIDEO' | 'CAROUSEL'; headline: string; text: string; mediaUrl: string };
@@ -583,20 +585,22 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
 
       {/* Create/Edit Modal */}
       {(showCreateModal || editingCampaign) && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
-          <div className="overlay" onClick={() => { setShowCreateModal(false); setEditingCampaign(null); }} />
-          <div className="relative z-[60] bg-white dark:bg-gray-900 rounded-2xl shadow-xl max-w-2xl w-full max-h-[90vh] overflow-y-auto animate-scaleIn">
-            <div className="p-6 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
-              <h3 className="text-xl font-bold text-gray-900 dark:text-white">
+        <div className="fixed bottom-4 right-4 z-[60] w-full max-w-2xl px-2">
+          <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl border border-gray-200 dark:border-gray-700 overflow-hidden">
+            <div className="px-4 py-3 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between">
+              <h3 className="text-base font-bold text-gray-900 dark:text-white">
                 {editingCampaign ? 'Editar Campanha' : 'Nova Campanha'}
               </h3>
-              <button
-                onClick={() => { setShowCreateModal(false); setEditingCampaign(null); }}
-                className="btn btn-ghost btn-icon"
-              >
-                <X className="w-5 h-5" />
-              </button>
+              <div className="flex items-center gap-1">
+                <button type="button" onClick={() => setMinimized(v => !v)} className="btn btn-ghost btn-icon" aria-label={minimized ? 'Restaurar' : 'Minimizar'}>
+                  <Minus className="w-5 h-5" />
+                </button>
+                <button type="button" onClick={() => { setShowCreateModal(false); setEditingCampaign(null); setMinimized(false); }} className="btn btn-ghost btn-icon" aria-label="Fechar">
+                  <X className="w-5 h-5" />
+                </button>
+              </div>
             </div>
+            {!minimized && (
             <form className="p-6 space-y-6" onSubmit={async (e) => {
               e.preventDefault();
               const fd = new FormData(e.currentTarget);
@@ -769,7 +773,7 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
                   {editingCampaign ? 'Salvar Alterações' : 'Criar Campanha'}
                 </button>
               </div>
-            </form>
+            </form>)}
           </div>
         </div>
       )}

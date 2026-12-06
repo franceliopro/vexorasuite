@@ -93,6 +93,11 @@ export const trafficApi = {
     },
   },
 
+  // Creatives (acervo compartilhado Studio <-> Traffic)
+  creatives: {
+    list: (type?: string) => request(`/api/creatives${type ? `?type=${type}` : ''}`),
+  },
+
   // Insights/Analytics
   insights: {
     timeseries: (params: {

@@ -14,6 +14,7 @@ interface CreateCampaignDto {
   targeting?: Record<string, any>;
   utmParams?: Record<string, string>;
   externalAccountId?: string;
+  creativeIds?: string[];
   adSets?: Array<{
     name: string;
     budget?: number;
@@ -63,6 +64,7 @@ export class TrafficCampaignsService {
         utmContent: dto.utmParams?.content,
         utmTerm: dto.utmParams?.term,
         externalAccountId: dto.externalAccountId || integration.config?.adAccountId,
+        creativeIds: dto.creativeIds ?? [],
         createdBy: userId,
         status: 'DRAFT',
         ...(dto.adSets && dto.adSets.length

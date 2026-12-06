@@ -203,6 +203,14 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
   const [isLoading, setIsLoading] = useState(false);
   const [showCreateModal, setShowCreateModal] = useState(false);
   const [minimized, setMinimized] = useState(false);
+  const [creatives, setCreatives] = useState<any[]>([]);
+  const [selectedCreatives, setSelectedCreatives] = useState<string[]>([]);
+  useEffect(() => {
+    trafficApi.creatives
+      .list()
+      .then((res: any) => setCreatives(Array.isArray(res) ? res : res?.items || []))
+      .catch(() => {});
+  }, []);
   const [editingCampaign, setEditingCampaign] = useState<Campaign | null>(null);
 
   type AdCreativeDraft = { id: string; name: string; format: 'IMAGE' | 'VIDEO' | 'CAROUSEL'; headline: string; text: string; mediaUrl: string };
@@ -613,6 +621,7 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
                 startDate: String(fd.get('startDate') || new Date().toISOString().slice(0, 10)),
                 endDate: fd.get('endDate') ? String(fd.get('endDate')) : undefined,
                 externalAccountId: fd.get('externalId') ? String(fd.get('externalId')) : undefined,
+                creativeIds: selectedCreatives,
                 adSets: adSets.map(s => ({
                   name: s.name,
                   budget: s.budget,
@@ -764,6 +773,25 @@ export function CampaignsView({ tenantId }: { tenantId?: string }) {
                   ))}
                   {adSets.length === 0 && <p className="text-xs text-gray-400">Nenhum {hier.adSet}. Clique em “{hier.adSet === 'Grupo de Anúncios' ? 'Grupo' : 'Conjunto'}” para adicionar.</p>}
                 </div>
+              </div>
+              <div className="pt-4 border-t border-gray-200 dark:border-gray-800">
+                <h4 className="font-semibold text-sm text-gray-900 dark:text-white mb-2">Criativos do acervo</h4>
+                {creatives.length === 0 ? (
+                  <p className="text-xs text-gray-400">Nenhum criativo no acervo (crie no Studio).</p>
+                ) : (
+                  <div className="grid grid-cols-2 gap-2 md:grid-cols-3">
+                    {creatives.map((c) => (
+                      <label key={c.id} className="flex items-center gap-2 rounded-lg border border-gray-200 p-2 dark:border-gray-700">
+                        <input
+                          type="checkbox"
+                          checked={selectedCreatives.includes(c.id)}
+                          onChange={(e) => setSelectedCreatives((prev) => (e.target.checked ? [...prev, c.id] : prev.filter((x) => x !== c.id)))}
+                        />
+                        <span className="truncate text-xs text-gray-700 dark:text-gray-300">{c.name || c.storageUrl}</span>
+                      </label>
+                    ))}
+                  </div>
+                )}
               </div>
               <div className="pt-4 border-t border-gray-200 dark:border-gray-800 flex justify-end gap-3">
                 <button type="button" className="btn btn-secondary" onClick={() => { setShowCreateModal(false); setEditingCampaign(null); }}>

@@ -1,6 +1,7 @@
 import {ForbiddenException} from '@nestjs/common';
 import {SEGMENTS,profileForSegment} from '../operations/business-templates';
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, Get, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
+import type { Response } from "express";
 import { AuthGuard } from "./auth.guard";
 import { AuthService } from "./auth.service";
 import { AuthenticatedRequest } from "./auth.types";
@@ -23,19 +24,25 @@ export class AuthController {
   async options(){return {registrationEnabled:await this.prisma.tenant.count()===0};}
 
   @Post("register")
-  register(@Body() input: RegisterDto, @Req() req: AuthenticatedRequest) {
-    return this.auth.register(input, this.userAgent(req));
+  async register(@Body() input: RegisterDto, @Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
+    const result = await this.auth.register(input, this.userAgent(req));
+    this.setSessionCookie(res, (result as { accessToken?: string })?.accessToken);
+    return result;
   }
 
   @Post("login")
-  login(@Body() input: LoginDto, @Req() req: AuthenticatedRequest) {
-    return this.auth.login(input, this.userAgent(req));
+  async login(@Body() input: LoginDto, @Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
+    const result = await this.auth.login(input, this.userAgent(req));
+    this.setSessionCookie(res, (result as { accessToken?: string })?.accessToken);
+    return result;
   }
 
   /** Public on purpose: it runs when the access token is already expired. The refresh token is the credential. */
   @Post("refresh")
-  refresh(@Body() input: RefreshTokenDto, @Req() req: AuthenticatedRequest) {
-    return this.auth.refresh(input.refreshToken, this.userAgent(req));
+  async refresh(@Body() input: RefreshTokenDto, @Req() req: AuthenticatedRequest, @Res({ passthrough: true }) res: Response) {
+    const result = await this.auth.refresh(input.refreshToken, this.userAgent(req));
+    this.setSessionCookie(res, (result as { accessToken?: string })?.accessToken);
+    return result;
   }
 
   @Post("password/forgot")
@@ -53,12 +60,28 @@ export class AuthController {
    * Idempotent and anonymous-safe: an unknown credential answers `{ ok: true }` as well.
    */
   @Post("logout")
-  logout(@Req() req: AuthenticatedRequest, @Body() body: { refreshToken?: unknown }) {
+  logout(@Req() req: AuthenticatedRequest, @Body() body: { refreshToken?: unknown }, @Res({ passthrough: true }) res: Response) {
     const authorization = typeof req.headers?.authorization === "string" ? req.headers.authorization : "";
+    this.clearSessionCookie(res);
     return this.auth.logoutFrom({
       refreshToken: typeof body?.refreshToken === "string" ? body.refreshToken : undefined,
       accessToken: authorization.replace(/^Bearer\s+/i, "") || undefined,
     });
+  }
+
+  private sessionCookieOptions() {
+    const secure = process.env.NODE_ENV === "production";
+    const domain = process.env.SESSION_COOKIE_DOMAIN || ".vexorasuite.com.br";
+    const maxAge = (Number(process.env.AUTH_ACCESS_TTL_SECONDS) || 1800) * 1000;
+    return { httpOnly: true, secure, sameSite: "lax" as const, domain, path: "/", maxAge };
+  }
+
+  private setSessionCookie(res: Response, token?: string) {
+    if (res && token) res.cookie("vexora_session", token, this.sessionCookieOptions());
+  }
+
+  private clearSessionCookie(res: Response) {
+    if (res) res.clearCookie("vexora_session", { domain: this.sessionCookieOptions().domain, path: "/" });
   }
 
   private clientAddress(req: AuthenticatedRequest): string {

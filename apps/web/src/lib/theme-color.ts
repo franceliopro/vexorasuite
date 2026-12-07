@@ -1,15 +1,14 @@
-export type ThemeMode = "hybrid" | "light" | "dark";
+export type ThemeMode = "light" | "dark";
 
 /** Mobile browser/status bar colors; each matches the page surface (--surface-page) of its theme. */
 export const THEME_BAR_COLORS: Record<ThemeMode, string> = {
   light: "#f6f7fb",
-  hybrid: "#f7f8fc",
   dark: "#020617",
 };
 
 /** Keeps <meta name="theme-color"> in sync with the active theme. */
 export function applyThemeColor(theme: ThemeMode, doc: Document = document): void {
-  const color = THEME_BAR_COLORS[theme];
+  const color = THEME_BAR_COLORS[theme] ?? THEME_BAR_COLORS.dark;
   const metas = doc.querySelectorAll<HTMLMetaElement>('meta[name="theme-color"]');
   if (metas.length === 0) {
     const meta = doc.createElement("meta");

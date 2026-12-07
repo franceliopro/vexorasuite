@@ -47,7 +47,7 @@ test("os três temas continuam sendo a fonte dos tokens", () => {
   assert.match(legacy, /:root\[data-theme=dark\]/);
   assert.match(legacy, /color-scheme:light/);
   assert.match(legacy, /color-scheme:dark/);
-  assert.match(layout, /data-theme="hybrid"/);
+  assert.match(layout, /data-theme="dark"/);
   assert.match(layout, /localStorage\.getItem\("vexora:theme"\)/);
 });
 

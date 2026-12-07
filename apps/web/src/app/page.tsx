@@ -13,7 +13,6 @@ import { DashboardWelcome } from "./dashboard-welcome";
 const DocumentsWorkspace=dynamic(()=>import("./documents-workspace").then(module=>module.DocumentsWorkspace),{loading:()=> <p role="status">Carregando módulo.</p>});
 const CourseWorkspace=dynamic(()=>import("./course-workspace").then(module=>module.CourseWorkspace),{loading:()=> <p role="status">Carregando curso.</p>});
 const WorkflowsWorkspace=dynamic(()=>import("./workflows-workspace").then(m=>m.WorkflowsWorkspace));
-const VexoraStudioWorkspace=dynamic(()=>import("./vexora-studio-workspace").then(m=>m.VexoraStudioWorkspace),{loading:()=> <p role="status">Carregando Véxora Studio…</p>});
 import { applyBrandAll, sanitizeHex, wcagRatio, HYBRID_SIDEBAR_DEFAULTS } from "../lib/brand-theme";
 import { TailwindColorPicker, TailwindPalettePreview } from "./tailwind-color-picker";
 import { applyThemeColor } from "../lib/theme-color";
@@ -48,7 +47,6 @@ const PersonalAssistantPanel=dynamic(()=>import("./ai-agents-workspace").then(mo
 
 const workspacePreloaders:Partial<Record<string,()=>Promise<unknown>>>={
   "Atendimento":()=>import("./inbox-workspace"),
-  "Véxora Studio":()=>import("./vexora-studio-workspace"),
   "CRM":()=>import("./crm-workspace"),
   "Calendários":()=>import("./calendar-workspace"),
   "Agenda":()=>import("./calendar-workspace"),
@@ -93,7 +91,6 @@ import {
   ChevronDown,
   Sun,
   Moon,
-  SunMoon,
   LayoutDashboard,
   Megaphone,
   MessagesSquare,
@@ -191,7 +188,6 @@ const colorPopoverHeaderTw="flex items-start justify-between gap-2.5";
 const colorPopoverTitleTw="m-0 font-sans text-sm font-extrabold tracking-normal";
 const colorPopoverCopyTw="mb-0 mt-0.5 text-xs leading-relaxed text-slate-600";
 const colorCloseTw="grid size-8 flex-none place-items-center rounded-lg border border-gray-200 bg-transparent text-slate-600 hover:bg-zinc-200 hover:text-slate-950";
-const colorWarningTw="m-0 rounded-lg border border-amber-600 bg-amber-100 p-2 text-xs leading-relaxed text-amber-600";
 const colorFooterTw="sticky bottom-0 z-10 flex items-center justify-between gap-2.5 border-t border-gray-200 bg-zinc-100 pt-2.5";
 const colorActionsTw="flex items-center gap-2";
 const colorErrorTw="m-0 text-xs text-red-600";
@@ -286,49 +282,31 @@ const navigation: { section: string; items: NavigationItem[] }[] = [
     { label: "Automação", icon: "workflow", children: [{ label: "Chatbots", icon: "sparkles" }, { label: "Workflows", icon: "workflow" }, { label: "Agentes de IA", icon: "sparkles" }] },
     { label: "Financeiro", icon: "wallet", children: [{ label: "Asaas", icon: "wallet" }, { label: "InfinitePay", icon: "sparkles" }, { label: "Stripe", icon: "globe" }] },
     { label: "Documentos", icon: "file-text" },
-    { label: "Véxora Studio", icon: "sparkles" },
+    { label: "Véxora Studio", icon: "sparkles", external: true, url: process.env.NEXT_PUBLIC_STUDIO_URL || "https://studio.vexorasuite.com.br" },
     { label: "Tráfego Pago", icon: "chart", external: true, url: process.env.NEXT_PUBLIC_TRAFFIC_URL || "https://traffic.vexorasuite.com.br" },
   ] },
   { section: "ADMINISTRAÇÃO", items: [{ label: "Atendentes", icon: "users" }, { label: "Conexões", icon: "share" }, { label: "Catálogo", icon: "package" }, { label: "Curso", icon: "graduation-cap" }, { label: "Planos e preços", icon: "sparkles" }, { label: "Configurações", icon: "settings" }] },
 ];
 
 /**
- * Abre o Traffic Manager: em desktop (Tauri) cria uma nova janela nativa
- * (equivalente a uma nova aba); no navegador/mobile abre em nova aba.
+ * Abre um app externo (Studio, Tráfego Pago) em uma JANELA própria (não aba).
+ * Usa uma janela nomeada por app (reaproveita/foca a mesma janela em novo clique).
  * A sessão vai por cookie SSO no domínio-pai (.vexorasuite.com.br).
  */
-async function openTrafficManager() {
-  const url = process.env.NEXT_PUBLIC_TRAFFIC_URL || "https://traffic.vexorasuite.com.br";
-  const isTauri = typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window || "isTauri" in window);
-  if (isTauri) {
+function openExternalWindow(url: string, label: string) {
+  const name = label === "Tráfego Pago" ? "vexora-traffic" : "vexora-studio";
+  const width = 1280;
+  const height = 820;
+  const left = typeof window !== "undefined" ? Math.max(0, (window.screenX || 0) + 40) : 0;
+  const top = typeof window !== "undefined" ? Math.max(0, (window.screenY || 0) + 40) : 0;
+  const win = window.open(url, name, `popup=yes,width=${width},height=${height},left=${left},top=${top}`);
+  if (win) {
     try {
-      const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
-      // Posiciona a nova janela no mesmo monitor da janela principal.
-      let pos: import("@tauri-apps/api/window").PhysicalPosition | undefined;
-      try {
-        pos = await WebviewWindow.getCurrent().outerPosition();
-      } catch {
-        pos = undefined;
-      }
-      const existing = await WebviewWindow.getByLabel("traffic");
-      if (existing) {
-        if (pos) {
-          try {
-            await existing.setPosition(pos);
-          } catch {
-            /* ignora */
-          }
-        }
-        await existing.setFocus();
-        return;
-      }
-      new WebviewWindow("traffic", { url, title: "Tráfego Pago", ...(pos ? { x: pos.x, y: pos.y } : {}) });
-      return;
+      win.opener = null;
     } catch {
-      /* cai no fallback */
+      /* cross-origin: ignora */
     }
   }
-  window.open(url, "_blank", "noopener");
 }
 
 const workspaceTabs: Record<string, { label: string; target: string }[]> = {
@@ -479,11 +457,11 @@ export default function HomePage() {
       document.removeEventListener("keydown", closeOnEscape);
     };
   }, [menuOpen, workspaceInfoOpen]);
-    type ThemeMode = "hybrid" | "light" | "dark";
+    type ThemeMode = "light" | "dark";
   type BrandAssets = {primaryColor:string;logoLight:string;logoDark:string;favicon:string;logoShape:"square"|"round"|"rectangular";logoMaxWidth?:number;logoMaxHeight?:number;showCompanyName:boolean;fontScalePercent?:number;sidebarBackground?:string;sidebarForeground?:string;sidebarHover?:string};
   const defaultBrandAssets:BrandAssets={primaryColor:"#4F46E5",logoLight:"",logoDark:"",favicon:"",logoShape:"rectangular",logoMaxWidth:160,logoMaxHeight:40,showCompanyName:true,fontScalePercent:100,sidebarBackground:"",sidebarForeground:"",sidebarHover:""};
   const brandApplyRef = useRef<((themeName: string) => void) | null>(null);
-  const [theme, setTheme] = useState<ThemeMode>("hybrid");
+  const [theme, setTheme] = useState<ThemeMode>("dark");
   const [themeReady,setThemeReady]=useState(false);
   const [sidebarColorMenu,setSidebarColorMenu]=useState<{x:number;y:number}|null>(null);
   const [sidebarColorSaving,setSidebarColorSaving]=useState(false);
@@ -492,7 +470,7 @@ export default function HomePage() {
   const [brandAssets,setBrandAssets] = useState<BrandAssets>(defaultBrandAssets);
   const [brandPanelAnchor,setBrandPanelAnchor] = useState<{x:number;y:number}|null>(null);
   const [greeting,setGreeting] = useState("Bom dia");
-  const currentTheme = () => (typeof document !== "undefined" ? document.documentElement.dataset.theme || "hybrid" : "hybrid");
+  const currentTheme = () => (typeof document !== "undefined" ? document.documentElement.dataset.theme || "dark" : "dark");
   const openBrandPanel = (x: number, y: number) => {
     if (!canConfigure) return;
     setBrandPanelAnchor({ x: Math.max(8, Math.min(x, window.innerWidth - 320)), y: Math.max(8, Math.min(y, window.innerHeight - 480)) });
@@ -560,7 +538,7 @@ export default function HomePage() {
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sidebarColorMenu, brandAssets]);
-  useEffect(() => { try { const saved = localStorage.getItem("vexora:theme"); if(saved==="dark"||saved==="hybrid"||saved==="light")setTheme(saved); } catch {} finally{setThemeReady(true)} }, []);
+  useEffect(() => { try { const saved = localStorage.getItem("vexora:theme"); if(saved==="dark"||saved==="light")setTheme(saved); } catch {} finally{setThemeReady(true)} }, []);
   useEffect(() => { if(!themeReady)return; document.documentElement.dataset.theme = theme; applyThemeColor(theme); try { localStorage.setItem("vexora:theme", theme); } catch {} brandApplyRef.current?.(theme); }, [theme,themeReady]);
   useEffect(() => { const updateGreeting=()=>{const hour=new Date().getHours();setGreeting(hour>=5&&hour<12?"Bom dia":hour>=12&&hour<18?"Boa tarde":hour>=18?"Boa noite":"Boa madrugada");};updateGreeting();const timer=window.setInterval(updateGreeting,60000);return()=>window.clearInterval(timer); }, []);
   useEffect(() => { if (!session||session.user.mustChangePassword) return; let live=true; const apply=(v:any)=>{if(!live||!v)return;const next={...defaultBrandAssets,...v};if(!/^#[0-9a-fA-F]{6}$/.test(next.primaryColor))next.primaryColor=defaultBrandAssets.primaryColor;const fontScales=new Set([100,110,120,130,140,150]);const fontScale=fontScales.has(Number(next.fontScalePercent))?Number(next.fontScalePercent):100;if(document.documentElement)document.documentElement.style.setProperty("--type-scale",String(fontScale/100));setBrandAssets(next);applyBrandAll(next,document.documentElement.dataset.theme);brandApplyRef.current=(themeName:string)=>applyBrandAll(next,themeName);if(next.favicon){let link=document.querySelector<HTMLLinkElement>('link[rel~="icon"]');if(!link){link=document.createElement("link");link.rel="icon";document.head.appendChild(link);}link.href=next.favicon;}};void fetch("/api/backend/contacts/brand-settings",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(apply).catch(()=>{});const onBrandUpdate=(event:Event)=>apply((event as CustomEvent).detail);window.addEventListener("vexora:brand-updated",onBrandUpdate);return()=>{live=false;window.removeEventListener("vexora:brand-updated",onBrandUpdate);}; }, [session?.tenant.slug]);
@@ -631,8 +609,8 @@ export default function HomePage() {
                 const childActive = visibleChildren.some((child) => targetOf(child) === active);
                 const familyActive = (target === "Automação" && workspaceTabKey(active) === "automation") || (target === "Conexões" && workspaceTabKey(active) === "connections");
                 if (item.external && item.url) {
-                  if (item.label === "Tráfego Pago") return <button key={item.label} type="button" onClick={() => void openTrafficManager()} title={sidebarCollapsed ? item.label : undefined} className="nav-item flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-zinc-100 hover:text-slate-950"><Icon name={item.icon} size={18}/>{!sidebarCollapsed && <span className="flex-1">{item.label}</span>}<ExternalLink size={14} aria-hidden="true"/></button>;
-                  return <a key={item.label} href={item.url} target="_blank" rel="noopener noreferrer" title={sidebarCollapsed ? item.label : undefined} className="nav-item flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-zinc-100 hover:text-slate-950"><Icon name={item.icon} size={18}/>{!sidebarCollapsed && <span className="flex-1">{item.label}</span>}<ExternalLink size={14} aria-hidden="true"/></a>;
+                  const externalUrl = item.url;
+                  return <button key={item.label} type="button" onClick={() => openExternalWindow(externalUrl, item.label)} title={sidebarCollapsed ? item.label : undefined} className="nav-item flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-zinc-100 hover:text-slate-950"><Icon name={item.icon} size={18}/>{!sidebarCollapsed && <span className="flex-1">{item.label}</span>}<ExternalLink size={14} aria-hidden="true"/></button>;
                 }
                 return <div className={accordionClass(expanded)} key={item.label}>
                   <button type="button" title={sidebarCollapsed ? item.label : undefined} aria-expanded={item.children ? expanded : undefined} onPointerEnter={()=>{if(!item.children)preloadWorkspace(target)}} onFocus={()=>{if(!item.children)preloadWorkspace(target)}} className={navItemClass(active === target || childActive || familyActive)}
@@ -663,15 +641,14 @@ export default function HomePage() {
         <div className={colorPopoverTw} data-testid="sidebar-color-popover" role="dialog" aria-labelledby="sidebar-color-title" style={{ left: sidebarColorMenu.x, top: sidebarColorMenu.y, maxHeight: `calc(100dvh - ${sidebarColorMenu.y}px - 16px)` }}>
           <header className={colorPopoverHeaderTw}>
             <div className="grid min-w-0 gap-1">
-              <h3 id="sidebar-color-title" className={colorPopoverTitleTw}>Cor Modo Híbrido</h3>
-              <p className={colorPopoverCopyTw}>Fundo, texto e ícones e hover da sidebar. Vale no tema Híbrido; o item ativo segue a cor da marca.</p>
+              <h3 id="sidebar-color-title" className={colorPopoverTitleTw}>Cor da barra/sidebar</h3>
+              <p className={colorPopoverCopyTw}>Fundo, texto, ícones e hover da sidebar. Vale nos temas Claro e Escuro; o item ativo segue a cor da marca.</p>
               {(theme === "light" ? brandAssets.logoLight : brandAssets.logoDark) ? (
                 <img src={theme === "light" ? brandAssets.logoLight : brandAssets.logoDark} alt="Logo da empresa" className="max-h-8 max-w-28 object-contain" />
               ) : null}
             </div>
             <button type="button" className={colorCloseTw} onClick={() => closeSidebarColorMenu(true)} aria-label="Fechar"><X size={16} aria-hidden="true" /></button>
           </header>
-          {theme !== "hybrid" ? <p className={colorWarningTw}>Você está no tema {theme === "light" ? "Claro" : "Escuro"} — as cores valem para o Modo Híbrido (a prévia só aparece nele).</p> : null}
           {([
             { key: "sidebarBackground", label: "Fundo da sidebar", hint: "Cor da coluna de navegação" },
             { key: "sidebarForeground", label: "Texto e ícones", hint: "Letras, ícones e divisores" },
@@ -741,7 +718,7 @@ export default function HomePage() {
             <button type="button" className="ai-assistant-trigger" aria-label="Abrir assistente Véxora" title="Assistente pessoal (sob demanda)" onClick={() => setAssistantOpen(v => !v)}><Sparkles size={17}/><span>Assistente</span></button>
             {session?.role==="OWNER"&&<CompanySwitcher current={session.tenant} canCreate={session.user.isPlatformAdmin===true}/>}
             {moduleVisible("CRM") ? <label className="search-box"><span><Search size={18} aria-hidden="true" /></span><input ref={searchInputRef} aria-label="Buscar contatos" placeholder="Buscar contatos…" value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&globalSearch.trim()){preloadWorkspace("CRM");setCrmSearch(globalSearch.trim());setActive("CRM");e.currentTarget.blur()}}} /><kbd>⌘ K</kbd></label> : null}
-            <button className={themeToggleTw} onClick={() => setTheme(value => value==="hybrid"?"light":value==="light"?"dark":"hybrid")} aria-label={"Tema atual: "+({hybrid:"Híbrido",light:"Claro",dark:"Escuro"}[theme])+". Clique para alternar."} title={"Tema: "+({hybrid:"Híbrido",light:"Claro",dark:"Escuro"}[theme])+" · clique para alternar"}>{theme==="hybrid"?<SunMoon size={17}/>:theme==="light"?<Sun size={17}/>:<Moon size={17}/>}</button>
+            <button className={themeToggleTw} onClick={() => setTheme(value => value==="dark"?"light":"dark")} aria-label={"Tema atual: "+({light:"Claro",dark:"Escuro"}[theme])+". Clique para alternar."} title={"Tema: "+({light:"Claro",dark:"Escuro"}[theme])+" · clique para alternar"}>{theme==="light"?<Sun size={17}/>:<Moon size={17}/>}</button>
             
             <button type="button" data-testid="logout-topbar" className="logout-button" aria-label="Sair da conta" title="Sair da conta" onClick={()=>void signOut()}><LogOut size={17} aria-hidden="true"/><span>Sair</span></button>
           </div>
@@ -807,8 +784,6 @@ export default function HomePage() {
             canConfigure ? <AiAgentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
           ) : active === "Chatbots" ? (
             canConfigure ? <ChatbotWorkspace key={session?.tenant.id} tenantId={session?.tenant.id||""} /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
-          ) : active === "Véxora Studio" ? (
-            <VexoraStudioWorkspace key={session?.tenant.id} tenantId={session?.tenant.id || ""} companyName={session?.tenant.name || "Sua empresa"} canManage={canConfigure} />
           ) : active === "Biblioteca de referências" || active === "Referências criativas" || active === "Google Drive" ? (
             canManage ? <CreativeLibraryWorkspace key={active} initialTab={active==="Google Drive"?"drive":"references"} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente a administração pode gerenciar referências e arquivos do Drive.</p></section>
           ) : active === "Relatórios" ? (

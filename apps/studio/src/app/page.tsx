@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import dynamic from 'next/dynamic';
 import {
   Calendar,
   ChevronLeft,
@@ -22,6 +23,11 @@ import {
   Trash2,
   Star,
 } from 'lucide-react';
+// Tráfego carregado sob demanda (só quando a aba "Tráfego Pago" é aberta),
+// para não pesar na carga inicial do Studio.
+const TrafficApp = dynamic(() => import('@/traffic/TrafficApp').then((m) => m.TrafficApp), {
+  loading: () => <p className="text-sm text-[var(--muted)]">Carregando Tráfego…</p>,
+});
 
 type Network = { id: string; label: string; color: string };
 const NETWORKS: Network[] = [
@@ -56,6 +62,7 @@ const MODULES = [
   { id: 'competitors', label: 'Concorrentes', icon: Users },
   { id: 'trends', label: 'Top Trends', icon: TrendingUp },
   { id: 'seo', label: 'SEO', icon: Search },
+  { id: 'traffic', label: 'Tráfego Pago', icon: Rocket },
 ] as const;
 type ModuleId = (typeof MODULES)[number]['id'];
 
@@ -456,6 +463,7 @@ export default function StudioPage() {
           {active === 'competitors' && <Competitors />}
           {active === 'trends' && <Trends />}
           {active === 'seo' && <Seo />}
+          {active === 'traffic' && <TrafficApp />}
         </div>
       </main>
     </div>

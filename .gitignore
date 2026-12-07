@@ -14,3 +14,10 @@ coverage/
 .nx/
 *.tsbuildinfo
 artifacts/
+
+# Local command logs
+/inst.txt
+/mcommit.txt
+/mrg.txt
+/sbuild.txt
+/stc.txt

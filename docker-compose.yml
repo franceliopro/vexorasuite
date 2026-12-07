@@ -26,29 +26,6 @@ services:
       retries: 3
       start_period: 30s
 
-  traffic-manager:
-    build:
-      context: .
-      dockerfile: apps/traffic-manager/Dockerfile
-    restart: unless-stopped
-    environment:
-      NODE_ENV: production
-      NEXT_PUBLIC_APP_URL: ${NEXT_PUBLIC_TRAFFIC_URL:-https://traffic.vexorasuite.com.br}
-      NEXT_PUBLIC_API_URL: ${NEXT_PUBLIC_API_URL:-https://api.vexorasuite.com.br}
-      API_INTERNAL_URL: http://api:3001
-      DATABASE_URL: postgresql://${POSTGRES_USER:-vexora}:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no Dokploy}@postgres:5432/${POSTGRES_DB:-vexorasuite}
-    expose:
-      - "3001"
-    labels:
-      - "traefik.enable=true"
-      - "traefik.http.routers.vexora-traffic.rule=Host(`traffic.vexorasuite.com.br`)"
-      - "traefik.http.routers.vexora-traffic.entrypoints=web,websecure"
-      - "traefik.http.routers.vexora-traffic.service=vexora-traffic"
-      - "traefik.http.services.vexora-traffic.loadbalancer.server.port=3001"
-    depends_on:
-      api:
-        condition: service_healthy
-
   studio:
     build:
       context: .

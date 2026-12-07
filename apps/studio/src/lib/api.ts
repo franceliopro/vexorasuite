@@ -1,7 +1,7 @@
 // API Client for Traffic Manager
 // Communicates with the NestJS API backend
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'http://localhost:4000';
+const API_BASE = process.env.NEXT_PUBLIC_API_URL || 'https://api.vexorasuite.com.br';
 
 class ApiError extends Error {
   constructor(public status: number, public data: any) {

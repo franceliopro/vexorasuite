@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { trafficApi } from '@/lib/api';
 import {
   Search,
   Filter,
@@ -236,8 +237,9 @@ const tagColors = [
 ];
 
 export function ContactsView({ tenantId }: { tenantId?: string }) {
-  const [contacts, setContacts] = useState<Contact[]>(mockContacts);
-  const [filteredContacts, setFilteredContacts] = useState<Contact[]>(mockContacts);
+  const [contacts, setContacts] = useState<Contact[]>([]);
+  const [filteredContacts, setFilteredContacts] = useState<Contact[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
   const [searchQuery, setSearchQuery] = useState('');
   const [tagFilter, setTagFilter] = useState<string>('all');
   const [optInFilter, setOptInFilter] = useState<string>('all');
@@ -247,6 +249,23 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
   const [showDetailModal, setShowDetailModal] = useState<Contact | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [showTagModal, setShowTagModal] = useState<string[]>([]);
+
+  const loadContacts = async () => {
+    try {
+      const res: any = await trafficApi.contacts.list({ page: 1, limit: 100 });
+      const data = Array.isArray(res) ? res : res?.contacts || [];
+      setContacts(data);
+    } catch (error) {
+      console.error('Falha ao carregar contatos', error);
+      setContacts([]);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  useEffect(() => {
+    loadContacts();
+  }, []);
 
   useEffect(() => {
     let result = [...contacts];

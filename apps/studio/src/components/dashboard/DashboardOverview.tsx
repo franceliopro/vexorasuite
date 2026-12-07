@@ -42,6 +42,7 @@ import {
 } from 'recharts';
 import { format, subDays, startOfMonth, endOfMonth, eachDayOfInterval } from 'date-fns';
 import { ptBR } from 'date-fns/locale';
+import { trafficApi } from '@/lib/api';
 
 interface KPIData {
   label: string;
@@ -89,121 +90,195 @@ const icons = {
   Zap,
 };
 
-const COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#ef4444', '#06b6d4', '#84cc16'];
+// Vexora tokens (from apps/studio/src/app/globals.css)
+const VEXORA_TOKENS = {
+  primary: '#4F46E5',
+  bgPrimary: '#020617',
+  bgSecondary: '#1E293B',
+  bgTertiary: '#334155',
+  bgCard: '#0F172A',
+  bgHover: '#1E293B',
+  bgActive: '#334155',
+  textPrimary: '#F8FAFC',
+  textSecondary: '#E2E8F0',
+  textTertiary: '#94A3B8',
+  textMuted: '#64748B',
+  textInverse: '#020617',
+  borderPrimary: '#1E293B',
+  borderSecondary: '#475569',
+  borderFocus: '#4F46E5',
+  accentBlue: '#60a5fa',
+  accentPurple: '#a78bfa',
+  accentGreen: '#34d399',
+  accentOrange: '#fbbf24',
+  accentRed: '#f87171',
+  accentPink: '#f472b6',
+};
 
-function generateMockData(days: number): ChartDataPoint[] {
-  const data: ChartDataPoint[] = [];
-  const endDate = new Date();
-  const startDate = subDays(endDate, days - 1);
-
-  eachDayOfInterval({ start: startDate, end: endDate }).forEach((date, i) => {
-    const baseSpend = 500 + Math.sin(i * 0.3) * 200 + Math.random() * 100;
-    const baseImpressions = 10000 + Math.sin(i * 0.2) * 3000 + Math.random() * 2000;
-    const baseClicks = baseImpressions * (0.015 + Math.random() * 0.01);
-    const baseConversions = baseClicks * (0.03 + Math.random() * 0.02);
-
-    data.push({
-      date: format(date, 'dd/MM'),
-      fullDate: format(date, 'yyyy-MM-dd'),
-      spend: Math.round(baseSpend * 100) / 100,
-      impressions: Math.round(baseImpressions),
-      clicks: Math.round(baseClicks),
-      conversions: Math.round(baseConversions),
-      roas: Math.round((baseConversions * 150) / baseSpend * 100) / 100,
-      cpa: Math.round(baseSpend / Math.max(1, baseConversions) * 100) / 100,
-      ctr: Math.round((baseClicks / baseImpressions) * 10000) / 100,
-      cpm: Math.round((baseSpend / baseImpressions) * 1000 * 100) / 100,
-    });
-  });
-
-  return data;
+function mapVexoraColor(colorHex: string, fallback: string): string {
+  return (VEXORA_TOKENS as Record<string, string>)[colorHex] || fallback;
 }
 
-function generatePlatformData(): PlatformData[] {
-  return [
-    { platform: 'Meta', spend: 12450, impressions: 245000, clicks: 3675, conversions: 124, roas: 3.2, color: '#1877f2' },
-    { platform: 'Google', spend: 8900, impressions: 156000, clicks: 4680, conversions: 156, roas: 4.1, color: '#4285f4' },
-    { platform: 'TikTok', spend: 4300, impressions: 189000, clicks: 2835, conversions: 67, roas: 2.8, color: '#000000' },
-    { platform: 'Instagram', spend: 6700, impressions: 134000, clicks: 2010, conversions: 89, roas: 3.5, color: '#e4405f' },
-  ];
-}
+interface KPIData { label: string; value: string | number; change: number; changeLabel: string; icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; color: string; trend: 'up' | 'down' | 'neutral'; }
+interface ChartDataPoint { date: string; fullDate: string; spend: number; impressions: number; clicks: number; conversions: number; roas: number; cpa: number; ctr: number; cpm: number; platform: string; }
+interface PlatformData { platform: string; spend: number; impressions: number; clicks: number; conversions: number; roas: number; cpa: number; ctr: number; color: string; }
 
-const mockKPIs: KPIData[] = [
-  {
-    label: 'Gasto Total',
-    value: 'R$ 32.350',
-    change: 12.5,
-    changeLabel: 'vs mês anterior',
-    icon: DollarSign,
-    color: '#3b82f6',
-    trend: 'up',
-  },
-  {
-    label: 'Impressões',
-    value: '724.000',
-    change: 8.2,
-    changeLabel: 'vs mês anterior',
-    icon: Activity,
-    color: '#8b5cf6',
-    trend: 'up',
-  },
-  {
-    label: 'Conversões',
-    value: 436,
-    change: -3.1,
-    changeLabel: 'vs mês anterior',
-    icon: Target,
-    color: '#10b981',
-    trend: 'down',
-  },
-  {
-    label: 'ROAS Médio',
-    value: '3.42x',
-    change: 5.7,
-    changeLabel: 'vs mês anterior',
-    icon: TrendingUp,
-    color: '#f59e0b',
-    trend: 'up',
-  },
-  {
-    label: 'CPA Médio',
-    value: 'R$ 74,20',
-    change: -2.3,
-    changeLabel: 'vs mês anterior',
-    icon: DollarSign,
-    color: '#ec4899',
-    trend: 'down',
-  },
-  {
-    label: 'CTR Médio',
-    value: '2.34%',
-    change: 1.8,
-    changeLabel: 'vs mês anterior',
-    icon: Activity,
-    color: '#06b6d4',
-    trend: 'up',
-  },
-];
-
-const platformData = generatePlatformData();
-const chartData30d = generateMockData(30);
-const chartData7d = generateMockData(7);
-
+/* Real API data fetched from trafficApi - replaced mockKPIs, generateMockData, generatePlatformData */
 export function DashboardOverview({ tenantId }: { tenantId?: string }) {
   const [dateRange, setDateRange] = useState<'7d' | '30d' | '90d' | 'custom'>('30d');
   const [chartMetric, setChartMetric] = useState<'spend' | 'impressions' | 'clicks' | 'conversions' | 'roas' | 'cpa' | 'ctr'>('spend');
-  const [chartData, setChartData] = useState<ChartDataPoint[]>(chartData30d);
-  const [isLoading, setIsLoading] = useState(false);
+  const [chartData, setChartData] = useState<ChartDataPoint[]>([]);
+  const [platformData, setPlatformData] = useState<PlatformData[]>([]);
+  const [kpiData, setKpiData] = useState<KPIData[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
 
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
-      // Simulate API call
-      await new Promise(resolve => setTimeout(resolve, 500));
-      if (dateRange === '7d') setChartData(chartData7d);
-      else if (dateRange === '30d') setChartData(chartData30d);
-      else setChartData(chartData30d); // fallback
-      setIsLoading(false);
+      try {
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - (dateRange === '7d' ? 7 : dateRange === '90d' ? 90 : 30));
+
+        const params = new URLSearchParams();
+        params.append('startDate', startDate.toISOString().slice(0, 10));
+        params.append('endDate', endDate.toISOString().slice(0, 10));
+        params.append('granularity', 'day');
+
+        const [timeseriesRes, platformRes] = await Promise.all([
+          trafficApi.insights.timeseries({
+            startDate: startDate.toISOString().slice(0, 10),
+            endDate: endDate.toISOString().slice(0, 10),
+            granularity: 'day',
+          }) as any,
+          trafficApi.insights.platformComparison(
+            startDate.toISOString().slice(0, 10),
+            endDate.toISOString().slice(0, 10)
+          ) as any,
+        ]);
+
+        const timeseries = Array.isArray(timeseriesRes) ? timeseriesRes : timeseriesRes?.data || timeseriesRes?.timeseries || [];
+        const platforms = Array.isArray(platformRes) ? platformRes : platformRes?.data || platformRes?.platforms || [];
+
+        setChartData(timeseries.map((t: any) => ({
+          date: t.date || t.startDate || t.period || '',
+          fullDate: t.date || t.startDate || t.period || '',
+          platform: t.platform || 'Meta',
+          spend: Number(t.spend || t.gasto || 0),
+          impressions: Number(t.impressions || 0),
+          clicks: Number(t.clicks || 0),
+          conversions: Number(t.conversions || t.conv || 0),
+          roas: Number(t.roas || 0),
+          cpa: Number(t.cpa || 0),
+          ctr: Number(t.ctr || 0),
+          cpm: Number(t.cpm || 0),
+        })));
+
+        setPlatformData(platforms.map((p: any) => ({
+          platform: p.platform || p.name || 'Meta',
+          spend: Number(p.spend || 0),
+          impressions: Number(p.impressions || 0),
+          clicks: Number(p.clicks || 0),
+          conversions: Number(p.conversions || 0),
+          roas: Number(p.roas || 0),
+          cpa: Number(p.cpa || 0),
+          ctr: Number(p.ctr || 0),
+          color: p.color || '#4F46E5',
+        })));
+
+        // Compute KPIs from real data
+        const totalSpend = timeseries.reduce((sum: number, t: { spend: number; gasto?: number }) => sum + (Number(t.spend || t.gasto || 0)), 0);
+        const totalImpressions = timeseries.reduce((sum: number, t: { impressions?: number }) => sum + (Number(t.impressions || 0)), 0);
+        const totalClicks = timeseries.reduce((sum: number, t: { clicks?: number }) => sum + (Number(t.clicks || 0)), 0);
+        const totalConversions = timeseries.reduce((sum: number, t: { conversions?: number; conv?: number }) => sum + (Number(t.conversions || t.conv || 0)), 0);
+        const totalClicksCount = totalClicks;
+        const totalImpressionsCount = totalImpressions;
+        const overallCTR = totalImpressionsCount > 0 ? (totalClicksCount / totalImpressionsCount) * 100 : 0;
+        const avgCPM = totalImpressionsCount > 0 ? (totalSpend / totalImpressionsCount) * 1000 : 0;
+        const avgROAS = totalClicksCount > 0 ? timeseries.reduce((sum: number, t: { roas?: number; clicks?: number }) => sum + (Number(t.roas || 0) * Number(t.clicks || 0)), 0) / (totalClicksCount * 1) : 0;
+
+setKpiData([
+          {
+            label: 'Gasto Total',
+            value: totalSpend.toLocaleString('pt-BR', { minimumFractionDigits: 2 }),
+            change: 0,
+            changeLabel: 'vs mês anterior',
+            icon: DollarSign,
+            color: '#3b82f6',
+            trend: 'up',
+          },
+          {
+            label: 'Impressões',
+            value: totalImpressions.toLocaleString('pt-BR'),
+            change: 0,
+            changeLabel: 'vs mês anterior',
+            icon: Users,
+            color: '#10b981',
+            trend: 'up',
+          },
+          {
+            label: 'Cliques',
+            value: totalClicks.toLocaleString('pt-BR'),
+            change: 0,
+            changeLabel: 'vs mês anterior',
+            icon: Target,
+            color: '#fbbf24',
+            trend: 'up',
+          },
+          {
+            label: 'Conversões',
+            value: totalConversions.toLocaleString('pt-BR'),
+            change: 0,
+            changeLabel: 'vs mês anterior',
+            icon: TrendingUp,
+            color: '#f59e0b',
+            trend: 'up',
+          },
+          {
+            label: 'ROAS Médio',
+            value: avgROAS.toFixed(2) + 'x',
+            change: 0,
+            changeLabel: 'vs mês anterior',
+            icon: TrendingUp,
+            color: '#f59e0b',
+            trend: 'up',
+          },
+          {
+            label: 'CPA Médio',
+            value: totalConversions > 0 ? (totalSpend / totalConversions).toLocaleString('pt-BR', { minimumFractionDigits: 2 }) : 'R$ 0,00',
+            change: 0,
+            changeLabel: 'vs mês anterior',
+            icon: DollarSign,
+            color: '#ef4444',
+            trend: 'down',
+          },
+          {
+            label: 'CTR Médio',
+            value: overallCTR.toFixed(2) + '%',
+            change: 0,
+            changeLabel: 'vs mês anterior',
+            icon: Activity,
+            color: '#06b6d4',
+            trend: 'up',
+          },
+          {
+            label: 'CPM Médio',
+            value: avgCPM.toFixed(2) + 'R$',
+            change: 0,
+            changeLabel: 'vs mês anterior',
+            icon: Target,
+            color: '#8b5cf6',
+            trend: 'up',
+          },
+        ]);
+      } catch (error) {
+        console.error('Falha ao carregar dados do dashboard', error);
+        setChartData([]);
+        setPlatformData([]);
+        setKpiData([]);
+      } finally {
+        setIsLoading(false);
+      }
     };
     fetchData();
   }, [dateRange]);
@@ -271,7 +346,7 @@ export function DashboardOverview({ tenantId }: { tenantId?: string }) {
 
       {/* KPI Cards Grid */}
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4">
-        {mockKPIs.map((kpi, index) => {
+        {kpiData.map((kpi, index) => {
           const Icon = kpi.icon;
           return (
             <div
@@ -552,8 +627,8 @@ export function DashboardOverview({ tenantId }: { tenantId?: string }) {
                       label={({ platform, percent }) => `${platform} ${(percent * 100).toFixed(0)}%`}
                       labelLine={false}
                     >
-                      {platformData.map((_, i) => (
-                        <Cell key={i} fill={COLORS[i]} />
+                      {platformData.map((p, i) => (
+                        <Cell key={i} fill={p.color} />
                       ))}
                     </Pie>
                     <Tooltip

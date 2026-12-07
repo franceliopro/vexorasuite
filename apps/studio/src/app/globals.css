@@ -7,6 +7,7 @@
 :root {
   color-scheme: dark;
   --primary: #4F46E5;
+  --primary-contrast: #FFFFFF;
   --bg: #020617;
   --panel: #0F172A;
   --panel2: #1E293B;
@@ -14,6 +15,11 @@
   --line2: #334155;
   --text: #F8FAFC;
   --muted: #94A3B8;
+  --sidebar-bg: var(--panel);
+  --sidebar-text: var(--text);
+  --sidebar-muted: var(--muted);
+  --sidebar-hover: var(--panel2);
+  --sidebar-line: var(--line);
   --blue: #4F46E5;
   --green: #34D399;
   --red: #F0907A;
@@ -464,6 +470,21 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; color: #dce4
   --accent-pink-hover: #ec4899;
   --accent-pink-light: #831843;
 }
+
+.studio-sidebar .btn-outline,
+.studio-sidebar .btn-ghost {
+  color: var(--sidebar-text);
+  border-color: var(--sidebar-line);
+}
+.studio-sidebar .btn-outline:hover:not(:disabled),
+.studio-sidebar .btn-ghost:hover:not(:disabled) {
+  color: var(--sidebar-text);
+  background: var(--sidebar-hover);
+  border-color: var(--sidebar-line);
+}
+.studio-sidebar nav::-webkit-scrollbar { width: 4px; }
+.studio-sidebar nav::-webkit-scrollbar-track { background: transparent; }
+.studio-sidebar nav::-webkit-scrollbar-thumb { background: var(--sidebar-muted); border-radius: 4px; }
 
 * {
   box-sizing: border-box;

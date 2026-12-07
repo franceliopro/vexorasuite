@@ -37,6 +37,7 @@ export function QuickBrandPanel({
   anchor,
   brand,
   theme,
+  onThemePreview,
   onClose,
   onSaved,
   onAdvanced,
@@ -44,6 +45,7 @@ export function QuickBrandPanel({
   anchor: { x: number; y: number };
   brand: BrandAssets;
   theme: string;
+  onThemePreview?: (mode: "light" | "dark") => void;
   onClose: () => void;
   onSaved: (saved: BrandAssets) => void;
   onAdvanced: () => void;
@@ -62,6 +64,7 @@ export function QuickBrandPanel({
     const onKey = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         applyBrandAll(brand, theme);
+        onThemePreview?.(brand.themeMode === "dark" ? "dark" : "light");
         onClose();
       }
     };
@@ -69,6 +72,7 @@ export function QuickBrandPanel({
       const target = event.target as Element | null;
       if (target?.closest('[data-testid="quick-brand-panel"]')) return;
       applyBrandAll(brand, theme);
+      onThemePreview?.(brand.themeMode === "dark" ? "dark" : "light");
       onClose();
     };
     document.addEventListener("keydown", onKey);
@@ -81,6 +85,14 @@ export function QuickBrandPanel({
 
   const changeColor = (hex: string) => {
     const next = { ...draft, primaryColor: hex };
+    setDraft(next);
+    applyBrandAll(next, theme);
+  };
+
+  const changeSidebar = (
+    patch: Partial<Pick<BrandAssets, "sidebarBackground" | "sidebarForeground" | "sidebarHover" | "sidebarBackgroundInDark">>,
+  ) => {
+    const next = { ...draft, ...patch };
     setDraft(next);
     applyBrandAll(next, theme);
   };
@@ -138,6 +150,9 @@ export function QuickBrandPanel({
         primaryColor,
         logoLight: draft.logoLight || "",
         logoDark: draft.logoDark || "",
+        sidebarBackground: sanitizeHex(draft.sidebarBackground),
+        sidebarForeground: sanitizeHex(draft.sidebarForeground),
+        sidebarHover: sanitizeHex(draft.sidebarHover),
       };
       const response = await fetch("/api/backend/contacts/brand-settings", {
         method: "PATCH",
@@ -153,7 +168,8 @@ export function QuickBrandPanel({
         );
       }
       const saved = { ...draft, ...(result ?? {}) } as BrandAssets;
-      applyBrandAll(saved, theme);
+      const savedTheme = saved.themeMode === "dark" ? "dark" : "light";
+      applyBrandAll(saved, savedTheme);
       window.dispatchEvent(new CustomEvent("vexora:brand-updated", { detail: saved }));
       onSaved(saved);
       onClose();
@@ -184,7 +200,7 @@ export function QuickBrandPanel({
           <h3 id="quick-brand-title" className={titleTw}>Aparência da empresa</h3>
           <p className={copyTw}>Só esta empresa. Veja o resultado antes de salvar.</p>
         </div>
-        <button type="button" className={closeTw} onClick={() => { applyBrandAll(brand, theme); onClose(); }} aria-label="Fechar">
+        <button type="button" className={closeTw} onClick={() => { applyBrandAll(brand, theme); onThemePreview?.(brand.themeMode === "dark" ? "dark" : "light"); onClose(); }} aria-label="Fechar">
           <X size={16} aria-hidden="true" />
         </button>
       </header>
@@ -197,6 +213,27 @@ export function QuickBrandPanel({
         onChange={changeColor}
       />
 
+      <label className="flex cursor-pointer items-start gap-2 rounded-lg border border-gray-200 bg-zinc-200 px-2.5 py-2 text-xs font-bold text-slate-700">
+        <input
+          type="checkbox"
+          className="mt-0.5 h-4 w-4 flex-none accent-blue-600"
+          checked={draft.themeMode === "dark"}
+          onChange={(event) => {
+            const mode = event.target.checked ? "dark" : "light";
+            const next = { ...draft, themeMode: mode };
+            setDraft(next);
+            applyBrandAll(next, mode);
+            onThemePreview?.(mode);
+          }}
+        />
+        <span>
+          Modo escuro nesta empresa
+          <small className="mt-0.5 block text-2xs font-medium leading-relaxed text-slate-600">
+            O claro é o padrão. Ativar aqui afeta só esta empresa.
+          </small>
+        </span>
+      </label>
+
       <div className={sectionTw}>
         <span>Logo</span>
         <label className={uploadTw}>
@@ -206,6 +243,50 @@ export function QuickBrandPanel({
         {draft.logoLight ? (
           <button type="button" className={textButtonTw} onClick={restore}>Restaurar padrão</button>
         ) : null}
+      </div>
+
+      <div className={sectionTw}>
+        <span>Fundo da sidebar</span>
+        <div className="flex items-center gap-2">
+          <input
+            type="color"
+            className="h-9 w-10 flex-none cursor-pointer rounded border border-gray-200 bg-zinc-200 p-0.5"
+            value={draft.sidebarBackground || "#FFFFFF"}
+            onChange={(event) => changeSidebar({ sidebarBackground: event.target.value.toUpperCase() })}
+            aria-label="Cor de fundo da sidebar"
+          />
+          <input
+            type="text"
+            className="min-h-9 w-28 rounded-lg border border-gray-200 bg-zinc-100 px-2 text-xs font-bold text-slate-950"
+            value={draft.sidebarBackground || ""}
+            maxLength={7}
+            placeholder="#FFFFFF"
+            onChange={(event) => changeSidebar({ sidebarBackground: event.target.value.toUpperCase() })}
+            aria-label="Cor de fundo da sidebar em hexadecimal"
+          />
+          {draft.sidebarBackground ? (
+            <button
+              type="button"
+              className={textButtonTw}
+              onClick={() => changeSidebar({ sidebarBackground: "", sidebarForeground: "", sidebarHover: "", sidebarBackgroundInDark: false })}
+            >
+              Limpar
+            </button>
+          ) : null}
+        </div>
+        <label className="flex cursor-pointer items-start gap-2 text-xs font-medium text-slate-600">
+          <input
+            type="checkbox"
+            className="mt-0.5 h-4 w-4 flex-none accent-blue-600"
+            checked={draft.sidebarBackgroundInDark === true}
+            disabled={!draft.sidebarBackground}
+            onChange={(event) => changeSidebar({ sidebarBackgroundInDark: event.target.checked })}
+          />
+          <span>
+            Aplicar esta cor também no modo escuro
+            <small className="mt-0.5 block text-2xs leading-relaxed text-slate-500">No claro a cor já vale.</small>
+          </span>
+        </label>
       </div>
 
       <div className={previewTw} aria-label="Prévia da aparência">
@@ -230,12 +311,12 @@ export function QuickBrandPanel({
         <button
           type="button"
           className={textButtonTw}
-          onClick={() => { applyBrandAll(brand, theme); onClose(); onAdvanced(); }}
+          onClick={() => { applyBrandAll(brand, theme); onThemePreview?.(brand.themeMode === "dark" ? "dark" : "light"); onClose(); onAdvanced(); }}
         >
           Mais opções
         </button>
         <span className={actionsTw}>
-          <button type="button" className={mutedButtonTw} onClick={() => { applyBrandAll(brand, theme); onClose(); }}>
+          <button type="button" className={mutedButtonTw} onClick={() => { applyBrandAll(brand, theme); onThemePreview?.(brand.themeMode === "dark" ? "dark" : "light"); onClose(); }}>
             Cancelar
           </button>
           <button type="button" className={saveTw} onClick={() => void save()} disabled={busy}>

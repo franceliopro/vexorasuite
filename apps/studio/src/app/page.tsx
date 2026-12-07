@@ -23,12 +23,18 @@ import { ProjectList } from '@/components/studio/ProjectList';
 import { ProjectDetail } from '@/components/studio/ProjectDetail';
 import { PromptHome } from '@/components/studio/PromptHome';
 import { listProjects, type Project } from '@/lib/studio-api';
+import { useAuth } from '@/hooks/useAuth';
+import { trafficApi } from '@/lib/api';
+import { applyStudioAppearance, resolveThemeMode, type StudioAppearance } from '@/lib/appearance';
 
 export default function StudioPage() {
   const [projects, setProjects] = useState<Project[]>([]);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  const [theme, setTheme] = useState<'light' | 'dark'>('light');
+  const [appearance, setAppearance] = useState<StudioAppearance>({ primaryColor: '#4F46E5', themeMode: 'light' });
   const [mode, setMode] = useState<'studio' | 'traffic'>('studio');
+  const { user, tenant } = useAuth();
+  const canConfigure = ['OWNER', 'ADMIN', 'MANAGER'].includes((user?.role || '').toUpperCase());
 
   useEffect(() => {
     listProjects()
@@ -38,34 +44,73 @@ export default function StudioPage() {
 
   useEffect(() => {
     try {
-      const saved = localStorage.getItem('vexora:theme');
-      if (saved === 'light' || saved === 'dark') { setTheme(saved); document.documentElement.dataset.theme = saved; }
-    } catch { /* ignora */ }
-  }, []);
+      const key = tenant?.slug ? `vexora:theme:${tenant.slug}` : 'vexora:theme';
+      const saved = localStorage.getItem(key);
+      setTheme(saved === 'dark' ? 'dark' : 'light');
+    } catch { setTheme('light'); }
+  }, [tenant?.slug]);
 
-  const toggleTheme = () => setTheme((t) => {
-    const next = t === 'dark' ? 'light' : 'dark';
-    document.documentElement.dataset.theme = next;
-    try { localStorage.setItem('vexora:theme', next); } catch { /* ignora */ }
-    return next;
-  });
+  // Aparência da empresa (claro por padrão; escuro só se a empresa ativou).
+  useEffect(() => {
+    if (!tenant?.id) return;
+    let live = true;
+    trafficApi.brand.get()
+      .then((data) => {
+        if (!live || !data) return;
+        const next = data as StudioAppearance;
+        const companyTheme = resolveThemeMode(next);
+        setAppearance(next);
+        document.documentElement.dataset.theme = companyTheme;
+        applyStudioAppearance(next, companyTheme);
+        setTheme(companyTheme);
+      })
+      .catch(() => { /* mantém o padrão claro */ });
+    return () => { live = false; };
+  }, [tenant?.id]);
+
+  useEffect(() => {
+    document.documentElement.dataset.theme = theme;
+    // O Tráfego embutido usa classes `dark:` e tokens próprios; mantém os dois em sincronia.
+    document.documentElement.classList.toggle('dark', theme === 'dark');
+    try {
+      const key = tenant?.slug ? `vexora:theme:${tenant.slug}` : 'vexora:theme';
+      localStorage.setItem(key, theme);
+    } catch { /* ignora */ }
+    applyStudioAppearance(appearance, theme);
+  }, [theme, appearance, tenant?.slug]);
+
+  const toggleTheme = () => {
+    const next = theme === 'dark' ? 'light' : 'dark';
+    setTheme(next);
+    if (!canConfigure) return;
+    void trafficApi.brand.update({
+      primaryColor: appearance.primaryColor || '#4F46E5',
+      themeMode: next,
+    }).then((saved) => {
+      if (saved) setAppearance((current) => ({ ...current, ...saved }));
+    }).catch(() => { /* tema local permanece */ });
+  };
 
   const selectedProject = projects.find((p) => p.id === selectedId) || null;
 
   return (
     <div className="min-h-screen">
+      {mode === 'studio' ? (
       <header className="studio-topbar sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--line)] px-4 py-3 backdrop-blur-md md:px-8">
         <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#658aff] to-[#8d64ff] font-black text-white">V</div>
         <div className="min-w-0">
-          <h1 className="m-0 text-base font-bold">{mode === 'traffic' ? 'Tráfego Pago' : 'Véxora Studio'}</h1>
+          <h1 className="m-0 text-base font-bold">Véxora Studio</h1>
           <p className="m-0 truncate text-xs text-[var(--muted)]">
-            {mode === 'traffic' ? 'Campanhas, automações, contatos e insights' : 'Social suite — tudo no navegador'}
+            Social suite — tudo no navegador
           </p>
         </div>
-        <button type="button" className="btn secondary btn-sm ml-auto" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Mudar para tema Claro' : 'Mudar para tema Escuro'} title={theme === 'dark' ? 'Tema Claro' : 'Tema Escuro'}>
-          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
-        </button>
+        {canConfigure ? (
+          <button type="button" className="btn secondary btn-sm ml-auto" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Mudar para tema Claro' : 'Mudar para tema Escuro'} title={theme === 'dark' ? 'Tema Claro' : 'Tema Escuro'}>
+            {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+          </button>
+        ) : null}
       </header>
+      ) : null}
       {mode === 'traffic' ? (
         <TrafficApp onBackToStudio={() => setMode('studio')} />
       ) : (

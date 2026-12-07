@@ -2,6 +2,7 @@
 
 import { useState, useEffect } from 'react';
 import { trafficApi } from '@/lib/api';
+import { applyStudioAppearance, sanitizeHex } from '@/lib/appearance';
 import {
   Instagram,
   Chrome,
@@ -37,9 +38,6 @@ import {
   Edit,
   Target,
   Users,
-  Sun,
-  Moon,
-  Monitor,
   Download,
 } from 'lucide-react';
 
@@ -61,6 +59,80 @@ export function SettingsView({ tenantId }: { tenantId?: string }) {
   const [showToken, setShowToken] = useState<Record<string, boolean>>({});
   const [testingConnection, setTestingConnection] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [appearance, setAppearance] = useState<{
+    primaryColor: string;
+    themeMode: 'light' | 'dark';
+    sidebarBackground: string;
+    sidebarForeground: string;
+    sidebarHover: string;
+    sidebarBackgroundInDark: boolean;
+  }>({
+    primaryColor: '#4F46E5',
+    themeMode: 'light',
+    sidebarBackground: '',
+    sidebarForeground: '',
+    sidebarHover: '',
+    sidebarBackgroundInDark: false,
+  });
+  const [appearanceBusy, setAppearanceBusy] = useState(false);
+  const [appearanceNotice, setAppearanceNotice] = useState('');
+
+  useEffect(() => {
+    trafficApi.brand.get()
+      .then((data) => {
+        if (!data) return;
+        const next = {
+          primaryColor: data.primaryColor || '#4F46E5',
+          themeMode: data.themeMode === 'dark' ? 'dark' as const : 'light' as const,
+          sidebarBackground: data.sidebarBackground || '',
+          sidebarForeground: data.sidebarForeground || '',
+          sidebarHover: data.sidebarHover || '',
+          sidebarBackgroundInDark: data.sidebarBackgroundInDark === true,
+        };
+        setAppearance(next);
+        document.documentElement.dataset.theme = next.themeMode;
+        document.documentElement.classList.toggle('dark', next.themeMode === 'dark');
+        applyStudioAppearance(next, next.themeMode);
+      })
+      .catch(() => { /* mantém o padrão claro */ });
+  }, []);
+
+  const updateAppearance = (patch: Partial<typeof appearance>) => {
+    setAppearance((current) => {
+      const next = { ...current, ...patch };
+      const mode = next.themeMode === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = mode;
+      document.documentElement.classList.toggle('dark', mode === 'dark');
+      applyStudioAppearance(next, mode);
+      return next;
+    });
+    setAppearanceNotice('');
+  };
+
+  const saveAppearance = async () => {
+    setAppearanceBusy(true);
+    setAppearanceNotice('');
+    try {
+      const saved = await trafficApi.brand.update({
+        ...appearance,
+        primaryColor: sanitizeHex(appearance.primaryColor) || '#4F46E5',
+        sidebarBackground: sanitizeHex(appearance.sidebarBackground),
+        sidebarForeground: sanitizeHex(appearance.sidebarForeground),
+        sidebarHover: sanitizeHex(appearance.sidebarHover),
+      });
+      const next = { ...appearance, ...(saved || {}) } as typeof appearance;
+      setAppearance(next);
+      const mode = next.themeMode === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = mode;
+      document.documentElement.classList.toggle('dark', mode === 'dark');
+      applyStudioAppearance(next, mode);
+      setAppearanceNotice('Aparência salva para esta empresa.');
+    } catch {
+      setAppearanceNotice('Não foi possível salvar. Confirme sua permissão de administrador.');
+    } finally {
+      setAppearanceBusy(false);
+    }
+  };
 
   useEffect(() => {
     const loadIntegrations = async () => {
@@ -94,7 +166,7 @@ export function SettingsView({ tenantId }: { tenantId?: string }) {
           name: names[p.platform || p.id] || p.platform || p.id || 'Integração',
           icon: icons[p.platform || p.id] || Zap,
           color: colors[p.platform || p.id] || 'bg-gray-600',
-          connected: p.connected ?? p.status === 'active' ?? false,
+          connected: p.connected ?? p.status === 'active',
           config: p.config || {},
           lastSync: p.lastSync ?? p.updatedAt,
           scopes: p.scopes || [],
@@ -770,18 +842,87 @@ export function SettingsView({ tenantId }: { tenantId?: string }) {
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="card p-6">
-                  <h4 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2"><Palette className="w-5 h-5" /> Tema</h4>
-                  <div className="grid grid-cols-3 gap-4">
-                    {[
-                      { id: 'light', label: 'Claro', icon: Sun },
-                      { id: 'dark', label: 'Escuro', icon: Moon },
-                      { id: 'system', label: 'Sistema', icon: Monitor },
-                    ].map(theme => (
-                      <button key={theme.id} className="p-4 rounded-xl border-2 border-gray-200 dark:border-gray-700 hover:border-pink-300 transition-colors text-center">
-                        <theme.icon className="w-6 h-6 mx-auto mb-2 text-gray-500" />
-                        <p className="font-medium text-gray-900 dark:text-white">{theme.label}</p>
+                  <h4 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2"><Palette className="w-5 h-5" /> Aparência da empresa</h4>
+                  <div className="space-y-4">
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-1 w-4 h-4"
+                        checked={appearance.themeMode === 'dark'}
+                        onChange={e => updateAppearance({ themeMode: e.target.checked ? 'dark' : 'light' })}
+                      />
+                      <span>
+                        <span className="block font-medium text-gray-900 dark:text-white">Ativar modo escuro</span>
+                        <span className="block text-sm text-gray-500 dark:text-gray-400">O claro é o padrão. Esta escolha vale só para esta empresa.</span>
+                      </span>
+                    </label>
+                    <div>
+                      <label className="label">Cor principal</label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          className="w-10 h-10 rounded border border-gray-300 bg-transparent p-0"
+                          value={appearance.primaryColor}
+                          onChange={e => updateAppearance({ primaryColor: e.target.value.toUpperCase() })}
+                          aria-label="Cor principal"
+                        />
+                        <input
+                          type="text"
+                          className="input w-32"
+                          value={appearance.primaryColor}
+                          maxLength={7}
+                          onChange={e => updateAppearance({ primaryColor: e.target.value })}
+                          aria-label="Cor principal em hexadecimal"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="label">Fundo da sidebar (modo claro)</label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="color"
+                          className="w-10 h-10 rounded border border-gray-300 bg-transparent p-0"
+                          value={appearance.sidebarBackground || '#FFFFFF'}
+                          onChange={e => updateAppearance({ sidebarBackground: e.target.value.toUpperCase() })}
+                          aria-label="Cor de fundo da sidebar"
+                        />
+                        <input
+                          type="text"
+                          className="input w-32"
+                          placeholder="#FFFFFF"
+                          value={appearance.sidebarBackground}
+                          maxLength={7}
+                          onChange={e => updateAppearance({ sidebarBackground: e.target.value.toUpperCase() })}
+                          aria-label="Cor de fundo da sidebar em hexadecimal"
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => updateAppearance({ sidebarBackground: '', sidebarForeground: '', sidebarHover: '', sidebarBackgroundInDark: false })}
+                        >
+                          Limpar
+                        </button>
+                      </div>
+                    </div>
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-1 w-4 h-4"
+                        checked={appearance.sidebarBackgroundInDark}
+                        disabled={!appearance.sidebarBackground}
+                        onChange={e => updateAppearance({ sidebarBackgroundInDark: e.target.checked })}
+                      />
+                      <span>
+                        <span className="block font-medium text-gray-900 dark:text-white">Aplicar a cor da sidebar também no modo escuro</span>
+                        <span className="block text-sm text-gray-500 dark:text-gray-400">Sem marcar, o modo escuro mantém a sidebar padrão.</span>
+                      </span>
+                    </label>
+                    <div className="pt-4 border-t border-gray-200 dark:border-gray-800 flex flex-wrap items-center gap-3">
+                      <button type="button" className="btn btn-primary" onClick={() => void saveAppearance()} disabled={appearanceBusy}>
+                        {appearanceBusy ? 'Salvando…' : 'Salvar aparência'}
                       </button>
-                    ))}
+                      {appearanceNotice ? <span className="text-sm text-gray-500 dark:text-gray-400">{appearanceNotice}</span> : null}
+                    </div>
                   </div>
                 </div>
 

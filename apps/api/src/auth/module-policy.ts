@@ -63,8 +63,16 @@ export function routeModules(path: string, method: string): string[] {
   if (/^(auth\/|profile(?:\/|$))/.test(p)) return [];
   if (/^wordpress(?:\/|$)/.test(p)) return ["WORDPRESS"];
   if (/^department-resources\/context$/.test(p) && method === "GET") return ["INBOX","CRM","CALENDAR","MARKETING","TASKS"];
-  if (/^contacts\/(brand-settings|profile-config)/.test(p) && method === "GET")
-    return ["INBOX", "CRM", "SETTINGS"];
+  // Leitura da marca é necessária em qualquer módulo que exiba o cabeçalho/sidebar;
+  // a rota continua autenticada e limitada ao tenant da sessão.
+  // A gravação fica restrita a quem administra a empresa (SETTINGS/MARKETING/CRM),
+  // sem transformar o módulo INBOX em porta de edição da identidade visual.
+  if (/^contacts\/brand-settings/.test(p))
+    return method === "GET"
+      ? []
+      : ["SETTINGS", "MARKETING", "CRM"];
+  if (/^contacts\/profile-config/.test(p))
+    return ["INBOX", "CRM", "SETTINGS", "MARKETING"];
   if(/^contacts\/[^/]+\/(profile|history)$/.test(p))return ['INBOX','CRM'];
   if (/^contacts(?:\/|$)|^crm(?:\/|$)|^reports(?:\/|$)/.test(p)) return ["CRM"];
   // Fichas e contratos também são capacidade da escola, sem conceder o módulo CRM.

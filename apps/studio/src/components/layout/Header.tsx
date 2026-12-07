@@ -5,8 +5,6 @@ import {
   Menu,
   Search,
   Bell,
-  Moon,
-  Sun,
   User,
   LogOut,
   Settings,
@@ -33,7 +31,6 @@ export function Header({
   onViewChange,
   user,
 }: HeaderProps) {
-  const [darkMode, setDarkMode] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
@@ -41,25 +38,6 @@ export function Header({
   const [searchResults, setSearchResults] = useState<Array<{ type: 'campaign' | 'contact'; id: string; name: string; subtitle?: string }>>([]);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const saved = localStorage.getItem('darkMode');
-    if (saved) {
-      setDarkMode(saved === 'true');
-    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      setDarkMode(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (darkMode) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('darkMode', darkMode.toString());
-  }, [darkMode]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -232,14 +210,7 @@ export function Header({
             Nova Campanha
           </button>
 
-          {/* Theme Toggle */}
-          <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-2.5 rounded-xl bg-[var(--panel2)] text-[var(--muted)] hover:bg-[color-mix(in_srgb,var(--panel2)_90%_,var(--panel))] transition-colors"
-            aria-label={darkMode ? 'Modo claro' : 'Modo escuro'}
-          >
-            {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-          </button>
+          {/* Theme is configured per company in Studio > Aparência. */}
 
           {/* Notifications */}
           <button className="relative p-2.5 rounded-xl bg-[var(--panel2)] text-[var(--muted)] hover:bg-[color-mix(in_srgb,var(--panel2)_90%_,var(--panel))] transition-colors">

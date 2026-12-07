@@ -267,6 +267,15 @@ export const trafficApi = {
       }
     ),
   },
+
+  // Aparência por empresa (identidade visual, tema e sidebar).
+  brand: {
+    get: () => request('/api/contacts/brand-settings'),
+    update: (data: any) => request('/api/contacts/brand-settings', {
+      method: 'PATCH',
+      body: JSON.stringify(data),
+    }),
+  },
 };
 
 export { ApiError };

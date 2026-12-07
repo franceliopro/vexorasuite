@@ -2,7 +2,7 @@
 
 /**
  * Anúncios — submissões do formulário público pela API da Véxora.
- * Payload e Directus foram removidos e não há destino configurado: a API
+ * Não há destino de submissões configurado: a API
  * falha explicitamente até o processo do formulário ser revisto.
  */
 

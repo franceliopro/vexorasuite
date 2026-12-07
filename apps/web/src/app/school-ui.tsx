@@ -32,7 +32,7 @@ export const schoolTw = {
   /** Os cinco destinos principais sobem para o topo no desktop, em blocos grandes. */
   navTiles: "hidden grid-cols-5 gap-3 lg:grid",
   navTile: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-gray-200 bg-white p-2 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token dark:border-slate-700 dark:bg-slate-800",
-  navTileActive: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-amber-600 bg-amber-50 p-2 text-center shadow-token transition-control duration-control ease-token",
+  navTileActive: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-amber-600 bg-amber-50 p-2 text-center shadow-token transition-control duration-control ease-token dark:border-amber-400 dark:bg-amber-900/30",
   navTileIcon: "grid size-14 place-items-center rounded-xl sm:size-16",
   navTileLabel: "text-lg font-extrabold text-slate-950 dark:text-white",
   metricGrid: "grid grid-cols-2 gap-3 lg:grid-cols-4",
@@ -62,7 +62,7 @@ export const schoolTw = {
   textarea: "min-h-28 w-full rounded-xl border border-gray-200 bg-zinc-100 px-3.5 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500",
   select: "min-h-12 w-full appearance-none rounded-xl border border-gray-200 bg-zinc-100 px-3.5 py-2.5 text-sm text-slate-950 focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500",
   chip: "inline-flex min-h-8 items-center gap-1.5 rounded-full border border-gray-200 bg-white px-3 text-xs font-bold text-slate-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-400",
-  chipActive: "inline-flex min-h-8 items-center gap-1.5 rounded-full border border-blue-600 bg-blue-600 px-3 text-xs font-bold text-white",
+  chipActive: "inline-flex min-h-8 items-center gap-1.5 rounded-full border border-blue-600 bg-blue-600 px-3 text-xs font-bold text-white dark:border-blue-400 dark:bg-blue-900/40 dark:text-blue-300",
   list: "grid gap-2",
   row: "flex flex-wrap items-center justify-between gap-3 rounded-xl border border-gray-100 bg-white px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800",
   /** Rodapé de lista paginada: mostra total, por página, já exibidos e restantes. */

@@ -22,11 +22,11 @@ export async function modelCatalog(integrations:unknown,tenantId:string){
     const response=await fetch(url,{headers,redirect:'error',signal:AbortSignal.timeout(remaining)});
     if(!response.ok)throw Error('HTTP '+response.status);
     const data=await response.json() as any;
-    const items=provider==='ollama'?data.models:provider==='qwen'?data.output?.models:data.data;
+    const items=provider==='ollama'?data.models:data.data;
     if(!Array.isArray(items))throw Error('Invalid catalog');
     if(provider==='openrouter')rememberModelPrices(items);
     for(const item of items.slice(0,1000)){
-     const id=provider==='ollama'?item.name:provider==='qwen'?item.model:item.id;
+     const id=provider==='ollama'?item.name:item.id;
      if(typeof id!=='string'||!id||id.length>180||models.some(m=>m.provider===provider&&m.id===id))continue;
      if(provider==='openai'){
       const kind=/^(whisper-1|gpt-transcribe(?:-|$)|gpt-4o(?:-mini)?-transcribe(?:-|$))/.test(id)&&!/diarize/.test(id)?'stt':/^(tts-1(?:-hd)?|gpt-4o-mini-tts)(?:-|$)/.test(id)?'tts':null;
@@ -42,13 +42,7 @@ export async function modelCatalog(integrations:unknown,tenantId:string){
       pricePerMillionInputUsd:item.pricing?.prompt!==undefined?Number(item.pricing.prompt)*1e6:null,
       pricePerMillionOutputUsd:item.pricing?.completion!==undefined?Number(item.pricing.completion)*1e6:null});
     }
-    const more=provider==='anthropic'?data.has_more===true:provider==='qwen'?page*100<Number(data.output?.total):false;
-    if(!more){services.push({provider,available:true});return;}
-    if(page===10){services.push({provider,available:true,partial:true,message:'Catálogo parcial; informe o ID manualmente se necessário.'});return;}
-    const next=new URL(definition.models);
-    if(provider==='anthropic'){if(typeof data.last_id!=='string')throw Error('Invalid cursor');next.searchParams.set('after_id',data.last_id);}
-    else next.searchParams.set('page_no',String(page+1));
-    url=next.toString();
+    services.push({provider,available:true});return;
    }
   }catch{services.push({provider,available:false,message:'Não foi possível consultar o catálogo. Verifique a chave e a disponibilidade do serviço.'});}
  }));

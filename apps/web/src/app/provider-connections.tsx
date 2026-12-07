@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 type Connection = { provider: string; configured: boolean; source: 'tenant' | 'server' | null; needsRepair: boolean };
 type Probe = { provider: string; status: 'connected' | 'rejected' | 'offline' | 'not_configured'; httpStatus?: number; message: string; checkedAt: string };
-const labels: Record<string,string> = { openrouter: 'OpenRouter · modelos de IA', openai: 'OpenAI · modelos e voz', gemini: 'Google Gemini', anthropic: 'Claude · Anthropic', deepseek: 'DeepSeek', qwen: 'Qwen · Alibaba Cloud (Singapura)', groq: 'Groq · modelos abertos rápidos', 'vercel-gateway': 'Vercel AI Gateway', nvidia: 'NVIDIA NIM', brave: 'Brave Search · pesquisa na internet' };
+const labels: Record<string,string> = { openrouter: 'OpenRouter · modelos de IA', openai: 'OpenAI · modelos e voz', gemini: 'Google Gemini', brave: 'Brave Search · pesquisa na internet' };
 const cardTw = "mb-4 grid gap-3 self-start rounded-token border border-gray-200 bg-zinc-200 p-provider-pad";
 const noteTw = "text-provider-note text-slate-600";
 const overviewTw = "grid gap-provider-gap rounded-provider-overview border border-gray-200 bg-zinc-200 p-provider-pad";

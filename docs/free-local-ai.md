@@ -4,7 +4,7 @@ Pesquisa de fontes primárias em 27/10/2026. Código aberto elimina a licença o
 
 ## Implementação
 
-O módulo Agentes de IA oferece uma política por empresa: priorizar modelos locais/gratuitos e permitir ou bloquear contingência paga. Quando a prioridade está ativa, a ordem é o provedor local configurado (llama.cpp/Ollama) → modelos OpenRouter gratuitos → modelos pagos explicitamente configurados, somente se autorizados. Chamadas pagas exigem chave da empresa: **Groq** (grátis, sem cartão) e **Google Gemini** (free tier) são as opções mais generosas e já vêm embutidas no catálogo; basta cadastrar a chave em Agentes de IA. O preset gratuito visível é `openrouter/free`. Pedidos gratuitos incluem limite de preço zero para entrada/saída, recusam provedores que coletam dados e desativam o plugin pago de busca. Não há compra de créditos nem troca automática para um modelo pago quando a contingência está bloqueada.
+O módulo Agentes de IA oferece uma política por empresa: priorizar modelos locais/gratuitos e permitir ou bloquear contingência paga. Quando a prioridade está ativa, a ordem é o provedor local configurado (llama.cpp/Ollama) → modelos OpenRouter gratuitos → modelos pagos explicitamente configurados, somente se autorizados. Chamadas pagas exigem chave da empresa: **Google Gemini** (free tier) já vem embutido no catálogo; basta cadastrar a chave em Agentes de IA. O preset gratuito visível é `openrouter/free`. Pedidos gratuitos incluem limite de preço zero para entrada/saída, recusam provedores que coletam dados e desativam o plugin pago de busca. Não há compra de créditos nem troca automática para um modelo pago quando a contingência está bloqueada.
 
 A configuração anterior de outras empresas permanece preservada. A prioridade deve ser salva na empresa desejada. A política também bloqueia voz OpenAI e pesquisa Brave quando a contingência paga não está autorizada. Os limites diários, permissões e Skills continuam ativos, inclusive no processamento local.
 
@@ -32,7 +32,6 @@ Os serviços novos não são dependências obrigatórias da inicialização da A
 | Transcrever e falar | Whisper/Kokoro via Speaches | Adaptador e infraestrutura CPU incluídos. Modelos precisam concluir download e validação. Kokoro tem vozes em português brasileiro. |
 | Pesquisa | SearXNG | Sem cobrança de API do software; manutenção e recursos próprios. Instâncias públicas frequentemente não permitem JSON e não são o padrão da Véxora. |
 | Pesquisa com cota grátis | Tavily | 1.000 créditos mensais sem cartão; alternativa pesquisada, ainda sem conector. |
-| Texto e transcrição com cota | Groq | Plano gratuito e limites por modelo/organização; alternativa pesquisada, ainda sem conector. Não classificar o provedor hospedado como software aberto. |
 | Texto/imagens com cota | Gemini API | Há modalidades gratuitas para determinados modelos. Limites variam e o tratamento dos dados difere do plano pago; não habilitado para dados de clientes nesta etapa. |
 | Imagens generativas | FLUX.1 schnell | Pesos Apache 2.0; uso local requer capacidade de inferência. Pesquisado; servidor gerador ainda não conectado. |
 | Vídeos generativos | Wan2.2 | Pesquisado; a configuração oficial TI2V-5B cita GPU com ao menos 24 GB de VRAM. Não ativado em VPS sem GPU confirmada. |
@@ -48,7 +47,6 @@ Publicação e interação social são integrações com redes, não modelos de 
 - Speaches: https://speaches.ai/installation/ ; https://speaches.ai/usage/text-to-speech/ ; https://speaches.ai/usage/speech-to-text/
 - Kokoro: https://huggingface.co/hexgrad/Kokoro-82M ; https://huggingface.co/hexgrad/Kokoro-82M/blob/main/VOICES.md
 - Tavily: https://www.tavily.com/pricing
-- Groq: https://console.groq.com/docs/rate-limits
 - Gemini: https://ai.google.dev/gemini-api/docs/pricing
 - Imagem: https://huggingface.co/black-forest-labs/FLUX.1-schnell
 - Vídeo: https://github.com/Wan-Video/Wan2.2

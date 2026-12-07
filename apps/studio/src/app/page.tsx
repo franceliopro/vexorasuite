@@ -123,16 +123,18 @@ function Integrations() {
       const token = typeof window !== 'undefined' ? localStorage.getItem('vexora_token') : null;
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/channels/zernio/oauth/start/${net}`, {
         method: 'POST',
+        credentials: 'include',
         headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
       });
-      const body = (await res.json().catch(() => ({}))) as { authorizationUrl?: string };
+      const body = (await res.json().catch(() => ({}))) as { authorizationUrl?: string; message?: string };
       if (body?.authorizationUrl) {
         window.location.assign(body.authorizationUrl);
         return;
       }
-      alert('Não foi possível iniciar a conexão com o Zernio.');
-    } catch {
-      alert('Falha ao conectar com o Zernio.');
+      const reason = body?.message || `HTTP ${res.status}`;
+      alert(`Não foi possível iniciar a conexão com o Zernio (${net}): ${reason}`);
+    } catch (error) {
+      alert('Falha ao conectar com o Zernio: ' + (error instanceof Error ? error.message : 'erro'));
     }
   }
   return (

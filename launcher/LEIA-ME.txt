@@ -1,26 +1,23 @@
-VEXORA SUITE - ATALHO WEB (sem instalador)
-==========================================
+VEXORA SUITE - ATALHOS WEB (sem instalador, cada app em sua janela)
+====================================================================
 
-A Vexora Suite agora e 100% web. Este atalho abre a Vexora em uma
-janela propria, com um perfil de navegador ISOLADO (sem extensoes,
-sem historico e sem os logins pessoais do cliente).
+A Vexora Suite agora e 100% web. Estes atalhos abrem cada app em uma
+JANELA PROPRIA (modo app), com um perfil de navegador ISOLADO (sem
+extensoes, sem historico e sem os logins pessoais do cliente).
 
 CONTEUDO
 --------
-- VexoraSuite.bat ...... abre a Vexora (detecta Chrome ou Edge).
-- Instalar-Atalho.ps1 .. cria o atalho "Vexora Suite" na Area de Trabalho.
-- vexora.ico ........... icone do atalho.
+- Instalar-Atalho.ps1 .. cria 3 atalhos na Area de Trabalho:
+                           "Vexora Suite", "Vexora Studio", "Vexora Trafego Pago".
+- VexoraSuite.bat ...... abre so a Vexora (atalho avulso).
+- vexora.ico ........... icone dos atalhos.
 
 COMO USAR (cliente)
 -------------------
-Opcao A (atalho na Area de Trabalho):
   1. Clique com o botao direito em "Instalar-Atalho.ps1".
   2. Escolha "Executar com o PowerShell".
-  3. Sera criado o atalho "Vexora Suite" na Area de Trabalho.
-  4. Clique nele para abrir a Vexora.
-
-Opcao B (direto):
-  - De um duplo clique em "VexoraSuite.bat".
+  3. Serao criados 3 atalhos na Area de Trabalho (um por app).
+  4. Clique no atalho do app desejado: cada um abre em sua propria janela.
 
 REQUISITOS
 ----------
@@ -31,5 +28,7 @@ OBS
 ---
 - O perfil isolado fica em: %LOCALAPPDATA%\VexoraSuite\profile
 - Para apagar os dados desse perfil, exclua essa pasta.
-- A sessao de login e compartilhada entre Vexora, Studio e Trafego
-  Pago pelo dominio .vexorasuite.com.br (cookie SSO).
+- O login e unico entre Vexora, Studio e Trafego Pago (cookie SSO do
+  dominio .vexorasuite.com.br): basta entrar uma vez.
+- A partir da Vexora, os botoes "Vexora Studio" e "Trafego Pago" abrem
+  em janela propria (nao em aba).

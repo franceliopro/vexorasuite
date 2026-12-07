@@ -291,11 +291,24 @@ const navigation: { section: string; items: NavigationItem[] }[] = [
 ];
 
 /**
- * Abre um app externo (Studio, Tráfego Pago) em nova aba do navegador.
+ * Abre um app externo (Studio, Tráfego Pago) em uma JANELA própria (não aba).
+ * Usa uma janela nomeada por app (reaproveita/foca a mesma janela em novo clique).
  * A sessão vai por cookie SSO no domínio-pai (.vexorasuite.com.br).
  */
-function openExternalWindow(url: string) {
-  window.open(url, "_blank", "noopener");
+function openExternalWindow(url: string, label: string) {
+  const name = label === "Tráfego Pago" ? "vexora-traffic" : "vexora-studio";
+  const width = 1280;
+  const height = 820;
+  const left = typeof window !== "undefined" ? Math.max(0, (window.screenX || 0) + 40) : 0;
+  const top = typeof window !== "undefined" ? Math.max(0, (window.screenY || 0) + 40) : 0;
+  const win = window.open(url, name, `popup=yes,width=${width},height=${height},left=${left},top=${top}`);
+  if (win) {
+    try {
+      win.opener = null;
+    } catch {
+      /* cross-origin: ignora */
+    }
+  }
 }
 
 const workspaceTabs: Record<string, { label: string; target: string }[]> = {
@@ -599,7 +612,7 @@ export default function HomePage() {
                 const familyActive = (target === "Automação" && workspaceTabKey(active) === "automation") || (target === "Conexões" && workspaceTabKey(active) === "connections");
                 if (item.external && item.url) {
                   const externalUrl = item.url;
-                  return <button key={item.label} type="button" onClick={() => openExternalWindow(externalUrl)} title={sidebarCollapsed ? item.label : undefined} className="nav-item flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-zinc-100 hover:text-slate-950"><Icon name={item.icon} size={18}/>{!sidebarCollapsed && <span className="flex-1">{item.label}</span>}<ExternalLink size={14} aria-hidden="true"/></button>;
+                  return <button key={item.label} type="button" onClick={() => openExternalWindow(externalUrl, item.label)} title={sidebarCollapsed ? item.label : undefined} className="nav-item flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-zinc-100 hover:text-slate-950"><Icon name={item.icon} size={18}/>{!sidebarCollapsed && <span className="flex-1">{item.label}</span>}<ExternalLink size={14} aria-hidden="true"/></button>;
                 }
                 return <div className={accordionClass(expanded)} key={item.label}>
                   <button type="button" title={sidebarCollapsed ? item.label : undefined} aria-expanded={item.children ? expanded : undefined} onPointerEnter={()=>{if(!item.children)preloadWorkspace(target)}} onFocus={()=>{if(!item.children)preloadWorkspace(target)}} className={navItemClass(active === target || childActive || familyActive)}

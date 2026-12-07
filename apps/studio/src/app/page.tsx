@@ -26,7 +26,12 @@ import {
 // Tráfego carregado sob demanda (só quando a aba "Tráfego Pago" é aberta),
 // para não pesar na carga inicial do Studio.
 const TrafficApp = dynamic(() => import('@/traffic/TrafficApp').then((m) => m.TrafficApp), {
-  loading: () => <p className="text-sm text-[var(--muted)]">Carregando Tráfego…</p>,
+  loading: () => (
+    <div className="flex items-center gap-2 text-sm text-[var(--muted)]">
+      <span className="spin h-4 w-4 rounded-full border-2 border-[var(--line)] border-t-[var(--blue)]" />
+      Carregando Tráfego…
+    </div>
+  ),
 });
 
 type Network = { id: string; label: string; color: string };
@@ -51,20 +56,21 @@ function makeSix(theme: string): Creative[] {
 }
 
 const MODULES = [
-  { id: 'overview', label: 'Visão geral', icon: LayoutDashboard },
-  { id: 'integrations', label: 'Integrações', icon: Plug },
-  { id: 'create', label: 'Criar 6 artes', icon: Sparkles },
-  { id: 'calendar', label: 'Calendário', icon: Calendar },
-  { id: 'approval', label: 'Aprovação', icon: CheckCircle },
-  { id: 'sac', label: 'SAC (Inbox/Direct)', icon: Inbox },
-  { id: 'boost', label: 'Impulsionamento', icon: Rocket },
-  { id: 'reports', label: 'Relatórios', icon: BarChart },
-  { id: 'competitors', label: 'Concorrentes', icon: Users },
-  { id: 'trends', label: 'Top Trends', icon: TrendingUp },
-  { id: 'seo', label: 'SEO', icon: Search },
-  { id: 'traffic', label: 'Tráfego Pago', icon: Rocket },
+  { id: 'overview', label: 'Visão geral', icon: LayoutDashboard, group: 'Criação' },
+  { id: 'integrations', label: 'Integrações', icon: Plug, group: 'Criação' },
+  { id: 'create', label: 'Criar 6 artes', icon: Sparkles, group: 'Criação' },
+  { id: 'calendar', label: 'Calendário', icon: Calendar, group: 'Criação' },
+  { id: 'approval', label: 'Aprovação', icon: CheckCircle, group: 'Criação' },
+  { id: 'sac', label: 'SAC (Inbox/Direct)', icon: Inbox, group: 'Engajamento' },
+  { id: 'boost', label: 'Impulsionamento', icon: Rocket, group: 'Engajamento' },
+  { id: 'reports', label: 'Relatórios', icon: BarChart, group: 'Engajamento' },
+  { id: 'competitors', label: 'Concorrentes', icon: Users, group: 'Inteligência' },
+  { id: 'trends', label: 'Top Trends', icon: TrendingUp, group: 'Inteligência' },
+  { id: 'seo', label: 'SEO', icon: Search, group: 'Inteligência' },
+  { id: 'traffic', label: 'Tráfego Pago', icon: Rocket, group: 'Mídia' },
 ] as const;
 type ModuleId = (typeof MODULES)[number]['id'];
+const MODULE_GROUPS = Array.from(new Set(MODULES.map((m) => m.group)));
 
 function Panel({ title, children, actions }: { title: string; children: React.ReactNode; actions?: React.ReactNode }) {
   return (
@@ -431,25 +437,31 @@ function Seo() {
 export default function StudioPage() {
   const [active, setActive] = useState<ModuleId>('overview');
   const [creatives, setCreatives] = useState<Creative[]>([]);
+  const activeModule = MODULES.find((m) => m.id === active);
   return (
     <div className="min-h-screen">
       <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--line)] bg-[#0d111bd9] px-4 py-3 backdrop-blur-md md:px-8">
         <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#658aff] to-[#8d64ff] font-black text-white">V</div>
-        <div>
+        <div className="min-w-0">
           <h1 className="m-0 text-base font-bold">Véxora Studio</h1>
-          <p className="m-0 text-xs text-[var(--muted)]">studio.vexorasuite.com.br · social suite</p>
+          <p className="m-0 truncate text-xs text-[var(--muted)]">{activeModule?.label ?? 'Social suite'} · studio.vexorasuite.com.br</p>
         </div>
       </header>
       <main className="studio-grid mx-auto grid w-full max-w-[1320px] grid-cols-[240px_minmax(0,1fr)] items-start gap-4 p-4 pb-16">
         <nav className="mod-nav panel">
-          {MODULES.map((m) => {
-            const Icon = m.icon;
-            return (
-              <button key={m.id} className={active === m.id ? 'on' : ''} onClick={() => setActive(m.id)}>
-                <Icon className="h-4 w-4" /> {m.label}
-              </button>
-            );
-          })}
+          {MODULE_GROUPS.map((group) => (
+            <div key={group} className="mod-group">
+              <p className="mod-group-title">{group}</p>
+              {MODULES.filter((m) => m.group === group).map((m) => {
+                const Icon = m.icon;
+                return (
+                  <button key={m.id} className={active === m.id ? 'on' : ''} onClick={() => setActive(m.id)}>
+                    <Icon className="h-4 w-4" /> {m.label}
+                  </button>
+                );
+              })}
+            </div>
+          ))}
         </nav>
         <div>
           {active === 'overview' && <Overview />}

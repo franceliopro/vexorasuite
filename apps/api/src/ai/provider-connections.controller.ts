@@ -47,7 +47,7 @@ export class ProviderConnectionsController {
     const tenant=await this.prisma.tenant.findUniqueOrThrow({where:{id:req.user.tenantId},select:{integrations:true}});
     const assistant=object(object(tenant.integrations).assistant);
     const selections=[assistant.llm,...(Array.isArray(assistant.agents)?assistant.agents.map((agent:any)=>agent.llm):[]),...(Array.isArray(assistant.fallbackModels)?assistant.fallbackModels:[])];
-    if(!selections.some((selection:any)=>selection?.provider==='openrouter'&&selection.model))return {configured:false,provider:'local',message:'OpenRouter não está em uso nos modelos configurados.'};
+    if(!selections.some((selection:any)=>selection?.provider==='openrouter'&&selection.model))return {configured:false,provider:'openrouter',message:'OpenRouter não está em uso nos modelos configurados.'};
     let key:string|undefined;
     try{key=providerApiKey('openrouter',tenant.integrations,req.user.tenantId)}catch{return {configured:false,needsRepair:true,message:'A chave do OpenRouter desta empresa precisa ser cadastrada novamente em Agentes de IA.'}}
     if(!key)return {configured:false};

@@ -2,7 +2,7 @@
 import { useEffect, useState } from 'react';
 type Connection = { provider: string; configured: boolean; source: 'tenant' | 'server' | null; needsRepair: boolean };
 type Probe = { provider: string; status: 'connected' | 'rejected' | 'offline' | 'not_configured'; httpStatus?: number; message: string; checkedAt: string };
-const labels: Record<string,string> = { openrouter: 'OpenRouter · modelos de IA', openai: 'OpenAI · modelos e voz', gemini: 'Google Gemini', brave: 'Brave Search · pesquisa na internet' };
+const labels: Record<string,string> = { openrouter: 'OpenRouter · modelos de IA', openai: 'OpenAI · modelos e voz', gemini: 'Google Gemini', anthropic: 'Claude · Anthropic', muse: 'Muse · Meta Model API (opcional)', zernio: 'Zernio · WhatsApp oficial' };
 const cardTw = "mb-4 grid gap-3 self-start rounded-token border border-gray-200 bg-zinc-200 p-provider-pad";
 const noteTw = "text-provider-note text-slate-600";
 const overviewTw = "grid gap-provider-gap rounded-provider-overview border border-gray-200 bg-zinc-200 p-provider-pad";
@@ -44,7 +44,7 @@ export function ProviderConnections() {
   const [notice,setNotice] = useState('');
   const [error,setError] = useState('');
   const [policy,setPolicy]=useState({freeFirst:false,allowPaidFallback:false,customerSearch:false});
-  const [runtime,setRuntime]=useState<{research?:{localConfigured:boolean};local?:{llmConfigured:boolean;voiceConfigured:boolean}}>({});
+  const [runtime,setRuntime]=useState<{research?:{localConfigured:boolean};local?:{voiceConfigured:boolean}}>({});
   const [connectionsAttempt,setConnectionsAttempt] = useState(0);
   useEffect(()=>{
     let active=true;
@@ -100,15 +100,15 @@ export function ProviderConnections() {
         })}</ul>
       </section>
       <fieldset className="mt-5 grid gap-2.5 rounded-token-sm border border-gray-200 p-provider-pad"><legend>Prioridade de custo</legend>
-        <label className={togglerTw}><input type="checkbox" className={checkTw} checked={policy.freeFirst} disabled={busy} onChange={event=>setPolicy(value=>({...value,freeFirst:event.target.checked}))}/> Priorizar modelos locais e gratuitos · OpenRouter Free</label>
+        <label className={togglerTw}><input type="checkbox" className={checkTw} checked={policy.freeFirst} disabled={busy} onChange={event=>setPolicy(value=>({...value,freeFirst:event.target.checked}))}/> Priorizar modelos gratuitos · OpenRouter Free e Gemini</label>
         <label className={togglerTw}><input type="checkbox" className={checkTw} checked={policy.allowPaidFallback} disabled={busy} onChange={event=>setPolicy(value=>({...value,allowPaidFallback:event.target.checked}))}/> Permitir modelos pagos configurados como contingência</label>
-        <p className={noteTw}>Com a prioridade ativa, modelos Ollama configurados vêm primeiro, depois openrouter/free. Sem contingência paga, o limite gratuito interrompe a execução. A cota do OpenRouter depende da conta; consulte os valores informados pelo provedor abaixo.</p>
+        <p className={noteTw}>Com a prioridade ativa, modelos gratuitos vêm primeiro. Sem contingência paga, o limite gratuito interrompe a execução. A cota do OpenRouter depende da conta; consulte os valores informados pelo provedor abaixo.</p>
         <label className={togglerTw}><input type="checkbox" className={checkTw} checked={policy.customerSearch===true} onChange={e=>setPolicy(p=>({...p,customerSearch:e.target.checked}))}/> Permitir pesquisa na internet para clientes nos agentes com a Skill de pesquisa · usa SearXNG próprio</label><button type="button" className={secondaryButton} disabled={busy} onClick={()=>void savePolicy()}>Salvar prioridade de custo</button>
       </fieldset>
-      <p className="text-body text-slate-950"><strong>Pesquisa:</strong> {runtime.research?.localConfigured?'SearXNG próprio configurado · sem cobrança de API':'SearXNG ainda não configurado no servidor; Brave é a conexão alternativa.'}</p>
-      <p className={noteTw}>LLM local: {runtime.local?.llmConfigured?'endereço configurado':'ainda não configurado'}. Voz Whisper/Kokoro: {runtime.local?.voiceConfigured?'endereço configurado':'ainda não configurada'}. Modelos locais precisam estar instalados. Vídeos por templates usam FFmpeg.</p>
+      <p className="text-body text-slate-950"><strong>Pesquisa:</strong> {runtime.research?.localConfigured?'SearXNG próprio configurado · sem cobrança de API':'SearXNG ainda não configurado no servidor.'}</p>
+      <p className={noteTw}>Voz Whisper/Kokoro: {runtime.local?.voiceConfigured?'endereço configurado':'ainda não configurada'}. Vídeos por templates usam FFmpeg.</p>
       {usageLoading?<p role="status">Consultando cotas do OpenRouter…</p>:null}{usageError?<div role="alert"><p>{usageError}</p><button type="button" className={secondaryButton} onClick={()=>setUsageAttempt(value=>value+1)}>Tentar novamente</button></div>:null}
-      {usage?.configured&&<div role={usage.low||usage.incident?'alert':'status'} className={usage.low||usage.incident?warningTw:"grid gap-1.5"}><strong className={usage.low||usage.incident?warningTitleTw:"text-body font-bold text-slate-950"}>OpenRouter · cotas e créditos</strong>{usage.available?<><p>Cota gratuita: {usage.free?usage.free.remaining+' de '+usage.free.limit+' solicitações restantes hoje (UTC)':'não informada pelo provedor'}. Limite de crédito da chave: {usage.keyCreditsRemaining===null?'sem limite informado':'US$ '+usage.keyCreditsRemaining.toFixed(2)+' restantes'}. {usage.budget&&'Orçamento: US$ '+usage.budget.remaining.toFixed(2)+' restantes.'}</p><small>O limite da chave não representa necessariamente o saldo da conta.</small></>:<p>{usage.message}</p>}{(usage.low||usage.incident)&&<p>A cota está baixa ou houve bloqueio recente. Mantenha local → grátis; habilite contingência paga apenas se desejar, escolhendo seus modelos de menor custo.</p>}<a href="https://openrouter.ai/settings/credits" target="_blank" rel="noreferrer" className={usage.low||usage.incident?warningLinkTw:"text-blue-600 font-bold underline underline-offset-2"}>Consultar saldo na OpenRouter</a></div>}
+      {usage?.configured&&<div role={usage.low||usage.incident?'alert':'status'} className={usage.low||usage.incident?warningTw:"grid gap-1.5"}><strong className={usage.low||usage.incident?warningTitleTw:"text-body font-bold text-slate-950"}>OpenRouter · cotas e créditos</strong>{usage.available?<><p>Cota gratuita: {usage.free?usage.free.remaining+' de '+usage.free.limit+' solicitações restantes hoje (UTC)':'não informada pelo provedor'}. Limite de crédito da chave: {usage.keyCreditsRemaining===null?'sem limite informado':'US$ '+usage.keyCreditsRemaining.toFixed(2)+' restantes'}. {usage.budget&&'Orçamento: US$ '+usage.budget.remaining.toFixed(2)+' restantes.'}</p><small>O limite da chave não representa necessariamente o saldo da conta.</small></>:<p>{usage.message}</p>}{(usage.low||usage.incident)&&<p>A cota está baixa ou houve bloqueio recente. Mantenha a prioridade gratuita; habilite contingência paga apenas se desejar, escolhendo seus modelos de menor custo.</p>}<a href="https://openrouter.ai/settings/credits" target="_blank" rel="noreferrer" className={usage.low||usage.incident?warningLinkTw:"text-blue-600 font-bold underline underline-offset-2"}>Consultar saldo na OpenRouter</a></div>}
     </> : !error && <p role="status">Verificando conexões…</p>}
     {notice&&<p role="status" className="text-body text-emerald-600">{notice}</p>}{error&&<p role="alert" className="text-body text-red-600">{error}</p>}
   </section>;

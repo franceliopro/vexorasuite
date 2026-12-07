@@ -14,6 +14,9 @@ function setup(overrides: Record<string,unknown> = {}) {
  return {service:new IntelligenceRuntimeService(prisma,events,waha,zernio,{generate:jest.fn()} as any),tx,prisma,events,waha,zernio,channel:{id:'channel',tenantId:'tenant',provider:'WAHA'} as any,conversation,inbound,published,flow};
 }
 describe('Intelligence runtime',()=>{
+ const originalOpenRouterKey=process.env.OPENROUTER_API_KEY;
+ beforeAll(()=>{process.env.OPENROUTER_API_KEY='test-router-key';});
+ afterAll(()=>{if(originalOpenRouterKey===undefined)delete process.env.OPENROUTER_API_KEY;else process.env.OPENROUTER_API_KEY=originalOpenRouterKey;});
  it.each(['2','Financeiro'])('routes the WhatsApp menu response %s to the same destination', async response => {
   const x = setup();
   x.flow.steps = [
@@ -48,15 +51,13 @@ describe('Intelligence runtime',()=>{
   { permission: true, finance: false, provider: 'INFINITEPAY', status: 'PAID', expected: 'Vou conferir.' },
  ])('limits agent payment queries to enabled Finance access (%j)', async ({ permission, finance, provider, status, expected }) => {
   const x = setup({ botState: { flow: 'INTELLIGENCE', revision: 'r1', stepId: 'menu', variables: {} } });
-  const originalOllamaOrigin = process.env.OLLAMA_BASE_URL;
-  process.env.OLLAMA_BASE_URL = 'http://localhost:11434';
   try {
    x.tx.auditLog.count = jest.fn().mockResolvedValue(0);
    x.tx.payment = { findFirst: jest.fn().mockResolvedValue({ status }) };
    x.tx.tenant.findUniqueOrThrow.mockResolvedValue({
     name: 'Empresa', entitlements: { modules: finance ? ['FINANCE'] : ['AUTOMATION'], finance },
     integrations: { intelligencePublished: x.published, assistant: { enabled: true, agents: [{
-     id: 'sales', enabled: true, bindings: { inboxes: ['channel'] }, llm: { provider: 'ollama', model: 'test' },
+     id: 'sales', enabled: true, bindings: { inboxes: ['channel'] }, llm: { provider: 'openrouter', model: 'openrouter/free' },
      allowedActions: permission ? ['payment.status'] : [],
     }] } },
    });
@@ -77,8 +78,6 @@ describe('Intelligence runtime',()=>{
    }));
    expect(x.tx.message.create).toHaveBeenCalledWith({ data: expect.objectContaining({ content: expected }) });
   } finally {
-   if (originalOllamaOrigin === undefined) delete process.env.OLLAMA_BASE_URL;
-   else process.env.OLLAMA_BASE_URL = originalOllamaOrigin;
   }
  });
 
@@ -158,8 +157,6 @@ describe('Intelligence runtime',()=>{
   { allowed: false, busy: [], expected: 'Vou conferir.' },
  ])('uses the real calendar result only for agents with explicit permission (%j)', async ({ allowed, busy, expected }) => {
   const x = setup({ departmentId: 'support', botState: { flow: 'INTELLIGENCE', revision: 'r1', stepId: 'menu', variables: {} } });
-  const originalOllamaOrigin = process.env.OLLAMA_BASE_URL;
-  process.env.OLLAMA_BASE_URL = 'http://localhost:11434';
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ calendars: { team: { busy } } })));
   try {
    x.tx.auditLog.count = jest.fn().mockResolvedValue(0);
@@ -167,7 +164,7 @@ describe('Intelligence runtime',()=>{
    x.tx.tenant.findUniqueOrThrow.mockResolvedValue({
     name: 'Empresa', entitlements: { modules: ['CALENDAR'] },
     integrations: { intelligencePublished: x.published, assistant: { enabled: true, agents: [{
-     id: 'sales', enabled: true, bindings: { inboxes: ['channel'] }, llm: { provider: 'ollama', model: 'test' },
+     id: 'sales', enabled: true, bindings: { inboxes: ['channel'] }, llm: { provider: 'openrouter', model: 'openrouter/free' },
      allowedActions: allowed ? ['calendar.availability'] : [],
     }] } },
    });
@@ -188,8 +185,6 @@ describe('Intelligence runtime',()=>{
    expect(x.tx.message.create).toHaveBeenCalledWith({ data: expect.objectContaining({ content: expect.stringContaining(expected) }) });
   } finally {
    fetchMock.mockRestore();
-   if (originalOllamaOrigin === undefined) delete process.env.OLLAMA_BASE_URL;
-   else process.env.OLLAMA_BASE_URL = originalOllamaOrigin;
   }
  });
 

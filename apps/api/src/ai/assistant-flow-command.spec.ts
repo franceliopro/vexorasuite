@@ -48,7 +48,7 @@ describe('assistant flow command',()=>{
     expect(user.content).toContain('Menu principal');
     expect(user.content).not.toContain('targetMode');
     const providers=ai.generate.mock.calls[0][1];
-    expect(providers[0]).toMatchObject({maxTokens:1200,timeoutMs:60_000,jsonOutput:true});
+    expect(providers[0]).toMatchObject({maxTokens:1200,timeoutMs:20_000,jsonOutput:true});
     expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({details:expect.objectContaining({purpose:'assistant_flow_command'})})}));
   });
 

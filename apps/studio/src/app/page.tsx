@@ -47,15 +47,8 @@ const NETWORKS: Network[] = [
 ];
 
 const THUMBS = ['#7c9cff', '#8d64ff', '#ff8791', '#e9bd60', '#64d9aa', '#06b6d4'];
-type Creative = { id: number; caption: string; day: string; time: string; networks: string[]; color: string; storageUrl?: string; remoteId?: string };
+type Creative = { id: number; caption: string; day: string; time: string; networks: string[]; color: string; storageUrl?: string; remoteId?: string; publishState?: 'idle' | 'publishing' | 'published' | 'error'; publishError?: string };
 function ymd(d: Date) { return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; }
-function makeSix(theme: string): Creative[] {
-  const base = new Date();
-  return Array.from({ length: 6 }, (_, i) => {
-    const d = new Date(base); d.setDate(base.getDate() + i);
-    return { id: i + 1, caption: `${theme} — versão ${i + 1}. Confira!`, day: ymd(d), time: i % 2 === 0 ? '09:00' : '18:00', networks: ['instagram', 'facebook'], color: THUMBS[i % THUMBS.length]! };
-  });
-}
 
 const MODULES = [
   { id: 'overview', label: 'Visão geral', icon: LayoutDashboard, group: 'Criação' },
@@ -126,7 +119,11 @@ function Overview() {
 }
 
 function Integrations() {
+  const [connecting, setConnecting] = useState<string | null>(null);
+  const [error, setError] = useState<{ net: string; msg: string } | null>(null);
   async function connect(net: string) {
+    if (connecting) return;
+    setConnecting(net); setError(null);
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('vexora_token') : null;
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/channels/zernio/oauth/start/${net}`, {
@@ -139,10 +136,11 @@ function Integrations() {
         window.location.assign(body.authorizationUrl);
         return;
       }
-      const reason = body?.message || `HTTP ${res.status}`;
-      alert(`Não foi possível iniciar a conexão com o Zernio (${net}): ${reason}`);
-    } catch (error) {
-      alert('Falha ao conectar com o Zernio: ' + (error instanceof Error ? error.message : 'erro'));
+      setError({ net, msg: body?.message || `HTTP ${res.status}` });
+    } catch (e) {
+      setError({ net, msg: e instanceof Error ? e.message : 'erro' });
+    } finally {
+      setConnecting(null);
     }
   }
   return (
@@ -154,10 +152,17 @@ function Integrations() {
               <span className="net-dot" style={{ background: n.color }} />
               <strong className="text-sm">{n.label}</strong>
             </div>
-            <button className="btn secondary btn-sm" onClick={() => void connect(n.id)}>Conectar</button>
+            <button className="btn secondary btn-sm" onClick={() => void connect(n.id)} disabled={connecting === n.id}>
+              {connecting === n.id ? 'Conectando…' : 'Conectar'}
+            </button>
           </div>
         ))}
       </div>
+      {error ? (
+        <p className="mt-3 rounded-lg border border-[var(--red)] p-2 text-xs" style={{ color: 'var(--red)' }}>
+          Não foi possível conectar {error.net}: {error.msg}
+        </p>
+      ) : null}
     </Panel>
   );
 }
@@ -166,8 +171,29 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
   const [theme, setTheme] = useState('Clínica de estética - limpeza de pele');
   const [niche, setNiche] = useState('Estética');
   const [attachment, setAttachment] = useState('');
+  const [genState, setGenState] = useState<'idle' | 'loading' | 'error'>('idle');
+  const [genError, setGenError] = useState('');
+
+  function mapItems(items: Array<Record<string, unknown>>): Creative[] {
+    return items.map((c, i) => {
+      const meta = (c?.metadata || {}) as Record<string, unknown>;
+      return {
+        id: i + 1,
+        caption: typeof meta.caption === 'string' ? meta.caption : '',
+        day: typeof meta.day === 'string' ? meta.day : ymd(new Date()),
+        time: typeof meta.time === 'string' ? meta.time : '09:00',
+        networks: Array.isArray(meta.networks) ? (meta.networks as string[]) : [],
+        color: THUMBS[i % THUMBS.length]!,
+        storageUrl: typeof c?.storageUrl === 'string' ? c.storageUrl : '',
+        remoteId: typeof c?.id === 'string' ? c.id : undefined,
+        publishState: 'idle',
+      };
+    });
+  }
+
   async function generate() {
-    if (!theme.trim()) return;
+    if (!theme.trim() || genState === 'loading') return;
+    setGenState('loading'); setGenError('');
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('vexora_token') : null;
       const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/studio/autopost`, {
@@ -176,68 +202,73 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
         headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ theme: theme.trim(), niche }),
       });
-      if (res.ok) {
-        const items = (await res.json()) as Array<Record<string, unknown>>;
-        setCreatives(
-          items.map((c, i) => {
-            const meta = (c?.metadata || {}) as Record<string, unknown>;
-            return {
-              id: i + 1,
-              caption: typeof meta.caption === 'string' ? meta.caption : `${theme} (v${i + 1})`,
-              day: typeof meta.day === 'string' ? meta.day : ymd(new Date()),
-              time: typeof meta.time === 'string' ? meta.time : '09:00',
-              networks: Array.isArray(meta.networks) ? (meta.networks as string[]) : ['instagram'],
-              color: THUMBS[i % THUMBS.length]!,
-              storageUrl: typeof c?.storageUrl === 'string' ? c.storageUrl : '',
-              remoteId: typeof c?.id === 'string' ? c.id : undefined,
-            };
-          }),
-        );
-        return;
+      const body = (await res.json().catch(() => null)) as unknown;
+      if (!res.ok || !Array.isArray(body)) {
+        const msg = (body as { message?: string } | null)?.message || `HTTP ${res.status}`;
+        throw new Error(msg);
       }
-    } catch {
-      /* fallback local */
+      setCreatives(mapItems(body as Array<Record<string, unknown>>));
+      setGenState('idle');
+    } catch (e) {
+      setGenState('error');
+      setGenError(e instanceof Error ? e.message : 'Não foi possível gerar as artes.');
     }
-    setCreatives(makeSix(theme.trim()));
   }
+
   async function generateFromAttachment() {
-    if (!attachment || !theme.trim()) return;
+    if (!attachment || !theme.trim() || genState === 'loading') return;
+    setGenState('loading'); setGenError('');
     const base = new Date();
     const items: Creative[] = Array.from({ length: 6 }, (_, i) => {
       const d = new Date(base);
       d.setDate(base.getDate() + i);
-      return { id: i + 1, caption: `${theme} — modelo ${i + 1}`, day: ymd(d), time: i % 2 === 0 ? '09:00' : '18:00', networks: ['instagram', 'facebook'], color: THUMBS[i % THUMBS.length]!, storageUrl: attachment };
+      return { id: i + 1, caption: `${theme} — modelo ${i + 1}`, day: ymd(d), time: i % 2 === 0 ? '09:00' : '18:00', networks: ['instagram', 'facebook'], color: THUMBS[i % THUMBS.length]!, storageUrl: attachment, publishState: 'idle' };
     });
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('vexora_token') : null;
-      await Promise.all(
+      const results = await Promise.all(
         items.map((c) =>
           fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/creatives`, {
             method: 'POST',
             credentials: 'include',
             headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
             body: JSON.stringify({ type: 'IMAGE', format: 'FEED', storageUrl: attachment, tags: [theme, 'modelo'], source: 'template', metadata: { caption: c.caption } }),
-          }),
+          }).then((r) => r.ok),
         ),
       );
-    } catch {
-      /* best-effort */
+      if (results.some((ok) => !ok)) throw new Error('Falha ao salvar alguns criativos.');
+      setCreatives(items);
+      setGenState('idle');
+    } catch (e) {
+      setGenState('error');
+      setGenError(e instanceof Error ? e.message : 'Não foi possível gerar a partir da imagem.');
     }
-    setCreatives(items);
   }
   function update(id: number, patch: Partial<Creative>) { setCreatives((p) => p.map((c) => (c.id === id ? { ...c, ...patch } : c))); }
   function toggle(id: number, net: string) { setCreatives((p) => p.map((c) => (c.id === id ? { ...c, networks: c.networks.includes(net) ? c.networks.filter((x) => x !== net) : [...c.networks, net] } : c))); }
   async function publish(c: Creative) {
-    if (!c.remoteId) return;
+    if (!c.remoteId || c.publishState === 'publishing') return;
+    update(c.id, { publishState: 'publishing', publishError: undefined });
     try {
       const token = typeof window !== 'undefined' ? localStorage.getItem('vexora_token') : null;
-      await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/studio/publish`, {
+      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL || ''}/api/studio/publish`, {
         method: 'POST',
         headers: { 'content-type': 'application/json', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
         body: JSON.stringify({ creativeId: c.remoteId, networks: c.networks }),
       });
-    } catch {
-      /* ignora */
+      const body = (await res.json().catch(() => null)) as unknown;
+      if (!res.ok) {
+        const msg = (body as { message?: string } | null)?.message || `HTTP ${res.status}`;
+        throw new Error(msg);
+      }
+      const results = Array.isArray(body) ? (body as Array<{ net?: string; ok?: boolean }>) : [];
+      const failed = results.filter((r) => !r.ok);
+      if (results.length === 0 || failed.length > 0) {
+        throw new Error(failed.length ? `Falha em: ${failed.map((r) => r.net || '?').join(', ')}` : 'Nenhum resultado retornado.');
+      }
+      update(c.id, { publishState: 'published' });
+    } catch (e) {
+      update(c.id, { publishState: 'error', publishError: e instanceof Error ? e.message : 'Falha ao publicar.' });
     }
   }
   return (
@@ -246,7 +277,7 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
         <p className="m-0 mb-3 text-[13px] text-[var(--muted)]">Tema/nicho → pesquisa (Instagram) → 6 artes com legenda, dia/hora e redes.</p>
         <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
           <label>Tema / Nicho<input className="input" value={theme} onChange={(e) => setTheme(e.target.value)} /></label>
-          <div className="flex items-end"><button className="btn w-full" onClick={generate}><Sparkles className="h-4 w-4" /> Gerar 6 artes</button></div>
+          <div className="flex items-end"><button className="btn w-full" onClick={generate} disabled={genState === 'loading'}><Sparkles className="h-4 w-4" /> {genState === 'loading' ? 'Gerando…' : 'Gerar 6 artes'}</button></div>
         </div>
         <div className="mt-3 flex flex-wrap items-center gap-2">
           <input
@@ -261,11 +292,14 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
               r.readAsDataURL(f);
             }}
           />
-          <button className="btn secondary" onClick={() => void generateFromAttachment()} disabled={!attachment}>
+          <button className="btn secondary" onClick={() => void generateFromAttachment()} disabled={!attachment || genState === 'loading'}>
             <ImageIcon className="h-4 w-4" /> Gerar 6 (modelo)
           </button>
         </div>
       </Panel>
+      {genState === 'error' && genError ? (
+        <p className="rounded-lg border p-2 text-xs" style={{ borderColor: 'var(--red)', color: 'var(--red)' }}>{genError}</p>
+      ) : null}
       {creatives.length > 0 && (
         <Panel title="6 artes geradas">
           <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
@@ -287,7 +321,11 @@ function Create({ creatives, setCreatives }: { creatives: Creative[]; setCreativ
                       </button>
                     ))}
                   </div>
-                  <button type="button" className="btn btn-sm" onClick={() => void publish(c)} disabled={!c.remoteId}><Send className="h-4 w-4" /> Publicar</button>
+                  <button type="button" className="btn btn-sm" onClick={() => void publish(c)} disabled={!c.remoteId || c.publishState === 'publishing'}>
+                    <Send className="h-4 w-4" /> {c.publishState === 'publishing' ? 'Publicando…' : c.publishState === 'published' ? 'Publicado' : c.publishState === 'error' ? 'Tentar novamente' : 'Publicar'}
+                  </button>
+                  {c.publishState === 'error' && c.publishError ? <p className="text-xs" style={{ color: 'var(--red)' }}>{c.publishError}</p> : null}
+                  {c.publishState === 'published' ? <p className="text-xs" style={{ color: 'var(--green)' }}>Publicado nas redes selecionadas.</p> : null}
                 </div>
               </div>
             ))}

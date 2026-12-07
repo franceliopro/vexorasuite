@@ -40,15 +40,15 @@ type DocumentRow = { id: string; name: string; kind: string; createdAt: string; 
 type TemplateRow = { id: string; name: string; kind: string; description?: string };
 type EditTarget = { kind: "COURSE" | "STUDENT" | "TEACHER" | "CLASS"; id: string; title: string };
 
-const sectionTw = "grid min-w-0 content-start gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm";
-const summaryTw = "flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 text-sm font-extrabold text-slate-950";
-const summaryHintTw = "m-0 text-xs font-normal text-slate-500";
-const rowTw = "grid min-w-0 gap-1 rounded-xl border border-gray-100 bg-zinc-100 px-3.5 py-3";
-const metaTw = "m-0 text-xs leading-relaxed text-slate-600";
-const linkTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-blue-700 transition-colors hover:border-blue-600";
-const tinyButtonTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-amber-600 hover:text-amber-600";
-const fieldTw = "grid gap-1.5 text-xs font-bold text-slate-600";
-const inputTw = "min-h-11 w-full rounded-xl border border-gray-200 bg-zinc-100 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-blue-600";
+const sectionTw = "grid min-w-0 content-start gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm dark:border-slate-700 dark:bg-slate-800";
+const summaryTw = "flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 text-sm font-extrabold text-slate-950 dark:text-white";
+const summaryHintTw = "m-0 text-xs font-normal text-slate-500 dark:text-slate-400";
+const rowTw = "grid min-w-0 gap-1 rounded-xl border border-gray-100 bg-zinc-100 px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800";
+const metaTw = "m-0 text-xs leading-relaxed text-slate-600 dark:text-slate-400";
+const linkTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-blue-700 transition-colors hover:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-400 dark:hover:border-blue-300";
+const tinyButtonTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-amber-600 hover:text-amber-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-amber-400 dark:hover:text-amber-400";
+const fieldTw = "grid gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400";
+const inputTw = "min-h-11 w-full rounded-xl border border-gray-200 bg-zinc-100 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch("/api/backend/" + path, {

@@ -1,0 +1,34 @@
+VEXORA SUITE - ATALHOS WEB (sem instalador, cada app em sua janela)
+====================================================================
+
+A Vexora Suite agora e 100% web. Estes atalhos abrem cada app em uma
+JANELA PROPRIA (modo app), com um perfil de navegador ISOLADO (sem
+extensoes, sem historico e sem os logins pessoais do cliente).
+
+CONTEUDO
+--------
+- Instalar-Atalho.ps1 .. cria 3 atalhos na Area de Trabalho:
+                           "Vexora Suite", "Vexora Studio", "Vexora Trafego Pago".
+- VexoraSuite.bat ...... abre so a Vexora (atalho avulso).
+- vexora.ico ........... icone dos atalhos.
+
+COMO USAR (cliente)
+-------------------
+  1. Clique com o botao direito em "Instalar-Atalho.ps1".
+  2. Escolha "Executar com o PowerShell".
+  3. Serao criados 3 atalhos na Area de Trabalho (um por app).
+  4. Clique no atalho do app desejado: cada um abre em sua propria janela.
+
+REQUISITOS
+----------
+- Google Chrome ou Microsoft Edge instalado (o Edge ja vem no Windows).
+- Conexao com a internet.
+
+OBS
+---
+- O perfil isolado fica em: %LOCALAPPDATA%\VexoraSuite\profile
+- Para apagar os dados desse perfil, exclua essa pasta.
+- O login e unico entre Vexora, Studio e Trafego Pago (cookie SSO do
+  dominio .vexorasuite.com.br): basta entrar uma vez.
+- A partir da Vexora, os botoes "Vexora Studio" e "Trafego Pago" abrem
+  em janela propria (nao em aba).

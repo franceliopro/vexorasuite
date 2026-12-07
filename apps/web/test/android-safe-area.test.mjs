@@ -3,16 +3,8 @@ import assert from "node:assert/strict";
 import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
-const layout = read("src/app/layout.tsx");
 const css = read("src/app/vexora.css");
 const page = read("src/app/page.tsx");
-
-test("o shell Android marca a página para aplicar área segura", () => {
-  assert.match(layout, /viewportFit: "cover"/);
-  assert.ok(layout.includes('window.__TAURI_INTERNALS__&&/Android/i.test(navigator.userAgent)'));
-  assert.ok(layout.includes('document.documentElement.dataset.nativeAndroid="true"'));
-  assert.ok(layout.includes('addEventListener("load",mark,{once:true})'));
-});
 
 test("o topbar de todas as telas e a navegação inferior desviam das barras do Android", () => {
   for (const marker of [

@@ -47,8 +47,9 @@ test("os três temas continuam sendo a fonte dos tokens", () => {
   assert.match(legacy, /:root\[data-theme=dark\]/);
   assert.match(legacy, /color-scheme:light/);
   assert.match(legacy, /color-scheme:dark/);
-  assert.match(layout, /data-theme="hybrid"/);
-  assert.match(layout, /localStorage\.getItem\("vexora:theme"\)/);
+  assert.match(layout, /data-theme="light"/);
+  // O tema por tenant é gerenciado em page.tsx com chave vexora:theme:<slug>;
+  // o layout não lê mais localStorage global no <head>.
 });
 
 test("a marca padrão é indigo-600 e o escuro usa slate", () => {

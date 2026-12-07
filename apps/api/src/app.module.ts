@@ -6,6 +6,7 @@ import { HealthController } from "./health.controller";
 import { PrismaModule } from "./prisma/prisma.module";
 import { OperationsModule } from "./operations/operations.module";
 import { AiModule } from "./ai/ai.module";
+import { TrafficModule } from "./traffic/traffic.module";
 import { AuditInterceptor } from "./common/audit/audit.interceptor";
 import { RateLimitInterceptor } from "./common/rate-limit/rate-limit.interceptor";
 import { RateLimitService } from "./common/rate-limit/rate-limit.service";
@@ -25,7 +26,7 @@ import { SchoolEnrollmentsModule } from "./modules/school-enrollments/school-enr
 import { SchoolRegistryModule } from "./modules/school-registry/school-registry.module";
 
 @Module({
-  imports: [PrismaModule, AuthModule, OperationsModule, AiModule, CommunicationsModule, MailModule, SitesModule, SitesImportModule, SitesDeployModule, SiteEditorModule, SiteFormsModule, SiteHubModule, CreativeBriefsModule, VexoraStudioModule, PresenceModule, MusicSchoolModule, SchoolModule, SchoolEnrollmentsModule, SchoolRegistryModule],
+  imports: [PrismaModule, AuthModule, OperationsModule, AiModule, TrafficModule, CommunicationsModule, MailModule, SitesModule, SitesImportModule, SitesDeployModule, SiteEditorModule, SiteFormsModule, SiteHubModule, CreativeBriefsModule, VexoraStudioModule, PresenceModule, MusicSchoolModule, SchoolModule, SchoolEnrollmentsModule, SchoolRegistryModule],
   controllers: [HealthController],
   providers: [
     RateLimitService,

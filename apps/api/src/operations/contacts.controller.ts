@@ -146,11 +146,14 @@ export class ContactsController {
       sidebarBackground: typeof brand.sidebarBackground === "string" && /^#[0-9a-fA-F]{6}$/.test(brand.sidebarBackground) ? brand.sidebarBackground : "",
       sidebarForeground: typeof brand.sidebarForeground === "string" && /^#[0-9a-fA-F]{6}$/.test(brand.sidebarForeground) ? brand.sidebarForeground : "",
       sidebarHover: typeof brand.sidebarHover === "string" && /^#[0-9a-fA-F]{6}$/.test(brand.sidebarHover) ? brand.sidebarHover : "",
+      // Aparência da empresa: claro por padrão; escuro só quando a empresa ativa.
+      themeMode: brand.themeMode === "dark" ? "dark" : "light",
+      sidebarBackgroundInDark: brand.sidebarBackgroundInDark === true,
     };
   }
 
   @Patch("brand-settings")
-  async updateBrandSettings(@Req() request: AuthenticatedRequest, @Body() input: { primaryColor?: unknown; logoLight?: unknown; logoDark?: unknown; favicon?: unknown; logoShape?: unknown; logoMaxWidth?: unknown; logoMaxHeight?: unknown; showCompanyName?: unknown; fontScalePercent?: unknown; sidebarBackground?: unknown; sidebarForeground?: unknown; sidebarHover?: unknown }) {
+  async updateBrandSettings(@Req() request: AuthenticatedRequest, @Body() input: { primaryColor?: unknown; logoLight?: unknown; logoDark?: unknown; favicon?: unknown; logoShape?: unknown; logoMaxWidth?: unknown; logoMaxHeight?: unknown; showCompanyName?: unknown; fontScalePercent?: unknown; sidebarBackground?: unknown; sidebarForeground?: unknown; sidebarHover?: unknown; themeMode?: unknown; sidebarBackgroundInDark?: unknown }) {
     if (!["OWNER", "ADMIN", "MANAGER"].includes((request.user.role || "").toUpperCase())) throw new ForbiddenException("Somente administradores podem alterar a identidade visual.");
     const primaryColor = typeof input.primaryColor === "string" ? input.primaryColor.toUpperCase() : "";
     if (!/^#[0-9A-F]{6}$/.test(primaryColor)) throw new BadRequestException("Escolha uma cor hexadecimal válida.");
@@ -178,6 +181,8 @@ export class ContactsController {
     const sidebarBackground = sidebarHex(input.sidebarBackground, "cor de fundo da sidebar");
     const sidebarForeground = sidebarHex(input.sidebarForeground, "cor do texto/ícones da sidebar");
     const sidebarHover = sidebarHex(input.sidebarHover, "cor de hover da sidebar");
+    if (input.themeMode !== undefined && input.themeMode !== "light" && input.themeMode !== "dark") throw new BadRequestException("O tema da empresa deve ser claro ou escuro.");
+    if (input.sidebarBackgroundInDark !== undefined && typeof input.sidebarBackgroundInDark !== "boolean") throw new BadRequestException("A opção de aplicar a cor da sidebar no modo escuro é inválida.");
     const tenant = await this.prisma.tenant.findUnique({ where: { id: request.user.tenantId }, select: { integrations: true } });
     const integrations = tenant?.integrations && typeof tenant.integrations === "object" && !Array.isArray(tenant.integrations) ? tenant.integrations as Record<string, unknown> : {};
     const existing = integrations.brandSettings && typeof integrations.brandSettings === "object" && !Array.isArray(integrations.brandSettings) ? integrations.brandSettings as Record<string, unknown> : {};
@@ -189,8 +194,10 @@ export class ContactsController {
     if (input.sidebarBackground !== undefined) brandSettings.sidebarBackground = sidebarBackground;
     if (input.sidebarForeground !== undefined) brandSettings.sidebarForeground = sidebarForeground;
     if (input.sidebarHover !== undefined) brandSettings.sidebarHover = sidebarHover;
+    if (input.themeMode !== undefined) brandSettings.themeMode = input.themeMode;
+    if (input.sidebarBackgroundInDark !== undefined) brandSettings.sidebarBackgroundInDark = input.sidebarBackgroundInDark;
     await mutateTenantSetting(this.prisma, request.user.tenantId, "brandSettings", current => ({ ...(current && typeof current === "object" && !Array.isArray(current) ? current : {}), ...brandSettings }) as any);
-    return { primaryColor, logoLight: brandSettings.logoLight || "", logoDark: brandSettings.logoDark || "", favicon: brandSettings.favicon || "", logoShape: brandSettings.logoShape || "rectangular", logoMaxWidth: Number(brandSettings.logoMaxWidth) || 160, logoMaxHeight: Number(brandSettings.logoMaxHeight) || 40, showCompanyName: brandSettings.showCompanyName !== false, fontScalePercent: Number(brandSettings.fontScalePercent) || 100, sidebarBackground: typeof brandSettings.sidebarBackground === "string" ? brandSettings.sidebarBackground : "", sidebarForeground: typeof brandSettings.sidebarForeground === "string" ? brandSettings.sidebarForeground : "", sidebarHover: typeof brandSettings.sidebarHover === "string" ? brandSettings.sidebarHover : "" };
+    return { primaryColor, logoLight: brandSettings.logoLight || "", logoDark: brandSettings.logoDark || "", favicon: brandSettings.favicon || "", logoShape: brandSettings.logoShape || "rectangular", logoMaxWidth: Number(brandSettings.logoMaxWidth) || 160, logoMaxHeight: Number(brandSettings.logoMaxHeight) || 40, showCompanyName: brandSettings.showCompanyName !== false, fontScalePercent: Number(brandSettings.fontScalePercent) || 100, sidebarBackground: typeof brandSettings.sidebarBackground === "string" ? brandSettings.sidebarBackground : "", sidebarForeground: typeof brandSettings.sidebarForeground === "string" ? brandSettings.sidebarForeground : "", sidebarHover: typeof brandSettings.sidebarHover === "string" ? brandSettings.sidebarHover : "", themeMode: brandSettings.themeMode === "dark" ? "dark" : "light", sidebarBackgroundInDark: brandSettings.sidebarBackgroundInDark === true };
   }
 
   @Get("profile-config")

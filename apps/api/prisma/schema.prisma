@@ -163,6 +163,13 @@ model Tenant {
   schoolScheduleSlots       SchoolScheduleSlot[]
   schoolScheduleReservations SchoolScheduleReservation[]
   telephonyMissedCallFollowups TelephonyMissedCallFollowup[]
+  trafficCampaigns     TrafficCampaign[]
+  trafficIntegrations  TenantTrafficIntegration?
+  instagramContacts    InstagramContact[]
+  instagramAutomations InstagramAutomation[]
+  instagramConversations InstagramConversation[]
+  reviewAudits         ReviewAudit[]
+  creatives            Creative[]
 
   @@map("tenants")
 }
@@ -2112,4 +2119,835 @@ model StudioProject {
 
   @@index([tenantId, status, createdAt])
   @@map("studio_projects")
+}
+
+// ============================================
+// TRAFFIC CAMPAIGNS (Meta, Google, TikTok)
+// ============================================
+
+enum CampaignPlatform {
+  META
+  GOOGLE
+  TIKTOK
+  INSTAGRAM
+}
+
+enum CampaignStatus {
+  DRAFT
+  PENDING_REVIEW
+  ACTIVE
+  PAUSED
+  COMPLETED
+  REJECTED
+  ERROR
+}
+
+enum CampaignObjective {
+  BRAND_AWARENESS
+  REACH
+  TRAFFIC
+  ENGAGEMENT
+  APP_INSTALLS
+  VIDEO_VIEWS
+  LEAD_GENERATION
+  MESSAGES
+  CONVERSIONS
+  CATALOG_SALES
+  STORE_VISITS
+}
+
+model TrafficCampaign {
+  id                String            @id @default(cuid())
+  tenantId          String
+  name              String
+  platform          CampaignPlatform
+  status            CampaignStatus    @default(DRAFT)
+  objective         CampaignObjective
+  externalId        String?
+  externalAccountId String?
+
+  budgetType        BudgetType        @default(DAILY)
+  budgetAmount      Decimal           @db.Decimal(12, 2)
+  currency          String            @default("BRL")
+  startDate         DateTime
+  endDate           DateTime?
+
+  targeting         Json?
+
+  creativeIds       String[]
+
+  utmSource         String?
+  utmMedium         String?
+  utmCampaign       String?
+  utmContent        String?
+  utmTerm           String?
+
+  metaAdsetId       String?
+  metaPixelId       String?
+
+  googleCampaignId  String?
+  googleCustomerId  String?
+
+  tiktokAdvertiserId String?
+  tiktokCampaignId   String?
+
+  lastSyncedAt      DateTime?
+  syncStatus        SyncStatus        @default(PENDING)
+  syncError         String?
+
+  createdBy         String
+  createdAt         DateTime          @default(now())
+  updatedAt         DateTime          @updatedAt
+
+  tenant            Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  adSets            AdSet[]
+  ads               Ad[]
+  insights          CampaignInsight[]
+  automations       InstagramAutomation[]
+
+  @@index([tenantId])
+  @@index([tenantId, platform])
+  @@index([externalId])
+  @@index([status])
+}
+
+enum BudgetType {
+  DAILY
+  LIFETIME
+}
+
+enum SyncStatus {
+  PENDING
+  SYNCING
+  SYNCED
+  ERROR
+}
+
+// ============================================
+// AD SETS / AD GROUPS
+// ============================================
+
+model AdSet {
+  id                String        @id @default(cuid())
+  campaignId        String
+  name              String
+  externalId        String?
+  status            AdSetStatus   @default(DRAFT)
+
+  budgetType        BudgetType    @default(DAILY)
+  budgetAmount      Decimal       @db.Decimal(12, 2)
+  bidStrategy       BidStrategy?
+  bidAmount         Decimal?      @db.Decimal(12, 2)
+
+  targeting         Json?
+  ageMin            Int?
+  ageMax            Int?
+  genders           String[]
+  locations         Json?
+  interests         String[]
+  behaviors         String[]
+  customAudiences   String[]
+  excludedAudiences String[]
+
+  startDate         DateTime
+  endDate           DateTime?
+  adSchedule        Json?
+
+  placements        String[]
+
+  optimizationGoal  String?
+  billingEvent      String?
+
+  lastSyncedAt      DateTime?
+  syncStatus        SyncStatus    @default(PENDING)
+  syncError         String?
+
+  createdAt         DateTime      @default(now())
+  updatedAt         DateTime      @updatedAt
+
+  campaign          TrafficCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  ads               Ad[]
+  insights          AdSetInsight[]
+
+  @@index([campaignId])
+  @@index([externalId])
+  @@index([status])
+}
+
+enum AdSetStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  DELETED
+  ARCHIVED
+  PENDING_REVIEW
+  REJECTED
+}
+
+enum BidStrategy {
+  LOWEST_COST
+  TARGET_COST
+  BID_CAP
+  COST_CAP
+  HIGHEST_VALUE
+  MINIMUM_ROAS
+}
+
+// ============================================
+// ADS / CREATIVES
+// ============================================
+
+model Ad {
+  id                String      @id @default(cuid())
+  campaignId        String
+  adSetId           String?
+  name              String
+  externalId        String?
+  status            AdStatus    @default(DRAFT)
+  format            AdFormat
+
+  headline          String?
+  primaryText       String?
+  description       String?
+  callToAction      String?
+  linkUrl           String?
+  displayUrl        String?
+
+  mediaUrls         String[]
+  videoId           String?
+  thumbnailUrl      String?
+
+  utmParams         Json?
+
+  creativeId        String?
+  pageId            String?
+  instagramActorId  String?
+
+  lastSyncedAt      DateTime?
+  syncStatus        SyncStatus  @default(PENDING)
+  syncError         String?
+
+  createdAt         DateTime    @default(now())
+  updatedAt         DateTime    @updatedAt
+
+  campaign          TrafficCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+  adSet             AdSet?      @relation(fields: [adSetId], references: [id], onDelete: SetNull)
+  insights          AdInsight[]
+
+  @@index([campaignId])
+  @@index([adSetId])
+  @@index([externalId])
+  @@index([status])
+}
+
+enum AdStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  DELETED
+  ARCHIVED
+  PENDING_REVIEW
+  REJECTED
+  DISAPPROVED
+}
+
+enum AdFormat {
+  SINGLE_IMAGE
+  CAROUSEL
+  VIDEO
+  COLLECTION
+  STORIES
+  REELS
+  RESPONSIVE_SEARCH
+  RESPONSIVE_DISPLAY
+  SHOPPING
+  APP_INSTALL
+  LEAD_FORM
+  TEXT
+}
+
+// ============================================
+// INSIGHTS / METRICS
+// ============================================
+
+model CampaignInsight {
+  id              String   @id @default(cuid())
+  campaignId      String
+  date            DateTime @db.Date
+
+  spend           Decimal  @default(0) @db.Decimal(14, 2)
+  cpm             Decimal? @db.Decimal(10, 2)
+  cpc             Decimal? @db.Decimal(10, 2)
+  cpa             Decimal? @db.Decimal(10, 2)
+  roas            Decimal? @db.Decimal(10, 2)
+
+  impressions     BigInt   @default(0)
+  reach           BigInt   @default(0)
+  frequency       Decimal? @db.Decimal(5, 2)
+
+  clicks          BigInt   @default(0)
+  linkClicks      BigInt   @default(0)
+  ctr             Decimal? @db.Decimal(5, 2)
+  engagement      BigInt   @default(0)
+  engagementRate  Decimal? @db.Decimal(5, 2)
+  videoViews      BigInt   @default(0)
+  videoPlay25     BigInt   @default(0)
+  videoPlay50     BigInt   @default(0)
+  videoPlay75     BigInt   @default(0)
+  videoPlay100    BigInt   @default(0)
+
+  conversions     BigInt   @default(0)
+  conversionValue Decimal? @db.Decimal(14, 2)
+  costPerConversion Decimal? @db.Decimal(10, 2)
+
+  leads           BigInt   @default(0)
+  costPerLead     Decimal? @db.Decimal(10, 2)
+
+  messages        BigInt   @default(0)
+  costPerMessage  Decimal? @db.Decimal(10, 2)
+
+  platformData    Json?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  campaign        TrafficCampaign @relation(fields: [campaignId], references: [id], onDelete: Cascade)
+
+  @@unique([campaignId, date])
+  @@index([campaignId, date])
+}
+
+model AdSetInsight {
+  id              String   @id @default(cuid())
+  adSetId         String
+  date            DateTime @db.Date
+
+  spend           Decimal  @default(0) @db.Decimal(14, 2)
+  impressions     BigInt   @default(0)
+  reach           BigInt   @default(0)
+  clicks          BigInt   @default(0)
+  linkClicks      BigInt   @default(0)
+  ctr             Decimal? @db.Decimal(5, 2)
+  cpm             Decimal? @db.Decimal(10, 2)
+  cpc             Decimal? @db.Decimal(10, 2)
+  cpa             Decimal? @db.Decimal(10, 2)
+  roas            Decimal? @db.Decimal(10, 2)
+  conversions     BigInt   @default(0)
+  conversionValue Decimal? @db.Decimal(14, 2)
+  leads           BigInt   @default(0)
+  costPerLead     Decimal? @db.Decimal(10, 2)
+  messages        BigInt   @default(0)
+  videoViews      BigInt   @default(0)
+
+  platformData    Json?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  adSet           AdSet @relation(fields: [adSetId], references: [id], onDelete: Cascade)
+
+  @@unique([adSetId, date])
+  @@index([adSetId, date])
+}
+
+model AdInsight {
+  id              String   @id @default(cuid())
+  adId            String
+  date            DateTime @db.Date
+
+  spend           Decimal  @default(0) @db.Decimal(14, 2)
+  impressions     BigInt   @default(0)
+  reach           BigInt   @default(0)
+  clicks          BigInt   @default(0)
+  linkClicks      BigInt   @default(0)
+  ctr             Decimal? @db.Decimal(5, 2)
+  cpm             Decimal? @db.Decimal(10, 2)
+  cpc             Decimal? @db.Decimal(10, 2)
+  cpa             Decimal? @db.Decimal(10, 2)
+  roas            Decimal? @db.Decimal(10, 2)
+  conversions     BigInt   @default(0)
+  conversionValue Decimal? @db.Decimal(14, 2)
+  leads           BigInt   @default(0)
+  costPerLead     Decimal? @db.Decimal(10, 2)
+  messages        BigInt   @default(0)
+  videoViews      BigInt   @default(0)
+  videoPlay25     BigInt   @default(0)
+  videoPlay50     BigInt   @default(0)
+  videoPlay75     BigInt   @default(0)
+  videoPlay100    BigInt   @default(0)
+
+  platformData    Json?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  ad              Ad @relation(fields: [adId], references: [id], onDelete: Cascade)
+
+  @@unique([adId, date])
+  @@index([adId, date])
+}
+
+// ============================================
+// INSTAGRAM AUTOMATION (InstaNinja-like)
+// ============================================
+
+enum AutomationTriggerType {
+  COMMENT_POST
+  COMMENT_REEL
+  COMMENT_STORY
+  COMMENT_REMIX
+  COMMENT_LIVE
+  NEW_FOLLOWER
+  DM_RECEIVED
+  MENTION
+  STORY_REPLY
+  REACTION
+}
+
+enum AutomationActionType {
+  REPLY_COMMENT
+  SEND_DM
+  SEND_DM_WITH_BUTTON
+  SEND_DM_WITH_MEDIA
+  FOLLOW_USER
+  UNFOLLOW_USER
+  LIKE_COMMENT
+  HIDE_COMMENT
+  DELETE_COMMENT
+  TAG_USER
+  SEND_WHATSAPP_LINK
+  SEND_TELEGRAM_LINK
+  ADD_TAG
+  REMOVE_TAG
+  ASSIGN_AGENT
+  SEND_FOLLOW_UP
+  REQUEST_RATING
+  CUSTOM
+  AUTO_REPLY_FAQ
+}
+
+enum AutomationStatus {
+  DRAFT
+  ACTIVE
+  PAUSED
+  ARCHIVED
+  ERROR
+}
+
+model InstagramAutomation {
+  id              String              @id @default(cuid())
+  tenantId        String
+  campaignId      String?
+  name            String
+  description     String?
+  status          AutomationStatus    @default(DRAFT)
+
+  triggerType     AutomationTriggerType
+  triggerConfig   Json
+  conditions      Json?
+  actions         Json
+
+  isRetroactive   Boolean             @default(false)
+  retroactiveHours Int                @default(24)
+  followToUnlock  Boolean             @default(false)
+  followConfig    Json?
+
+  maxActionsPerHour Int               @default(100)
+  cooldownMinutes   Int               @default(1)
+
+  workingHours    Json?
+
+  totalTriggered  Int                 @default(0)
+  totalExecuted   Int                 @default(0)
+  totalFailed     Int                 @default(0)
+  lastExecutedAt  DateTime?
+
+  createdBy       String
+  createdAt       DateTime            @default(now())
+  updatedAt       DateTime            @updatedAt
+
+  tenant          Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  campaign        TrafficCampaign?    @relation(fields: [campaignId], references: [id], onDelete: SetNull)
+  executions      AutomationExecution[]
+  ratings         AutomationRating[]
+
+  @@index([tenantId])
+  @@index([tenantId, status])
+  @@index([campaignId])
+}
+
+model AutomationExecution {
+  id              String          @id @default(cuid())
+  automationId    String
+  triggerData     Json
+  contactId       String?
+  contactUsername String?
+  contactName     String?
+  contactAvatar   String?
+
+  status          ExecutionStatus @default(PENDING)
+  currentStep     Int             @default(0)
+  executedActions Json
+  errorMessage    String?
+
+  startedAt       DateTime        @default(now())
+  completedAt     DateTime?
+
+  automation      InstagramAutomation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+
+  @@index([automationId])
+  @@index([contactId])
+  @@index([status])
+  @@index([startedAt])
+}
+
+enum ExecutionStatus {
+  PENDING
+  RUNNING
+  COMPLETED
+  FAILED
+  PARTIAL
+  CANCELLED
+}
+
+// ============================================
+// INSTAGRAM CONTACTS / LEADS
+// ============================================
+
+model InstagramContact {
+  id                  String   @id @default(cuid())
+  tenantId            String
+  instagramUserId     String   @unique
+  username            String
+  fullName            String?
+  profilePicUrl       String?
+  isVerified          Boolean  @default(false)
+  followerCount       Int      @default(0)
+  followingCount      Int      @default(0)
+  mediaCount          Int      @default(0)
+  biography           String?
+  externalUrl         String?
+  isBusinessAccount   Boolean  @default(false)
+  businessCategory    String?
+  businessEmail       String?
+  businessPhone       String?
+  businessAddress     String?
+
+  tags                String[] @default([])
+  customFields        Json?
+
+  sourceAutomationId  String?
+  sourcePostId        String?
+  sourceCommentId     String?
+  sourceCampaignId    String?
+
+  totalComments       Int      @default(0)
+  totalDmSent         Int      @default(0)
+  totalDmReceived     Int      @default(0)
+  lastInteractionAt   DateTime?
+
+  dmOptIn             Boolean  @default(true)
+  dmOptInAt           DateTime?
+  followOptIn         Boolean  @default(false)
+  followOptInAt       DateTime?
+
+  whatsappNumber      String?
+  whatsappOptIn       Boolean  @default(false)
+  whatsappOptInAt     DateTime?
+  telegramUserId      String?
+  telegramOptIn       Boolean  @default(false)
+
+  createdAt           DateTime @default(now())
+  updatedAt           DateTime @updatedAt
+
+  tenant              Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  conversations       InstagramConversation[]
+  ratings             AutomationRating[]
+
+  @@index([tenantId])
+  @@index([username])
+  @@index([tenantId, tags])
+}
+
+model InstagramConversation {
+  id              String            @id @default(cuid())
+  tenantId        String
+  contactId       String
+  instagramThreadId String          @unique
+
+  status          ConversationStatus @default(OPEN)
+  subject         String?
+  assignedAgentId String?
+  assignedTeamId  String?
+
+  isBotActive     Boolean           @default(true)
+  botContext      Json?
+  lastBotReplyAt  DateTime?
+
+  hasRating       Boolean           @default(false)
+  rating          Int?
+  ratingComment   String?
+  ratingAt        DateTime?
+  ratingSentToGoogle Boolean        @default(false)
+  googleReviewUrl String?
+  googleReviewId  String?
+
+  unreadCount     Int               @default(0)
+  lastMessageAt   DateTime?
+  lastMessagePreview String?
+
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  contact         InstagramContact  @relation(fields: [contactId], references: [id], onDelete: Cascade)
+  messages        InstagramMessage[]
+
+  @@index([tenantId])
+  @@index([contactId])
+  @@index([assignedAgentId])
+  @@index([status])
+  @@index([lastMessageAt])
+}
+
+model InstagramMessage {
+  id              String        @id @default(cuid())
+  conversationId  String
+  instagramMessageId String     @unique
+
+  direction       MessageDirection
+  type            MessageType   @default(TEXT)
+  content         String?
+  mediaUrls       String[]      @default([])
+
+  buttons         Json?
+  quickReplies    Json?
+
+  isFromBot       Boolean       @default(false)
+  automationExecutionId String?
+  metadata        Json?
+
+  status          MessageStatus @default(SENT)
+  readAt          DateTime?
+  deliveredAt     DateTime?
+  failedReason    String?
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  conversation    InstagramConversation @relation(fields: [conversationId], references: [id], onDelete: Cascade)
+
+  @@index([conversationId])
+  @@index([instagramMessageId])
+  @@index([createdAt])
+  @@index([direction])
+}
+
+enum MessageType {
+  TEXT
+  IMAGE
+  VIDEO
+  AUDIO
+  FILE
+  STICKER
+  LOCATION
+  CONTACT
+  REPLY
+  REACTION
+  UNSUPPORTED
+  BUTTONS
+  QUICK_REPLIES
+  PRODUCT
+  ORDER
+}
+
+// ============================================
+// AUTOMATION RATINGS / GOOGLE REVIEWS
+// ============================================
+
+model AutomationRating {
+  id              String        @id @default(cuid())
+  tenantId        String
+  automationId    String
+  contactId       String
+  conversationId  String?
+
+  rating          Int
+  comment         String?
+
+  sendToGoogle    Boolean       @default(false)
+  googleReviewStatus GoogleReviewStatus @default(PENDING)
+  googleReviewUrl String?
+  googleReviewId  String?
+  submittedAt     DateTime?
+  approvedAt      DateTime?
+  rejectedAt      DateTime?
+  rejectionReason String?
+
+  companyFilterPassed Boolean  @default(false)
+  filterCheckedAt DateTime?
+  filterCheckedBy String?
+  filterNotes     String?
+
+  createdAt       DateTime      @default(now())
+  updatedAt       DateTime      @updatedAt
+
+  automation      InstagramAutomation @relation(fields: [automationId], references: [id], onDelete: Cascade)
+  contact         InstagramContact @relation(fields: [contactId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([automationId])
+  @@index([contactId])
+  @@index([sendToGoogle])
+  @@index([googleReviewStatus])
+  @@index([companyFilterPassed])
+  @@index([createdAt])
+}
+
+enum GoogleReviewStatus {
+  PENDING
+  FILTER_PASSED
+  FILTER_FAILED
+  SUBMITTED_TO_GOOGLE
+  PUBLISHED
+  REJECTED
+  ERROR
+}
+
+// ============================================
+// WEBHOOKS / INTEGRATIONS
+// ============================================
+
+model InstagramWebhookEvent {
+  id              String   @id @default(cuid())
+  tenantId        String
+  eventType       String
+  instagramEventId String  @unique
+  payload         Json
+  processed       Boolean  @default(false)
+  processedAt     DateTime?
+  error           String?
+  retryCount      Int      @default(0)
+  createdAt       DateTime @default(now())
+
+  @@index([tenantId])
+  @@index([eventType])
+  @@index([processed])
+  @@index([createdAt])
+}
+
+// ============================================
+// TENANT TRAFFIC INTEGRATIONS
+// ============================================
+
+model TenantTrafficIntegration {
+  id              String   @id @default(cuid())
+  tenantId        String   @unique
+
+  // Meta
+  metaAccessToken String?
+  metaTokenExpiresAt DateTime?
+  metaAdAccountId String?
+  metaAppId       String?
+  metaAppSecret   String?
+  metaPixelIds    String[]
+  metaBusinessId  String?
+
+  // Google
+  googleRefreshToken String?
+  googleCustomerId String?
+  googleDeveloperToken String?
+  googleLoginCustomerId String?
+  googleAccessToken String?
+  googleTokenExpiresAt DateTime?
+
+  // TikTok
+  tiktokAccessToken String?
+  tiktokTokenExpiresAt DateTime?
+  tiktokAdvertiserId String?
+  tiktokAppId       String?
+  tiktokAppSecret   String?
+
+  // Zernio
+  zernioApiKey    String?
+  zernioWebhookSecret String?
+
+  // Instagram Graph API (direct)
+  instagramBusinessAccountId String?
+  instagramPageAccessToken String?
+  instagramPageId   String?
+  instagramWebhookVerifyToken String?
+
+  // Webhooks
+  webhookUrl      String?
+  webhookSecret   String?
+
+  createdAt       DateTime @default(now())
+  updatedAt       DateTime @updatedAt
+
+  tenant          Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+}
+
+// ============================================
+// REVIEW AUDIT (feedback de estrelas com auditoria da empresa)
+// Coleta interna -> auditoria (aprovar/rejeitar) -> convite ao Google (link).
+// Não publica avaliações no Google (o Google não permite criação via API).
+// ============================================
+
+enum ReviewStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  INVITED
+}
+
+model ReviewAudit {
+  id              String       @id @default(cuid())
+  tenantId        String       @db.Uuid
+  contactId       String?
+  conversationId  String?
+  contactName     String?
+  contactPhone    String?
+  rating          Int
+  comment         String?
+  origin          String       @default("WHATSAPP")
+  status          ReviewStatus @default(PENDING)
+  reviewerId      String?
+  reviewedAt      DateTime?
+  rejectionReason String?
+  googleInvitedAt DateTime?
+  createdAt       DateTime     @default(now())
+  updatedAt       DateTime     @updatedAt
+
+  tenant          Tenant       @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId, status])
+  @@index([tenantId, createdAt])
+  @@map("review_audits")
+}
+
+// ============================================
+// CREATIVE ASSETS (acervo compartilhado Studio <-> Traffic)
+// ============================================
+
+model Creative {
+  id           String   @id @default(cuid())
+  tenantId     String
+  type         String   @default("IMAGE")
+  format       String?
+  storageUrl   String   @map("storage_url")
+  thumbnailUrl String?  @map("thumbnail_url")
+  tags         String[] @default([])
+  source       String   @default("studio")
+  metadata     Json?
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@index([tenantId])
+  @@index([tenantId, type])
+  @@map("creatives")
 }

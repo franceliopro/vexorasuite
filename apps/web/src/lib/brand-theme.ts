@@ -14,6 +14,10 @@ export type BrandAssets = {
   sidebarBackground?: string;
   sidebarForeground?: string;
   sidebarHover?: string;
+  /** Aparência da empresa — claro por padrão, escuro só quando ativado. */
+  themeMode?: "light" | "dark";
+  /** Aplicar a cor de fundo da sidebar também no modo escuro. */
+  sidebarBackgroundInDark?: boolean;
 };
 
 /** WCAG contrast ratio between two #RRGGBB colors. */
@@ -53,33 +57,37 @@ export function brandIsReadable(hex: string): boolean {
   return wcagRatio(clean, brandTextColor(clean)) >= 4.5;
 }
 
-/** Hybrid sidebar defaults (kept in sync with the `:root[data-theme=hybrid]` stylesheet). */
 export const HYBRID_SIDEBAR_DEFAULTS = {
   background: "#1D4ED8",
   foreground: "#F8FAFC",
   hover: "#1E40AF",
 } as const;
 
-const SIDEBAR_PROPS = ["--sb-bg", "--sb-tx", "--sb-on", "--sb-ln", "--sb-mut", "--sb-thumb", "--sb-active-tx", "--sb-active"] as const;
+const SIDEBAR_PROPS = ["--sb-bg", "--sb-tx", "--sb-on", "--sb-ln", "--sb-mut", "--sb-thumb"] as const;
 
 /**
- * Super power of the hybrid theme: lets the company paint the sidebar itself.
- * Applies only while the hybrid theme is active; clears the inline overrides otherwise.
- * When a picker is empty, the stylesheet default (or the derived value) is used instead.
+ * Pinta a sidebar com as cores da empresa.
+ * - Claro e híbrido: a personalização vale sempre que houver cor escolhida.
+ * - Escuro: só vale quando a empresa marca `sidebarBackgroundInDark`.
+ * Sem personalização, os tokens são limpos e o tema volta ao padrão.
  */
-export function applyHybridSidebar(
-  custom: { sidebarBackground?: string; sidebarForeground?: string; sidebarHover?: string } | null | undefined,
+export function applySidebarTheme(
+  custom: Pick<BrandAssets, "sidebarBackground" | "sidebarForeground" | "sidebarHover" | "sidebarBackgroundInDark"> | null | undefined,
   theme: string | undefined,
   root: HTMLElement = document.documentElement,
 ): void {
   const bg = sanitizeHex(custom?.sidebarBackground || "");
   const fg = sanitizeHex(custom?.sidebarForeground || "");
   const hover = sanitizeHex(custom?.sidebarHover || "");
-  const clear = () => { for (const prop of SIDEBAR_PROPS) root.style.removeProperty(prop); };
-  if (theme !== "hybrid") { clear(); return; }
-  if (!bg && !fg && !hover) { clear(); return; }
-  const background = bg || HYBRID_SIDEBAR_DEFAULTS.background;
-  const foreground = fg || HYBRID_SIDEBAR_DEFAULTS.foreground;
+  const hasCustom = Boolean(bg || fg || hover);
+  const enabledInDark = custom?.sidebarBackgroundInDark === true;
+  const clear = () => {
+    for (const prop of SIDEBAR_PROPS) root.style.removeProperty(prop);
+    root.removeAttribute("data-sidebar-custom");
+  };
+  if (!hasCustom || (theme === "dark" && !enabledInDark)) { clear(); return; }
+  const background = bg || (theme === "dark" ? "#0F172A" : "#FFFFFF");
+  const foreground = fg || brandTextColor(background);
   const hoverColor = hover || `color-mix(in srgb, ${foreground} 12%, ${background})`;
   root.style.setProperty("--sb-bg", background);
   root.style.setProperty("--sb-tx", foreground);
@@ -87,9 +95,10 @@ export function applyHybridSidebar(
   root.style.setProperty("--sb-ln", `color-mix(in srgb, ${foreground} 20%, ${background})`);
   root.style.setProperty("--sb-mut", `color-mix(in srgb, ${foreground} 84%, ${background})`);
   root.style.setProperty("--sb-thumb", `color-mix(in srgb, ${foreground} 52%, ${background})`);
+  root.setAttribute("data-sidebar-custom", "true");
 }
 
-/** Applies brand tokens that depend on the active theme (primary always; hybrid sidebar only). */
+/** Applies brand tokens that depend on the active theme (primary always; sidebar per theme). */
 export function applyBrandAll(
   assets: BrandAssets | null | undefined,
   theme: string | undefined,
@@ -98,5 +107,5 @@ export function applyBrandAll(
   if (!assets) return;
   const primary = sanitizeHex(assets.primaryColor);
   if (primary) applyBrandTheme(primary, root);
-  applyHybridSidebar(assets, theme, root);
+  applySidebarTheme(assets, theme, root);
 }

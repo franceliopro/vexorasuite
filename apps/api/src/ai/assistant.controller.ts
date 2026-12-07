@@ -109,7 +109,7 @@ export class AssistantController {
   skills() {
     return { version: 2, executionEnabled: true, skills: [
       { id: "reports.export", name: "Relatórios PDF e CSV", category: "Operações", cost: "zero", implemented: true, permission: "reports.admin" },
-      { id: "web.research", name: "Pesquisa na internet", category: "Conhecimento", cost: "external", implemented: true, permission: "research.admin", requiresConfiguration: "BRAVE_SEARCH_API_KEY" },
+      { id: "web.research", name: "Pesquisa na internet", category: "Conhecimento", cost: "external", implemented: true, permission: "research.admin", requiresConfiguration: "SEARXNG_URL" },
       { id: "creative.design.director", name: "Designer de referências e direção visual", category: "Marketing", cost: "model", implemented: true, permission: "marketing.admin" },
       { id: "web.design.premium", name: "Web Designer Premium — pesquisa e sites", category: "Marketing", cost: "model", implemented: true, permission: "marketing.admin" },
       { id: "media.instagram.redesign", name: "Recriar carrossel do Instagram", category: "Marketing", cost: "model", implemented: true, permission: "marketing.admin" },

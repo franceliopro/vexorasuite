@@ -10,7 +10,7 @@ class ApiError extends Error {
   }
 }
 
-async function request<T>(path: string, options: RequestInit = {}): Promise<T> {
+async function request<T = any>(path: string, options: RequestInit = {}): Promise<T> {
   const url = `${API_BASE}${path}`;
   const headers = {
     'Content-Type': 'application/json',
@@ -258,6 +258,14 @@ export const trafficApi = {
       method: 'POST',
       body: JSON.stringify({ ids }),
     }),
+
+    submitRating: (id: string, data: { rating: number; comment?: string; sendToGoogle?: boolean }) => request(
+      `/api/instagram/contacts/${id}/rating`,
+      {
+        method: 'POST',
+        body: JSON.stringify(data),
+      }
+    ),
   },
 };
 

@@ -18,7 +18,7 @@ import { View, viewConfig } from '@/lib/views';
  * Reaproveita os componentes do antigo app Traffic Manager, agora embutidos
  * no Studio (uma única janela). O tema segue o do Studio/Véxora (Híbrido/Escuro).
  */
-export function TrafficApp() {
+export function TrafficApp({ onBackToStudio }: { onBackToStudio?: () => void }) {
   const [currentView, setCurrentView] = useState<View>('overview');
   const [sidebarOpen, setSidebarOpen] = useState(true);
   const { user, tenant } = useAuth();
@@ -54,6 +54,7 @@ export function TrafficApp() {
         views={views}
         viewConfig={viewConfig}
         tenant={tenant}
+        onBackToStudio={onBackToStudio}
       />
 
       <div className={`lg:pl-64 transition-all duration-300 ${sidebarOpen ? 'pl-64' : 'pl-0'}`}>

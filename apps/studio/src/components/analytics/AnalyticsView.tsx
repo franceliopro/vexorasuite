@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { trafficApi } from '@/lib/api';
 import {
   Calendar,
   Filter,
@@ -68,70 +69,6 @@ interface PlatformComparison {
   color: string;
 }
 
-function generateTimeSeriesData(days: number, platforms: string[]): AnalyticsDataPoint[] {
-  const data: AnalyticsDataPoint[] = [];
-  const endDate = new Date();
-  const startDate = subDays(endDate, days - 1);
-
-  eachDayOfInterval({ start: startDate, end: endDate }).forEach((date, i) => {
-    platforms.forEach((platform, pIndex) => {
-      const baseMultiplier = platform === 'Meta' ? 1.2 : platform === 'Google' ? 1.0 : platform === 'TikTok' ? 0.8 : 0.6;
-      const baseSpend = (500 + Math.sin(i * 0.3) * 200 + Math.random() * 100) * baseMultiplier;
-      const baseImpressions = (10000 + Math.sin(i * 0.2) * 3000 + Math.random() * 2000) * baseMultiplier;
-      const baseClicks = baseImpressions * (0.015 + Math.random() * 0.01);
-      const baseConversions = baseClicks * (0.03 + Math.random() * 0.02);
-
-      data.push({
-        date: format(date, 'dd/MM'),
-        fullDate: format(date, 'yyyy-MM-dd'),
-        spend: Math.round(baseSpend * 100) / 100,
-        impressions: Math.round(baseImpressions),
-        clicks: Math.round(baseClicks),
-        conversions: Math.round(baseConversions),
-        roas: Math.round((baseConversions * 150) / baseSpend * 100) / 100,
-        cpa: Math.round(baseSpend / Math.max(1, baseConversions) * 100) / 100,
-        ctr: Math.round((baseClicks / baseImpressions) * 10000) / 100,
-        cpm: Math.round((baseSpend / baseImpressions) * 1000 * 100) / 100,
-        platform,
-      });
-    });
-  });
-
-  return data;
-}
-
-function generatePlatformComparison(): PlatformComparison[] {
-  return [
-    { platform: 'Meta', spend: 15420, impressions: 312000, clicks: 5200, conversions: 187, roas: 3.6, cpa: 82.5, ctr: 1.67, color: '#1877f2' },
-    { platform: 'Google', spend: 12300, impressions: 198000, clicks: 6800, conversions: 234, roas: 4.8, cpa: 52.6, ctr: 3.43, color: '#4285f4' },
-    { platform: 'TikTok', spend: 6800, impressions: 245000, clicks: 3900, conversions: 89, roas: 3.1, cpa: 76.4, ctr: 1.59, color: '#000000' },
-    { platform: 'Instagram', spend: 8900, impressions: 167000, clicks: 2800, conversions: 112, roas: 3.9, cpa: 79.5, ctr: 1.68, color: '#e4405f' },
-  ];
-}
-
-function generateFunnelData(): { stage: string; value: number; rate: number }[] {
-  return [
-    { stage: 'Impressões', value: 922000, rate: 100 },
-    { stage: 'Cliques', value: 18700, rate: 2.03 },
-    { stage: 'Leads', value: 1240, rate: 6.63 },
-    { stage: 'Qualificados', value: 620, rate: 50.0 },
-    { stage: 'Propostas', value: 310, rate: 50.0 },
-    { stage: 'Vendas', value: 155, rate: 50.0 },
-  ];
-}
-
-function generateCohortData() {
-  const months = ['Jan', 'Fev', 'Mar', 'Abr', 'Mai', 'Jun', 'Jul', 'Ago', 'Set', 'Out', 'Nov', 'Dez'];
-  return months.map((month, i) => ({
-    month,
-    newCustomers: Math.floor(50 + Math.random() * 100),
-    retainedMonth1: Math.floor(30 + Math.random() * 40),
-    retainedMonth2: Math.floor(20 + Math.random() * 30),
-    retainedMonth3: Math.floor(15 + Math.random() * 20),
-    ltv: Math.floor(200 + Math.random() * 500),
-  }));
-}
-
 const COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#ef4444', '#06b6d4', '#84cc16'];
 
 export function AnalyticsView({ tenantId }: { tenantId?: string }) {
@@ -142,17 +79,110 @@ export function AnalyticsView({ tenantId }: { tenantId?: string }) {
   const [isLoading, setIsLoading] = useState(false);
 
   const [timeSeriesData, setTimeSeriesData] = useState<AnalyticsDataPoint[]>([]);
-  const [platformComparison] = useState<PlatformComparison[]>(generatePlatformComparison());
-  const [funnelData] = useState(generateFunnelData());
-  const [cohortData] = useState(generateCohortData());
+  const [platformComparison, setPlatformComparison] = useState<PlatformComparison[]>([]);
+  const [funnelData, setFunnelData] = useState<{ stage: string; value: number; rate: number }[]>([]);
+  const [cohortData, setCohortData] = useState<any[]>([]);
 
   useEffect(() => {
     const fetchData = async () => {
       setIsLoading(true);
-      await new Promise(resolve => setTimeout(resolve, 500));
-      const days = dateRange === '7d' ? 7 : dateRange === '30d' ? 30 : dateRange === '90d' ? 90 : 365;
-      setTimeSeriesData(generateTimeSeriesData(days, selectedPlatforms));
-      setIsLoading(false);
+      try {
+        const days = dateRange === '7d' ? 7 : dateRange === '30d' ? 30 : dateRange === '90d' ? 90 : 365;
+        const endDate = new Date();
+        const startDate = new Date();
+        startDate.setDate(startDate.getDate() - days + 1);
+
+        const dateStr = (d: Date) => d.toISOString().slice(0, 10);
+
+        // Timeseries for the time series chart (real data)
+        try {
+          const timeseriesRes = await trafficApi.insights.timeseries({
+            startDate: dateStr(startDate),
+            endDate: dateStr(endDate),
+            granularity: 'day',
+          });
+          const timeseries = Array.isArray(timeseriesRes) ? timeseriesRes : (timeseriesRes?.data || timeseriesRes?.timeseries || timeseriesRes || []);
+          if (Array.isArray(timeseries)) {
+            setTimeSeriesData(timeseries.map((t: any) => ({
+              date: t.date || t.startDate || t.period || '',
+              fullDate: t.date || t.startDate || t.period || '',
+              platform: t.platform || 'Meta',
+              spend: Number(t.spend || t.gasto || 0),
+              impressions: Number(t.impressions || 0),
+              clicks: Number(t.clicks || 0),
+              conversions: Number(t.conversions || t.conv || 0),
+              roas: Number(t.roas || 0),
+              cpa: Number(t.cpa || 0),
+              ctr: Number(t.ctr || 0),
+              cpm: Number(t.cpm || 0),
+            })));
+          }
+        } catch (e) {
+          console.warn('Analytics timeseries unavailable', e);
+        }
+
+        // Platform comparison for the comparison card and KPIs
+        try {
+          const platformRes = await trafficApi.insights.platformComparison(dateStr(startDate), dateStr(endDate));
+          const platforms = Array.isArray(platformRes) ? platformRes : (platformRes?.data || platformRes?.platforms || platformRes || []);
+          if (Array.isArray(platforms)) {
+            setPlatformComparison(platforms.map((p: any) => ({
+              platform: p.platform || p.name || 'Meta',
+              spend: Number(p.spend || 0),
+              impressions: Number(p.impressions || 0),
+              clicks: Number(p.clicks || 0),
+              conversions: Number(p.conversions || 0),
+              roas: Number(p.roas || 0),
+              cpa: Number(p.cpa || 0),
+              ctr: Number(p.ctr || 0),
+              color: p.color || '#4F46E5',
+            })));
+          }
+        } catch (e) {
+          console.warn('Analytics platform comparison unavailable', e);
+        }
+
+        // Funnel from real data
+        try {
+          const funnelRes = await trafficApi.insights.funnel(dateStr(startDate), dateStr(endDate));
+          const funnelRaw = Array.isArray(funnelRes) ? funnelRes : (funnelRes?.data || funnelRes || []);
+          if (Array.isArray(funnelRaw) && funnelRaw.length > 0) {
+            setFunnelData(
+              funnelRaw.map((f: any, i: number) => ({
+                stage: f.stage || `Etapa ${i + 1}`,
+                value: Number(f.value ?? f.count ?? 0),
+                rate: f.rate !== undefined ? Number(f.rate) : (funnelRaw.length > 1 ? 100 - ((i / (funnelRaw.length - 1)) * 100) : 100),
+              }))
+            );
+          }
+        } catch (e) {
+          console.warn('Analytics funnel unavailable', e);
+        }
+
+        // Cohort from real data
+        try {
+          const cohortRes = await trafficApi.insights.cohort(12);
+          const cohortRaw = Array.isArray(cohortRes) ? cohortRes : (cohortRes?.data || cohortRes || []);
+          if (Array.isArray(cohortRaw) && cohortRaw.length > 0) {
+            setCohortData(
+              cohortRaw.map((c: any, i: number) => ({
+                month: c.month || c.name || ['Jan','Fev','Mar','Abr','Mai','Jun','Jul','Ago','Set','Out','Nov','Dez'][i],
+                newCustomers: Number(c.newCustomers ?? c.new ?? 0),
+                retainedMonth1: Number(c.retainedMonth1 ?? c.month1 ?? c.retained_1 ?? 0),
+                retainedMonth2: Number(c.retainedMonth2 ?? c.month2 ?? c.retained_2 ?? 0),
+                retainedMonth3: Number(c.retainedMonth3 ?? c.month3 ?? c.retained_3 ?? 0),
+                ltv: Number(c.ltv ?? c.lifetimeValue ?? 0),
+              }))
+            );
+          }
+        } catch (e) {
+          console.warn('Analytics cohort unavailable', e);
+        }
+      } catch (e) {
+        console.warn('Analytics fetch failed', e);
+      } finally {
+        setIsLoading(false);
+      }
     };
     fetchData();
   }, [dateRange, selectedPlatforms]);

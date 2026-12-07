@@ -75,7 +75,7 @@ services:
       # The HTTP API never runs periodic work in production. The scheduler-worker below owns it.
       # Override only for a deliberate maintenance or local-development scenario.
       SCHEDULER_MODE: ${SCHEDULER_MODE:-worker}
-      CORS_ORIGINS: ${CORS_ORIGINS:-https://app.vexorasuite.com.br,https://traffic.vexorasuite.com.br,https://studio.vexorasuite.com.br}
+      CORS_ORIGINS: ${CORS_ORIGINS:-https://app.vexorasuite.com.br,https://studio.vexorasuite.com.br}
       JWT_ACCESS_SECRET: ${JWT_ACCESS_SECRET:?Configure JWT_ACCESS_SECRET no Dokploy}
       # Domínio do cookie de sessão (SSO Véxora + subdomínios, ex.: Traffic).
       SESSION_COOKIE_DOMAIN: ${SESSION_COOKIE_DOMAIN:-.vexorasuite.com.br}

@@ -282,8 +282,6 @@ const navigation: { section: string; items: NavigationItem[] }[] = [
     { label: "Automação", icon: "workflow", children: [{ label: "Chatbots", icon: "sparkles" }, { label: "Workflows", icon: "workflow" }, { label: "Agentes de IA", icon: "sparkles" }] },
     { label: "Financeiro", icon: "wallet", children: [{ label: "Asaas", icon: "wallet" }, { label: "InfinitePay", icon: "sparkles" }, { label: "Stripe", icon: "globe" }] },
     { label: "Documentos", icon: "file-text" },
-    { label: "Véxora Studio", icon: "sparkles", external: true, url: process.env.NEXT_PUBLIC_STUDIO_URL || "https://studio.vexorasuite.com.br" },
-    { label: "Tráfego Pago", icon: "megaphone", external: true, url: process.env.NEXT_PUBLIC_TRAFFIC_URL || "https://traffic.vexorasuite.com.br" },
   ] },
   { section: "ADMINISTRAÇÃO", items: [{ label: "Atendentes", icon: "users" }, { label: "Conexões", icon: "share" }, { label: "Catálogo", icon: "package" }, { label: "Curso", icon: "graduation-cap" }, { label: "Planos e preços", icon: "sparkles" }, { label: "Configurações", icon: "settings" }] },
 ];

@@ -67,7 +67,7 @@ export default function StudioPage() {
         </button>
       </header>
       {mode === 'traffic' ? (
-        <TrafficApp />
+        <TrafficApp onBackToStudio={() => setMode('studio')} />
       ) : (
         <main className="studio-grid mx-auto grid w-full max-w-[1320px] grid-cols-[240px_minmax(0,1fr)] items-start gap-4 p-4 pb-16">
           <div className="mod-nav panel">

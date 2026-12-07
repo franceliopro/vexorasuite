@@ -32,6 +32,7 @@ interface SidebarProps {
   views: View[];
   viewConfig: Record<View, { label: string; icon: string; href: string }>;
   tenant?: { id: string; name: string; logo?: string } | null;
+  onBackToStudio?: () => void;
 }
 
 const icons: Record<string, React.ComponentType<{ className?: string }>> = {
@@ -60,17 +61,18 @@ export function Sidebar({
   views,
   viewConfig,
   tenant,
+  onBackToStudio,
 }: SidebarProps) {
   const [collapsed, setCollapsed] = useState(false);
   const pathname = usePathname();
 
   const navigationItems = [
-    { key: 'overview', label: 'Visão Geral', icon: 'layout-dashboard', href: '/traffic' },
-    { key: 'campaigns', label: 'Campanhas', icon: 'target', href: '/traffic/campaigns' },
-    { key: 'automations', label: 'Automações Instagram', icon: 'bot', href: '/traffic/automations', badge: 'Novo' },
-    { key: 'contacts', label: 'Contatos & Leads', icon: 'users', href: '/traffic/contacts' },
-    { key: 'analytics', label: 'Analytics Avançado', icon: 'bar-chart-3', href: '/traffic/analytics' },
-    { key: 'settings', label: 'Configurações', icon: 'settings', href: '/traffic/settings' },
+    { key: 'overview', label: 'Visão Geral', icon: 'layout-dashboard', href: '/studio/overview' },
+    { key: 'campaigns', label: 'Campanhas', icon: 'target', href: '/studio/campaigns' },
+    { key: 'automations', label: 'Automações Instagram', icon: 'bot', href: '/studio/automations', badge: 'Novo' },
+    { key: 'contacts', label: 'Contatos & Leads', icon: 'users', href: '/studio/contacts' },
+    { key: 'analytics', label: 'Analytics Avançado', icon: 'bar-chart-3', href: '/studio/analytics' },
+    { key: 'settings', label: 'Configurações', icon: 'settings', href: '/studio/settings' },
   ];
 
   const platformItems = [
@@ -97,7 +99,7 @@ export function Sidebar({
               <div className="w-8 h-8 rounded-xl bg-gradient-primary flex items-center justify-center">
                 <Zap className="w-5 h-5 text-white" />
               </div>
-              <span className="font-bold text-xl text-[var(--text)]">Véxora Traffic</span>
+              <span className="font-bold text-xl text-[var(--text)]">Tráfego Pago</span>
             </button>
           )}
           {collapsed && (
@@ -133,6 +135,16 @@ export function Sidebar({
 
         {/* Navigation */}
         <nav className="flex-1 px-3 py-4 space-y-1 overflow-y-auto" aria-label="Menu principal">
+          {onBackToStudio && (
+            <button
+              onClick={onBackToStudio}
+              className={`w-full flex items-center gap-3 px-3 py-2.5 mb-2 rounded-xl text-sm font-medium text-[var(--muted)] border border-[var(--line)] hover:text-[var(--text)] hover:bg-[color-mix(in_srgb,var(--panel2)_90%_,var(--panel))] transition-all duration-200 ${collapsed ? 'justify-center' : ''}`}
+              title={collapsed ? 'Voltar ao Véxora Studio' : undefined}
+            >
+              <ChevronLeft className="w-5 h-5 flex-shrink-0" aria-hidden="true" />
+              {!collapsed && <span>Voltar ao Studio</span>}
+            </button>
+          )}
           {navigationItems.map((item) => {
             const Icon = icons[item.icon] ?? LayoutDashboard;
             const isActive = currentView === item.key;

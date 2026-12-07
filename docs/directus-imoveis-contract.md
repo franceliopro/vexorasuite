@@ -1,9 +1,9 @@
 # Contrato do módulo de imóveis no Directus
 
-> **Documento histórico/legado.** O Payload foi removido do núcleo em
-> 2026-12-07. O caminho Directus descrito abaixo permanece temporariamente
-> apenas para não interromper o fluxo atual nem descartar submissões antes da
-> confirmação dos dados de produção e do destino definitivo do formulário.
+> **Documento histórico/legado.** Payload e Directus foram removidos do
+> núcleo em 2026-12-07. O contrato abaixo não descreve nenhum caminho ativo:
+> sem destino de submissões configurado, o formulário falha explicitamente
+> até o processo ser revisto.
 
 ## Escopo
 

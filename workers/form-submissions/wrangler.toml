@@ -4,14 +4,7 @@ compatibility_date = "2026-11-24"
 
 # Rota pública planejada: altoaraguaiaimoveis.com.br/api/forms/anunciar
 # Isto é configuração versionada, NÃO um deploy executado.
+# Payload e Directus foram removidos; sem destino de submissões, o Worker
+# responde 503 explicitamente até o processo ser revisto.
 [vars]
 ALLOWED_ORIGIN = "https://altoaraguaiaimoveis.com.br"
-
-# Segredos a configurar no cofre do Cloudflare (wrangler secret put / dashboard):
-#   DIRECTUS_URL   - URL base HTTPS da instância legada do Directus
-#   DIRECTUS_TOKEN - token da service account API-only
-# O Payload foi removido; não configurar PAYLOAD_* neste Worker.
-#
-# Binding necessário (wrangler kv namespace create RATE_LIMIT_KV):
-#   RATE_LIMIT_KV - usado para limitar 5 envios por IP por hora
-# Nenhum ID de namespace, token ou URL real é versionado aqui.

@@ -124,11 +124,11 @@ describe("SiteSubmissionsService", () => {
 
   it("marca falha externa sem confirmar a decisão", async () => {
     const { service, cms, prisma } = setup();
-    cms.decide.mockRejectedValueOnce(new Error("CMS respondeu 500"));
+    cms.decide.mockRejectedValueOnce(new Error("Destino respondeu 500"));
     await expect(service.decide(KEY, { decision: "REJECTED", reason: "Preço acima da faixa" }, TENANT, "OWNER", USER))
-      .rejects.toThrow("CMS respondeu 500");
+      .rejects.toThrow("Destino respondeu 500");
     expect(prisma.siteHubSubmissionDecision.update).toHaveBeenCalledWith(expect.objectContaining({
-      data: expect.objectContaining({ status: "FAILED", lastError: "CMS respondeu 500" }),
+      data: expect.objectContaining({ status: "FAILED", lastError: "Destino respondeu 500" }),
     }));
   });
 
@@ -141,7 +141,7 @@ describe("SiteSubmissionsService", () => {
     expect(cms.decide).toHaveBeenCalledWith(TENANT, "s1", "APPROVED", null);
   });
 
-  it("não decide uma submissão ausente no CMS", async () => {
+  it("não decide uma submissão ausente no destino", async () => {
     const { service, cms, prisma } = setup();
     cms.findByKey.mockResolvedValueOnce(null);
     await expect(service.decide(KEY, { decision: "APPROVED" }, TENANT, "OWNER", USER))

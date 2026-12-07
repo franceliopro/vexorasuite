@@ -1,9 +1,9 @@
 "use client";
 
 /**
- * Anúncios — submissões do formulário público lidas do Directus pela API da
- * Véxora. A decisão humana é auditada aqui; criação do imóvel, snapshot e envio
- * ao anunciante são execuções externas, nunca afirmadas por este painel.
+ * Anúncios — submissões do formulário público pela API da Véxora.
+ * Payload e Directus foram removidos e não há destino configurado: a API
+ * falha explicitamente até o processo do formulário ser revisto.
  */
 
 import { useCallback, useEffect, useState } from "react";
@@ -161,7 +161,7 @@ function SubmissionCard({
       {canDecide ? (
         <div className={panelTw}>
           <h3 className="text-body font-bold text-ink">Decisão do anúncio</h3>
-          <p className="text-2xs text-ink-secondary">A rejeição exige motivo. A aprovação encaminha o imóvel ao fluxo do Directus; nada é publicado por aqui.</p>
+          <p className="text-2xs text-ink-secondary">A rejeição exige motivo. Sem destino de submissões configurado, nada é publicado por aqui.</p>
           <label className={labelTw}>
             Motivo (obrigatório para rejeitar)
             <textarea className={fieldTw} rows={2} value={reason} onChange={(event) => setReason(event.target.value)} />
@@ -240,7 +240,7 @@ export function SiteSubmissionsPanel({ canManage }: { canManage: boolean }) {
         <div className="grid gap-1">
           <h2 className="text-body-lg font-bold text-ink">Anúncios</h2>
           <p className="text-2xs text-ink-secondary">
-            Submissões do formulário público. A Véxora registra a decisão; o Directus cria o imóvel e notifica o anunciante.
+            Submissões do formulário público. Sem destino configurado, o processo será revisto antes de qualquer decisão.
           </p>
         </div>
         <button type="button" className={secondaryTw} onClick={reload} disabled={loading}>

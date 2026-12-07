@@ -35,24 +35,24 @@ type Snapshot = {
 };
 
 const shellTw = "grid w-full gap-4";
-const heroTw = "flex flex-wrap items-start gap-3 rounded-xl border border-gray-200 bg-white p-5";
+const heroTw = "flex flex-wrap items-start gap-3 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-700 dark:bg-slate-900";
 const heroIconTw = "grid size-10 flex-none place-items-center rounded-lg bg-blue-50 text-blue-700";
-const titleTw = "m-0 text-lg font-bold text-slate-900";
-const copyTw = "mb-0 mt-1 max-w-3xl text-sm leading-relaxed text-slate-600";
+const titleTw = "m-0 text-lg font-bold text-slate-900 dark:text-white";
+const copyTw = "mb-0 mt-1 max-w-3xl text-sm leading-relaxed text-slate-600 dark:text-slate-400";
 const gridTw = "grid gap-3 sm:grid-cols-2 xl:grid-cols-4";
-const cardTw = "grid min-w-0 content-start gap-1 rounded-xl border border-gray-200 bg-white p-4";
-const cardLabelTw = "text-xs font-bold uppercase tracking-wide text-slate-500";
-const cardValueTw = "text-2xl font-extrabold text-slate-900";
-const cardHintTw = "text-xs text-slate-600";
+const cardTw = "grid min-w-0 content-start gap-1 rounded-xl border border-gray-200 bg-white p-4 dark:border-slate-700 dark:bg-slate-800";
+const cardLabelTw = "text-xs font-bold uppercase tracking-wide text-slate-500 dark:text-slate-400";
+const cardValueTw = "text-2xl font-extrabold text-slate-900 dark:text-white";
+const cardHintTw = "text-xs text-slate-600 dark:text-slate-400";
 const actionsTw = "flex flex-wrap gap-2";
 const buttonTw = "inline-flex min-h-control items-center justify-center rounded-lg bg-blue-600 px-3.5 text-sm font-bold text-white transition-colors hover:bg-blue-700";
-const buttonSoftTw = "inline-flex min-h-control items-center justify-center rounded-lg border border-gray-200 bg-white px-3.5 text-sm font-bold text-slate-700 transition-colors hover:bg-gray-50";
-const detailsTw = "rounded-xl border border-gray-200 bg-white px-4 py-3";
-const summaryTw = "cursor-pointer text-sm font-bold text-slate-900";
-const listTw = "grid gap-2 p-0 text-sm text-slate-700";
-const rowTw = "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 px-3 py-2";
-const noteTw = "m-0 text-xs leading-relaxed text-slate-500";
-const emptyTw = "p-0 text-sm text-slate-600";
+const buttonSoftTw = "inline-flex min-h-control items-center justify-center rounded-lg border border-gray-200 bg-white px-3.5 text-sm font-bold text-slate-700 transition-colors hover:bg-gray-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700";
+const detailsTw = "rounded-xl border border-gray-200 bg-white px-4 py-3 dark:border-slate-700 dark:bg-slate-800";
+const summaryTw = "cursor-pointer text-sm font-bold text-slate-900 dark:text-white";
+const listTw = "grid gap-2 p-0 text-sm text-slate-700 dark:text-slate-300";
+const rowTw = "flex flex-wrap items-center justify-between gap-2 rounded-lg border border-gray-100 px-3 py-2 dark:border-slate-700";
+const noteTw = "m-0 text-xs leading-relaxed text-slate-500 dark:text-slate-400";
+const emptyTw = "p-0 text-sm text-slate-600 dark:text-slate-400";
 
 const money = (value?: number | null) => typeof value === "number"
   ? new Intl.NumberFormat("pt-BR", { style: "currency", currency: "BRL" }).format(value / 100)

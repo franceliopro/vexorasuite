@@ -12,7 +12,7 @@ Execução operacional por regras e Skills antes de modelos. Esta entrega conect
 | Consulta e envio de boleto/PIX de cobrança existente | Diálogo Asaas já implementado, com verificação de telefone | 0 |
 | Resumo de desempenho, PDF com gráfico e CSV | Módulo Inteligência Operacional + exportador | 0 |
 | Relatório financeiro PDF/CSV | Módulo Financeiro; Asaas quando configurado, dados locais quando indisponível por configuração | 0 |
-| Pesquisa web | Brave Search API, cache de 15 minutos por empresa | 0 |
+| Pesquisa web | SearXNG próprio (busca interna) | 0 |
 | Roteiro, título e legenda de carrossel | Modelo configurado mais econômico | Limitados pelo contexto e teto de saída |
 | Artes PNG de carrossel | Template SVG + Sharp | 0 |
 | Publicar agora ou agendar | Zernio | 0 |
@@ -68,7 +68,7 @@ Períodos: hoje, ontem, últimos 7/30/90 dias, mês atual, mês passado ou duas 
 
 ## Configuração e custos
 
-- `BRAVE_SEARCH_API_KEY`: pesquisa web direta. Sem chave, a pesquisa/carrossel informa indisponibilidade; não simula resultados.
+- `SEARXNG_URL`: busca interna própria. Sem ela, a pesquisa informa indisponibilidade; não simula resultados.
 - `OPENROUTER_API_KEY` e/ou `OPENAI_API_KEY`: geração de texto nos provedores atualmente suportados.
 - Modelo econômico e até dois modelos de contingência na configuração da assistente. A ordem respeita os perfis configurados; não estima automaticamente o preço real ou a qualidade de um modelo. Os seguintes só executam se o anterior falhar, retornar vazio ou violar o formato validado. Máximo de três tentativas, contexto limitado e teto de saída de até 2 mil tokens por chamada.
 - `ZERNIO_API_KEY`: conexão já existente. Contas Instagram/Facebook devem estar vinculadas ao tenant e conectadas.
@@ -84,7 +84,7 @@ Testes automatizados cobrem validação de publicação, isolamento/roles, dupli
 
 Antes do rollout: validar destinos reais Rastreabem, cadastrar segredos no servidor, testar uma conta social autorizada, testar cobrança sandbox com identidade correta/incorreta, confirmar download dos arquivos na sessão e verificar métricas de tokens/custos do provedor. Scheduler interno genérico, worker de reconciliação, criação de cobrança nova, ferramentas arbitrárias de agentes, publicação em outras redes e agendamentos empresariais com escrita ainda não fazem parte desta entrega.
 
-Referências de integração: https://docs.zernio.com/posts/create-post · https://docs.zernio.com/platforms/instagram/posts · https://api-dashboard.search.brave.com/api-reference/web/search/get
+Referências de integração: https://docs.zernio.com/posts/create-post · https://docs.zernio.com/platforms/instagram/posts
 
 ## Atualização da auditoria de 27/10
 

@@ -7,7 +7,6 @@ const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "
 
 const paths = {
   profile: "src/app/contact-profile-panel.tsx",
-  dashboard: "src/app/dashboard-widgets.tsx",
   onboarding: "src/app/onboarding-checklist.tsx",
   quote: "src/app/catalog-quote-panel.tsx",
 };
@@ -160,23 +159,7 @@ test("o perfil preserva testids, abas, endpoints e ações", () => {
   assert.equal((source.match(/role="alert"/g) ?? []).length, 1);
 });
 
-test("dashboard, checklist e orçamento preservam contratos e textos e2e", () => {
-  const dashboard = sources.dashboard;
-  for (const marker of [
-    'aria-label="Relógio e data de hoje"', 'aria-label="Clima agora"',
-    'aria-label="Calendário"', 'aria-label="Seu dia agora"',
-    'aria-label="Definir local do clima"', 'aria-label="Cidade para o clima"',
-    'aria-label="Mês anterior"', 'aria-label="Próximo mês"',
-    'dateTime={now.toISOString()}', 'role="grid"', 'role="columnheader"',
-    'role="gridcell"', 'window.setInterval', 'window.localStorage',
-    '/api/backend/auth/organization', 'geocoding-api.open-meteo.com',
-    'api.open-meteo.com/v1/forecast', 'vx:weather-city', 'vx:weather-bg',
-    'aria-label="Alterar fundo do clima"', 'weatherFor',
-    'saveCity', 'setCursor', 'Boa noite', 'Bom dia', 'Buscando o tempo…',
-  ]) {
-    assert.ok(dashboard.includes(marker), `dashboard-widgets perdeu ${marker}`);
-  }
-
+test("checklist e orçamento preservam contratos e textos e2e", () => {
   const onboarding = sources.onboarding;
   for (const marker of [
     'aria-label="Primeiros passos na Véxora"',

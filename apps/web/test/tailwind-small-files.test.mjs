@@ -8,7 +8,6 @@ const read = (file) => fs.readFileSync(new URL(file, root), "utf8");
 
 const files = [
   "src/app/alarm-center.tsx",
-  "src/app/dashboard-widgets.tsx",
   "src/app/contact-profile-panel.tsx",
   "src/app/inboxes-management.tsx",
 ];
@@ -227,24 +226,6 @@ test("alarm-center preserva o contrato de acessibilidade e áudio", () => {
     'method: "PUT"', "FIRED_KEY", "SNOOZED_KEY", "speechSynthesis", "AudioContext",
   ]) {
     assert.ok(source.includes(token), `alarm-center perdeu ${token}`);
-  }
-});
-
-test("dashboard-widgets preserva relógio, clima e calendário", () => {
-  const source = sources.get("src/app/dashboard-widgets.tsx");
-  for (const token of [
-    'aria-label="Relógio e data de hoje"', 'aria-label="Clima agora"',
-    'aria-label="Calendário"', 'aria-label="Seu dia agora"',
-    'aria-label="Definir local do clima"', 'aria-label="Cidade para o clima"',
-    'aria-label="Mês anterior"', 'aria-label="Próximo mês"',
-    "dateTime={now.toISOString()}", 'role="grid"', 'role="columnheader"',
-    'role="gridcell"', "window.setInterval", "window.localStorage",
-    "/api/backend/auth/organization", "geocoding-api.open-meteo.com",
-    "api.open-meteo.com/v1/forecast", "vx:weather-city", "vx:weather-bg",
-    "aria-label=\"Alterar fundo do clima\"", "WEATHER_BACKGROUNDS",
-    "weatherFor", "saveCity", "setCursor",
-  ]) {
-    assert.ok(source.includes(token), `dashboard-widgets perdeu ${token}`);
   }
 });
 

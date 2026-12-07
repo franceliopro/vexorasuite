@@ -8,6 +8,10 @@ Contextos reais: Rastreabem (atendimento, chatbot, multiatendentes e financeiro 
 
 Remover: Payload/Directus como CMS paralelo, Tauri/desktop, verticais e segmentos sem cliente real, automação social completa antes de processo aprovado e sites de clientes dentro do núcleo do SaaS. Os sites `rastreabem` e `morbeckxcarvalhinho` vivem no repositório privado `vexora-sites`.
 
+Subfatias Payload e Directus (2026-12-07): cliente, app `infra/payload`, workflows, script de migração e o cliente Directus saem do núcleo. O processo de submissões/formulário do Alto Araguaia ainda não foi implantado direito e será revisto depois; sem destino configurado, API e Worker falham explicitamente em vez de fingir registro. Nenhum dado ou tabela de produção é apagado nesta etapa: `SiteHubSubmissionDecision` e o campo legado `directusId` permanecem para uma fatia posterior de migração de banco.
+O Zernio, usado hoje nas integrações oficiais, não faz parte desta fatia e seu caminho oficial fica preservado sem alteração.
+
+
 Manter com escopo estreito: Stripe para futuros clientes em moeda estrangeira; OpenRouter, ChatGPT/OpenAI, Gemini, Claude/Anthropic e Muse via Meta Model API como provedor opcional explícito (nunca padrão caro silencioso). Ollama/llama.cpp e pesquisa externa paga (Brave/Tavily) foram removidos em 07/12/2026 sem evidência de funcionamento em produção; a busca interna SearXNG permanece pendente de prova de resultados em produção; telefonia apenas como ligação perdida/fora do horário gerando conversa no WhatsApp atendida por IA ou aguardando atendente conforme a regra da empresa, com SMS/RCS avaliados por provedor oficial. Automação social e gestão de tráfego Google/Meta/TikTok são ferramentas internas da agência, com dashboards compartilháveis e leads tratados na Véxora, não módulos expostos a todo cliente.
 
 Esta decisão prevalece sobre trechos anteriores deste documento que reabram escopo contrário.

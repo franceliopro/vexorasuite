@@ -45,7 +45,7 @@ export function TrafficApp() {
   };
 
   return (
-    <div className="min-h-screen bg-gray-50 dark:bg-gray-900">
+    <div className="min-h-screen bg-[var(--bg)] text-[var(--text)]">
       <Sidebar
         open={sidebarOpen}
         onClose={() => setSidebarOpen(false)}

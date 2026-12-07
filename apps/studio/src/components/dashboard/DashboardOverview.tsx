@@ -89,7 +89,39 @@ const icons = {
   Zap,
 };
 
-const COLORS = ['#3b82f6', '#8b5cf6', '#10b981', '#f59e0b', '#ec4899', '#ef4444', '#06b6d4', '#84cc16'];
+// Vexora tokens (from apps/studio/src/app/globals.css)
+const VEXORA_TOKENS = {
+  primary: '#4F46E5',
+  bgPrimary: '#020617',
+  bgSecondary: '#1E293B',
+  bgTertiary: '#334155',
+  bgCard: '#0F172A',
+  bgHover: '#1E293B',
+  bgActive: '#334155',
+  textPrimary: '#F8FAFC',
+  textSecondary: '#E2E8F0',
+  textTertiary: '#94A3B8',
+  textMuted: '#64748B',
+  textInverse: '#020617',
+  borderPrimary: '#1E293B',
+  borderSecondary: '#475569',
+  borderFocus: '#4F46E5',
+  accentBlue: '#60a5fa',
+  accentPurple: '#a78bfa',
+  accentGreen: '#34d399',
+  accentOrange: '#fbbf24',
+  accentRed: '#f87171',
+  accentPink: '#f472b6',
+};
+
+function mapVexoraColor(colorHex: string, fallback: string): string {
+  const hex = colorHex.replace('#', '');
+  return VEXORA_TOKENS[hex] || fallback;
+}
+
+interface KPIData { label: string; value: string | number; change: number; changeLabel: string; icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; color: string; trend: 'up' | 'down' | 'neutral'; }
+interface ChartDataPoint { date: string; fullDate: string; spend: number; impressions: number; clicks: number; conversions: number; roas: number; cpa: number; ctr: number; cpm: number; platform: string; }
+interface PlatformData { platform: string; spend: number; impressions: number; clicks: number; conversions: number; roas: number; cpa: number; ctr: number; color: string; }
 
 function generateMockData(days: number): ChartDataPoint[] {
   const data: ChartDataPoint[] = [];

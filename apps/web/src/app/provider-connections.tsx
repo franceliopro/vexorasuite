@@ -70,11 +70,11 @@ export function ProviderConnections() {
     setBusy(true);setError('');setNotice('');
     try{const response=await fetch('/api/backend/assistant/provider-connections/policy',{method:'PUT',headers:{'content-type':'application/json'},body:JSON.stringify(policy)});const data=await response.json();if(!response.ok)throw Error(data.message||'Falha ao salvar a prioridade.');setPolicy(data.costPolicy);setNotice('Prioridade de custo salva para esta empresa.');}catch(error){setError(error instanceof Error?error.message:'Falha ao salvar.');}finally{setBusy(false);}
   }
-  return <section className={cardTw} aria-label="Conexões de IA">
-    <h2 className="flex items-center gap-provider-title-gap text-provider-heading font-extrabold text-slate-950">Conexões de IA</h2>
+  return <section className={cardTw} aria-label="Conexões de IA e pesquisa">
+    <h2 className="flex items-center gap-provider-title-gap text-provider-heading font-extrabold text-slate-950">Conexões de IA e pesquisa</h2>
     <p className={noteTw}>A chave da empresa tem prioridade sobre a configuração do servidor. As chaves são criptografadas e não são exibidas novamente.</p>
     {connections ? <>
-      <section aria-label="Status das conexões de IA" className={overviewTw}>
+      <section aria-label="Status das conexões de IA e pesquisa" className={overviewTw}>
         <div className={overviewHeadTw}><h3 className={overviewTitleTw}>Status das conexões — quem está de pé AGORA</h3><button type="button" className={`${secondaryButton} min-h-8 px-3 text-small`} onClick={()=>setConnectionsAttempt(v=>v+1)}>Reverificar</button></div>
         <ul className={statusListTw}>{connections.map(connection => {
           const probe = probes[connection.provider];

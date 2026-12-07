@@ -2,8 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { THEME_BAR_COLORS, applyThemeColor } from "../src/lib/theme-color.ts";
 
-test("THEME_BAR_COLORS exposes the three themes", () => {
-  for (const name of ["light", "dark", "hybrid"]) {
+test("THEME_BAR_COLORS exposes the two themes", () => {
+  for (const name of ["light", "dark"]) {
     assert.ok(typeof THEME_BAR_COLORS[name] === "string" && THEME_BAR_COLORS[name].startsWith("#"), `${name} bar color`);
   }
 });

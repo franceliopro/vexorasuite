@@ -76,7 +76,6 @@ export function applyHybridSidebar(
   const fg = sanitizeHex(custom?.sidebarForeground || "");
   const hover = sanitizeHex(custom?.sidebarHover || "");
   const clear = () => { for (const prop of SIDEBAR_PROPS) root.style.removeProperty(prop); };
-  if (theme !== "hybrid") { clear(); return; }
   if (!bg && !fg && !hover) { clear(); return; }
   const background = bg || HYBRID_SIDEBAR_DEFAULTS.background;
   const foreground = fg || HYBRID_SIDEBAR_DEFAULTS.foreground;

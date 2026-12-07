@@ -184,7 +184,7 @@ test("os contratos de dados, ARIA e payloads HEX permanecem", () => {
     "sanitizeHex(sidebarDraft.sidebarBackground)",
     "JSON.stringify(payload)",
     "applyBrandAll(saved, currentTheme())",
-    "Cor Modo Híbrido",
+    "Cor da barra/sidebar",
   ]) {
     assert.ok(page.includes(hook), `popover perdeu ${hook}`);
   }

@@ -39,7 +39,6 @@ Monorepo (pnpm + Turborepo), **apenas web**:
 apps/
   web/              # App web/PWA (Next.js) — superfície principal
   studio/           # Estúdio de criação independente (Next.js)
-  traffic-manager/  # App independente de Tráfego Pago (Next.js)
   api/              # Backend NestJS (módulos, Prisma, workers)
   telephony/        # Telefonia (fase futura)
 packages/

@@ -14,7 +14,6 @@ $icon    = Join-Path $PSScriptRoot 'vexora.ico'
 $apps = [ordered]@{
   'Vexora Suite'        = 'https://app.vexorasuite.com.br'
   'Vexora Studio'       = 'https://studio.vexorasuite.com.br'
-  'Vexora Trafego Pago' = 'https://traffic.vexorasuite.com.br'
 }
 
 $candidates = @(

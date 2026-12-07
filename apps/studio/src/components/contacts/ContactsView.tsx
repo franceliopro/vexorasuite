@@ -60,171 +60,6 @@ interface Contact {
   createdAt: string;
 }
 
-const mockContacts: Contact[] = [
-  {
-    id: '1',
-    instagramUserId: '17841400000000001',
-    username: 'joao.silva',
-    fullName: 'João Silva',
-    profilePicUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=joao',
-    isVerified: false,
-    followerCount: 1240,
-    followingCount: 890,
-    mediaCount: 156,
-    biography: 'Empreendedor digital | Apaixonado por marketing 🚀',
-    tags: ['lead-quente', 'black-friday', 'produto-x'],
-    customFields: { interesse: 'Marketing Digital', cidade: 'São Paulo' },
-    sourceAutomationId: '1',
-    sourceCampaignId: '1',
-    totalComments: 12,
-    totalDmSent: 8,
-    totalDmReceived: 5,
-    lastInteractionAt: '2024-12-04T14:30:00Z',
-    dmOptIn: true,
-    whatsappNumber: '5511999998888',
-    whatsappOptIn: true,
-    telegramUserId: '',
-    rating: 5,
-    ratingComment: 'Atendimento excelente! Respondeu super rápido.',
-    createdAt: '2024-11-15T10:00:00Z',
-  },
-  {
-    id: '2',
-    instagramUserId: '17841400000000002',
-    username: 'maria.santos',
-    fullName: 'Maria Santos',
-    profilePicUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=maria',
-    isVerified: true,
-    followerCount: 15600,
-    followingCount: 1200,
-    mediaCount: 890,
-    biography: 'CEO @StartupTech | Mentora de mulheres na tech 💜',
-    tags: ['influencer', 'vip', 'parceria'],
-    customFields: { empresa: 'StartupTech', cargo: 'CEO' },
-    sourceAutomationId: '2',
-    sourceCampaignId: '2',
-    totalComments: 3,
-    totalDmSent: 2,
-    totalDmReceived: 1,
-    lastInteractionAt: '2024-12-04T12:15:00Z',
-    dmOptIn: true,
-    whatsappNumber: '5511888887777',
-    whatsappOptIn: true,
-    telegramUserId: 'maria_santos_tech',
-    rating: 4,
-    ratingComment: 'Bom, mas demorou um pouco para responder.',
-    createdAt: '2024-11-20T14:00:00Z',
-  },
-  {
-    id: '3',
-    instagramUserId: '17841400000000003',
-    username: 'pedro.costa',
-    fullName: 'Pedro Costa',
-    profilePicUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=pedro',
-    isVerified: false,
-    followerCount: 340,
-    followingCount: 560,
-    mediaCount: 45,
-    biography: 'Estudante de marketing | Quero aprender tráfego pago',
-    tags: ['lead-frio', 'estudante', 'curso'],
-    customFields: { interesse: 'Curso Tráfego', origem: 'Reels' },
-    sourceAutomationId: '3',
-    sourceCampaignId: '3',
-    totalComments: 25,
-    totalDmSent: 15,
-    totalDmReceived: 8,
-    lastInteractionAt: '2024-12-03T18:45:00Z',
-    dmOptIn: true,
-    whatsappNumber: '5511777776666',
-    whatsappOptIn: false,
-    telegramUserId: '',
-    rating: 0,
-    ratingComment: '',
-    createdAt: '2024-11-25T16:00:00Z',
-  },
-  {
-    id: '4',
-    instagramUserId: '17841400000000004',
-    username: 'ana.oliveira',
-    fullName: 'Ana Oliveira',
-    profilePicUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=ana',
-    isVerified: false,
-    followerCount: 890,
-    followingCount: 1100,
-    mediaCount: 234,
-    biography: 'Dona de casa | Amo cozinhar e decorar 🏠✨',
-    tags: ['cliente', 'recorrente', 'decoracao'],
-    customFields: { ltv: 1250, ultima_compra: '2024-11-28' },
-    sourceAutomationId: '1',
-    sourceCampaignId: '1',
-    totalComments: 8,
-    totalDmSent: 12,
-    totalDmReceived: 6,
-    lastInteractionAt: '2024-12-04T09:20:00Z',
-    dmOptIn: true,
-    whatsappNumber: '5511666665555',
-    whatsappOptIn: true,
-    telegramUserId: '',
-    rating: 5,
-    ratingComment: 'Amo os produtos! Sempre compro aqui.',
-    createdAt: '2024-10-15T11:00:00Z',
-  },
-  {
-    id: '5',
-    instagramUserId: '17841400000000005',
-    username: 'carlos.eduardo',
-    fullName: 'Carlos Eduardo',
-    profilePicUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=carlos',
-    isVerified: false,
-    followerCount: 2100,
-    followingCount: 1800,
-    mediaCount: 567,
-    biography: 'Personal Trainer | Treino online e presencial 💪',
-    tags: ['lead-morno', 'fitness', 'parceria-potencial'],
-    customFields: { nicho: 'Fitness', local: 'Rio de Janeiro' },
-    sourceAutomationId: '4',
-    sourceCampaignId: '4',
-    totalComments: 5,
-    totalDmSent: 3,
-    totalDmReceived: 2,
-    lastInteractionAt: '2024-12-02T20:10:00Z',
-    dmOptIn: true,
-    whatsappNumber: '5521999998888',
-    whatsappOptIn: true,
-    telegramUserId: 'carlos_fit',
-    rating: 0,
-    ratingComment: '',
-    createdAt: '2024-11-28T10:00:00Z',
-  },
-  {
-    id: '6',
-    instagramUserId: '17841400000000006',
-    username: 'lucia.ferreira',
-    fullName: 'Lúcia Ferreira',
-    profilePicUrl: 'https://api.dicebear.com/7.x/avataaars/svg?seed=lucia',
-    isVerified: false,
-    followerCount: 450,
-    followingCount: 670,
-    mediaCount: 89,
-    biography: 'Aposentada | Aproveitando a vida 🌸',
-    tags: ['lead-frio', 'idoso', 'saude'],
-    customFields: { idade: 68, interesse: 'Suplementos' },
-    sourceAutomationId: '3',
-    sourceCampaignId: '3',
-    totalComments: 2,
-    totalDmSent: 1,
-    totalDmReceived: 0,
-    lastInteractionAt: '2024-11-30T14:00:00Z',
-    dmOptIn: false,
-    whatsappNumber: '',
-    whatsappOptIn: false,
-    telegramUserId: '',
-    rating: 0,
-    ratingComment: '',
-    createdAt: '2024-11-29T15:00:00Z',
-  },
-];
-
 const tagColors = [
   'bg-red-100 text-red-700 dark:bg-red-900/30 dark:text-red-400',
   'bg-blue-100 text-blue-700 dark:bg-blue-900/30 dark:text-blue-400',
@@ -249,6 +84,54 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
   const [showDetailModal, setShowDetailModal] = useState<Contact | null>(null);
   const [openMenu, setOpenMenu] = useState<string | null>(null);
   const [showTagModal, setShowTagModal] = useState<string[]>([]);
+  const [detail, setDetail] = useState<any | null>(null);
+  const [detailLoading, setDetailLoading] = useState(false);
+  const [ratingValue, setRatingValue] = useState(0);
+  const [ratingComment, setRatingComment] = useState('');
+  const [sendToGoogle, setSendToGoogle] = useState(false);
+  const [ratingSubmitting, setRatingSubmitting] = useState(false);
+
+  const openDetail = async (contact: Contact) => {
+    setShowDetailModal(contact);
+    setDetail(null);
+    setRatingValue(contact.rating || 0);
+    setRatingComment(contact.ratingComment || '');
+    setSendToGoogle(false);
+    setDetailLoading(true);
+    try {
+      const res: any = await trafficApi.contacts.get(contact.id);
+      setDetail(res);
+    } catch (error) {
+      console.error('Falha ao carregar detalhes do contato', error);
+    } finally {
+      setDetailLoading(false);
+    }
+  };
+
+  const submitRating = async () => {
+    if (!showDetailModal || !ratingValue) return;
+    setRatingSubmitting(true);
+    try {
+      await trafficApi.contacts.submitRating(showDetailModal.id, {
+        rating: ratingValue,
+        comment: ratingComment || undefined,
+        sendToGoogle,
+      });
+      setContacts(prev => prev.map(c => c.id === showDetailModal.id
+        ? { ...c, rating: ratingValue, ratingComment }
+        : c));
+      setShowDetailModal(prev => prev ? { ...prev, rating: ratingValue, ratingComment } : prev);
+    } catch (error) {
+      console.error('Falha ao enviar avaliação', error);
+      alert('Não foi possível enviar a avaliação.');
+    } finally {
+      setRatingSubmitting(false);
+    }
+  };
+
+  const conversationMessages = (detail?.conversations || [])
+    .flatMap((conversation: any) => conversation.messages || [])
+    .sort((a: any, b: any) => new Date(a.createdAt).getTime() - new Date(b.createdAt).getTime());
 
   const loadContacts = async () => {
     try {
@@ -333,34 +216,49 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
     }
   };
 
-  const bulkAddTag = () => {
+  const bulkAddTag = async () => {
     if (selectedContacts.length === 0) return;
     const tag = prompt('Digite a tag para adicionar:');
-    if (tag) {
+    if (!tag) return;
+    try {
+      await trafficApi.contacts.bulkAction('addTag', selectedContacts, { tag });
       setContacts(prev => prev.map(c =>
         selectedContacts.includes(c.id) ? { ...c, tags: [...new Set([...c.tags, tag])] } : c
       ));
       setSelectedContacts([]);
+    } catch (error) {
+      console.error('Falha ao adicionar tag', error);
+      alert('Não foi possível adicionar a tag.');
     }
   };
 
-  const bulkRemoveTag = () => {
+  const bulkRemoveTag = async () => {
     if (selectedContacts.length === 0) return;
     const tag = prompt('Digite a tag para remover:');
-    if (tag) {
+    if (!tag) return;
+    try {
+      await trafficApi.contacts.bulkAction('removeTag', selectedContacts, { tag });
       setContacts(prev => prev.map(c =>
         selectedContacts.includes(c.id) ? { ...c, tags: c.tags.filter(t => t !== tag) } : c
       ));
       setSelectedContacts([]);
+    } catch (error) {
+      console.error('Falha ao remover tag', error);
+      alert('Não foi possível remover a tag.');
     }
   };
 
-  const bulkSendDM = () => {
+  const bulkSendDM = async () => {
     if (selectedContacts.length === 0) return;
     const message = prompt('Digite a mensagem para enviar:');
-    if (message) {
+    if (!message) return;
+    try {
+      await trafficApi.contacts.bulkAction('sendDM', selectedContacts, { message });
       alert(`DM enviada para ${selectedContacts.length} contatos!`);
       setSelectedContacts([]);
+    } catch (error) {
+      console.error('Falha ao enviar DM', error);
+      alert('Não foi possível enviar a DM.');
     }
   };
 
@@ -662,7 +560,7 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
                     </td>
                     <td>
                       <div className="flex items-center gap-1">
-                        <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setShowDetailModal(contact)} aria-label="Ver detalhes">
+                        <button className="btn btn-ghost btn-icon btn-sm" onClick={() => openDetail(contact)} aria-label="Ver detalhes">
                           <Eye className="w-4 h-4" />
                         </button>
                         <div className="relative">
@@ -671,7 +569,7 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
                           </button>
                           {openMenu === contact.id && <div className="fixed inset-0 z-40" onClick={() => setOpenMenu(null)} />}
                           {openMenu === contact.id && <div className="dropdown">
-                            <button className="dropdown-item flex items-center gap-2" onClick={() => { setShowDetailModal(contact); setOpenMenu(null); }}>
+                            <button className="dropdown-item flex items-center gap-2" onClick={() => { openDetail(contact); setOpenMenu(null); }}>
                               <Eye className="w-4 h-4" />
                               Ver Conversa
                             </button>
@@ -743,25 +641,30 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
                       Histórico de Conversa
                     </h4>
                     <div className="space-y-4 max-h-96 overflow-y-auto">
-                      {[
-                        { from: 'Bot', text: 'Oi! 👋 Obrigado pelo interesse! Enviando o link no seu direct...', time: '14:30', type: 'outbound' },
-                        { from: 'Bot', text: 'Aqui está o link para comprar! 🛍️', time: '14:30', type: 'outbound', button: 'Comprar Agora' },
-                        { from: showDetailModal.username, text: 'Qual o prazo de entrega?', time: '14:32', type: 'inbound' },
-                        { from: 'Bot (FAQ)', text: 'Entregamos para todo Brasil! Frete grátis acima de R$ 199 📦', time: '14:32', type: 'outbound' },
-                        { from: showDetailModal.username, text: 'Perfeito! Vou comprar agora.', time: '14:33', type: 'inbound' },
-                        { from: 'Bot', text: 'Ainda com dúvidas? Responda este direct que te ajudo! 😊', time: '16:33', type: 'outbound' },
-                      ].map((msg, i) => (
-                        <div key={i} className={`flex ${msg.type === 'outbound' ? 'justify-end' : 'justify-start'}`}>
-                          <div className={`max-w-[70%] p-3 rounded-2xl ${msg.type === 'outbound' ? 'bg-blue-100 dark:bg-blue-900/30 rounded-tr-none' : 'bg-gray-100 dark:bg-gray-800 rounded-tl-none'}`}>
-                            <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{msg.from}</p>
-                            <p className="text-sm text-gray-900 dark:text-white">{msg.text}</p>
-                            {msg.button && (
-                              <button className="mt-2 px-3 py-1 bg-blue-600 text-white text-xs rounded-full">{msg.button}</button>
-                            )}
-                            <p className="text-xs text-gray-400 mt-1 text-right">{msg.time}</p>
-                          </div>
-                        </div>
-                      ))}
+                      {detailLoading ? (
+                        <p className="text-sm text-gray-500">Carregando conversa…</p>
+                      ) : conversationMessages.length === 0 ? (
+                        <p className="text-sm text-gray-500">Nenhuma mensagem registrada para este contato.</p>
+                      ) : (
+                        conversationMessages.map((msg: any) => {
+                          const outbound = msg.direction === 'OUTBOUND';
+                          const label = msg.isFromBot ? 'Bot' : outbound ? 'Atendimento' : showDetailModal.username;
+                          const time = new Date(msg.createdAt).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' });
+                          const buttonLabel = Array.isArray(msg.buttons) ? msg.buttons[0]?.title || msg.buttons[0]?.label : undefined;
+                          return (
+                            <div key={msg.id} className={`flex ${outbound ? 'justify-end' : 'justify-start'}`}>
+                              <div className={`max-w-[70%] p-3 rounded-2xl ${outbound ? 'bg-blue-100 dark:bg-blue-900/30 rounded-tr-none' : 'bg-gray-100 dark:bg-gray-800 rounded-tl-none'}`}>
+                                <p className="text-sm font-medium text-gray-500 dark:text-gray-400 mb-1">{label}</p>
+                                <p className="text-sm text-gray-900 dark:text-white">{msg.content || `[${msg.type}]`}</p>
+                                {buttonLabel && (
+                                  <span className="inline-block mt-2 px-3 py-1 bg-blue-600 text-white text-xs rounded-full">{buttonLabel}</span>
+                                )}
+                                <p className="text-xs text-gray-400 mt-1 text-right">{time}</p>
+                              </div>
+                            </div>
+                          );
+                        })
+                      )}
                     </div>
                   </div>
 
@@ -777,26 +680,43 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
                           {[1, 2, 3, 4, 5].map(star => (
                             <button
                               key={star}
-                              className={`p-1 rounded ${(showDetailModal.rating ?? 0) >= star ? 'text-yellow-400' : 'text-gray-300 dark:text-gray-600'} hover:scale-110 transition-transform`}
+                              type="button"
+                              onClick={() => setRatingValue(star)}
+                              className={`p-1 rounded ${ratingValue >= star ? 'text-yellow-400' : 'text-gray-300 dark:text-gray-600'} hover:scale-110 transition-transform`}
                             >
-                              <Star className={`w-6 h-6 ${(showDetailModal.rating ?? 0) >= star ? 'fill-current' : ''}`} />
+                              <Star className={`w-6 h-6 ${ratingValue >= star ? 'fill-current' : ''}`} />
                             </button>
                           ))}
                         </div>
                       </div>
                       <div>
                         <label className="label">Comentário</label>
-                        <textarea className="input min-h-[80px]" placeholder="Comentário sobre o atendimento..." defaultValue={showDetailModal.ratingComment} />
+                        <textarea
+                          className="input min-h-[80px]"
+                          placeholder="Comentário sobre o atendimento..."
+                          value={ratingComment}
+                          onChange={(e) => setRatingComment(e.target.value)}
+                        />
                       </div>
                     </div>
                     <div className="flex items-center gap-4">
                       <label className="flex items-center gap-2 cursor-pointer">
-                        <input type="checkbox" className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500" checked={showDetailModal.rating === 5} />
+                        <input
+                          type="checkbox"
+                          className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+                          checked={sendToGoogle}
+                          onChange={(e) => setSendToGoogle(e.target.checked)}
+                          disabled={ratingValue !== 5}
+                        />
                         <span className="text-sm text-gray-700 dark:text-gray-300">Enviar para Google Reviews (apenas 5★)</span>
                       </label>
-                      <button className="btn btn-primary">
+                      <button
+                        className="btn btn-primary"
+                        onClick={submitRating}
+                        disabled={!ratingValue || ratingSubmitting}
+                      >
                         <Send className="w-4 h-4" />
-                        Enviar Avaliação
+                        {ratingSubmitting ? 'Enviando…' : 'Enviar Avaliação'}
                       </button>
                     </div>
                   </div>

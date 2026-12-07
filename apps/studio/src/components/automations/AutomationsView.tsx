@@ -1,6 +1,7 @@
 'use client';
 
 import { useState, useEffect } from 'react';
+import { trafficApi } from '@/lib/api';
 import {
   Plus,
   Search,
@@ -88,133 +89,6 @@ const actionLabels: Record<string, string> = {
   AUTO_REPLY_FAQ: 'Auto-resposta FAQ',
 };
 
-const mockAutomations: Automation[] = [
-  {
-    id: '1',
-    name: 'Auto-resposta Comentários Reels - Produto X',
-    description: 'Responde automaticamente comentários nos Reels do produto principal com link de compra no DM',
-    status: 'ACTIVE',
-    triggerType: 'COMMENT_REEL',
-    triggerConfig: {
-      postIds: ['reel_123', 'reel_456'],
-      keywords: ['preço', 'valor', 'comprar', 'link', 'site', 'onde'],
-      excludeKeywords: ['spam', 'fake', 'golpe'],
-      requireFollow: true,
-    },
-    actions: [
-      { type: 'REPLY_COMMENT', config: { text: 'Oi! 👋 Obrigado pelo interesse! Enviando o link no seu direct...' }, delay: 0, order: 1 },
-      { type: 'SEND_DM_WITH_BUTTON', config: { text: 'Aqui está o link para comprar! 🛍️', buttonText: 'Comprar Agora', buttonUrl: 'https://lojaproduto.com/produto-x', imageUrl: 'https://cdn.exemplo.com/produto-x.jpg' }, delay: 2, order: 2 },
-      { type: 'SEND_FOLLOW_UP', config: { text: 'Ainda com dúvidas? Responda este direct que te ajudo! 😊', delayHours: 2 }, delay: 7200, order: 3 },
-    ],
-    isRetroactive: true,
-    retroactiveHours: 24,
-    followToUnlock: true,
-    maxActionsPerHour: 100,
-    cooldownMinutes: 1,
-    workingHours: { enabled: true, timezone: 'America/Sao_Paulo', schedule: [{ day: 1, start: '08:00', end: '22:00' }] },
-    stats: { totalTriggered: 1247, totalExecuted: 1198, totalFailed: 49, lastExecutedAt: '2024-12-04T14:32:00Z' },
-    createdAt: '2024-11-15T10:00:00Z',
-    updatedAt: '2024-12-04T14:32:00Z',
-  },
-  {
-    id: '2',
-    name: 'Boas-vindas Novos Seguidores + Cupom',
-    description: 'Envia mensagem de boas-vindas com cupom de 10% para novos seguidores',
-    status: 'ACTIVE',
-    triggerType: 'NEW_FOLLOWER',
-    triggerConfig: {},
-    actions: [
-      { type: 'SEND_DM', config: { text: 'Seja bem-vindo! 🎉 Use o cupom BEMVINDO10 e ganhe 10% OFF na primeira compra!' }, delay: 0, order: 1 },
-      { type: 'FOLLOW_USER', config: {}, delay: 1, order: 2 },
-    ],
-    isRetroactive: false,
-    retroactiveHours: 0,
-    followToUnlock: false,
-    maxActionsPerHour: 50,
-    cooldownMinutes: 5,
-    workingHours: { enabled: true, timezone: 'America/Sao_Paulo', schedule: [{ day: 1, start: '09:00', end: '18:00' }] },
-    stats: { totalTriggered: 342, totalExecuted: 338, totalFailed: 4, lastExecutedAt: '2024-12-04T13:15:00Z' },
-    createdAt: '2024-11-20T14:00:00Z',
-    updatedAt: '2024-12-04T13:15:00Z',
-  },
-  {
-    id: '3',
-    name: 'Automação Live - Black Friday',
-    description: 'Responde comentários durante a live e envia link de oferta exclusiva no DM',
-    status: 'PAUSED',
-    triggerType: 'COMMENT_LIVE',
-    triggerConfig: {
-      liveVideoId: 'live_789',
-      keywords: ['quero', 'comprar', 'link', 'oferta', 'promoção'],
-    },
-    actions: [
-      { type: 'REPLY_COMMENT', config: { text: '🔥 Oferta exclusiva da live! Enviando no seu direct...' }, delay: 0, order: 1 },
-      { type: 'SEND_DM_WITH_MEDIA', config: { text: 'Aqui seu link exclusivo da live! ⚡', mediaUrl: 'https://cdn.exemplo.com/live-oferta.jpg', buttonText: 'Garantir Oferta', buttonUrl: 'https://loja.com/live-blackfriday' }, delay: 1, order: 2 },
-    ],
-    isRetroactive: true,
-    retroactiveHours: 2,
-    followToUnlock: false,
-    maxActionsPerHour: 200,
-    cooldownMinutes: 0,
-    workingHours: { enabled: false },
-    stats: { totalTriggered: 567, totalExecuted: 534, totalFailed: 33, lastExecutedAt: '2024-11-29T20:45:00Z' },
-    createdAt: '2024-11-25T16:00:00Z',
-    updatedAt: '2024-11-29T20:45:00Z',
-  },
-  {
-    id: '4',
-    name: 'Autoatendimento FAQ no Direct',
-    description: 'Responde dúvidas frequentes automaticamente e encaminha para humano se necessário',
-    status: 'ACTIVE',
-    triggerType: 'DM_RECEIVED',
-    triggerConfig: {
-      keywords: {
-        'horário': 'Nosso horário: Seg-Sex 9h-18h, Sáb 9h-13h 🕐',
-        'entrega': 'Entregamos para todo Brasil! Frete grátis acima de R$ 199 📦',
-        'troca': 'Trocas em até 30 dias, sem custo! Basta responder este direct 🔄',
-        'pagamento': 'Aceitamos PIX, cartão (até 12x) e boleto 💳',
-      },
-      fallbackAction: 'ASSIGN_AGENT',
-    },
-    actions: [
-      { type: 'AUTO_REPLY_FAQ', config: {}, delay: 0, order: 1 },
-    ],
-    isRetroactive: false,
-    retroactiveHours: 0,
-    followToUnlock: false,
-    maxActionsPerHour: 200,
-    cooldownMinutes: 0,
-    workingHours: { enabled: true, timezone: 'America/Sao_Paulo', schedule: [{ day: 1, start: '00:00', end: '23:59' }] },
-    stats: { totalTriggered: 892, totalExecuted: 856, totalFailed: 36, lastExecutedAt: '2024-12-04T14:28:00Z' },
-    createdAt: '2024-11-10T11:00:00Z',
-    updatedAt: '2024-12-04T14:28:00Z',
-  },
-  {
-    id: '5',
-    name: 'Follow-to-Unlock - Ebook Grátis',
-    description: 'Entrega ebook gratuito após usuário seguir o perfil',
-    status: 'DRAFT',
-    triggerType: 'COMMENT_POST',
-    triggerConfig: {
-      postIds: ['post_ebook_123'],
-      keywords: ['quero', 'ebook', 'grátis', 'gratis', 'baixar', 'download'],
-    },
-    actions: [
-      { type: 'REPLY_COMMENT', config: { text: 'Quase lá! 👋 Para receber o ebook grátis, só precisa seguir nosso perfil. Já enviamos no direct!' }, delay: 0, order: 1 },
-      { type: 'SEND_DM_WITH_MEDIA', config: { text: 'Aqui está seu ebook! 📚', mediaUrl: 'https://cdn.exemplo.com/ebook-marketing.pdf' }, delay: 2, order: 2 },
-      { type: 'FOLLOW_USER', config: {}, delay: 1, order: 3 },
-    ],
-    isRetroactive: false,
-    retroactiveHours: 0,
-    followToUnlock: true,
-    maxActionsPerHour: 30,
-    cooldownMinutes: 10,
-    workingHours: { enabled: false },
-    stats: { totalTriggered: 0, totalExecuted: 0, totalFailed: 0 },
-    createdAt: '2024-12-01T09:00:00Z',
-    updatedAt: '2024-12-01T09:00:00Z',
-  },
-];
 
 const triggerTypes = [
   { value: 'COMMENT_POST', label: 'Comentário em Post', icon: MessageSquare },
@@ -250,7 +124,7 @@ const actionTypes = [
 ];
 
 export function AutomationsView({ tenantId }: { tenantId?: string }) {
-  const [automations, setAutomations] = useState<Automation[]>(mockAutomations);
+  const [automations, setAutomations] = useState<Automation[]>([]);
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState<string>('all');
   const [triggerFilter, setTriggerFilter] = useState<string>('all');
@@ -271,6 +145,50 @@ export function AutomationsView({ tenantId }: { tenantId?: string }) {
     cooldownMinutes: 1,
     workingHours: { enabled: false },
   });
+
+  const [loading, setLoading] = useState(false);
+  const [apiError, setApiError] = useState<string | null>(null);
+
+  useEffect(() => {
+    const loadAutomations = async () => {
+      setLoading(true);
+      try {
+        const res = await trafficApi.automations.list();
+        const raw: any = Array.isArray(res) ? res : (res?.data || res?.automations || []);
+        setAutomations(
+          raw.map((a: any) => ({
+            id: a.id,
+            name: a.name || '',
+            description: a.description,
+            status: a.status || 'DRAFT',
+            triggerType: a.triggerType || 'COMMENT_POST',
+            triggerConfig: a.triggerConfig || {},
+            actions: Array.isArray(a.actions) ? a.actions : [],
+            isRetroactive: a.isRetroactive ?? false,
+            retroactiveHours: Number(a.retroactiveHours ?? 24),
+            followToUnlock: a.followToUnlock ?? false,
+            maxActionsPerHour: Number(a.maxActionsPerHour ?? 100),
+            cooldownMinutes: Number(a.cooldownMinutes ?? 1),
+            workingHours: a.workingHours || { enabled: false },
+            stats: {
+              totalTriggered: Number(a.stats?.totalTriggered ?? 0),
+              totalExecuted: Number(a.stats?.totalExecuted ?? 0),
+              totalFailed: Number(a.stats?.totalFailed ?? 0),
+              lastExecutedAt: a.stats?.lastExecutedAt,
+            },
+            createdAt: a.createdAt || new Date().toISOString(),
+            updatedAt: a.updatedAt || new Date().toISOString(),
+          }))
+        );
+      } catch (e) {
+        console.warn('Automations list unavailable', e);
+        setApiError('Não foi possível carregar as automações');
+      } finally {
+        setLoading(false);
+      }
+    };
+    loadAutomations();
+  }, [tenantId]);
 
   const filteredAutomations = automations.filter(a => {
     if (searchQuery && !a.name.toLowerCase().includes(searchQuery.toLowerCase())) return false;
@@ -300,23 +218,6 @@ export function AutomationsView({ tenantId }: { tenantId?: string }) {
     REACTION: 'Reação',
   };
 
-  const actionLabels: Record<string, string> = {
-    REPLY_COMMENT: 'Responder Comentário',
-    SEND_DM: 'Enviar DM Simples',
-    SEND_DM_WITH_BUTTON: 'Enviar DM com Botão',
-    SEND_DM_WITH_MEDIA: 'Enviar DM com Mídia',
-    FOLLOW_USER: 'Seguir Usuário',
-    UNFOLLOW_USER: 'Deixar de Seguir',
-    LIKE_COMMENT: 'Curtir Comentário',
-    HIDE_COMMENT: 'Ocultar Comentário',
-    DELETE_COMMENT: 'Excluir Comentário',
-    SEND_WHATSAPP_LINK: 'Enviar Link WhatsApp',
-    SEND_TELEGRAM_LINK: 'Enviar Link Telegram',
-    ASSIGN_AGENT: 'Atribuir Atendente',
-    SEND_FOLLOW_UP: 'Follow-up Automático',
-    REQUEST_RATING: 'Solicitar Avaliação',
-    AUTO_REPLY_FAQ: 'Auto-resposta FAQ',
-  };
 
   const handleStatusChange = (automation: Automation, newStatus: Automation['status']) => {
     setAutomations(prev => prev.map(a => a.id === automation.id ? { ...a, status: newStatus, updatedAt: new Date().toISOString() } : a));
@@ -452,6 +353,11 @@ export function AutomationsView({ tenantId }: { tenantId?: string }) {
       </div>
 
       {/* Automations List */}
+      {(loading || apiError) && (
+        <div className={`card p-3 text-sm ${apiError ? 'text-red-600 dark:text-red-400' : 'text-gray-500 dark:text-gray-400'}`}>
+          {apiError || 'Carregando automações…'}
+        </div>
+      )}
       <div className="card overflow-hidden">
         {filteredAutomations.length === 0 ? (
           <div className="p-12 text-center">

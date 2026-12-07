@@ -23,8 +23,7 @@ export const viewport: Viewport = {
 
 export default function RootLayout({ children }: Readonly<{ children: ReactNode }>) {
   return (
-    <html lang="pt-BR" data-theme="dark" suppressHydrationWarning>
-      <head><script dangerouslySetInnerHTML={{ __html: `try{const theme=localStorage.getItem("vexora:theme");if(theme==="light"||theme==="dark")document.documentElement.dataset.theme=theme}catch{}` }} /></head>
+    <html lang="pt-BR" data-theme="light" suppressHydrationWarning>
       <body>{children}</body>
     </html>
   );

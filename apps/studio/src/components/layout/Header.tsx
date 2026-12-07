@@ -5,8 +5,6 @@ import {
   Menu,
   Search,
   Bell,
-  Moon,
-  Sun,
   User,
   LogOut,
   Settings,
@@ -16,6 +14,7 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { View, viewConfig } from '@/lib/views';
+import { trafficApi } from '@/lib/api';
 
 interface HeaderProps {
   currentView: View;
@@ -32,30 +31,13 @@ export function Header({
   onViewChange,
   user,
 }: HeaderProps) {
-  const [darkMode, setDarkMode] = useState(false);
   const [userMenuOpen, setUserMenuOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [searchLoading, setSearchLoading] = useState(false);
+  const [searchResults, setSearchResults] = useState<Array<{ type: 'campaign' | 'contact'; id: string; name: string; subtitle?: string }>>([]);
   const userMenuRef = useRef<HTMLDivElement>(null);
   const searchRef = useRef<HTMLDivElement>(null);
-
-  useEffect(() => {
-    const saved = localStorage.getItem('darkMode');
-    if (saved) {
-      setDarkMode(saved === 'true');
-    } else if (window.matchMedia('(prefers-color-scheme: dark)').matches) {
-      setDarkMode(true);
-    }
-  }, []);
-
-  useEffect(() => {
-    const root = document.documentElement;
-    if (darkMode) {
-      root.classList.add('dark');
-    } else {
-      root.classList.remove('dark');
-    }
-    localStorage.setItem('darkMode', darkMode.toString());
-  }, [darkMode]);
 
   useEffect(() => {
     function handleClickOutside(event: MouseEvent) {
@@ -69,6 +51,54 @@ export function Header({
     document.addEventListener('mousedown', handleClickOutside);
     return () => document.removeEventListener('mousedown', handleClickOutside);
   }, []);
+
+  useEffect(() => {
+    if (!searchOpen || searchQuery.trim().length < 2) {
+      setSearchResults([]);
+      return;
+    }
+    let cancelled = false;
+    setSearchLoading(true);
+    const term = searchQuery.trim();
+    const timer = setTimeout(async () => {
+      try {
+        const [campaignRes, contactRes] = await Promise.allSettled([
+          trafficApi.campaigns.list({ search: term, limit: 5 }),
+          trafficApi.contacts.list({ search: term, limit: 5 }),
+        ]);
+        if (cancelled) return;
+        const campaigns = campaignRes.status === 'fulfilled'
+          ? (Array.isArray(campaignRes.value) ? campaignRes.value : campaignRes.value?.campaigns || campaignRes.value?.data || [])
+          : [];
+        const contacts = contactRes.status === 'fulfilled'
+          ? (Array.isArray(contactRes.value) ? contactRes.value : contactRes.value?.contacts || contactRes.value?.data || [])
+          : [];
+        setSearchResults([
+          ...campaigns.slice(0, 4).map((c: any) => ({
+            type: 'campaign' as const,
+            id: c.id,
+            name: c.name || 'Campanha',
+            subtitle: `${c.platform || 'Plataforma'} • ${c.status || '—'}`,
+          })),
+          ...contacts.slice(0, 4).map((c: any) => ({
+            type: 'contact' as const,
+            id: c.id,
+            name: c.fullName || c.username || 'Contato',
+            subtitle: `@${c.username || ''}`,
+          })),
+        ]);
+      } catch (error) {
+        if (!cancelled) setSearchResults([]);
+      } finally {
+        if (!cancelled) setSearchLoading(false);
+      }
+    }, 300);
+    return () => {
+      cancelled = true;
+      clearTimeout(timer);
+      setSearchLoading(false);
+    };
+  }, [searchOpen, searchQuery]);
 
   const viewLabel = viewConfig[currentView]?.label || 'Dashboard';
 
@@ -87,7 +117,7 @@ export function Header({
 
           <div className="hidden sm:flex items-center gap-2">
             <Zap className="w-5 h-5 text-[var(--primary)]" />
-            <h1 className="text-lg font-bold text-[var(--text)]">Véxora Studio</h1>
+            <h1 className="text-lg font-bold text-[var(--text)]">{viewLabel}</h1>
           </div>
 
           <div className="hidden lg:flex items-center gap-1 bg-[var(--panel2)] rounded-xl px-2 py-1">
@@ -110,46 +140,61 @@ export function Header({
         {/* Center: Search */}
         <div className="flex-1 max-w-xl mx-4 lg:mx-8">
           <div ref={searchRef} className="relative">
-            <button
-              onClick={() => setSearchOpen(!searchOpen)}
+            <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--muted)]" />
+            <input
+              type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onFocus={() => setSearchOpen(true)}
+              placeholder="Buscar campanhas, contatos..."
               className="w-full px-4 py-2.5 pl-10 rounded-xl bg-[var(--panel2)] border border-[var(--line)] text-[var(--text)] placeholder-[var(--muted)] transition-all duration-200 focus:border-[var(--primary)] focus:ring-2 focus:ring-[color-mix(in_srgb,var(--primary)_30%_var(--panel))]"
               aria-label="Buscar"
-            >
-              <Search className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-[var(--muted)]" />
-            </button>
+            />
 
             {searchOpen && (
               <div className="absolute top-full left-0 right-0 mt-2 bg-[var(--panel)] border border-[var(--line)] rounded-xl shadow-xl overflow-hidden z-50 animate-slideDown">
                 <div className="p-3 border-b border-[var(--line)]">
-                  <p className="text-xs font-semibold text-[var(--muted)] uppercase tracking-wider">Resultados recentes</p>
+                  <p className="text-xs font-semibold text-[var(--muted)] uppercase tracking-wider">
+                    {searchQuery.trim().length >= 2 ? 'Resultados' : 'Buscar'}
+                  </p>
                 </div>
                 <div className="max-h-60 overflow-y-auto">
-                  {[
-                    { type: 'campaign', name: 'Black Friday 2024 - Meta', platform: 'Meta', status: 'active' },
-                    { type: 'campaign', name: 'Google Search - Marca', platform: 'Google', status: 'active' },
-                    { type: 'automation', name: 'Auto-resposta Comentários Reels', platform: 'Instagram', status: 'active' },
-                    { type: 'contact', name: '@joaosilva', platform: 'Instagram', status: 'lead' },
-                    { type: 'contact', name: '@mariasantos', platform: 'Instagram', status: 'customer' },
-                  ].map((item, i) => (
-                    <button
-                      key={i}
-                      className="w-full px-4 py-3 hover:bg-[var(--panel2)] flex items-center gap-3 text-left border-b border-[var(--line)] last:border-0 transition-colors"
-                    >
-                      <div className="w-8 h-8 rounded-lg flex items-center justify-center text-white text-xs font-bold">
-                        {item.type === 'campaign' && <Zap className="w-4 h-4" />}
-                        {item.type === 'automation' && <Settings className="w-4 h-4" />}
-                        {item.type === 'contact' && <User className="w-4 h-4" />}
-                      </div>
-                      <div className="flex-1 min-w-0">
-                        <p className="font-medium text-[var(--text)] truncate">{item.name}</p>
-                        <p className="text-xs text-[var(--muted)]">{item.platform} • {item.status}</p>
-                      </div>
-                    </button>
-                  ))}
+                  {searchQuery.trim().length < 2 ? (
+                    <p className="px-4 py-6 text-sm text-[var(--muted)] text-center">Digite ao menos 2 caracteres para buscar.</p>
+                  ) : searchLoading ? (
+                    <p className="px-4 py-6 text-sm text-[var(--muted)] text-center">Buscando…</p>
+                  ) : searchResults.length === 0 ? (
+                    <p className="px-4 py-6 text-sm text-[var(--muted)] text-center">Nenhum resultado encontrado.</p>
+                  ) : (
+                    searchResults.map((item) => (
+                      <button
+                        key={`${item.type}-${item.id}`}
+                        onClick={() => {
+                          onViewChange(item.type === 'campaign' ? 'campaigns' : 'contacts');
+                          setSearchOpen(false);
+                        }}
+                        className="w-full px-4 py-3 hover:bg-[var(--panel2)] flex items-center gap-3 text-left border-b border-[var(--line)] last:border-0 transition-colors"
+                      >
+                        <div className="w-8 h-8 rounded-lg flex items-center justify-center bg-[var(--panel2)] text-[var(--primary)]">
+                          {item.type === 'campaign' ? <Zap className="w-4 h-4" /> : <User className="w-4 h-4" />}
+                        </div>
+                        <div className="flex-1 min-w-0">
+                          <p className="font-medium text-[var(--text)] truncate">{item.name}</p>
+                          <p className="text-xs text-[var(--muted)] truncate">{item.subtitle}</p>
+                        </div>
+                      </button>
+                    ))
+                  )}
                 </div>
                 <div className="p-3 border-t border-[var(--line)]">
-                  <button className="w-full text-center text-sm text-[var(--primary)] font-medium hover:opacity-80 transition-opacity">
-                    Ver todos os resultados
+                  <button
+                    onClick={() => {
+                      onViewChange('campaigns');
+                      setSearchOpen(false);
+                    }}
+                    className="w-full text-center text-sm text-[var(--primary)] font-medium hover:opacity-80 transition-opacity"
+                  >
+                    Ver campanhas
                   </button>
                 </div>
               </div>
@@ -165,14 +210,7 @@ export function Header({
             Nova Campanha
           </button>
 
-          {/* Theme Toggle */}
-          <button
-            onClick={() => setDarkMode(!darkMode)}
-            className="p-2.5 rounded-xl bg-[var(--panel2)] text-[var(--muted)] hover:bg-[color-mix(in_srgb,var(--panel2)_90%_,var(--panel))] transition-colors"
-            aria-label={darkMode ? 'Modo claro' : 'Modo escuro'}
-          >
-            {darkMode ? <Sun className="w-5 h-5" /> : <Moon className="w-5 h-5" />}
-          </button>
+          {/* Theme is configured per company in Studio > Aparência. */}
 
           {/* Notifications */}
           <button className="relative p-2.5 rounded-xl bg-[var(--panel2)] text-[var(--muted)] hover:bg-[color-mix(in_srgb,var(--panel2)_90%_,var(--panel))] transition-colors">

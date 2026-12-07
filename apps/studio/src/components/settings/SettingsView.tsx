@@ -1,6 +1,8 @@
 'use client';
 
-import { useState } from 'react';
+import { useState, useEffect } from 'react';
+import { trafficApi } from '@/lib/api';
+import { applyStudioAppearance, sanitizeHex } from '@/lib/appearance';
 import {
   Instagram,
   Chrome,
@@ -36,9 +38,6 @@ import {
   Edit,
   Target,
   Users,
-  Sun,
-  Moon,
-  Monitor,
   Download,
 } from 'lucide-react';
 
@@ -53,90 +52,134 @@ interface IntegrationConfig {
   scopes?: string[];
 }
 
-const mockIntegrations: IntegrationConfig[] = [
-  {
-    id: 'meta',
-    name: 'Meta Ads (Facebook/Instagram)',
-    icon: Instagram,
-    color: 'bg-blue-600',
-    connected: true,
-    config: {
-      adAccountId: 'act_123456789',
-      appId: '123456789012345',
-      accessToken: 'EAAG...',
-      tokenExpiresAt: '2025-06-15T00:00:00Z',
-      pixelIds: ['1234567890123456'],
-      businessId: '123456789012345',
-    },
-    lastSync: '2024-12-04T14:30:00Z',
-    scopes: ['ads_management', 'ads_read', 'business_management', 'pages_show_list', 'instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages', 'instagram_manage_insights'],
-  },
-  {
-    id: 'google',
-    name: 'Google Ads',
-    icon: Chrome,
-    color: 'bg-blue-500',
-    connected: true,
-    config: {
-      customerId: '123-456-7890',
-      developerToken: 'ABCDEF123456',
-      loginCustomerId: '9876543210',
-      refreshToken: '1//0x...',
-      accessToken: 'ya29...',
-      tokenExpiresAt: '2024-12-04T20:00:00Z',
-    },
-    lastSync: '2024-12-04T14:25:00Z',
-    scopes: ['https://www.googleapis.com/auth/adwords'],
-  },
-  {
-    id: 'tiktok',
-    name: 'TikTok Ads',
-    icon: Music,
-    color: 'bg-gray-900',
-    connected: false,
-    config: {
-      advertiserId: '',
-      appId: '',
-      appSecret: '',
-      accessToken: '',
-    },
-    scopes: ['advertiser_management', 'ad_management', 'report_management', 'audience_management'],
-  },
-  {
-    id: 'zernio',
-    name: 'Zernio (WhatsApp/Instagram API)',
-    icon: Bot,
-    color: 'bg-green-600',
-    connected: true,
-    config: {
-      apiKey: 'zrn_live_...',
-      webhookSecret: 'whsec_...',
-      webhookUrl: 'https://vexora.com/api/webhooks/zernio',
-    },
-    lastSync: '2024-12-04T14:32:00Z',
-  },
-  {
-    id: 'instagram_graph',
-    name: 'Instagram Graph API (Direto)',
-    icon: Instagram,
-    color: 'bg-pink-600',
-    connected: true,
-    config: {
-      businessAccountId: '17841400000000001',
-      pageAccessToken: 'EAAG...',
-      pageId: '123456789012345',
-      webhookVerifyToken: 'vexora_verify_123',
-    },
-    lastSync: '2024-12-04T14:28:00Z',
-    scopes: ['instagram_basic', 'instagram_manage_comments', 'instagram_manage_messages', 'instagram_manage_insights', 'pages_messaging', 'pages_show_list'],
-  },
-];
-
 export function SettingsView({ tenantId }: { tenantId?: string }) {
+  const [integrations, setIntegrations] = useState<IntegrationConfig[]>([]);
+  const [loadingIntegrations, setLoadingIntegrations] = useState(false);
   const [activeTab, setActiveTab] = useState<'integrations' | 'automation' | 'webhooks' | 'team' | 'billing' | 'appearance'>('integrations');
   const [showToken, setShowToken] = useState<Record<string, boolean>>({});
   const [testingConnection, setTestingConnection] = useState<string | null>(null);
   const [saved, setSaved] = useState(false);
+  const [appearance, setAppearance] = useState<{
+    primaryColor: string;
+    themeMode: 'light' | 'dark';
+    sidebarBackground: string;
+    sidebarForeground: string;
+    sidebarHover: string;
+    sidebarBackgroundInDark: boolean;
+  }>({
+    primaryColor: '#4F46E5',
+    themeMode: 'light',
+    sidebarBackground: '',
+    sidebarForeground: '',
+    sidebarHover: '',
+    sidebarBackgroundInDark: false,
+  });
+  const [appearanceBusy, setAppearanceBusy] = useState(false);
+  const [appearanceNotice, setAppearanceNotice] = useState('');
+
+  useEffect(() => {
+    trafficApi.brand.get()
+      .then((data) => {
+        if (!data) return;
+        const next = {
+          primaryColor: data.primaryColor || '#4F46E5',
+          themeMode: data.themeMode === 'dark' ? 'dark' as const : 'light' as const,
+          sidebarBackground: data.sidebarBackground || '',
+          sidebarForeground: data.sidebarForeground || '',
+          sidebarHover: data.sidebarHover || '',
+          sidebarBackgroundInDark: data.sidebarBackgroundInDark === true,
+        };
+        setAppearance(next);
+        document.documentElement.dataset.theme = next.themeMode;
+        document.documentElement.classList.toggle('dark', next.themeMode === 'dark');
+        applyStudioAppearance(next, next.themeMode);
+      })
+      .catch(() => { /* mantém o padrão claro */ });
+  }, []);
+
+  const updateAppearance = (patch: Partial<typeof appearance>) => {
+    setAppearance((current) => {
+      const next = { ...current, ...patch };
+      const mode = next.themeMode === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = mode;
+      document.documentElement.classList.toggle('dark', mode === 'dark');
+      applyStudioAppearance(next, mode);
+      return next;
+    });
+    setAppearanceNotice('');
+  };
+
+  const saveAppearance = async () => {
+    setAppearanceBusy(true);
+    setAppearanceNotice('');
+    try {
+      const saved = await trafficApi.brand.update({
+        ...appearance,
+        primaryColor: sanitizeHex(appearance.primaryColor) || '#4F46E5',
+        sidebarBackground: sanitizeHex(appearance.sidebarBackground),
+        sidebarForeground: sanitizeHex(appearance.sidebarForeground),
+        sidebarHover: sanitizeHex(appearance.sidebarHover),
+      });
+      const next = { ...appearance, ...(saved || {}) } as typeof appearance;
+      setAppearance(next);
+      const mode = next.themeMode === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = mode;
+      document.documentElement.classList.toggle('dark', mode === 'dark');
+      applyStudioAppearance(next, mode);
+      setAppearanceNotice('Aparência salva para esta empresa.');
+    } catch {
+      setAppearanceNotice('Não foi possível salvar. Confirme sua permissão de administrador.');
+    } finally {
+      setAppearanceBusy(false);
+    }
+  };
+
+  useEffect(() => {
+    const loadIntegrations = async () => {
+      setLoadingIntegrations(true);
+      try {
+        const res = await trafficApi.integrations.list();
+        const raw = Array.isArray(res) ? res : (res?.data || res || []);
+        const icons: Record<string, React.ComponentType<{ className?: string }>> = {
+          meta: Instagram,
+          google: Chrome,
+          tiktok: Music,
+          zernio: Bot,
+          'instagram-graph': Instagram,
+        };
+        const colors: Record<string, string> = {
+          meta: 'bg-blue-600',
+          google: 'bg-blue-500',
+          tiktok: 'bg-gray-900',
+          zernio: 'bg-green-600',
+          'instagram-graph': 'bg-pink-600',
+        };
+        const names: Record<string, string> = {
+          meta: 'Meta Ads (Facebook/Instagram)',
+          google: 'Google Ads',
+          tiktok: 'TikTok Ads',
+          zernio: 'Zernio (WhatsApp/Instagram API)',
+          'instagram-graph': 'Instagram Graph API (Direto)',
+        };
+        setIntegrations(raw.map((p: any) => ({
+          id: p.platform || p.id || '',
+          name: names[p.platform || p.id] || p.platform || p.id || 'Integração',
+          icon: icons[p.platform || p.id] || Zap,
+          color: colors[p.platform || p.id] || 'bg-gray-600',
+          connected: p.connected ?? p.status === 'active',
+          config: p.config || {},
+          lastSync: p.lastSync ?? p.updatedAt,
+          scopes: p.scopes || [],
+        })));
+      } catch (e) {
+        console.warn('Settings integrations unavailable', e);
+        setIntegrations([]);
+      } finally {
+        setLoadingIntegrations(false);
+      }
+    };
+    loadIntegrations();
+  }, []);
 
   const tabs = [
     { id: 'integrations', label: 'Integrações', icon: Zap },
@@ -149,9 +192,15 @@ export function SettingsView({ tenantId }: { tenantId?: string }) {
 
   const handleTestConnection = async (integrationId: string) => {
     setTestingConnection(integrationId);
-    await new Promise(resolve => setTimeout(resolve, 2000));
-    setTestingConnection(null);
-    alert(`Conexão com ${integrationId} testada com sucesso!`);
+    try {
+      await trafficApi.integrations.test(integrationId);
+      alert(`Conexão com ${integrationId} testada com sucesso!`);
+    } catch (e) {
+      console.warn('Integration test failed', e);
+      alert(`Falha ao testar conexão com ${integrationId}`);
+    } finally {
+      setTestingConnection(null);
+    }
   };
 
   const handleSave = () => {
@@ -214,121 +263,129 @@ export function SettingsView({ tenantId }: { tenantId?: string }) {
             <div className="space-y-6">
               <div className="flex items-center justify-between">
                 <h3 className="text-lg font-semibold text-gray-900 dark:text-white">Integrações de Plataformas de Anúncios</h3>
-                <span className="badge badge-primary">3 de 5 conectadas</span>
+                <span className={`badge ${integrations.filter(i => i.connected).length > 0 ? 'badge-success' : 'badge-gray'}`}>
+                  {integrations.filter(i => i.connected).length} de {integrations.length} conectadas
+                </span>
               </div>
 
-              <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
-                {mockIntegrations.map((integration) => {
-                  const Icon = integration.icon;
-                  const scopes = integration.scopes || [];
+              {loadingIntegrations ? (
+                <div className="flex items-center justify-center py-12">
+                  <div className="spin h-6 w-6 rounded-full border-2 border-[var(--line)] border-t-[var(--primary)]" />
+                </div>
+              ) : (
+                <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                  {integrations.map((integration) => {
+                    const Icon = integration.icon;
+                    const scopes = integration.scopes || [];
 
-                  return (
-                    <div key={integration.id} className={`card p-6 border-2 ${integration.connected ? 'border-green-200 dark:border-green-800' : 'border-gray-200 dark:border-gray-700'}`}>
-                      <div className="flex items-start justify-between mb-4">
-                        <div className="flex items-center gap-3">
-                          <div className={`p-3 rounded-xl ${integration.color} text-white`}>
-                            <Icon className="w-6 h-6" />
-                          </div>
-                          <div>
-                            <h4 className="font-semibold text-gray-900 dark:text-white">{integration.name}</h4>
-                            <div className="flex items-center gap-2 mt-1">
-                              <span className={`badge ${integration.connected ? 'badge-success' : 'badge-gray'}`}>
-                                {integration.connected ? 'Conectado' : 'Desconectado'}
-                              </span>
-                              {integration.lastSync && (
-                                <span className="text-xs text-gray-500">Última sync: {new Date(integration.lastSync).toLocaleString('pt-BR')}</span>
-                              )}
+                    return (
+                      <div key={integration.id} className={`card p-6 border-2 ${integration.connected ? 'border-green-200 dark:border-green-800' : 'border-gray-200 dark:border-gray-700'}`}>
+                        <div className="flex items-start justify-between mb-4">
+                          <div className="flex items-center gap-3">
+                            <div className={`p-3 rounded-xl ${integration.color} text-white`}>
+                              <Icon className="w-6 h-6" />
+                            </div>
+                            <div>
+                              <h4 className="font-semibold text-gray-900 dark:text-white">{integration.name}</h4>
+                              <div className="flex items-center gap-2 mt-1">
+                                <span className={`badge ${integration.connected ? 'badge-success' : 'badge-gray'}`}>
+                                  {integration.connected ? 'Conectado' : 'Desconectado'}
+                                </span>
+                                {integration.lastSync && (
+                                  <span className="text-xs text-gray-500">Última sync: {new Date(integration.lastSync).toLocaleString('pt-BR')}</span>
+                                )}
+                              </div>
                             </div>
                           </div>
+                          {integration.connected && (
+                            <button className="btn btn-ghost btn-icon btn-sm" onClick={() => handleTestConnection(integration.id)} disabled={testingConnection === integration.id}>
+                              {testingConnection === integration.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wrench className="w-4 h-4" />}
+                            </button>
+                          )}
                         </div>
-                        {integration.connected && (
-                          <button className="btn btn-ghost btn-icon btn-sm" onClick={() => handleTestConnection(integration.id)} disabled={testingConnection === integration.id}>
-                            {testingConnection === integration.id ? <Loader2 className="w-4 h-4 animate-spin" /> : <Wrench className="w-4 h-4" />}
-                          </button>
+
+                        {integration.connected ? (
+                          <div className="space-y-4">
+                            <div>
+                              <label className="label">ID da Conta / Identificador</label>
+                              <div className="flex items-center gap-2">
+                                <code className="flex-1 bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-lg text-sm font-mono">{integration.config.adAccountId || integration.config.customerId || integration.config.businessAccountId || integration.config.advertiserId || 'N/A'}</code>
+                                <button className="btn btn-ghost btn-icon btn-sm" onClick={() => copyToClipboard(integration.config.adAccountId || integration.config.customerId || '')}><Copy className="w-4 h-4" /></button>
+                              </div>
+                            </div>
+
+                            <div>
+                              <label className="label">Access Token</label>
+                              <div className="flex items-center gap-2">
+                                <input
+                                  type={showToken[integration.id] ? 'text' : 'password'}
+                                  className="input flex-1 font-mono text-xs"
+                                  value={integration.config.accessToken || integration.config.refreshToken || ''}
+                                  readOnly
+                                />
+                                <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setShowToken(prev => ({ ...prev, [integration.id]: !prev[integration.id] }))}>
+                                  {showToken[integration.id] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
+                                </button>
+                                <button className="btn btn-ghost btn-icon btn-sm" onClick={() => copyToClipboard(integration.config.accessToken || integration.config.refreshToken || '')}><Copy className="w-4 h-4" /></button>
+                              </div>
+                              <p className="text-xs text-gray-500 mt-1">Expira em: {integration.config.tokenExpiresAt ? new Date(integration.config.tokenExpiresAt).toLocaleString('pt-BR') : 'Não informado'}</p>
+                            </div>
+
+                            {scopes.length > 0 && (
+                              <div>
+                                <label className="label flex items-center justify-between">
+                                  Permissões (Scopes)
+                                  <span className="badge badge-gray">{scopes.length}</span>
+                                </label>
+                                <div className="flex flex-wrap gap-1 mt-2">
+                                  {scopes.map((scope, i) => (
+                                    <span key={i} className="badge badge-gray text-xs px-2 py-1">{scope}</span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            {integration.config.pixelIds && integration.config.pixelIds.length > 0 && (
+                              <div>
+                                <label className="label">Pixels Configurados</label>
+                                <div className="flex flex-wrap gap-2">
+                                  {integration.config.pixelIds.map((pixel: string, i: number) => (
+                                    <span key={i} className="badge badge-blue text-sm">{pixel}</span>
+                                  ))}
+                                </div>
+                              </div>
+                            )}
+
+                            <div className="pt-4 border-t border-gray-200 dark:border-gray-800 flex justify-end gap-2">
+                              <button className="btn btn-outline btn-sm" onClick={() => {}}><ExternalLink className="w-3.5 h-3.5" /> Gerenciar no Provedor</button>
+                              <button className="btn btn-danger btn-sm" onClick={() => { if (confirm('Desconectar esta integração?')) alert('Desconectado!') }}><Trash2 className="w-3.5 h-3.5" /> Desconectar</button>
+                            </div>
+                          </div>
+                        ) : (
+                          <div className="text-center py-8">
+                            <p className="text-gray-500 dark:text-gray-400 mb-4">Conecte sua conta para gerenciar campanhas e acessar dados em tempo real.</p>
+                            <button className="btn btn-primary"><Plus className="w-4 h-4" /> Conectar {integration.name}</button>
+                          </div>
                         )}
                       </div>
+                    );
+                  })}
 
-                      {integration.connected ? (
-                        <div className="space-y-4">
-                          <div>
-                            <label className="label">ID da Conta / Identificador</label>
-                            <div className="flex items-center gap-2">
-                              <code className="flex-1 bg-gray-100 dark:bg-gray-800 px-3 py-2 rounded-lg text-sm font-mono">{integration.config.adAccountId || integration.config.customerId || integration.config.businessAccountId || integration.config.advertiserId || 'N/A'}</code>
-                              <button className="btn btn-ghost btn-icon btn-sm" onClick={() => copyToClipboard(integration.config.adAccountId || integration.config.customerId || '')}><Copy className="w-4 h-4" /></button>
-                            </div>
-                          </div>
-
-                          <div>
-                            <label className="label">Access Token</label>
-                            <div className="flex items-center gap-2">
-                              <input
-                                type={showToken[integration.id] ? 'text' : 'password'}
-                                className="input flex-1 font-mono text-xs"
-                                value={integration.config.accessToken || integration.config.refreshToken || ''}
-                                readOnly
-                              />
-                              <button className="btn btn-ghost btn-icon btn-sm" onClick={() => setShowToken(prev => ({ ...prev, [integration.id]: !prev[integration.id] }))}>
-                                {showToken[integration.id] ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-                              </button>
-                              <button className="btn btn-ghost btn-icon btn-sm" onClick={() => copyToClipboard(integration.config.accessToken || integration.config.refreshToken || '')}><Copy className="w-4 h-4" /></button>
-                            </div>
-                            <p className="text-xs text-gray-500 mt-1">Expira em: {integration.config.tokenExpiresAt ? new Date(integration.config.tokenExpiresAt).toLocaleString('pt-BR') : 'Não informado'}</p>
-                          </div>
-
-                          {scopes.length > 0 && (
-                            <div>
-                              <label className="label flex items-center justify-between">
-                                Permissões (Scopes)
-                                <span className="badge badge-gray">{scopes.length}</span>
-                              </label>
-                              <div className="flex flex-wrap gap-1 mt-2">
-                                {scopes.map((scope, i) => (
-                                  <span key={i} className="badge badge-gray text-xs px-2 py-1">{scope}</span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          {integration.config.pixelIds && integration.config.pixelIds.length > 0 && (
-                            <div>
-                              <label className="label">Pixels Configurados</label>
-                              <div className="flex flex-wrap gap-2">
-                                {integration.config.pixelIds.map((pixel: string, i: number) => (
-                                  <span key={i} className="badge badge-blue text-sm">{pixel}</span>
-                                ))}
-                              </div>
-                            </div>
-                          )}
-
-                          <div className="pt-4 border-t border-gray-200 dark:border-gray-800 flex justify-end gap-2">
-                            <button className="btn btn-outline btn-sm" onClick={() => {}}><ExternalLink className="w-3.5 h-3.5" /> Gerenciar no Provedor</button>
-                            <button className="btn btn-danger btn-sm" onClick={() => { if (confirm('Desconectar esta integração?')) alert('Desconectado!') }}><Trash2 className="w-3.5 h-3.5" /> Desconectar</button>
-                          </div>
-                        </div>
-                      ) : (
-                        <div className="text-center py-8">
-                          <p className="text-gray-500 dark:text-gray-400 mb-4">Conecte sua conta para gerenciar campanhas e acessar dados em tempo real.</p>
-                          <button className="btn btn-primary"><Plus className="w-4 h-4" /> Conectar {integration.name}</button>
-                        </div>
-                      )}
+                  {/* Add New Integration */}
+                  <div className="card p-6 border-2 border-dashed border-gray-300 dark:border-gray-700">
+                    <div className="text-center">
+                      <Plus className="w-12 h-12 text-gray-400 mx-auto mb-4" />
+                      <h4 className="font-semibold text-gray-900 dark:text-white mb-2">Adicionar Nova Integração</h4>
+                      <p className="text-gray-500 dark:text-gray-400 mb-4">Configure integrações personalizadas ou contas adicionais</p>
+                      <div className="flex justify-center gap-3">
+                        <button className="btn btn-outline"><Plus className="w-4 h-4" /> Meta Ads Adicional</button>
+                        <button className="btn btn-outline"><Plus className="w-4 h-4" /> Google Ads Adicional</button>
+                        <button className="btn btn-outline"><Plus className="w-4 h-4" /> TikTok Ads</button>
+                      </div>
                     </div>
-                  );
-                })}
-              </div>
-
-              {/* Add New Integration */}
-              <div className="card p-6 border-2 border-dashed border-gray-300 dark:border-gray-700">
-                <div className="text-center">
-                  <Plus className="w-12 h-12 text-gray-400 mx-auto mb-4" />
-                  <h4 className="font-semibold text-gray-900 dark:text-white mb-2">Adicionar Nova Integração</h4>
-                  <p className="text-gray-500 dark:text-gray-400 mb-4">Configure integrações personalizadas ou contas adicionais</p>
-                  <div className="flex justify-center gap-3">
-                    <button className="btn btn-outline"><Plus className="w-4 h-4" /> Meta Ads Adicional</button>
-                    <button className="btn btn-outline"><Plus className="w-4 h-4" /> Google Ads Adicional</button>
-                    <button className="btn btn-outline"><Plus className="w-4 h-4" /> TikTok Ads</button>
                   </div>
                 </div>
-              </div>
+              )}
             </div>
           )}
 
@@ -785,18 +842,87 @@ export function SettingsView({ tenantId }: { tenantId?: string }) {
 
               <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
                 <div className="card p-6">
-                  <h4 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2"><Palette className="w-5 h-5" /> Tema</h4>
-                  <div className="grid grid-cols-3 gap-4">
-                    {[
-                      { id: 'light', label: 'Claro', icon: Sun },
-                      { id: 'dark', label: 'Escuro', icon: Moon },
-                      { id: 'system', label: 'Sistema', icon: Monitor },
-                    ].map(theme => (
-                      <button key={theme.id} className="p-4 rounded-xl border-2 border-gray-200 dark:border-gray-700 hover:border-pink-300 transition-colors text-center">
-                        <theme.icon className="w-6 h-6 mx-auto mb-2 text-gray-500" />
-                        <p className="font-medium text-gray-900 dark:text-white">{theme.label}</p>
+                  <h4 className="font-semibold text-gray-900 dark:text-white mb-4 flex items-center gap-2"><Palette className="w-5 h-5" /> Aparência da empresa</h4>
+                  <div className="space-y-4">
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-1 w-4 h-4"
+                        checked={appearance.themeMode === 'dark'}
+                        onChange={e => updateAppearance({ themeMode: e.target.checked ? 'dark' : 'light' })}
+                      />
+                      <span>
+                        <span className="block font-medium text-gray-900 dark:text-white">Ativar modo escuro</span>
+                        <span className="block text-sm text-gray-500 dark:text-gray-400">O claro é o padrão. Esta escolha vale só para esta empresa.</span>
+                      </span>
+                    </label>
+                    <div>
+                      <label className="label">Cor principal</label>
+                      <div className="flex items-center gap-2">
+                        <input
+                          type="color"
+                          className="w-10 h-10 rounded border border-gray-300 bg-transparent p-0"
+                          value={appearance.primaryColor}
+                          onChange={e => updateAppearance({ primaryColor: e.target.value.toUpperCase() })}
+                          aria-label="Cor principal"
+                        />
+                        <input
+                          type="text"
+                          className="input w-32"
+                          value={appearance.primaryColor}
+                          maxLength={7}
+                          onChange={e => updateAppearance({ primaryColor: e.target.value })}
+                          aria-label="Cor principal em hexadecimal"
+                        />
+                      </div>
+                    </div>
+                    <div>
+                      <label className="label">Fundo da sidebar (modo claro)</label>
+                      <div className="flex flex-wrap items-center gap-2">
+                        <input
+                          type="color"
+                          className="w-10 h-10 rounded border border-gray-300 bg-transparent p-0"
+                          value={appearance.sidebarBackground || '#FFFFFF'}
+                          onChange={e => updateAppearance({ sidebarBackground: e.target.value.toUpperCase() })}
+                          aria-label="Cor de fundo da sidebar"
+                        />
+                        <input
+                          type="text"
+                          className="input w-32"
+                          placeholder="#FFFFFF"
+                          value={appearance.sidebarBackground}
+                          maxLength={7}
+                          onChange={e => updateAppearance({ sidebarBackground: e.target.value.toUpperCase() })}
+                          aria-label="Cor de fundo da sidebar em hexadecimal"
+                        />
+                        <button
+                          type="button"
+                          className="btn btn-outline btn-sm"
+                          onClick={() => updateAppearance({ sidebarBackground: '', sidebarForeground: '', sidebarHover: '', sidebarBackgroundInDark: false })}
+                        >
+                          Limpar
+                        </button>
+                      </div>
+                    </div>
+                    <label className="flex items-start gap-3 cursor-pointer">
+                      <input
+                        type="checkbox"
+                        className="mt-1 w-4 h-4"
+                        checked={appearance.sidebarBackgroundInDark}
+                        disabled={!appearance.sidebarBackground}
+                        onChange={e => updateAppearance({ sidebarBackgroundInDark: e.target.checked })}
+                      />
+                      <span>
+                        <span className="block font-medium text-gray-900 dark:text-white">Aplicar a cor da sidebar também no modo escuro</span>
+                        <span className="block text-sm text-gray-500 dark:text-gray-400">Sem marcar, o modo escuro mantém a sidebar padrão.</span>
+                      </span>
+                    </label>
+                    <div className="pt-4 border-t border-gray-200 dark:border-gray-800 flex flex-wrap items-center gap-3">
+                      <button type="button" className="btn btn-primary" onClick={() => void saveAppearance()} disabled={appearanceBusy}>
+                        {appearanceBusy ? 'Salvando…' : 'Salvar aparência'}
                       </button>
-                    ))}
+                      {appearanceNotice ? <span className="text-sm text-gray-500 dark:text-gray-400">{appearanceNotice}</span> : null}
+                    </div>
                   </div>
                 </div>
 

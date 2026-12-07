@@ -282,8 +282,6 @@ const navigation: { section: string; items: NavigationItem[] }[] = [
     { label: "Automação", icon: "workflow", children: [{ label: "Chatbots", icon: "sparkles" }, { label: "Workflows", icon: "workflow" }, { label: "Agentes de IA", icon: "sparkles" }] },
     { label: "Financeiro", icon: "wallet", children: [{ label: "Asaas", icon: "wallet" }, { label: "InfinitePay", icon: "sparkles" }, { label: "Stripe", icon: "globe" }] },
     { label: "Documentos", icon: "file-text" },
-    { label: "Véxora Studio", icon: "sparkles", external: true, url: process.env.NEXT_PUBLIC_STUDIO_URL || "https://studio.vexorasuite.com.br" },
-    { label: "Tráfego Pago", icon: "megaphone", external: true, url: process.env.NEXT_PUBLIC_TRAFFIC_URL || "https://traffic.vexorasuite.com.br" },
   ] },
   { section: "ADMINISTRAÇÃO", items: [{ label: "Atendentes", icon: "users" }, { label: "Conexões", icon: "share" }, { label: "Catálogo", icon: "package" }, { label: "Curso", icon: "graduation-cap" }, { label: "Planos e preços", icon: "sparkles" }, { label: "Configurações", icon: "settings" }] },
 ];
@@ -458,15 +456,15 @@ export default function HomePage() {
     };
   }, [menuOpen, workspaceInfoOpen]);
     type ThemeMode = "light" | "dark";
-  type BrandAssets = {primaryColor:string;logoLight:string;logoDark:string;favicon:string;logoShape:"square"|"round"|"rectangular";logoMaxWidth?:number;logoMaxHeight?:number;showCompanyName:boolean;fontScalePercent?:number;sidebarBackground?:string;sidebarForeground?:string;sidebarHover?:string};
-  const defaultBrandAssets:BrandAssets={primaryColor:"#4F46E5",logoLight:"",logoDark:"",favicon:"",logoShape:"rectangular",logoMaxWidth:160,logoMaxHeight:40,showCompanyName:true,fontScalePercent:100,sidebarBackground:"",sidebarForeground:"",sidebarHover:""};
+  type BrandAssets = {primaryColor:string;logoLight:string;logoDark:string;favicon:string;logoShape:"square"|"round"|"rectangular";logoMaxWidth?:number;logoMaxHeight?:number;showCompanyName:boolean;fontScalePercent?:number;sidebarBackground?:string;sidebarForeground?:string;sidebarHover?:string;themeMode?:"light"|"dark";sidebarBackgroundInDark?:boolean};
+  const defaultBrandAssets:BrandAssets={primaryColor:"#4F46E5",logoLight:"",logoDark:"",favicon:"",logoShape:"rectangular",logoMaxWidth:160,logoMaxHeight:40,showCompanyName:true,fontScalePercent:100,sidebarBackground:"",sidebarForeground:"",sidebarHover:"",themeMode:"light",sidebarBackgroundInDark:false};
   const brandApplyRef = useRef<((themeName: string) => void) | null>(null);
-  const [theme, setTheme] = useState<ThemeMode>("dark");
+  const [theme, setTheme] = useState<ThemeMode>("light");
   const [themeReady,setThemeReady]=useState(false);
   const [sidebarColorMenu,setSidebarColorMenu]=useState<{x:number;y:number}|null>(null);
   const [sidebarColorSaving,setSidebarColorSaving]=useState(false);
   const [sidebarColorError,setSidebarColorError]=useState("");
-  const [sidebarDraft,setSidebarDraft]=useState<{sidebarBackground:string;sidebarForeground:string;sidebarHover:string}|null>(null);
+  const [sidebarDraft,setSidebarDraft]=useState<{sidebarBackground:string;sidebarForeground:string;sidebarHover:string;sidebarBackgroundInDark:boolean}|null>(null);
   const [brandAssets,setBrandAssets] = useState<BrandAssets>(defaultBrandAssets);
   const [brandPanelAnchor,setBrandPanelAnchor] = useState<{x:number;y:number}|null>(null);
   const [greeting,setGreeting] = useState("Bom dia");
@@ -478,13 +476,14 @@ export default function HomePage() {
   const onBrandSaved = (saved: import("../lib/brand-theme").BrandAssets) => {
     const next = { ...defaultBrandAssets, ...saved } as BrandAssets;
     setBrandAssets(next);
+    if (next.themeMode === "light" || next.themeMode === "dark") setTheme(next.themeMode);
     applyBrandAll(next, currentTheme());
     brandApplyRef.current = (themeName: string) => applyBrandAll(next, themeName);
   };
   const validOrEmpty = (v: string) => v === "" || /^#[0-9a-fA-F]{6}$/.test(v);
   const setSidebarField = (key: "sidebarBackground" | "sidebarForeground" | "sidebarHover", rawValue: string) => {
     setSidebarDraft(prev => {
-      const base = prev || { sidebarBackground: brandAssets.sidebarBackground || "", sidebarForeground: brandAssets.sidebarForeground || "", sidebarHover: brandAssets.sidebarHover || "" };
+      const base = prev || { sidebarBackground: brandAssets.sidebarBackground || "", sidebarForeground: brandAssets.sidebarForeground || "", sidebarHover: brandAssets.sidebarHover || "", sidebarBackgroundInDark: brandAssets.sidebarBackgroundInDark === true };
       const next = { ...base, [key]: rawValue.trim().toUpperCase() };
       if (validOrEmpty(next.sidebarBackground) && validOrEmpty(next.sidebarForeground) && validOrEmpty(next.sidebarHover)) {
         applyBrandAll({ ...brandAssets, ...next }, currentTheme());
@@ -494,7 +493,7 @@ export default function HomePage() {
   };
   const openSidebarColorMenu = (x: number, y: number) => {
     setSidebarColorError("");
-    setSidebarDraft({ sidebarBackground: brandAssets.sidebarBackground || "", sidebarForeground: brandAssets.sidebarForeground || "", sidebarHover: brandAssets.sidebarHover || "" });
+    setSidebarDraft({ sidebarBackground: brandAssets.sidebarBackground || "", sidebarForeground: brandAssets.sidebarForeground || "", sidebarHover: brandAssets.sidebarHover || "", sidebarBackgroundInDark: brandAssets.sidebarBackgroundInDark === true });
     setSidebarColorMenu({ x, y: Math.max(8, Math.min(y, Math.max(8, window.innerHeight - 480))) });
   };
   const closeSidebarColorMenu = (revert: boolean) => {
@@ -511,6 +510,8 @@ export default function HomePage() {
         sidebarBackground: sanitizeHex(sidebarDraft.sidebarBackground),
         sidebarForeground: sanitizeHex(sidebarDraft.sidebarForeground),
         sidebarHover: sanitizeHex(sidebarDraft.sidebarHover),
+        sidebarBackgroundInDark: sidebarDraft.sidebarBackgroundInDark,
+        themeMode: theme,
       };
       const payload = { ...brandAssets, ...clean };
       const response = await fetch("/api/backend/contacts/brand-settings", { method: "PATCH", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
@@ -538,10 +539,12 @@ export default function HomePage() {
     return () => { document.removeEventListener("keydown", onKey); document.removeEventListener("mousedown", onDown); };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [sidebarColorMenu, brandAssets]);
-  useEffect(() => { try { const saved = localStorage.getItem("vexora:theme"); if(saved==="dark"||saved==="light")setTheme(saved); } catch {} finally{setThemeReady(true)} }, []);
-  useEffect(() => { if(!themeReady)return; document.documentElement.dataset.theme = theme; applyThemeColor(theme); try { localStorage.setItem("vexora:theme", theme); } catch {} brandApplyRef.current?.(theme); }, [theme,themeReady]);
+  useEffect(() => { try { const slug = session?.tenant.slug; const saved = slug ? localStorage.getItem(`vexora:theme:${slug}`) : null; setTheme(saved === "dark" ? "dark" : "light"); } catch { setTheme("light"); } finally{setThemeReady(true)} }, [session?.tenant.slug]);
+  useEffect(() => { if(!themeReady)return; document.documentElement.dataset.theme = theme; applyThemeColor(theme); try { const key = session?.tenant.slug ? `vexora:theme:${session.tenant.slug}` : "vexora:theme"; localStorage.setItem(key, theme); } catch {} brandApplyRef.current?.(theme); }, [theme,themeReady,session?.tenant.slug]);
+  // Prévia de tema disparada pelo painel de aparência (ainda não salva).
+  useEffect(() => { const onPreview=(event:Event)=>{const mode=(event as CustomEvent).detail;if(mode==="light"||mode==="dark")setTheme(mode);};window.addEventListener("vexora:theme-preview",onPreview);return()=>window.removeEventListener("vexora:theme-preview",onPreview); }, []);
   useEffect(() => { const updateGreeting=()=>{const hour=new Date().getHours();setGreeting(hour>=5&&hour<12?"Bom dia":hour>=12&&hour<18?"Boa tarde":hour>=18?"Boa noite":"Boa madrugada");};updateGreeting();const timer=window.setInterval(updateGreeting,60000);return()=>window.clearInterval(timer); }, []);
-  useEffect(() => { if (!session||session.user.mustChangePassword) return; let live=true; const apply=(v:any)=>{if(!live||!v)return;const next={...defaultBrandAssets,...v};if(!/^#[0-9a-fA-F]{6}$/.test(next.primaryColor))next.primaryColor=defaultBrandAssets.primaryColor;const fontScales=new Set([100,110,120,130,140,150]);const fontScale=fontScales.has(Number(next.fontScalePercent))?Number(next.fontScalePercent):100;if(document.documentElement)document.documentElement.style.setProperty("--type-scale",String(fontScale/100));setBrandAssets(next);applyBrandAll(next,document.documentElement.dataset.theme);brandApplyRef.current=(themeName:string)=>applyBrandAll(next,themeName);if(next.favicon){let link=document.querySelector<HTMLLinkElement>('link[rel~="icon"]');if(!link){link=document.createElement("link");link.rel="icon";document.head.appendChild(link);}link.href=next.favicon;}};void fetch("/api/backend/contacts/brand-settings",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(apply).catch(()=>{});const onBrandUpdate=(event:Event)=>apply((event as CustomEvent).detail);window.addEventListener("vexora:brand-updated",onBrandUpdate);return()=>{live=false;window.removeEventListener("vexora:brand-updated",onBrandUpdate);}; }, [session?.tenant.slug]);
+  useEffect(() => { if (!session||session.user.mustChangePassword) return; let live=true; const apply=(v:any)=>{if(!live||!v)return;const next={...defaultBrandAssets,...v};if(!/^#[0-9a-fA-F]{6}$/.test(next.primaryColor))next.primaryColor=defaultBrandAssets.primaryColor;const fontScales=new Set([100,110,120,130,140,150]);const fontScale=fontScales.has(Number(next.fontScalePercent))?Number(next.fontScalePercent):100;if(document.documentElement)document.documentElement.style.setProperty("--type-scale",String(fontScale/100));setBrandAssets(next);const companyTheme=next.themeMode==="dark"?"dark":"light";setTheme(companyTheme);document.documentElement.dataset.theme=companyTheme;applyThemeColor(companyTheme);applyBrandAll(next,companyTheme);brandApplyRef.current=(themeName:string)=>applyBrandAll(next,themeName);if(next.favicon){let link=document.querySelector<HTMLLinkElement>('link[rel~="icon"]');if(!link){link=document.createElement("link");link.rel="icon";document.head.appendChild(link);}link.href=next.favicon;}};void fetch("/api/backend/contacts/brand-settings",{cache:"no-store"}).then(r=>r.ok?r.json():null).then(apply).catch(()=>{});const onBrandUpdate=(event:Event)=>apply((event as CustomEvent).detail);window.addEventListener("vexora:brand-updated",onBrandUpdate);return()=>{live=false;window.removeEventListener("vexora:brand-updated",onBrandUpdate);}; }, [session?.tenant.slug]);
   useEffect(()=>{if(!assistantOpen)return;const onKey=(e:KeyboardEvent)=>{if(e.key==="Escape")setAssistantOpen(false)};const outside=(e:MouseEvent)=>{if(e.target instanceof Element&&!e.target.closest("[data-assistant-panel],.ai-assistant-trigger"))setAssistantOpen(false)};document.addEventListener("keydown",onKey);document.addEventListener("mousedown",outside);return()=>{document.removeEventListener("keydown",onKey);document.removeEventListener("mousedown",outside)}},[assistantOpen]);
   const [globalSearch,setGlobalSearch]=useState("");
   const [crmSearch,setCrmSearch]=useState("");
@@ -581,6 +584,23 @@ export default function HomePage() {
   const currentWorkspaceTab = workspaceTabKey(active);
   const canManage = ["OWNER", "ADMIN"].includes((session?.role || "").toUpperCase());
   const canConfigure = ["OWNER", "ADMIN", "MANAGER"].includes((session?.role || "").toUpperCase());
+  const toggleCompanyTheme = () => {
+    const next: ThemeMode = theme === "dark" ? "light" : "dark";
+    setTheme(next);
+    if (!canConfigure) return;
+    void fetch("/api/backend/contacts/brand-settings", {
+      method: "PATCH",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ primaryColor: brandAssets.primaryColor, themeMode: next }),
+    }).then(async response => {
+      if (!response.ok) return;
+      const saved = await response.json().catch(() => null);
+      if (!saved) return;
+      const merged = { ...brandAssets, ...saved } as BrandAssets;
+      setBrandAssets(merged);
+      applyBrandAll(merged, next);
+    }).catch(() => {});
+  };
 
   if (authStatus === "checking") {
     return <div className={authScreenTw}><div className={authPanelTw}><span className={BRAND_MARK_TW.default}>V</span><h1>Véxora Suite</h1><p>Conectando ao seu ambiente...</p></div></div>;
@@ -642,7 +662,7 @@ export default function HomePage() {
           <header className={colorPopoverHeaderTw}>
             <div className="grid min-w-0 gap-1">
               <h3 id="sidebar-color-title" className={colorPopoverTitleTw}>Cor da barra/sidebar</h3>
-              <p className={colorPopoverCopyTw}>Fundo, texto, ícones e hover da sidebar. Vale nos temas Claro e Escuro; o item ativo segue a cor da marca.</p>
+              <p className={colorPopoverCopyTw}>Fundo, texto, ícones e hover da sidebar. A cor de fundo vale no tema Claro; no Escuro, só se a empresa marcar a opção abaixo. O item ativo segue a cor da marca.</p>
               {(theme === "light" ? brandAssets.logoLight : brandAssets.logoDark) ? (
                 <img src={theme === "light" ? brandAssets.logoLight : brandAssets.logoDark} alt="Logo da empresa" className="max-h-8 max-w-28 object-contain" />
               ) : null}
@@ -669,6 +689,19 @@ export default function HomePage() {
               </div>
             );
           })}
+          <label className="flex cursor-pointer items-start gap-2 text-xs font-semibold text-ink">
+            <input
+              type="checkbox"
+              className="mt-0.5 h-4 w-4 flex-none accent-blue-600"
+              checked={sidebarDraft.sidebarBackgroundInDark}
+              onChange={e => {
+                const next = { ...sidebarDraft, sidebarBackgroundInDark: e.target.checked };
+                setSidebarDraft(next);
+                applyBrandAll({ ...brandAssets, ...next }, currentTheme());
+              }}
+            />
+            <span>Aplicar esta cor de fundo também no modo escuro<small className={settingsHintTw}>No claro a cor já vale. Marque para manter a mesma sidebar no escuro.</small></span>
+          </label>
           <TailwindPalettePreview colors={{primary:brandAssets.primaryColor,sidebarBackground:sidebarDraft.sidebarBackground,sidebarForeground:sidebarDraft.sidebarForeground,sidebarHover:sidebarDraft.sidebarHover}} />
           {(() => {
             const ratio = wcagRatio(sanitizeHex(sidebarDraft.sidebarBackground) || HYBRID_SIDEBAR_DEFAULTS.background, sanitizeHex(sidebarDraft.sidebarForeground) || HYBRID_SIDEBAR_DEFAULTS.foreground);
@@ -676,7 +709,7 @@ export default function HomePage() {
             return <p className={ok ? contrastOkTw : contrastWarnTw}>Contraste {ratio.toFixed(2)}:1 · {ok ? "excelente para leitura" : "abaixo de 4,5:1 — recomendamos ajustar"}</p>;
           })()}
           <footer className={colorFooterTw}>
-            <button type="button" className={textButtonTw} onClick={() => { setSidebarDraft({ sidebarBackground: "", sidebarForeground: "", sidebarHover: "" }); applyBrandAll({ ...brandAssets, sidebarBackground: "", sidebarForeground: "", sidebarHover: "" }, currentTheme()); }}>Restaurar padrão</button>
+            <button type="button" className={textButtonTw} onClick={() => { const reset = { sidebarBackground: "", sidebarForeground: "", sidebarHover: "", sidebarBackgroundInDark: false }; setSidebarDraft(reset); applyBrandAll({ ...brandAssets, ...reset }, currentTheme()); }}>Restaurar padrão</button>
             <span className={colorActionsTw}>
               <button type="button" className={textButtonMutedTw} onClick={() => closeSidebarColorMenu(true)}>Cancelar</button>
               <button type="button" className={primaryButton} onClick={saveSidebarColors} disabled={sidebarColorSaving}>{sidebarColorSaving ? "Salvando…" : "Salvar"}</button>
@@ -689,6 +722,7 @@ export default function HomePage() {
         anchor={brandPanelAnchor}
         brand={brandAssets}
         theme={theme}
+        onThemePreview={(mode) => setTheme(mode)}
         onClose={() => setBrandPanelAnchor(null)}
         onSaved={onBrandSaved}
         onAdvanced={() => { setBrandPanelAnchor(null); preloadWorkspace("Configurações"); setSettingsAdvanced(true); setActive("Configurações"); setMenuOpen(false); }}
@@ -718,7 +752,7 @@ export default function HomePage() {
             <button type="button" className="ai-assistant-trigger" aria-label="Abrir assistente Véxora" title="Assistente pessoal (sob demanda)" onClick={() => setAssistantOpen(v => !v)}><Sparkles size={17}/><span>Assistente</span></button>
             {session?.role==="OWNER"&&<CompanySwitcher current={session.tenant} canCreate={session.user.isPlatformAdmin===true}/>}
             {moduleVisible("CRM") ? <label className="search-box"><span><Search size={18} aria-hidden="true" /></span><input ref={searchInputRef} aria-label="Buscar contatos" placeholder="Buscar contatos…" value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&globalSearch.trim()){preloadWorkspace("CRM");setCrmSearch(globalSearch.trim());setActive("CRM");e.currentTarget.blur()}}} /><kbd>⌘ K</kbd></label> : null}
-            <button className={themeToggleTw} onClick={() => setTheme(value => value==="dark"?"light":"dark")} aria-label={"Tema atual: "+({light:"Claro",dark:"Escuro"}[theme])+". Clique para alternar."} title={"Tema: "+({light:"Claro",dark:"Escuro"}[theme])+" · clique para alternar"}>{theme==="light"?<Sun size={17}/>:<Moon size={17}/>}</button>
+            {canConfigure ? <button className={themeToggleTw} onClick={toggleCompanyTheme} aria-label={"Tema atual: "+({light:"Claro",dark:"Escuro"}[theme])+". Clique para alternar."} title={"Tema: "+({light:"Claro",dark:"Escuro"}[theme])+" · clique para alternar"}>{theme==="light"?<Sun size={17}/>:<Moon size={17}/>}</button> : null}
             
             <button type="button" data-testid="logout-topbar" className="logout-button" aria-label="Sair da conta" title="Sair da conta" onClick={()=>void signOut()}><LogOut size={17} aria-hidden="true"/><span>Sair</span></button>
           </div>

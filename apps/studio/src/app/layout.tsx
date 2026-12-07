@@ -12,7 +12,7 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="pt-BR" data-theme="dark" className={`${dmSans.variable} ${manrope.variable}`}>
+    <html lang="pt-BR" data-theme="light" className={`${dmSans.variable} ${manrope.variable}`}>
       <body>{children}</body>
     </html>
   );

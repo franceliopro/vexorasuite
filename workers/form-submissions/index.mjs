@@ -5,8 +5,9 @@
  * `submission` com status `pending` no CMS configurado. Não cria imóvel, não
  * notifica o anunciante e não publica nada: isso pertence aos hooks do CMS.
  *
- * `SUBMISSIONS_PROVIDER` seleciona o destino. O padrão continua sendo
- * `directus` até a instância Payload ser validada; `payload` é opt-in.
+ * O Payload foi removido em 2026-12-07. O destino Directus legado permanece
+ * temporariamente; um `SUBMISSIONS_PROVIDER` antigo diferente de `directus`
+ * é recusado em vez de trocar o destino em silêncio.
  * Segredos ficam no ambiente do Cloudflare e nunca voltam ao navegador.
  */
 
@@ -76,33 +77,21 @@ async function sha256(value) {
   return Array.from(new Uint8Array(bytes), (byte) => byte.toString(16).padStart(2, "0")).join("");
 }
 
-/** Configuração do destino escolhido. Nenhum segredo aparece no corpo da resposta. */
+/** Configuração do destino Directus legado. Nenhum segredo volta na resposta. */
 function cmsConfig(env) {
   const provider = (clean(env.SUBMISSIONS_PROVIDER) || "directus").toLowerCase();
-  if (provider === "directus") {
-    return {
-      provider,
-      url: clean(env.DIRECTUS_URL).replace(/\/+$/, ""),
-      token: clean(env.DIRECTUS_TOKEN),
-      tenantId: null,
-    };
+  if (provider !== "directus") {
+    return { provider: null, url: "", token: "" };
   }
-  if (provider === "payload") {
-    return {
-      provider,
-      url: clean(env.PAYLOAD_URL).replace(/\/+$/, ""),
-      token: clean(env.PAYLOAD_TOKEN),
-      tenantId: clean(env.PAYLOAD_TENANT_ID),
-    };
-  }
-  return { provider: null, url: "", token: "", tenantId: null };
+  return {
+    provider,
+    url: clean(env.DIRECTUS_URL).replace(/\/+$/, ""),
+    token: clean(env.DIRECTUS_TOKEN),
+  };
 }
 
 function configurationProblem(config) {
   if (!config.url || !config.token) {
-    return "O canal de envio não está configurado. Use um dos canais oficiais de contato.";
-  }
-  if (config.provider === "payload" && !config.tenantId) {
     return "O canal de envio não está configurado. Use um dos canais oficiais de contato.";
   }
   try {
@@ -185,38 +174,22 @@ async function consumeRateLimit(env, request) {
 }
 
 function cmsHeaders(config) {
-  const authorization = config.provider === "payload"
-    ? (config.token.startsWith("users API-Key ") || config.token.startsWith("Bearer ")
-      ? config.token
-      : `users API-Key ${config.token}`)
-    : `Bearer ${config.token}`;
   return {
-    authorization,
+    authorization: `Bearer ${config.token}`,
     "content-type": "application/json",
   };
 }
 
 function listUrl(config, submissionKey) {
-  if (config.provider === "payload") {
-    const params = new URLSearchParams({
-      "where[submission_key][equals]": submissionKey,
-      "where[tenantId][equals]": config.tenantId,
-      limit: "1",
-      depth: "0",
-    });
-    return `${config.url}/api/submission?${params.toString()}`;
-  }
   return `${config.url}/items/submission?fields=id,submission_key&filter[submission_key][_eq]=${encodeURIComponent(submissionKey)}&limit=1`;
 }
 
 function createUrl(config) {
-  return config.provider === "payload"
-    ? `${config.url}/api/submission`
-    : `${config.url}/items/submission`;
+  return `${config.url}/items/submission`;
 }
 
-function createBody(config, submissionKey, fields, receivedAt) {
-  const base = {
+function createBody(submissionKey, fields, receivedAt) {
+  return {
     submission_key: submissionKey,
     name: fields.name,
     email: fields.email,
@@ -224,7 +197,6 @@ function createBody(config, submissionKey, fields, receivedAt) {
     status: "pending",
     payload: { ...fields, consent: true, receivedAt },
   };
-  return config.provider === "payload" ? { ...base, tenantId: config.tenantId } : base;
 }
 
 async function findSubmission(fetchImpl, url, config) {
@@ -235,7 +207,7 @@ async function findSubmission(fetchImpl, url, config) {
   });
   if (!response.ok) return null;
   const jsonValue = await response.json().catch(() => null);
-  const rows = config.provider === "payload" ? jsonValue?.docs : jsonValue?.data;
+  const rows = jsonValue?.data;
   return Array.isArray(rows) ? (rows[0] ?? null) : null;
 }
 
@@ -328,7 +300,7 @@ export async function handleRequest(request, env, dependencies = {}) {
     const created = await fetchImpl(createUrl(config), {
       method: "POST",
       headers: cmsHeaders(config),
-      body: JSON.stringify(createBody(config, submissionKey, parsed.fields, receivedAt)),
+      body: JSON.stringify(createBody(submissionKey, parsed.fields, receivedAt)),
     });
 
     if (!created.ok) {

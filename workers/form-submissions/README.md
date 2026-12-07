@@ -1,6 +1,6 @@
 # Worker do formulário de anúncios
 
-Entrada pública do fluxo do Alto Araguaia Imóveis. Recebe `POST /api/forms/anunciar`, valida e grava uma submissão `pending` no CMS configurado para posterior decisão humana. `SUBMISSIONS_PROVIDER=payload` aponta para o Payload CMS; o padrão `directus` preserva o destino atual até a instância Payload ser validada.
+Entrada pública do fluxo do Alto Araguaia Imóveis. Recebe `POST /api/forms/anunciar`, valida e grava uma submissão `pending` no Directus legado para posterior decisão humana. O Payload foi removido em 2026-12-07; o Directus permanece temporariamente até a confirmação dos dados de produção e do destino definitivo do formulário.
 
 **Estado real:** código e testes versionados. Nenhum deploy, rota, segredo, binding KV ou domínio foi configurado por este processo.
 
@@ -38,9 +38,8 @@ Respostas:
 
 ## Segredos e binding
 
-- `SUBMISSIONS_PROVIDER`: `directus` (padrão) ou `payload`. A troca é por configuração, sem migração automática de dados.
-- Legado: `DIRECTUS_URL` e `DIRECTUS_TOKEN` — service account API-only no cofre do Cloudflare.
-- Payload: `PAYLOAD_URL`, `PAYLOAD_TOKEN` e `PAYLOAD_TENANT_ID` no cofre. O tenant identifica o site na instância única; **não** é limite de usuário nem regra de isolamento por cliente.
+- Legado temporário: `DIRECTUS_URL` e `DIRECTUS_TOKEN` — service account API-only no cofre do Cloudflare.
+- Um `SUBMISSIONS_PROVIDER` antigo diferente de `directus` é recusado; não configurar `PAYLOAD_*`.
 - Nenhum segredo fica no repositório, no navegador ou no site estático.
 - `RATE_LIMIT_KV`: namespace KV com binding no Worker; sem ele o Worker responde `503` em vez de liberar envios sem limite.
 - `ALLOWED_ORIGIN`: origem do site, configurada em `wrangler.toml`; requisições com `Origin` diferente são recusadas.
@@ -52,4 +51,4 @@ node --check index.mjs
 node --test test/*.test.mjs
 ```
 
-Os testes injetam `fetch`, relógio e KV: não chamam CMS real, não enviam mensagens e não precisam de segredos reais. Cobrem os dois provedores, incluindo filtro por tenant e cabeçalho de API key do Payload.
+Os testes injetam `fetch`, relógio e KV: não chamam CMS real, não enviam mensagens e não precisam de segredos reais. Cobrem o caminho Directus legado e a recusa do Payload removido.

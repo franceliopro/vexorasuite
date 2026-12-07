@@ -2,7 +2,7 @@
 
 ## Caminho operacional
 
-Em Marketing → Criações, o Estúdio recebe tema, formato (post, carrossel ou vídeo), destino e horário. A assistente Véxora usa a mesma fila ao receber pedidos de criação. O worker revalida o acesso do usuário, sincroniza a pasta, pesquisa pelo Brave, gera o roteiro com os modelos configurados e renderiza as artes sem modelo de imagem. Vídeos são apresentações verticais MP4 H.264/AAC de 12 a 42 segundos, renderizadas com FFmpeg; narração é opcional e exige TTS configurado.
+Em Marketing → Criações, o Estúdio recebe tema, formato (post, carrossel ou vídeo), destino e horário. A assistente Véxora usa a mesma fila ao receber pedidos de criação. O worker revalida o acesso do usuário, sincroniza a pasta, pesquisa pelo SearXNG próprio, gera o roteiro com os modelos configurados e renderiza as artes sem modelo de imagem. Vídeos são apresentações verticais MP4 H.264/AAC de 12 a 42 segundos, renderizadas com FFmpeg; narração é opcional e exige TTS configurado.
 
 Referências são arquivos diretamente dentro da pasta selecionada. A leitura das imagens extrai paletas e utiliza as orientações cadastradas no briefing; isso não equivale a redesenhar automaticamente a composição ou a gerar cenas cinematográficas. Não há cópia automática dos originais para publicações. Subpastas não são percorridas. São aceitas até 100 referências de 20 MB; falhas de leitura impedem a publicação automática daquele trabalho.
 

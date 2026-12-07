@@ -1,7 +1,7 @@
 import { jest as jestGlobals } from "@jest/globals";
 const jest = jestGlobals as any;
 
-jest.unstable_mockModule('./economical-providers',()=>({economicalProviders:()=>[{provider:'ollama',model:'local',apiKey:'local',timeoutMs:300_000}]}));
+jest.unstable_mockModule('./economical-providers',()=>({economicalProviders:()=>[{provider:'openrouter',model:'local',apiKey:'local',timeoutMs:20_000}]}));
 
 let AssistantController: typeof import('./assistant.controller').AssistantController;
 beforeAll(async()=>{({AssistantController}=await import('./assistant.controller'));});
@@ -31,7 +31,7 @@ describe('assistant flow command',()=>{
     const prisma:any={department:{findMany:jest.fn().mockResolvedValue([])},tenant:{findUniqueOrThrow:jest.fn().mockResolvedValue({integrations:root})},$transaction:(fn:any)=>fn(tx)};
     const ai:any={generate:jest.fn().mockImplementation(async(_messages:any,_providers:any,accept:any)=>{
       expect(accept(aiPatch)).toBe(true);
-      return {text:aiPatch,model:'local',provider:'ollama'};
+      return {text:aiPatch,model:'local',provider:'openrouter'};
     })};
     return {controller:new AssistantController(prisma,{} as any,{} as any,{} as any,ai),ai,prisma,tx};
   }
@@ -48,7 +48,7 @@ describe('assistant flow command',()=>{
     expect(user.content).toContain('Menu principal');
     expect(user.content).not.toContain('targetMode');
     const providers=ai.generate.mock.calls[0][1];
-    expect(providers[0]).toMatchObject({maxTokens:1200,timeoutMs:60_000,jsonOutput:true});
+    expect(providers[0]).toMatchObject({maxTokens:1200,timeoutMs:20_000,jsonOutput:true});
     expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({details:expect.objectContaining({purpose:'assistant_flow_command'})})}));
   });
 
@@ -71,7 +71,7 @@ describe('assistant flow command',()=>{
       expect(messages[0].content).toContain('human.handoff sem options e sem transitions');
       expect(messages[0].content).not.toContain('use somente operações permitidas');
       expect(accept(validPlan)).toBe(true);
-      return {text:validPlan,provider:'ollama',model:'local'};
+      return {text:validPlan,provider:'openrouter',model:'local'};
     });
     const result=await controller.flowCommand(req,{command:'Crie um fluxo do zero chamado Teste',baseDraft:current});
     expect(result).toMatchObject({mode:'create',persisted:false,active:false});

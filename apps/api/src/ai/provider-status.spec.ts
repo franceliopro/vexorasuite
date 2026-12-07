@@ -1,7 +1,7 @@
 import { jest as jestGlobals } from "@jest/globals";
 const jest = jestGlobals as any;
 
-const credentialProviders = ['openrouter', 'openai', 'gemini', 'brave', 'tavily', 'zernio'] as const;
+const credentialProviders = ['openrouter', 'openai', 'gemini', 'anthropic', 'muse', 'zernio'] as const;
 jest.unstable_mockModule("./provider-credentials", () => ({
   credentialProviders,
   providerApiKey: jest.fn((provider: string) => (provider === "gemini" || provider === "openrouter" ? "key-" + provider : undefined)),
@@ -24,7 +24,7 @@ describe("probeConnections", () => {
     expect(urls.some(u => u.includes("generativelanguage"))).toBe(true);
     expect(urls.some(u => u.includes("openrouter"))).toBe(true);
     expect(urls.some(u => u.includes("api.openai.com"))).toBe(false);
-    expect(urls.some(u => u.includes("search.brave.com"))).toBe(false);
+    expect(urls.some(u => u.includes("api.meta.ai"))).toBe(false);
   });
   it("mapeia 200 como conectada, 403 como rejeitada e exceção como offline", async () => {
     jest.spyOn(global, "fetch").mockImplementation(async (input: any) => {

@@ -9,7 +9,6 @@ import { AuthenticatedRequest } from '../auth/auth.types';
 import { ZernioService } from '../operations/zernio.service';
 import { AiService } from './ai.service';
 import { resolveCreativeAgent } from './creative-agent';
-import { providerApiKey } from './provider-credentials';
 import { searxngSearch } from './local-services';
 import { normalize } from './flow-runtime';
 import {researchTopic} from './research-topic';
@@ -42,19 +41,10 @@ export function slideSvg(carousel:Carousel,index:number,brand:string,company='V�
 export class AssistantAutomationService {
  constructor(private readonly prisma:PrismaService,private readonly ai:AiService,private readonly zernio:ZernioService,private readonly references:CreativeReferencesService){}
  authorize(req:AuthenticatedRequest){if(!['OWNER','ADMIN'].includes(req.user.role))throw new ForbiddenException('Automação e publicação restritas à administração.');}
- async search(query:string,tenantId?:string):Promise<Source[]>{
+ async search(query:string,_tenantId?:string):Promise<Source[]>{
   if(!query.trim()||query.length>600)throw new BadRequestException('Informe um tema com até 600 caracteres');
-  if(process.env.SEARXNG_URL)return searxngSearch(query);
-  const tenant=tenantId?await this.prisma.tenant.findUniqueOrThrow({where:{id:tenantId},select:{integrations:true}}):null;
-  const costPolicy=obj(obj(tenant?.integrations).aiCostPolicy);
-  if(costPolicy.freeFirst&&!costPolicy.allowPaidFallback)throw new ServiceUnavailableException('Configure SearXNG no servidor para pesquisar sem API paga. A política gratuita impediu a troca para Brave.');
-  const key=providerApiKey('brave',tenant?.integrations,tenantId);if(!key)throw new ServiceUnavailableException('Cadastre a chave Brave Search em Agentes de IA ou configure BRAVE_SEARCH_API_KEY no servidor para pesquisar na internet.');
-  if(!query.trim()||query.length>600)throw new BadRequestException('Informe um tema com até 600 caracteres');
-  const url=new URL('https://api.search.brave.com/res/v1/web/search');url.search=new URLSearchParams({q:query,count:'5',country:'BR',search_lang:'pt-br'}).toString();
-  const response=await fetch(url,{headers:{'X-Subscription-Token':key,accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)});
-  if(!response.ok)throw new BadGatewayException('A pesquisa não retornou resultados válidos.');
-  const data=await response.json() as any;
-  return (Array.isArray(data.web?.results)?data.web.results:[]).filter((r:any)=>typeof r.url==='string'&&/^https:\/\//.test(r.url)).slice(0,5).map((r:any)=>({title:String(r.title||'Fonte').slice(0,160),url:r.url,description:String(r.description||'').replace(/<[^>]*>/g,'').slice(0,600)}));
+  if(!process.env.SEARXNG_URL)throw new ServiceUnavailableException('Configure SEARXNG_URL no servidor para pesquisar na internet.');
+  return searxngSearch(query);
  }
  private async research(req:AuthenticatedRequest,query:string){
   const previous=await this.prisma.auditLog.findFirst({where:{tenantId:req.user.tenantId,action:'assistant.research',createdAt:{gte:new Date(Date.now()-15*60000)},details:{path:['query'],equals:query}},orderBy:{createdAt:'desc'},select:{details:true}});

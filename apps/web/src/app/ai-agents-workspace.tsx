@@ -367,7 +367,6 @@ export function AiAgentsWorkspace() {
       </div>
     </header>
 
-    <datalist>{(catalog.models||[]).filter(model=>model.provider==="ollama").map(model=><option key={model.id} value={model.id}>{model.name} · {model.tier} · instalado</option>)}</datalist>
     <datalist>{(catalog.models||[]).filter(model=>model.provider==="local-voice").map(model=><option key={model.id} value={model.id}>{model.name}</option>)}</datalist>
     <datalist><option value="openrouter/free">OpenRouter Free · cota gratuita</option>{(catalog.models||[]).filter(model=>model.provider==="openrouter"&&model.id!=="openrouter/free").map(model=><option key={model.id} value={model.id}>{model.name} · US$ {Number.isFinite(model.pricePerMillionInputUsd)?Number((model.pricePerMillionInputUsd??0).toFixed(4)):0}/1M entrada</option>)}</datalist>
     <div className={workspaceLayoutTw}>

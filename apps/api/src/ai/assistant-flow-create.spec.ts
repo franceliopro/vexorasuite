@@ -1,7 +1,7 @@
 import { jest as jestGlobals } from "@jest/globals";
 const jest = jestGlobals as any;
 
-jest.unstable_mockModule('./economical-providers',()=>({economicalProviders:()=>[{provider:'openrouter',model:'configured',apiKey:'test',timeoutMs:20_000},{provider:'ollama',model:'installed',apiKey:'local',timeoutMs:300_000}]}));
+jest.unstable_mockModule('./economical-providers',()=>({economicalProviders:()=>[{provider:'openrouter',model:'configured',apiKey:'test',timeoutMs:20_000},{provider:'openrouter',model:'installed',apiKey:'local',timeoutMs:20_000}]}));
 
 let AssistantController: typeof import('./assistant.controller').AssistantController;
 beforeAll(async()=>{({AssistantController}=await import('./assistant.controller'));});
@@ -22,13 +22,13 @@ describe('assistant flow creation',()=>{
   const root={assistant:{enabled:true,agents:[]},chatbotDraft:before,intelligencePublished:{active:true,revision:'existing'}};
   const tx:any={$queryRaw:jest.fn(),tenant:{findUniqueOrThrow:jest.fn().mockResolvedValue({integrations:root}),update:jest.fn().mockResolvedValue({})},auditLog:{count:jest.fn().mockResolvedValue(0),create:jest.fn()}};
   const prisma:any={department:{findMany:jest.fn().mockResolvedValue([])},tenant:{findUniqueOrThrow:jest.fn().mockResolvedValue({integrations:root})},$transaction:(fn:any)=>fn(tx)};
-  const ai:any={generate:jest.fn().mockResolvedValue({text:JSON.stringify(draft),model:'installed',provider:'ollama'})};
+  const ai:any={generate:jest.fn().mockResolvedValue({text:JSON.stringify(draft),model:'installed',provider:'openrouter'})};
   return {controller:new AssistantController(prisma,{} as any,{} as any,{} as any,ai),tx,ai,before,prisma};
  }
  it('saves a draft, retains the previous draft and leaves publication untouched',async()=>{
   const {controller,tx,before}=fixture();
   const result=await controller.createFlow(req,{request:'Crie um fluxo de atendimento'});
-  expect(result.persisted).toBe(true);expect(result).toMatchObject({provider:'ollama',model:'installed'});expect(result.active).toBe(false);
+  expect(result.persisted).toBe(true);expect(result).toMatchObject({provider:'openrouter',model:'installed'});expect(result.active).toBe(false);
   const root=tx.tenant.update.mock.calls[0][0].data.integrations;
   expect(root.chatbotDraft.name).toBe('Atendimento');
   expect(root.chatbotDraft.channelIds).toEqual([]);
@@ -61,13 +61,13 @@ describe('assistant flow creation',()=>{
    expect(messages[0].content).not.toContain('use somente operações permitidas');
    expect(messages[1].content).toBe("Crie o fluxo de atendimento do zero para a Véxora Suite. é um teste. Mas ele vai perguntar como o cliente gostaria de ser chamado e terá a opção de escolher o nome dele mesmo ou digitar o outro nome, seja qual for a resposta a variável {{novo_nome}} vai receber ou o novo nome que ele digitar ou o nome atual identificado. Depois ele fará uma triagem para levar ao suporte técnico ou ao administrativo. Encaminhe ele para isso, caso ele não responda corretamente repita a pergunta");
    expect(providers[0]).toMatchObject({provider:'openrouter',jsonOutput:true,timeoutMs:60_000});
-   expect(providers[1]).toMatchObject({provider:'ollama',timeoutMs:300_000});
+   expect(providers[1]).toMatchObject({provider:'openrouter',timeoutMs:60_000});
    const text='Segue o roteiro:\n'+String.fromCharCode(96,96,96)+'json\n'+JSON.stringify(modelPlan)+'\n'+String.fromCharCode(96,96,96);
    expect(accept(text)).toBe(true);
-   return {text,provider:'llama-cpp',model:'modelo efetivo'};
+   return {text,provider:'anthropic',model:'modelo efetivo'};
   });
   const result=await controller.createFlow(req,{request:"Crie o fluxo de atendimento do zero para a Véxora Suite. é um teste. Mas ele vai perguntar como o cliente gostaria de ser chamado e terá a opção de escolher o nome dele mesmo ou digitar o outro nome, seja qual for a resposta a variável {{novo_nome}} vai receber ou o novo nome que ele digitar ou o nome atual identificado. Depois ele fará uma triagem para levar ao suporte técnico ou ao administrativo. Encaminhe ele para isso, caso ele não responda corretamente repita a pergunta"});
-  expect(result).toMatchObject({active:false,provider:'llama-cpp',model:'modelo efetivo',warnings:[]});
+  expect(result).toMatchObject({active:false,provider:'anthropic',model:'modelo efetivo',warnings:[]});
   const firstAttemptOptions=ai.generate.mock.calls[0][3];
   expect(firstAttemptOptions.deadlineAt).toBeGreaterThan(Date.now());
   expect(ai.generate.mock.calls[1][3]).toBe(firstAttemptOptions);
@@ -77,7 +77,7 @@ describe('assistant flow creation',()=>{
  });
  it('preserves an unresolved destination for review without substituting a human queue',async()=>{
   const {controller,ai}=fixture();
-  ai.generate.mockResolvedValue({text:JSON.stringify(modelPlan),provider:'ollama',model:'installed'});
+  ai.generate.mockResolvedValue({text:JSON.stringify(modelPlan),provider:'openrouter',model:'installed'});
   const result=await controller.createFlow(req,{request:'Encaminhe ao Suporte Técnico ou Administrativo'});
   expect(result.warnings).toHaveLength(2);
   expect(result.draft.steps.find(s=>s.id==='tecnico')?.config).toBe('{"targetMode":"DEPARTMENT","departmentKey":""}');

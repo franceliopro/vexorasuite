@@ -1,7 +1,7 @@
 import { jest as jestGlobals } from "@jest/globals";
 const jest = jestGlobals as any;
 
-jest.unstable_mockModule('../ai/economical-providers',()=>({economicalProviders:()=>[{provider:'ollama',model:'fixture',apiKey:'fixture'}]}));
+jest.unstable_mockModule('../ai/economical-providers',()=>({economicalProviders:()=>[{provider:'openrouter',model:'fixture',apiKey:'fixture'}]}));
 
 let AudioTriageService: typeof import('./audio-triage.service').AudioTriageService;
 beforeAll(async()=>{({AudioTriageService}=await import('./audio-triage.service'));});

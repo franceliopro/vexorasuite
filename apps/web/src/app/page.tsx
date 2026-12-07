@@ -7,7 +7,7 @@ import { MentionNotifications } from "./mention-notifications";
 import { PwaControls, disableDeviceNotifications } from "./pwa-controls";
 import { ReminderCenter } from "./reminder-center";
 import { AlarmCenter } from "./alarm-center";
-import { DashboardWidgets } from "./dashboard-widgets";
+
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { DashboardWelcome } from "./dashboard-welcome";
 const DocumentsWorkspace=dynamic(()=>import("./documents-workspace").then(module=>module.DocumentsWorkspace),{loading:()=> <p role="status">Carregando módulo.</p>});
@@ -767,7 +767,7 @@ export default function HomePage() {
               {inboxVisible ? <button className={primaryButton} onClick={() => setActive("Atendimento")}><Plus size={16} aria-hidden="true" /> Abrir atendimento</button> : null}
             </div>
           </section> : null}
-          {isOverview && !schoolProfile ? <DashboardWidgets /> : null}
+
           {isOverview && !schoolProfile && session?.tenant.slug === "rastreabem" ? <section className={cardTw} aria-label="Site externo da Rastreabem">
             <h2 className="text-body-lg font-bold text-slate-950">Site da Rastreabem</h2>
             <p className="text-sm text-slate-600">Acesso ao site externo da empresa. A Véxora não hospedou nem publicou esta página.</p>

@@ -1,4 +1,6 @@
-# Payload CMS substitui o Directus
+# Payload CMS substitui o Directus — documento histórico
+
+> **Supersedido em 2026-12-07:** Payload e Directus foram removidos do núcleo. O texto abaixo é histórico e não autoriza reintroduzir nenhum dos dois. Sem destino de submissões configurado, o formulário falha explicitamente até o processo ser revisto; nenhum dado ou tabela é apagado nesta etapa.
 
 **Status:** decisão do proprietário em 24/11/2026.  
 **Supersede:** `docs/directus-imoveis-contract.md` e todas as seções que indicam Directus em `docs/sites-stack-hibrido.md`, `docs/plano-transicao-presenca-criativos.md` e `README.md`.

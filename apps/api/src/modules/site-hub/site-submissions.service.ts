@@ -21,7 +21,7 @@ type DecisionRow = {
 
 const NOTIFICATION = Object.freeze({
   status: "NOT_CONFIRMED",
-  message: "O envio por e-mail/WhatsApp é executado pelo CMS e só é considerado enviado após confirmação do provedor.",
+  message: "Sem destino de submissões configurado, nenhum envio é executado nem confirmado.",
 });
 
 function text(value: unknown, field: string, max = 200): string {
@@ -47,15 +47,16 @@ function iso(value: unknown): string | null {
 /**
  * Submissões de anunciantes no HUB de Sites.
  *
- * O CMS configurado é a fonte dos dados; a Véxora registra a decisão humana,
- * quem a tomou e quando. O envio ao anunciante é externo: enquanto não há
- * confirmação do provedor, o status de notificação permanece NOT_CONFIRMED.
+ * Payload e Directus foram removidos e não há destino configurado: listar e
+ * decidir falham explicitamente até o processo do formulário ser revisto.
+ * A tabela de decisões e o campo legado `directusId` permanecem no banco
+ * para uma fatia posterior de migração; nenhum dado é apagado aqui.
  */
 @Injectable()
 export class SiteSubmissionsService {
   constructor(
     private readonly prisma: PrismaService,
-    @Inject(SUBMISSIONS_CLIENT) private readonly cms: SubmissionsClient,
+    @Inject(SUBMISSIONS_CLIENT) private readonly destination: SubmissionsClient,
   ) {}
 
   private assertManager(role: string) {
@@ -78,10 +79,10 @@ export class SiteSubmissionsService {
 
   async list(tenantId: string, role: string) {
     this.assertManager(role);
-    this.cms.assertConfigured(tenantId);
+    this.destination.assertConfigured(tenantId);
 
     const [submissions, decisions] = await Promise.all([
-      this.cms.listPending(tenantId),
+      this.destination.listPending(tenantId),
       this.prisma.siteHubSubmissionDecision.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" } }),
     ]);
     const byKey = new Map((decisions as DecisionRow[]).map((row) => [row.submissionKey, row]));
@@ -98,7 +99,7 @@ export class SiteSubmissionsService {
 
   async decide(submissionKey: string, input: Input, tenantId: string, role: string, userId: string) {
     this.assertManager(role);
-    this.cms.assertConfigured(tenantId);
+    this.destination.assertConfigured(tenantId);
 
     const key = text(submissionKey, "submissionKey", 200);
     if (!/^[A-Za-z0-9._:-]+$/.test(key)) throw new BadRequestException("submissionKey contém caracteres inválidos.");
@@ -142,10 +143,10 @@ export class SiteSubmissionsService {
     }
 
     try {
-      const found = await this.cms.findByKey(tenantId, key);
-      if (!found) throw new NotFoundException("Submissão não encontrada no CMS.");
-      if (found.status !== "pending") throw new BadRequestException("Esta submissão não está mais pendente no CMS.");
-      await this.cms.decide(tenantId, found.id, decision as "APPROVED" | "REJECTED", reason);
+      const found = await this.destination.findByKey(tenantId, key);
+      if (!found) throw new NotFoundException("Submissão não encontrada no destino configurado.");
+      if (found.status !== "pending") throw new BadRequestException("Esta submissão não está mais pendente.");
+      await this.destination.decide(tenantId, found.id, decision as "APPROVED" | "REJECTED", reason);
 
       const saved = await this.prisma.siteHubSubmissionDecision.update({
         where: { id: claim.id },

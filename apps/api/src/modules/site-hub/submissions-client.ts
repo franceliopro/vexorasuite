@@ -2,7 +2,7 @@
 export const SUBMISSIONS_CLIENT = "SUBMISSIONS_CLIENT";
 
 /**
- * Formato normalizado de uma submissão, independente do CMS de origem.
+ * Formato normalizado de uma submissão, independente do destino de origem.
  *
  * `tenantId` é sempre preenchido pelo cliente. A Véxora deriva o tenant da
  * sessão e nunca aceita um tenant informado pelo navegador.
@@ -37,16 +37,7 @@ export interface SubmissionsClient {
 }
 
 /**
- * Directus continua sendo o padrão até a instância Payload ser validada.
- * A troca é explícita (`SUBMISSIONS_PROVIDER=payload`) e reversível por config.
+ * Payload e Directus foram removidos em 2026-12-07. Não há destino de
+ * submissões configurado: o processo do formulário será revisto depois e,
+ * até lá, toda operação falha explicitamente em vez de fingir registro.
  */
-export function createSubmissionsClient(
-  directus: SubmissionsClient,
-  payload: SubmissionsClient,
-  provider: string = (process.env.SUBMISSIONS_PROVIDER ?? "directus").trim().toLowerCase(),
-): SubmissionsClient {
-  const selected = provider.trim().toLowerCase();
-  if (selected === "directus") return directus;
-  if (selected === "payload") return payload;
-  throw new Error("SUBMISSIONS_PROVIDER deve ser 'directus' ou 'payload'.");
-}

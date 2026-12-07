@@ -44,7 +44,7 @@ apps/
 packages/
   database/         # Schema/Prisma compartilhado
   shared-types/     # Tipos compartilhados
-sites/              # Sites públicos (Astro/Next)
+sites/              # Restante pendente de migração (alto-araguaia, institucional, _template); sites de clientes vivem no repo vexora-sites
 infra/              # SearXNG, Speaches, etc.
 ```
 

@@ -1,0 +1,35 @@
+VEXORA SUITE - ATALHO WEB (sem instalador)
+==========================================
+
+A Vexora Suite agora e 100% web. Este atalho abre a Vexora em uma
+janela propria, com um perfil de navegador ISOLADO (sem extensoes,
+sem historico e sem os logins pessoais do cliente).
+
+CONTEUDO
+--------
+- VexoraSuite.bat ...... abre a Vexora (detecta Chrome ou Edge).
+- Instalar-Atalho.ps1 .. cria o atalho "Vexora Suite" na Area de Trabalho.
+- vexora.ico ........... icone do atalho.
+
+COMO USAR (cliente)
+-------------------
+Opcao A (atalho na Area de Trabalho):
+  1. Clique com o botao direito em "Instalar-Atalho.ps1".
+  2. Escolha "Executar com o PowerShell".
+  3. Sera criado o atalho "Vexora Suite" na Area de Trabalho.
+  4. Clique nele para abrir a Vexora.
+
+Opcao B (direto):
+  - De um duplo clique em "VexoraSuite.bat".
+
+REQUISITOS
+----------
+- Google Chrome ou Microsoft Edge instalado (o Edge ja vem no Windows).
+- Conexao com a internet.
+
+OBS
+---
+- O perfil isolado fica em: %LOCALAPPDATA%\VexoraSuite\profile
+- Para apagar os dados desse perfil, exclua essa pasta.
+- A sessao de login e compartilhada entre Vexora, Studio e Trafego
+  Pago pelo dominio .vexorasuite.com.br (cookie SSO).

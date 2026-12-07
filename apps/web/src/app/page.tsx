@@ -13,7 +13,6 @@ import { DashboardWelcome } from "./dashboard-welcome";
 const DocumentsWorkspace=dynamic(()=>import("./documents-workspace").then(module=>module.DocumentsWorkspace),{loading:()=> <p role="status">Carregando módulo.</p>});
 const CourseWorkspace=dynamic(()=>import("./course-workspace").then(module=>module.CourseWorkspace),{loading:()=> <p role="status">Carregando curso.</p>});
 const WorkflowsWorkspace=dynamic(()=>import("./workflows-workspace").then(m=>m.WorkflowsWorkspace));
-const VexoraStudioWorkspace=dynamic(()=>import("./vexora-studio-workspace").then(m=>m.VexoraStudioWorkspace),{loading:()=> <p role="status">Carregando Véxora Studio…</p>});
 import { applyBrandAll, sanitizeHex, wcagRatio, HYBRID_SIDEBAR_DEFAULTS } from "../lib/brand-theme";
 import { TailwindColorPicker, TailwindPalettePreview } from "./tailwind-color-picker";
 import { applyThemeColor } from "../lib/theme-color";
@@ -48,7 +47,6 @@ const PersonalAssistantPanel=dynamic(()=>import("./ai-agents-workspace").then(mo
 
 const workspacePreloaders:Partial<Record<string,()=>Promise<unknown>>>={
   "Atendimento":()=>import("./inbox-workspace"),
-  "Véxora Studio":()=>import("./vexora-studio-workspace"),
   "CRM":()=>import("./crm-workspace"),
   "Calendários":()=>import("./calendar-workspace"),
   "Agenda":()=>import("./calendar-workspace"),
@@ -286,48 +284,17 @@ const navigation: { section: string; items: NavigationItem[] }[] = [
     { label: "Automação", icon: "workflow", children: [{ label: "Chatbots", icon: "sparkles" }, { label: "Workflows", icon: "workflow" }, { label: "Agentes de IA", icon: "sparkles" }] },
     { label: "Financeiro", icon: "wallet", children: [{ label: "Asaas", icon: "wallet" }, { label: "InfinitePay", icon: "sparkles" }, { label: "Stripe", icon: "globe" }] },
     { label: "Documentos", icon: "file-text" },
-    { label: "Véxora Studio", icon: "sparkles" },
+    { label: "Véxora Studio", icon: "sparkles", external: true, url: process.env.NEXT_PUBLIC_STUDIO_URL || "https://studio.vexorasuite.com.br" },
     { label: "Tráfego Pago", icon: "chart", external: true, url: process.env.NEXT_PUBLIC_TRAFFIC_URL || "https://traffic.vexorasuite.com.br" },
   ] },
   { section: "ADMINISTRAÇÃO", items: [{ label: "Atendentes", icon: "users" }, { label: "Conexões", icon: "share" }, { label: "Catálogo", icon: "package" }, { label: "Curso", icon: "graduation-cap" }, { label: "Planos e preços", icon: "sparkles" }, { label: "Configurações", icon: "settings" }] },
 ];
 
 /**
- * Abre o Traffic Manager: em desktop (Tauri) cria uma nova janela nativa
- * (equivalente a uma nova aba); no navegador/mobile abre em nova aba.
+ * Abre um app externo (Studio, Tráfego Pago) em nova aba do navegador.
  * A sessão vai por cookie SSO no domínio-pai (.vexorasuite.com.br).
  */
-async function openTrafficManager() {
-  const url = process.env.NEXT_PUBLIC_TRAFFIC_URL || "https://traffic.vexorasuite.com.br";
-  const isTauri = typeof window !== "undefined" && ("__TAURI_INTERNALS__" in window || "isTauri" in window);
-  if (isTauri) {
-    try {
-      const { WebviewWindow } = await import("@tauri-apps/api/webviewWindow");
-      // Posiciona a nova janela no mesmo monitor da janela principal.
-      let pos: import("@tauri-apps/api/window").PhysicalPosition | undefined;
-      try {
-        pos = await WebviewWindow.getCurrent().outerPosition();
-      } catch {
-        pos = undefined;
-      }
-      const existing = await WebviewWindow.getByLabel("traffic");
-      if (existing) {
-        if (pos) {
-          try {
-            await existing.setPosition(pos);
-          } catch {
-            /* ignora */
-          }
-        }
-        await existing.setFocus();
-        return;
-      }
-      new WebviewWindow("traffic", { url, title: "Tráfego Pago", ...(pos ? { x: pos.x, y: pos.y } : {}) });
-      return;
-    } catch {
-      /* cai no fallback */
-    }
-  }
+function openExternalWindow(url: string) {
   window.open(url, "_blank", "noopener");
 }
 
@@ -631,8 +598,8 @@ export default function HomePage() {
                 const childActive = visibleChildren.some((child) => targetOf(child) === active);
                 const familyActive = (target === "Automação" && workspaceTabKey(active) === "automation") || (target === "Conexões" && workspaceTabKey(active) === "connections");
                 if (item.external && item.url) {
-                  if (item.label === "Tráfego Pago") return <button key={item.label} type="button" onClick={() => void openTrafficManager()} title={sidebarCollapsed ? item.label : undefined} className="nav-item flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-zinc-100 hover:text-slate-950"><Icon name={item.icon} size={18}/>{!sidebarCollapsed && <span className="flex-1">{item.label}</span>}<ExternalLink size={14} aria-hidden="true"/></button>;
-                  return <a key={item.label} href={item.url} target="_blank" rel="noopener noreferrer" title={sidebarCollapsed ? item.label : undefined} className="nav-item flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-zinc-100 hover:text-slate-950"><Icon name={item.icon} size={18}/>{!sidebarCollapsed && <span className="flex-1">{item.label}</span>}<ExternalLink size={14} aria-hidden="true"/></a>;
+                  const externalUrl = item.url;
+                  return <button key={item.label} type="button" onClick={() => openExternalWindow(externalUrl)} title={sidebarCollapsed ? item.label : undefined} className="nav-item flex items-center gap-2 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-zinc-100 hover:text-slate-950"><Icon name={item.icon} size={18}/>{!sidebarCollapsed && <span className="flex-1">{item.label}</span>}<ExternalLink size={14} aria-hidden="true"/></button>;
                 }
                 return <div className={accordionClass(expanded)} key={item.label}>
                   <button type="button" title={sidebarCollapsed ? item.label : undefined} aria-expanded={item.children ? expanded : undefined} onPointerEnter={()=>{if(!item.children)preloadWorkspace(target)}} onFocus={()=>{if(!item.children)preloadWorkspace(target)}} className={navItemClass(active === target || childActive || familyActive)}
@@ -807,8 +774,6 @@ export default function HomePage() {
             canConfigure ? <AiAgentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
           ) : active === "Chatbots" ? (
             canConfigure ? <ChatbotWorkspace key={session?.tenant.id} tenantId={session?.tenant.id||""} /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
-          ) : active === "Véxora Studio" ? (
-            <VexoraStudioWorkspace key={session?.tenant.id} tenantId={session?.tenant.id || ""} companyName={session?.tenant.name || "Sua empresa"} canManage={canConfigure} />
           ) : active === "Biblioteca de referências" || active === "Referências criativas" || active === "Google Drive" ? (
             canManage ? <CreativeLibraryWorkspace key={active} initialTab={active==="Google Drive"?"drive":"references"} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente a administração pode gerenciar referências e arquivos do Drive.</p></section>
           ) : active === "Relatórios" ? (

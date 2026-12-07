@@ -124,12 +124,11 @@ As seções acima são inventário histórico; a fonte da verdade do criador hoj
 
 **Ainda não entregue/conferido:** publicação real na Cloudflare e Cloudflare for SaaS dependem de credenciais configuradas no ambiente e de evidência de deploy; não afirmar publicação, domínio ativo ou envio de formulário em site publicado sem essa confirmação. `post-list`/`product-grid` seguem como placeholders; a rota pública `/sites/<slug>` citada no histórico não existe no checkout atual (o middleware a reescreve, mas não há `page.tsx` nem endpoint `public/sites/resolve`). Textos legais publicados anteriormente precisam de revisão jurídica do proprietário (bases legais, prazos, operadores, DPO e endereço físico).
 
-## Rodada de 2026-11-25: shell Tauri v2 (configurado, não publicado)
+## Rodada de 2026-12-07: remoção da camada desktop/mobile (apenas web)
 
-- **Configurado:** `apps/shell` contém um shell Tauri v2 que carrega `apps/web` (canonical) via URL remota em produção e via Next.js em `localhost:3000` no dev. Há `Cargo.toml`, `tauri.conf.json` v2, capacidade local-only sem IPC remoto, overrides para Android/iOS e ícones nativos gerados de `sites/institucional/assets/logo-app.svg` por `pnpm shell:icon`. Nenhuma regra de negócio foi movida para Rust; o web segue sendo a única interface.
-- **Validado automaticamente:** testes estáticos de configuração/scripts, `tauri info`, `cargo check` e `tauri build --no-bundle --ci` no Ubuntu (Linux); instalador NSIS compilado no Windows e APKs não assinados compilados no Android, ambos anexados como artefatos de CI. O build do pacote no monorepo permanece no-op para não transformar `pnpm build` em build nativo.
-- **Não executado/não afirmado:** MSI, macOS e iOS (sem macOS/Xcode), AAB, assinatura, keystore, notarização, upload para lojas, instalação, execução em dispositivo real e publicação. Artefatos de CI não são release. **Nenhum binário foi publicado.**
-- Detalhes e limitações em `docs/tauri-v2-shell.md`. `apps/native` permanece como scaffold anterior, sem alterações nesta rodada.
+- **Removido:** `apps/shell` (shell Tauri v2) e `apps/native` (scaffold Tauri anterior), o workflow `.github/workflows/tauri-shell.yml`, o botão de atualização desktop (`apps/web/src/components/update-button.tsx`) e a marcação `nativeAndroid` no `layout.tsx`. O Release `latest` e seus instaladores (`.exe`/`.dmg`/`.deb`/`.rpm`/`.AppImage`/`.apk`/`.ipa`) foram descontinuados.
+- **Motivo:** a Véxora Suite passa a ser **100% web** (PWA instalável). Studio e Tráfego Pago abrem em nova aba do navegador, com sessão por cookie SSO no domínio-pai.
+- **Não afirmado:** nenhum binário é publicado; não há desktop/mobile nativo.
 ## Rodada 2026-11-25 (branch `feat/finance-catalog-subscriptions`)
 
 - **Financeiro → Produtos:** aba própria com grid do catálogo ativo da empresa (`GET /api/backend/catalog?category=ASAAS&limit=200`), estado vazio e atalho interno para Configurações → Catálogo. Imagem e descrição ficam na Véxora; nenhuma das duas é enviada a WhatsApp, e-mail ou outros canais externos.

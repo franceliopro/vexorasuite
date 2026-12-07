@@ -161,6 +161,16 @@ label { display: grid; gap: 6px; font-size: 13px; font-weight: 650; color: #dce4
 }
 .mod-nav button:hover { background: #0d1320; color: var(--text); }
 .mod-nav button.on { background: var(--accent, #7c9cff); color: #fff; }
+.mod-group { display: flex; flex-direction: column; gap: 2px; }
+.mod-group + .mod-group { margin-top: 8px; }
+.mod-group-title { margin: 0 0 2px; padding: 0 10px; font-size: 10px; font-weight: 800; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); opacity: .85; }
+.spin { animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
+@media (max-width: 980px) {
+  .mod-nav { flex-direction: row; flex-wrap: wrap; }
+  .mod-group { flex-direction: row; flex-wrap: wrap; align-items: center; }
+  .mod-group-title { width: 100%; padding: 0 4px; }
+}
 .kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 @media (max-width: 720px) { .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .bar-row { display: flex; align-items: center; gap: 8px; }

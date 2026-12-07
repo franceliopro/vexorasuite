@@ -46,3 +46,18 @@ Mantido explicitamente no núcleo. A árvore de código consultada não comprovo
 
 ## GOWS
 Só testar isoladamente depois da estabilização, com outro número e sem alterar a sessão de produção. Medir recursos, reconexão, mídia e duplicações antes de decidir.
+
+## Faeter — mensalidade InfinitePay e espécie (2026-12-07)
+
+Decisão do Francélio: a Véxora é o motor de assinatura da Faeter. A API da
+InfinitePay não expõe a recorrência do painel (Planos e Recorrências), então
+cada competência é um link avulso do Checkout Integrado gerado pela Véxora,
+enviado pelo WhatsApp e conciliado por webhook confirmado em
+`/payment_check`. Não há débito automático: o aluno paga o link mensal ou em
+espécie. "Recebi em espécie" confirma valor e data, marca a cobrança como
+paga para atraso, lembretes e relatórios, registra quem marcou e pode ser
+estornado com auditoria. Link pago depois da baixa em espécie vira
+duplicidade auditável, sem sobrescrever a baixa. Depende em produção de:
+empresa com provedor contratado InfinitePay, InfiniteTag/API Key configuradas
+na integração, matrícula ativa com mensalidade e próximo vencimento,
+telefone do aluno/responsável, sessão WhatsApp conectada e agendador ativo.

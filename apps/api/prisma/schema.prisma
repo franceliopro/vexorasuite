@@ -142,6 +142,7 @@ model Tenant {
   musicAttendances     MusicAttendance[]
   schoolCourses        SchoolCourse[]
   schoolPeople         SchoolPerson[]
+  schoolTuitionCharges SchoolTuitionCharge[]
   schoolRooms          SchoolRoom[]
   schoolClasses        SchoolClass[]
   schoolEnrollments    SchoolEnrollment[]
@@ -1641,6 +1642,7 @@ model SchoolEnrollment {
   updatedAt           DateTime  @updatedAt @map("updated_at")
   tenant              Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   billingPerson       SchoolPerson? @relation("EnrollmentBillingPerson", fields: [billingPersonId], references: [id], onDelete: SetNull)
+  tuitionCharges      SchoolTuitionCharge[]
 
   @@unique([tenantId, classId, studentId])
   @@unique([tenantId, asaasSubscriptionId])
@@ -1815,22 +1817,68 @@ model SchoolBillingPolicy {
 }
 
 model SchoolPaymentReceipt {
-  id                String   @id @default(uuid()) @db.Uuid
-  tenantId          String   @map("tenant_id") @db.Uuid
-  enrollmentId      String   @map("enrollment_id") @db.Uuid
-  amountCents       Int      @map("amount_cents")
-  paidAt            DateTime @db.Date @map("paid_at")
-  periodKey         String   @map("period_key")
-  source            String   @default("CASH")
-  externalReference String?  @map("external_reference")
+  id                String    @id @default(uuid()) @db.Uuid
+  tenantId          String    @map("tenant_id") @db.Uuid
+  enrollmentId      String    @map("enrollment_id") @db.Uuid
+  /// Cobrança mensal baixada por este recebimento, quando houver.
+  chargeId          String?   @map("charge_id") @db.Uuid
+  amountCents       Int       @map("amount_cents")
+  paidAt            DateTime  @db.Date @map("paid_at")
+  periodKey         String    @map("period_key")
+  source            String    @default("CASH")
+  externalReference String?   @map("external_reference")
   notes             String?
-  recordedById      String   @map("recorded_by_id") @db.Uuid
-  createdAt         DateTime @default(now()) @map("created_at")
-  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  /// NULL apenas em baixa confirmada pelo provedor (webhook + payment_check).
+  recordedById      String?   @map("recorded_by_id") @db.Uuid
+  /// Estorno auditável de baixa manual: o registro permanece, fora dos relatórios.
+  voidedAt          DateTime? @map("voided_at")
+  voidedById        String?   @map("voided_by_id") @db.Uuid
+  voidReason        String?   @map("void_reason")
+  createdAt         DateTime  @default(now()) @map("created_at")
+  tenant            Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
 
   @@index([tenantId, enrollmentId])
   @@index([tenantId, periodKey])
+  @@index([tenantId, chargeId])
   @@map("school_payment_receipts")
+}
+
+/// Cobrança mensal de mensalidade gerada pela Véxora (motor de assinatura).
+/// A InfinitePay não expõe recorrência na API: cada competência é um link
+/// avulso do Checkout Integrado, ou baixa em espécie registrada por humano.
+/// Única por matrícula/competência — gerar de novo nunca duplica a cobrança.
+model SchoolTuitionCharge {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  enrollmentId       String    @map("enrollment_id") @db.Uuid
+  periodKey          String    @map("period_key")
+  amountCents        Int       @map("amount_cents")
+  dueDate            DateTime  @db.Date @map("due_date")
+  status             String    @default("PENDING")
+  provider           String    @default("INFINITEPAY")
+  checkoutUrl        String?   @map("checkout_url")
+  orderNsu           String?   @unique @map("order_nsu")
+  paidAt             DateTime? @map("paid_at")
+  paidMethod         String?   @map("paid_method")
+  paidAmountCents    Int?      @map("paid_amount_cents")
+  paidByUserId       String?   @map("paid_by_user_id") @db.Uuid
+  notes              String?
+  /// Link pago depois de baixa em espécie: registrado, nunca sobrescreve a baixa.
+  duplicatePaymentAt DateTime? @map("duplicate_payment_at")
+  duplicateDetails   Json?     @map("duplicate_details")
+  deliveryStatus     String?   @map("delivery_status")
+  deliveryError      String?   @map("delivery_error")
+  lastReminderStage  String?   @map("last_reminder_stage")
+  lastReminderAt     DateTime? @map("last_reminder_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  tenant             Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enrollment         SchoolEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, enrollmentId, periodKey])
+  @@index([tenantId, status, dueDate])
+  @@index([tenantId, enrollmentId])
+  @@map("school_tuition_charges")
 }
 
 /// Link público de matrícula. O token é a única credencial do visitante e o

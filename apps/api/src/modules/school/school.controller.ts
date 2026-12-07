@@ -4,11 +4,12 @@ import { AuthenticatedRequest } from "../../auth/auth.types";
 import { AsaasService } from "../../operations/asaas.service";
 import { SchoolReadService } from "./school-read.service";
 import { SchoolService } from "./school.service";
+import { SchoolTuitionBillingService } from "./school-tuition-billing.service";
 
 /**
  * Gestão escolar no banco principal. Leituras e escritas usam somente o tenant
- * da sessão. Avisos e mensalidades ficam SCHEDULED: nenhum envio ou cobrança
- * real é executado por estas rotas.
+ * da sessão. Mensalidade InfinitePay gera link real e envia pelo WhatsApp;
+ * falha de canal é registrada, nunca fingida como envio.
  */
 @UseGuards(AuthGuard)
 @Controller("school")
@@ -17,6 +18,7 @@ export class SchoolController {
     private readonly service: SchoolService,
     private readonly read: SchoolReadService,
     private readonly asaas: AsaasService,
+    private readonly tuitionBilling: SchoolTuitionBillingService,
   ) {}
 
   @Get("snapshot")
@@ -49,6 +51,28 @@ export class SchoolController {
   @Post("attendances")
   recordAttendance(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
     return this.service.recordAttendance(body, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
+  /** Mensalidade InfinitePay: gera a cobrança do vencimento e envia o link. */
+  @Post("enrollments/:id/tuition-charge")
+  generateTuitionCharge(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.tuitionBilling.generateAndSend(req.user.tenantId, req.user.role, id);
+  }
+
+  /** "Recebi em espécie": baixa manual que marca a mensalidade como paga. */
+  @Post("tuition-charges/cash-payment")
+  recordCashPayment(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.tuitionBilling.recordCashPayment(req.user.tenantId, req.user.role, req.user.sub, body ?? {});
+  }
+
+  @Post("tuition-charges/:id/reverse-cash-payment")
+  reverseCashPayment(
+    @Req() req: AuthenticatedRequest, @Param("id") id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.tuitionBilling.reverseCashPayment(
+      req.user.tenantId, req.user.role, req.user.sub, id, body?.reason,
+    );
   }
 
   @Post("enrollments/:id/subscription")

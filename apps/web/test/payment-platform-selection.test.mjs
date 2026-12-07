@@ -31,7 +31,15 @@ test("menu mostra somente a plataforma escolhida, mesmo para admin da plataforma
   assert.match(page, /const selectedPaymentProvider = session\?\.paymentProvider \|\| "ASAAS"/);
   assert.match(page, /const providerVisible = \(label: string\)/);
   assert.match(page, /providerVisible\(target\)/);
-  assert.match(page, /moduleVisible\(targetOf\(child\)\)&&providerVisible\(targetOf\(child\)\)/);
+  assert.match(page, /moduleVisible\(targetOf\(child\)\)&&providerVisible\(targetOf\(child\)\)&&\(!providerForLabel\[targetOf\(child\)\]\|\|canManage\)/);
   assert.match(page, /!moduleVisible\(active\)\|\|!providerVisible\(active\)/);
   assert.match(page, /if\(required==="SCHOOL"\)return session\?\.tenant\.kind!=="PLATFORM"/);
+});
+
+test("perfil escolar respeita o provedor contratado, sem forçar Asaas nem esconder InfinitePay", () => {
+  assert.match(page, /const effectivePaymentProvider = selectedPaymentProvider;/);
+  assert.doesNotMatch(page, /schoolProfile \? "ASAAS" : selectedPaymentProvider/);
+  assert.doesNotMatch(page, /schoolProfile && \(label === "Stripe" \|\| label === "InfinitePay"\)/);
+  assert.match(page, /effectivePaymentProvider === "INFINITEPAY" \? "InfinitePay"/);
+  assert.match(page, /const destination = target === "Financeiro" \? paymentProviderLabel : target;/);
 });

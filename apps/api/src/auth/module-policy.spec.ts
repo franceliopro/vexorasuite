@@ -1,4 +1,4 @@
-import {MODULES,effectiveModules,routeModules,moduleSelection,patternModules} from './module-policy';
+import {MODULES,UNKNOWN_ROUTE_MODULE,effectiveModules,routeModules,moduleSelection,patternModules} from './module-policy';
 import {AuthGuard} from './auth.guard';
 describe('company module policy',()=>{
  it('requires both individual and active department permission',()=>{expect(effectiveModules('AGENT',['INBOX','CRM','FINANCE'],[{modules:['INBOX','CRM']}])).toEqual(['INBOX','CRM']);expect(effectiveModules('AGENT',['CRM'],[{modules:['CRM'],isActive:false}])).toEqual([]);expect(effectiveModules('AGENT',['CRM'],[])).toEqual([])});
@@ -58,4 +58,14 @@ it('mantém WORDPRESS apenas como chave de negação e EMAIL como módulo ativo'
  expect(routeModules('/api/mail/inboxes','GET')).toEqual(['EMAIL']);
  expect(effectiveModules('OWNER',[],[],[],['WORDPRESS','EMAIL'])).not.toContain('WORDPRESS');
  expect(effectiveModules('OWNER',[],[],[],['WORDPRESS','EMAIL'])).not.toContain('EMAIL');
+});
+
+it('nega rota autenticada desconhecida em vez de cair em SETTINGS, preservando prefixos legados conhecidos',()=>{
+ expect(routeModules('/api/modulo-novo-sem-mapeamento','GET')).toEqual([UNKNOWN_ROUTE_MODULE]);
+ expect(routeModules('/api/modulo-novo-sem-mapeamento','POST')).toEqual([UNKNOWN_ROUTE_MODULE]);
+ expect(MODULES).not.toContain(UNKNOWN_ROUTE_MODULE);
+ expect(routeModules('/api/storefront/tokens','GET')).toEqual(['SETTINGS']);
+ expect(routeModules('/api/catalog','GET')).toEqual(['SETTINGS']);
+ expect(routeModules('/api/notifications/push/subscribe','POST')).toEqual(['SETTINGS']);
+ expect(routeModules('/api/public/design-approvals/token','GET')).toEqual([]);
 });

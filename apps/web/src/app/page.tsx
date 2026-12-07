@@ -324,13 +324,12 @@ export default function HomePage() {
   const segmentProfile = session?.segmentProfile || null;
   const schoolProfile = segmentProfile?.overview === "SCHOOL";
   const selectedPaymentProvider = session?.paymentProvider || "ASAAS";
-  const effectivePaymentProvider = schoolProfile ? "ASAAS" : selectedPaymentProvider;
-  const paymentProviderLabel = schoolProfile ? "Asaas" : effectivePaymentProvider === "STRIPE" ? "Stripe" : effectivePaymentProvider === "INFINITEPAY" ? "InfinitePay" : "Asaas";
+  // O provedor contratado vale também para o perfil escolar: Fermata pode usar
+  // Asaas e Faeter InfinitePay sem o menu forçar Asaas/esconder o contratado.
+  const effectivePaymentProvider = selectedPaymentProvider;
+  const paymentProviderLabel = effectivePaymentProvider === "STRIPE" ? "Stripe" : effectivePaymentProvider === "INFINITEPAY" ? "InfinitePay" : "Asaas";
   const providerForLabel: Record<string, string> = { Asaas: "ASAAS", Stripe: "STRIPE", InfinitePay: "INFINITEPAY" };
-  const providerVisible = (label: string) => {
-    if (schoolProfile && (label === "Stripe" || label === "InfinitePay")) return false;
-    return !providerForLabel[label] || providerForLabel[label] === effectivePaymentProvider;
-  };
+  const providerVisible = (label: string) => !providerForLabel[label] || providerForLabel[label] === effectivePaymentProvider;
   const activeNavigation = schoolProfile && segmentProfile && segmentProfile.navigation.length
     ? segmentProfile.navigation.map((group) => ({ section: group.section, items: navigationForProfile(group.items) }))
     : navigation;
@@ -625,7 +624,7 @@ export default function HomePage() {
               {visibleItems.map((item) => {
                 const target = targetOf(item);
                 const expanded = expandedModules.includes(target);
-                const visibleChildren=(item.children||[]).filter(child=>moduleVisible(targetOf(child))&&providerVisible(targetOf(child)));
+                const visibleChildren=(item.children||[]).filter(child=>moduleVisible(targetOf(child))&&providerVisible(targetOf(child))&&(!providerForLabel[targetOf(child)]||canManage));
                 const childActive = visibleChildren.some((child) => targetOf(child) === active);
                 const familyActive = (target === "Automação" && workspaceTabKey(active) === "automation") || (target === "Conexões" && workspaceTabKey(active) === "connections");
                 if (item.external && item.url) {
@@ -639,7 +638,8 @@ export default function HomePage() {
                         setExpandedModules((current) => current.includes(target) ? [] : [target]);
                         if (target === "Financeiro") { preloadWorkspace(paymentProviderLabel); setActive(paymentProviderLabel); setMenuOpen(false); }
                       } else {
-                        setExpandedModules([]);preloadWorkspace(target);setActive(target); setMenuOpen(false);
+                        const destination = target === "Financeiro" ? paymentProviderLabel : target;
+                        setExpandedModules([]);preloadWorkspace(destination);setActive(destination); setMenuOpen(false);
                       }
                     }}>
                     <span className="nav-glyph"><Icon name={item.icon} size={18} /></span><span>{item.label}</span>
@@ -806,10 +806,10 @@ export default function HomePage() {
             canConfigure ? <SchoolEnrollmentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar matrículas.</p></section>
           ) : active === "CRM" ? (
             <CrmWorkspace key={(session?.tenant.id||"")+":"+crmSearch} initialSearch={crmSearch} />
-          ) : active === "Asaas" || active === "Financeiro" || active === "Gestão" ? (
+          ) : active === "Asaas" || ((active === "Financeiro" || active === "Gestão") && effectivePaymentProvider === "ASAAS") ? (
             canManage ? <FinanceWorkspace initialTab={financeInitialTab} /> : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente a administração pode consultar dados financeiros.</p></section>
-          ) : active === "Stripe" || active === "InfinitePay" ? (
-            canManage ? <FinanceProviderWorkspace provider={active === "Stripe" ? "STRIPE" : "INFINITEPAY"} /> : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente a administração pode consultar dados financeiros.</p></section>
+          ) : active === "Stripe" || active === "InfinitePay" || active === "Financeiro" || active === "Gestão" ? (
+            canManage ? <FinanceProviderWorkspace provider={active === "Stripe" || effectivePaymentProvider === "STRIPE" ? "STRIPE" : "INFINITEPAY"} /> : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente a administração pode consultar dados financeiros.</p></section>
           ) : active === "Documentos" ? (
             <DocumentsWorkspace />
           ) : active === "Curso" ? (
@@ -892,7 +892,7 @@ export default function HomePage() {
         ) : (
           <>
             <button type="button" className={dockItemClass(active === "Cadastros", false)} onPointerEnter={()=>preloadWorkspace("Cadastros")} onFocus={()=>preloadWorkspace("Gestão escolar")} onClick={() => { preloadWorkspace("Gestão escolar");setActive("Cadastros"); setMenuOpen(false); }}><Icon name="graduation-cap" size={20}/><span>Cadastros</span></button>
-            <button type="button" className={dockItemClass(active === "Financeiro", false)} onPointerEnter={()=>preloadWorkspace("Financeiro")} onFocus={()=>preloadWorkspace("Financeiro")} onClick={() => { preloadWorkspace("Financeiro");setActive("Financeiro"); setMenuOpen(false); }}><Icon name="wallet" size={20}/><span>Financeiro</span></button>
+            <button type="button" className={dockItemClass(active === "Financeiro", false)} onPointerEnter={()=>preloadWorkspace("Financeiro")} onFocus={()=>preloadWorkspace("Financeiro")} onClick={() => { preloadWorkspace(paymentProviderLabel);setActive(paymentProviderLabel); setMenuOpen(false); }}><Icon name="wallet" size={20}/><span>Financeiro</span></button>
             <button type="button" className={dockItemClass(active === "Visão geral", menuOpen)} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Icon name="more" size={20} className={dockIconClass(active === "Visão geral" && menuOpen) || undefined}/><span>Mais</span></button>
           </>
         )}

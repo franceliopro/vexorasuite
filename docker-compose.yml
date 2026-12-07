@@ -91,15 +91,13 @@ services:
       ZERNIO_API_KEY: ${ZERNIO_API_KEY:-}
       ZERNIO_WEBHOOK_SECRET: ${ZERNIO_WEBHOOK_SECRET:-}
       WEBHOOK_ENCRYPTION_KEY: ${WEBHOOK_ENCRYPTION_KEY:?Configure WEBHOOK_ENCRYPTION_KEY no Dokploy}
-      BRAVE_SEARCH_API_KEY: ${BRAVE_SEARCH_API_KEY:-}
-      SEARXNG_URL: http://searxng:8080
-      LLAMA_CPP_BASE_URL: ${LLAMA_CPP_BASE_URL:-http://llama-cpp:8080}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
-      OLLAMA_DEFAULT_MODEL: ${OLLAMA_DEFAULT_MODEL:-qwen2.5:1.5b}
       LOCAL_VOICE_URL: ${LOCAL_VOICE_URL:-}
       LOCAL_TTS_VOICE: ${LOCAL_TTS_VOICE:-pf_dora}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      SEARXNG_URL: http://searxng:8080
       # Necessária para cadastrar caixas IMAP/SMTP; a API permanece inicializável sem ela para não interromper o deploy existente.
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
@@ -205,8 +203,9 @@ services:
       # Necessária para cadastrar caixas IMAP/SMTP; a API permanece inicializável sem ela para não interromper o deploy existente.
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
       LOCAL_VOICE_URL: ${LOCAL_VOICE_URL:-}
       LOCAL_TTS_VOICE: ${LOCAL_TTS_VOICE:-pf_dora}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-https://api.vexorasuite.com.br}
@@ -229,49 +228,6 @@ services:
       retries: 3
       start_period: 60s
 
-  llama-cpp:
-    profiles: ["local-ai"]
-    image: ghcr.io/ggml-org/llama.cpp:server@sha256:e3032ea0712da96dec820c770626385de4322dd06619fb5829256a504bbc9375
-    restart: unless-stopped
-    command: ["-m", "/ollama/models/blobs/${LLAMA_CPP_MODEL_BLOB:-sha256-183715c435899236895da3869489cc30ac241476b4971a20285b1a462818a5b4}", "--alias", "qwen2.5:1.5b", "--host", "0.0.0.0", "--port", "8080", "-t", "2", "-c", "8192", "-np", "1"]
-    depends_on:
-      ollama-model:
-        condition: service_completed_successfully
-    volumes:
-      - ollama_models:/ollama:ro
-    mem_limit: 4g
-    cpus: 2
-
-  ollama:
-    profiles: ["local-ai"]
-    image: ollama/ollama:latest
-    restart: unless-stopped
-    environment:
-      OLLAMA_NUM_PARALLEL: "1"
-      OLLAMA_MAX_LOADED_MODELS: "1"
-      OLLAMA_CONTEXT_LENGTH: "4096"
-    volumes:
-      - ollama_models:/root/.ollama
-    expose:
-      - "11434"
-    mem_limit: 4g
-    cpus: 2
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-  ollama-model:
-    profiles: ["local-ai"]
-    image: ollama/ollama:latest
-    restart: "no"
-    environment:
-      OLLAMA_HOST: http://ollama:11434
-    command: ["pull", "${OLLAMA_DEFAULT_MODEL:-qwen2.5:1.5b}"]
-    depends_on:
-      ollama:
-        condition: service_healthy
-    mem_limit: 256m
   speaches:
     profiles: ["local-ai"]
     image: ghcr.io/speaches-ai/speaches:latest-cpu
@@ -298,19 +254,6 @@ services:
       timeout: 5s
       retries: 3
       start_period: 30s
-
-  lightweight-text-models:
-    profiles: ["local-ai"]
-    image: python:3.12-alpine
-    restart: "on-failure:3"
-    command: ["python", "-u", "/opt/vexora/install-text-models.py"]
-    volumes:
-      - ./infra/speaches/install-text-models.py:/opt/vexora/install-text-models.py:ro
-    depends_on:
-      ollama:
-        condition: service_healthy
-    mem_limit: 64m
-    cpus: 0.25
 
   speech-models:
     profiles: ["local-ai"]
@@ -430,10 +373,9 @@ services:
       - waha_sessions:/app/.sessions
 
 volumes:
-  ollama_models:
-  speech_models:
   searxng_config:
   searxng_data:
+  speech_models:
   automation_media:
   postgres_data:
   redis_data:

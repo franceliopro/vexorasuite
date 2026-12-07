@@ -61,7 +61,7 @@ Legenda: **COMPROVADO** = evidência observada · **IMPLEMENTADO/NÃO VERIFICADO
 ### 2.4 Dados, LGPD e conteúdo
 
 - As páginas legais geradas pelo wizard são fictícias e marcadas como rascunho (`apps/api/src/modules/sites/site-pages.ts:1-9`, `:284-332`); exigem revisão do proprietário (`docs/implementation-register.md:120`).
-- Existe política institucional estática de privacidade e exclusão em `sites/institucional/`, mas não há endpoint de titular para acesso, correção, anonimização, portabilidade, objeção ou revogação de consentimento.
+- O site institucional de teste foi removido do núcleo; não há página estática de privacidade/exclusão no repositório, nem endpoint de titular para acesso, correção, anonimização, portabilidade, objeção ou revogação de consentimento.
 - Não há evidência de propagação de exclusão para backups, nem de retenção/rotação aplicada: `docs/audit-trail.md:34-38` e `docs/sessions.md:57-62` registram a lacuna.
 - `GET /api/backend/documents/recent` retornou 500 em produção em 2026-11-20 (request ids `37bb9bf5-90ad-414d-9f8a-91fe867c12d4` e `0968efb2-00dc-4e76-9641-22b821f13753`); revalidar com sessão válida.
 

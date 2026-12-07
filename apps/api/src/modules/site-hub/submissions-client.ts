@@ -37,16 +37,17 @@ export interface SubmissionsClient {
 }
 
 /**
- * Directus continua sendo o padrão até a instância Payload ser validada.
- * A troca é explícita (`SUBMISSIONS_PROVIDER=payload`) e reversível por config.
+ * O Payload foi removido em 2026-12-07. O cliente Directus legado permanece
+ * temporariamente para não interromper o fluxo atual nem descartar submissões
+ * antes da confirmação dos dados e do destino definitivo do formulário.
+ * Um valor antigo `payload` falha explicitamente em vez de trocar o destino
+ * em silêncio.
  */
 export function createSubmissionsClient(
   directus: SubmissionsClient,
-  payload: SubmissionsClient,
   provider: string = (process.env.SUBMISSIONS_PROVIDER ?? "directus").trim().toLowerCase(),
 ): SubmissionsClient {
   const selected = provider.trim().toLowerCase();
   if (selected === "directus") return directus;
-  if (selected === "payload") return payload;
-  throw new Error("SUBMISSIONS_PROVIDER deve ser 'directus' ou 'payload'.");
+  throw new Error("SUBMISSIONS_PROVIDER deve ser 'directus'; o Payload foi removido.");
 }

@@ -6,7 +6,9 @@ Este stack publica a Véxora Suite em um ambiente separado. Ele não deve compar
 
 O arquivo de implantação é o `docker-compose.yml` da raiz. O deploy deve usar Compose; os Dockerfiles individuais são usados pelo próprio Compose e pelo CI.
 
-### Payload CMS do Alto Araguaia Imóveis (decisão de 24/11/2026)
+### Payload CMS do Alto Araguaia Imóveis (decisão de 24/11/2026, supersedida)
+
+> Payload e Directus foram removidos do núcleo em 2026-12-07; não há CMS para implantar. O texto abaixo é histórico.
 
 O CMS PHP/MySQL com editor visual estilo Elementor foi **descartado**: era um
 protótipo incompleto, publicava em `/p/<slug>` e nunca substituiu o site em `/`.

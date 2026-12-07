@@ -39,13 +39,25 @@ describe('department presets',()=>{
  const f=fixture();await expect(f.controller.apply({user:{role:'AGENT'}} as any,{})).rejects.toThrow('administradores');
  expect(f.tx.$queryRaw).not.toHaveBeenCalled();
  });
- it('provides a complete, scoped prompt for each business segment',()=>{
-  expect(SEGMENTS.length).toBeGreaterThanOrEqual(25);
-  const aesthetics=segmentAgentPrompt('aesthetics','SUPPORT');
-  expect(aesthetics).toContain('Clínica de estética');
-  expect(aesthetics).toContain('Suporte');
-  expect(aesthetics).toContain('Use somente preços');
-  expect(segmentAgentPrompt('restaurant','SALES')).toContain('Restaurante');
+ it('keeps only segments with a real client or contracted profile',()=>{
+  expect(SEGMENTS.map(s=>s.id)).toEqual(['vehicle-tracking','music-school','school']);
+  const tracking=segmentAgentPrompt('vehicle-tracking','SUPPORT');
+  expect(tracking).toContain('Rastreamento veicular');
+  expect(tracking).toContain('Suporte');
+  expect(tracking).toContain('Use somente preços');
+  expect(segmentAgentPrompt('school','SALES')).toContain('Escola');
+ });
+ it('falls back safely for a saved segment that was removed',()=>{
+  const profile=profileForSegment('restaurant');
+  expect(profile.id).toBe('generic');
+  expect(profile.overview).toBe('GENERIC');
+  expect(profile.modules).toEqual([]);
+  expect(profile.navigation).toEqual([]);
+  expect(profile.flows).toEqual([]);
+  expect(modulesForSegment('restaurant')).toEqual([]);
+  expect(segmentAgentPrompt('restaurant')).toBe('');
+  const flow=templateFlow('restaurant');flow.channelIds=['channel'];
+  expect(validateRuntimeFlow(flow)).toEqual([]);
  });
  it('uses a school profile without human handoff for music-school',()=>{
   const modules=modulesForSegment('music-school');

@@ -8,7 +8,7 @@
       "endpoints": [
         "https://github.com/franceliopro/vexorasuite/releases/latest/download/latest.json"
       ],
-      "pubkey": "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA="
+      "pubkey": "dW50cnVzdGVkIGNvbW1lbnQ6IG1pbmlzaWduIHB1YmxpYyBrZXk6IEExNzE0MUUyQjg0RjA2NUYKUldSZkJrKzQ0a0Z4b2NpTUFPMGcxS1ZFL1J5ajViNEIveGI1YmpldHJUMHdndnc0RmhzaTM0Y0cK"
     }
   },
   "build": {

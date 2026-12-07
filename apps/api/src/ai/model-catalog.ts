@@ -14,8 +14,8 @@ export async function modelCatalog(integrations:unknown,tenantId:string){
    const definition=remoteProviders[provider as keyof typeof remoteProviders];
    const key=local||provider==='openrouter'?'':providerApiKey(provider,integrations,tenantId);
    if(!local&&provider!=='openrouter'&&!key){services.push({provider,available:false,message:'Cadastre a chave deste provedor em Conexões de IA.'});return;}
-   let url=origin?localServiceUrl(origin,provider==='ollama'?'/api/tags':'/v1/models'):provider.startsWith('local-')?localServiceUrl('LOCAL_VOICE_URL','/v1/models?task='+(provider==='local-stt'?'automatic-speech-recognition':'text-to-speech')):definition.models;
-   const headers=key?providerHeaders(provider,key):{};
+   const url=origin?localServiceUrl(origin,provider==='ollama'?'/api/tags':'/v1/models'):provider.startsWith('local-')?localServiceUrl('LOCAL_VOICE_URL','/v1/models?task='+(provider==='local-stt'?'automatic-speech-recognition':'text-to-speech')):definition.models;
+   const headers=key?providerHeaders(key):{};
    const deadline=Date.now()+10000;
    for(let page=1;page<=10;page++){
     const remaining=deadline-Date.now();if(remaining<=0)throw Error('timeout');

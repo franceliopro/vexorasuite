@@ -40,7 +40,7 @@ export class AiService {
           : remote.base + '/chat/completions';
         const modelId = p.provider === "gemini" ? p.model.replace(/^models\//, "") : p.model;
         const request: RequestInit = {
-          method: "POST", headers: { ...(local?(p.provider==='llama-cpp'&&process.env.LLAMA_CPP_API_KEY?.trim()?{authorization:'Bearer '+process.env.LLAMA_CPP_API_KEY.trim()}:{}):providerHeaders(p.provider,p.apiKey)), "content-type": "application/json" },
+          method: "POST", headers: { ...(local?(p.provider==='llama-cpp'&&process.env.LLAMA_CPP_API_KEY?.trim()?{authorization:'Bearer '+process.env.LLAMA_CPP_API_KEY.trim()}:{}):providerHeaders(p.apiKey)), "content-type": "application/json" },
           body: JSON.stringify({ model: modelId, ...(p.provider === 'llama-cpp' && p.jsonOutput ? { response_format: { type: 'json_object' } } : {}), messages, [p.provider==='openai'?'max_completion_tokens':'max_tokens']: Math.min(Math.max(p.maxTokens ?? 500, 1), 10000),...(p.provider==='openrouter'&&p.freeOnly?{provider:{max_price:{prompt:0,completion:0},data_collection:'deny'},plugins:[{id:'web',enabled:false}]}:{}) }), signal: controller.signal, redirect: 'error',
         };
         let response = await fetch(endpoint, request);

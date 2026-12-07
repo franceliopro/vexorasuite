@@ -18,6 +18,6 @@ export const remoteProviders = {
  openai:{base:'https://api.openai.com/v1',models:'https://api.openai.com/v1/models'},
  gemini:{base:'https://generativelanguage.googleapis.com/v1beta/openai',models:'https://generativelanguage.googleapis.com/v1beta/openai/models'}
 } as const;
-export function providerHeaders(provider:string,key:string):Record<string,string>{
+export function providerHeaders(key:string):Record<string,string>{
  return {authorization:'Bearer '+key};
 }

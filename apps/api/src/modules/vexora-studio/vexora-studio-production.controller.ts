@@ -83,14 +83,8 @@ export class VexoraStudioProductionController {
     };
 
     if (stage === "research") {
-      const apiKey = providerApiKey("tavily", tenant.integrations, req.user.tenantId);
-      if (!apiKey) throw new BadRequestException("A pesquisa web precisa da variável TAVILY_API_KEY no serviço da API.");
-      const response = await fetch("https://api.tavily.com/search", { method: "POST", headers: { authorization: "Bearer " + apiKey, "content-type": "application/json" }, body: JSON.stringify({ query: project.objective + " " + project.channelFormat, search_depth: "basic", max_results: 5, include_answer: true, include_raw_content: false, topic: "general", country: "brazil" }) });
-      if (!response.ok) throw new BadRequestException("A pesquisa Tavily falhou (HTTP " + response.status + ").");
-      const result = await response.json() as any;
-      const data = { answer: text(result.answer, 2000), sources: Array.isArray(result.results) ? result.results.slice(0, 5).map((r: any) => ({ title: text(r.title, 180), url: text(r.url, 1000), snippet: text(r.content, 500) })) : [] };
-      await save("research", data);
-      return data;
+      // External web search was removed 2026-12-07.
+      throw new BadRequestException("A pesquisa web foi removida da Véxora. Avance para a etapa de copy com o briefing aprovado.");
     }
 
     if (!assistant.enabled) throw new BadRequestException("Ative e configure a IA nas conexões do assistente para executar esta etapa.");

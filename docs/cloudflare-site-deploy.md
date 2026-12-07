@@ -40,13 +40,13 @@ Exemplo já no repositório: `sites/alto-araguaia-imoveis`.
 
 ## Publicação via Git — abordagem atual dos sites piloto
 
-Rastreabem e Morbeck x Carvalhinho usam **Cloudflare Pages com integração Git**.
+Rastreabem e Morbeck x Carvalhinho vivem no repositório privado `franceliopro/vexora-sites` (fora do núcleo SaaS) e usam **Cloudflare Pages com integração Git**.
 O GitHub é a fonte única: cada push na branch de produção dispara um build no
 Cloudflare. Não usar Direct Upload para esses projetos.
 
 ### Repositório e branch
 
-- **Repository:** `franceliopro/vexorasuite`
+- **Repository:** `franceliopro/vexora-sites` (Rastreabem/Morbeck); Alto Araguaia ainda está em `franceliopro/vexorasuite`, pendente de migração
 - **Branch de produção:** `main`
 - **Root directory:** `/` (deixar em branco)
 - **Node version:** `20` (ou `22`)
@@ -55,8 +55,8 @@ Cloudflare. Não usar Direct Upload para esses projetos.
 
 | Site | Build command | Build output directory |
 | --- | --- | --- |
-| Rastreabem | `cd sites/rastreabem && npm install && npm run build` | `sites/rastreabem/out` |
-| Morbeck x Carvalhinho | `cd sites/morbeckxcarvalhinho && npm install && npm run build` | `sites/morbeckxcarvalhinho/out` |
+| Rastreabem | `cd rastreabem && npm install && npm run build` | `rastreabem/out` |
+| Morbeck x Carvalhinho | `cd morbeckxcarvalhinho && npm install && npm run build` | `morbeckxcarvalhinho/out` |
 | Alto Araguaia Imóveis | `npm install -g pnpm@12.22.0 && pnpm install --frozen-lockfile && pnpm build` | `sites/alto-araguaia-imoveis/dist` |
 
 Para o Alto Araguaia Imóveis, configure **Root directory** =
@@ -88,12 +88,11 @@ já confirmada.
 ### Observações por site
 
 - **Rastreabem:** Next.js/MDX com `output: "export"`; `out/` é gerado no build
-  e não vai para o GitHub. CI: `.github/workflows/site-rastreabem.yml`.
+  e não vai para o GitHub.
 - **Morbeck x Carvalhinho:** espelho estático sem WordPress em runtime. A fonte
   fica em `src/`; `out/` é gerado no build. A busca é 100% client-side:
   `src/assets/js/search.js` consome `assets/js/search-index.json`, gerado por
-  `scripts/build-search-index.cjs` durante o build. CI:
-  `.github/workflows/site-morbeckxcarvalhinho.yml`.
+  `scripts/build-search-index.cjs` durante o build.
 
 ## Integração com o wizard Vexora (legado / simulação)
 

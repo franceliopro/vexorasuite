@@ -325,7 +325,8 @@ async function openTrafficManager() {
       new WebviewWindow("traffic", { url, title: "Tráfego Pago", ...(pos ? { x: pos.x, y: pos.y } : {}) });
       return;
     } catch {
-      /* cai no fallback */
+      alert("Não foi possível abrir a janela. Instale a versão mais recente do aplicativo.");
+      return;
     }
   }
   window.open(url, "_blank", "noopener");

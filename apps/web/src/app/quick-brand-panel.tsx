@@ -219,7 +219,7 @@ export function QuickBrandPanel({
           className="mt-0.5 h-4 w-4 flex-none accent-blue-600"
           checked={draft.themeMode === "dark"}
           onChange={(event) => {
-            const mode = event.target.checked ? "dark" : "light";
+            const mode:"light"|"dark" = event.target.checked ? "dark" : "light";
             const next = { ...draft, themeMode: mode };
             setDraft(next);
             applyBrandAll(next, mode);

@@ -9,7 +9,7 @@ test("Financeiro é o menu; Asaas, InfinitePay e Stripe são o submenu e herdam 
   assert.match(page, /label: "Financeiro", icon: "wallet", children: \[/);
   assert.ok(page.includes('"Financeiro":()=>import("./finance-workspace")'));
   assert.ok(page.includes('"Asaas":()=>import("./finance-workspace")'));
-  assert.match(page, /active === "Asaas" \|\| active === "Financeiro" \|\| active === "Gestão"/);
+  assert.match(page, /active === "Asaas" \|\| \(\(active === "Financeiro" \|\| active === "Gestão"\) && effectivePaymentProvider === "ASAAS"\)/);
   assert.match(page, /<FinanceWorkspace initialTab=\{financeInitialTab\} \/>/);
   const submenuOrder = ["Asaas", "InfinitePay", "Stripe"].map((label) => page.indexOf(`{ label: "${label}", icon:`));
   assert.ok(submenuOrder.every((position) => position >= 0), "submenu Financeiro incompleto");
@@ -19,7 +19,7 @@ test("Financeiro é o menu; Asaas, InfinitePay e Stripe são o submenu e herdam 
     assert.ok(page.includes(`"${label}":()=>import("./${label === "Asaas" ? "finance-workspace" : "finance-provider-workspace"}")`), `falta o preload de ${label}`);
   }
   assert.match(page, /active === "Stripe" \|\| active === "InfinitePay"/);
-  assert.match(page, /<FinanceProviderWorkspace provider=\{active === "Stripe" \? "STRIPE" : "INFINITEPAY"\} \/>/);
+  assert.match(page, /<FinanceProviderWorkspace provider=\{active === "Stripe" \|\| effectivePaymentProvider === "STRIPE" \? "STRIPE" : "INFINITEPAY"\} \/>/);
   assert.match(source, /fetch\("\/api\/backend\/finance\/catalog-provider"/);
   assert.match(source, /item\.id !== "catalog" \|\| catalogProvider === provider/);
   assert.match(source, /export function normalizeFinanceProvider/);

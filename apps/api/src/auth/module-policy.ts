@@ -21,6 +21,13 @@ export const MODULES = [
   "PLANS",
 ] as const;
 export type ModuleKey = (typeof MODULES)[number];
+/**
+ * Sentinela de negação para rota autenticada sem mapeamento explícito.
+ * Não é um módulo contratável: nenhum entitlement/permissão a contém, então o
+ * AuthGuard nega a rota em vez de herdá-la para quem tem SETTINGS. Rotas novas
+ * precisam declarar seu módulo em routeModules() antes de ficarem acessíveis.
+ */
+export const UNKNOWN_ROUTE_MODULE = "__UNKNOWN_ROUTE__";
 export const administrative = (role: string) =>
   role === "OWNER" || role === "ADMIN";
 export function moduleSelection(value: unknown): ModuleKey[] {
@@ -54,7 +61,9 @@ export function routeModules(path: string, method: string): string[] {
     .split("?")[0]!;
   // Submissão pública de formulário de site publicado: o visitante não tem sessão.
   // O service valida publicação, bloco, honeypot e limite de taxa antes de gravar.
-  if (/^public\/(?:flows|sites)(?:\/|$)/.test(p)) return [];
+  if (/^public\/(?:flows|sites|design-approvals|site-assets)(?:\/|$)/.test(p)) return [];
+  if (/^api\/public\/reviews(?:\/|$)/.test(p)) return [];
+  if (/^health(?:\/|$)/.test(p)) return [];
   // Matrícula escolar pública: o token do link é a única credencial do visitante e
   // o webhook é autenticado pelo segredo do Documenso. Nenhuma sessão é necessária.
   if (/^school-enrollments\/(?:public(?:\/|$)|webhook(?:\/|$))/.test(p)) return [];
@@ -122,7 +131,12 @@ export function routeModules(path: string, method: string): string[] {
   if (/^chatbot|^workflows|^assistant/.test(p)) return ["AUTOMATION"];
   if (/^integrations|^communications/.test(p)) return ["CHANNELS"];
   if (/^push/.test(p)) return ["INBOX"];
-  return ["SETTINGS"];
+  // Prefixos legados conhecidos que historicamente caíam no catch-all SETTINGS.
+  // Listados explicitamente para preservar o acesso atual sem reabrir o catch-all:
+  // rota nova fora desta lista é negada até declarar o módulo correto.
+  if (/^(?:admin|business-templates|catalog|catalog-images|department-resources|inbound|mailboxes|notification-preferences|notification-settings|notifications|operations\/demo|presence|public-api\/tokens|reminders|storefront|supervision|telephony|webhooks)(?:\/|$)/.test(p)) return ["SETTINGS"];
+  if (/^api\/(?:creatives|instagram|reviews|traffic)(?:\/|$)/.test(p)) return ["SETTINGS"];
+  return [UNKNOWN_ROUTE_MODULE];
 }
 
 /** Pattern grants follow current memberships; dropping a department revokes its inherited grants. */

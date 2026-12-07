@@ -115,8 +115,7 @@ const VEXORA_TOKENS = {
 };
 
 function mapVexoraColor(colorHex: string, fallback: string): string {
-  const hex = colorHex.replace('#', '');
-  return VEXORA_TOKENS[hex] || fallback;
+  return (VEXORA_TOKENS as Record<string, string>)[colorHex] || fallback;
 }
 
 interface KPIData { label: string; value: string | number; change: number; changeLabel: string; icon: React.ComponentType<{ className?: string; style?: React.CSSProperties }>; color: string; trend: 'up' | 'down' | 'neutral'; }
@@ -137,6 +136,7 @@ function generateMockData(days: number): ChartDataPoint[] {
     data.push({
       date: format(date, 'dd/MM'),
       fullDate: format(date, 'yyyy-MM-dd'),
+      platform: 'Meta',
       spend: Math.round(baseSpend * 100) / 100,
       impressions: Math.round(baseImpressions),
       clicks: Math.round(baseClicks),
@@ -153,10 +153,10 @@ function generateMockData(days: number): ChartDataPoint[] {
 
 function generatePlatformData(): PlatformData[] {
   return [
-    { platform: 'Meta', spend: 12450, impressions: 245000, clicks: 3675, conversions: 124, roas: 3.2, color: '#1877f2' },
-    { platform: 'Google', spend: 8900, impressions: 156000, clicks: 4680, conversions: 156, roas: 4.1, color: '#4285f4' },
-    { platform: 'TikTok', spend: 4300, impressions: 189000, clicks: 2835, conversions: 67, roas: 2.8, color: '#000000' },
-    { platform: 'Instagram', spend: 6700, impressions: 134000, clicks: 2010, conversions: 89, roas: 3.5, color: '#e4405f' },
+    { platform: 'Meta', spend: 12450, impressions: 245000, clicks: 3675, conversions: 124, roas: 3.2, cpa: 67.16, ctr: 1.68, color: '#1877f2' },
+    { platform: 'Google', spend: 8900, impressions: 156000, clicks: 4680, conversions: 156, roas: 4.1, cpa: 45.56, ctr: 3.0, color: '#4285f4' },
+    { platform: 'TikTok', spend: 4300, impressions: 189000, clicks: 2835, conversions: 67, roas: 2.8, cpa: 64.19, ctr: 1.5, color: '#000000' },
+    { platform: 'Instagram', spend: 6700, impressions: 134000, clicks: 2010, conversions: 89, roas: 3.5, cpa: 75.31, ctr: 1.5, color: '#e4405f' },
   ];
 }
 
@@ -584,8 +584,8 @@ export function DashboardOverview({ tenantId }: { tenantId?: string }) {
                       label={({ platform, percent }) => `${platform} ${(percent * 100).toFixed(0)}%`}
                       labelLine={false}
                     >
-                      {platformData.map((_, i) => (
-                        <Cell key={i} fill={COLORS[i]} />
+                      {platformData.map((p, i) => (
+                        <Cell key={i} fill={p.color} />
                       ))}
                     </Pie>
                     <Tooltip

@@ -267,6 +267,9 @@ export function ContactsView({ tenantId }: { tenantId?: string }) {
     loadContacts();
   }, []);
 
+  useEffect(() => {
+    let result = [...contacts];
+
     if (searchQuery) {
       const query = searchQuery.toLowerCase();
       result = result.filter(c =>

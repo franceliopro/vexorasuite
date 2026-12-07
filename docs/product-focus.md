@@ -1,5 +1,17 @@
 # Escopo operacional aprovado — Véxora
 
+## Decisão de 2026-12-07 — perfis reais e remoção do desnecessário
+
+A Véxora passa a operar com núcleo comum pequeno e perfil por empresa. Cada cliente vê somente o que contratou; módulo fora do perfil não aparece no menu e é bloqueado por permissão/entitlement. Referência de produto: um GoHighLevel mais simplificado e amigável, sem inventar janelas, campos ou funções.
+
+Contextos reais: Rastreabem (atendimento, chatbot, multiatendentes e financeiro Asaas; CRM não é foco), Fermata (escola presencial: cobrança automática, financeiro completo, presença de aluno/professor, saldo de aulas, contratos e alunos por curso), Faeter (faculdade teológica/EJA: InfinitePay/assinaturas, ficha completa com presença/faltas/matérias e reposição, desistência/inadimplência, aulas do YouTube com login do aluno, prova com nota em tempo real e PDF via WhatsApp, PDF padronizado de aprovação EJA) e Véxora agência/matriz (sites, social media, tráfego, hospedagem Cloudflare, gestão de redes/contas de anúncios/Google, processos e atendimento próprios).
+
+Remover: Payload/Directus como CMS paralelo, Tauri/desktop, verticais e segmentos sem cliente real, automação social completa antes de processo aprovado e sites de clientes dentro do núcleo do SaaS. Os sites `rastreabem` e `morbeckxcarvalhinho` vivem no repositório privado `vexora-sites`.
+
+Manter com escopo estreito: Stripe para futuros clientes em moeda estrangeira; OpenRouter, ChatGPT/OpenAI e Gemini, com Ollama/Llama e pesquisa interna somente se comprovadamente funcionarem; telefonia apenas como ligação perdida/fora do horário gerando conversa no WhatsApp atendida por IA ou aguardando atendente conforme a regra da empresa, com SMS/RCS avaliados por provedor oficial. Automação social e gestão de tráfego Google/Meta/TikTok são ferramentas internas da agência, com dashboards compartilháveis e leads tratados na Véxora, não módulos expostos a todo cliente.
+
+Esta decisão prevalece sobre trechos anteriores deste documento que reabram escopo contrário.
+
 O proprietário aprovou enxugar código, banco e serviços para concluir a plataforma de atendimento.
 
 Manter: WhatsApp e chat no site; atendimento com bot/IA e transferência humana; empresas/equipes/permissões; CRM/pipelines; tarefas; agenda; Asaas/cobrança; relatórios operacionais; Marketing com marca, referências, rascunhos, revisão manual, planejamento editorial e download.

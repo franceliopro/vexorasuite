@@ -1,6 +1,6 @@
 'use client';
 
-import { useMemo, useState, type Dispatch, type SetStateAction } from 'react';
+import { useEffect, useMemo, useState, type Dispatch, type SetStateAction } from 'react';
 import dynamic from 'next/dynamic';
 import {
   Calendar,
@@ -22,6 +22,8 @@ import {
   Download,
   Trash2,
   Star,
+  Sun,
+  Moon,
 } from 'lucide-react';
 // Tráfego carregado sob demanda (só quando a aba "Tráfego Pago" é aberta),
 // para não pesar na carga inicial do Studio.
@@ -437,15 +439,31 @@ function Seo() {
 export default function StudioPage() {
   const [active, setActive] = useState<ModuleId>('overview');
   const [creatives, setCreatives] = useState<Creative[]>([]);
+  const [theme, setTheme] = useState<'light' | 'dark'>('dark');
+  useEffect(() => {
+    try {
+      const saved = localStorage.getItem('vexora:theme');
+      if (saved === 'light' || saved === 'dark') { setTheme(saved); document.documentElement.dataset.theme = saved; }
+    } catch { /* ignora */ }
+  }, []);
+  const toggleTheme = () => setTheme((t) => {
+    const next = t === 'dark' ? 'light' : 'dark';
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem('vexora:theme', next); } catch { /* ignora */ }
+    return next;
+  });
   const activeModule = MODULES.find((m) => m.id === active);
   return (
     <div className="min-h-screen">
-      <header className="sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--line)] bg-[#0d111bd9] px-4 py-3 backdrop-blur-md md:px-8">
+      <header className="studio-topbar sticky top-0 z-10 flex items-center gap-3 border-b border-[var(--line)] px-4 py-3 backdrop-blur-md md:px-8">
         <div className="grid h-9 w-9 place-items-center rounded-xl bg-gradient-to-br from-[#658aff] to-[#8d64ff] font-black text-white">V</div>
         <div className="min-w-0">
           <h1 className="m-0 text-base font-bold">Véxora Studio</h1>
-          <p className="m-0 truncate text-xs text-[var(--muted)]">{activeModule?.label ?? 'Social suite'} · studio.vexorasuite.com.br</p>
+          <p className="m-0 truncate text-xs text-[var(--muted)]">{activeModule?.label ?? 'Social suite'}</p>
         </div>
+        <button type="button" className="btn secondary btn-sm ml-auto" onClick={toggleTheme} aria-label={theme === 'dark' ? 'Mudar para tema Claro' : 'Mudar para tema Escuro'} title={theme === 'dark' ? 'Tema Claro' : 'Tema Escuro'}>
+          {theme === 'dark' ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
+        </button>
       </header>
       <main className="studio-grid mx-auto grid w-full max-w-[1320px] grid-cols-[240px_minmax(0,1fr)] items-start gap-4 p-4 pb-16">
         <nav className="mod-nav panel">

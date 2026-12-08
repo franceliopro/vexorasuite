@@ -212,6 +212,9 @@ try{
  await page.setViewportSize({width:1600,height:1000});
  page.once("dialog", dialog=>dialog.accept());
  await page.getByRole("button",{name:"Novo fluxo",exact:true}).click();
+ await expect(page.getByRole("heading",{name:"Como fazer",exact:true})).toBeVisible();
+ await expect(page.getByRole("heading",{name:"Quando acontecer…",exact:true})).toBeVisible();
+ await page.getByRole("button",{name:"Modo avançado",exact:true}).click();
  const setup=page.getByRole("region",{name:"Configurar novo fluxo"});
  await expect(setup).toBeVisible();
  await setup.getByLabel("Quando…").selectOption("keyword");
@@ -235,6 +238,7 @@ try{
  await expect(board.locator("[data-flow-node].ring-accent")).toHaveCount(1);
  page.once("dialog", dialog=>dialog.accept());
  await page.getByRole("button",{name:"Novo fluxo",exact:true}).click();
+ await page.getByRole("button",{name:"Modo avançado",exact:true}).click();
  await expect(setup.getByRole("combobox",{name:/Quando/})).toHaveValue("first_message");
  await setup.getByRole("button",{name:"Verificar condição",exact:true}).click();
  const condition=board.locator("[data-flow-node]").filter({has:page.getByRole("button",{name:"Verificar condição",exact:false})});
@@ -337,6 +341,7 @@ try{
  await expect(board.locator("[data-flow-node-head]").filter({hasText:"Bloco ajustado pela IA"})).toBeVisible();
  page.once("dialog",dialog=>dialog.accept());
  await page.getByRole("button",{name:"Novo fluxo",exact:true}).click();
+ await page.getByRole("button",{name:"Modo avançado",exact:true}).click();
  await setup.getByRole("button",{name:"Oferecer opções",exact:true}).click();
  await board.getByRole("button",{name:"Adicionar opção",exact:true}).click();
  const option=board.getByRole("textbox",{name:"Texto da opção",exact:true});

@@ -15,6 +15,7 @@ import { accessiblePipeline, contactPipelineAccess } from "./crm-pipelines.contr
 import { bindContactIdentity } from "./contact-identity";
 import { nextCardPosition, parseCardPosition, placeCrmCard } from "./crm-card-position";
 import { applyLeadAttribution, buildLeadTimeline, leadIdentityKeys, nextLeadAction, normalizeEmail, normalizePhoneDigits } from "./lead-foundation";
+import { campaignEligible, dropoutMainCourse, enrollMainCourse, leadAudience, prospectSegment, registerLooseCourseParticipation } from "./loose-course-leads";
 
 const CRM_STAGES = ["new", "qualification", "proposal"] as const;
 type CrmStage = (typeof CRM_STAGES)[number];
@@ -123,6 +124,46 @@ export class ContactsController {
       take: 100,
     });
     return contacts.map((contact) => { const metadata = contact.metadata && typeof contact.metadata === "object" && !Array.isArray(contact.metadata) ? contact.metadata as Prisma.JsonObject : {}; return { ...contact, crmStage: readCrmStage(contact.metadata), crmFinalization: metadata.crmFinalization ?? null }; });
+  }
+
+  /** Curso solto: participante vira lead sem login (nome/e-mail/WhatsApp no contato). */
+  @Post(":id/loose-course-participation")
+  async looseCourseParticipation(@Req() request: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body() input: any) {
+    const courseName = typeof input?.courseName === "string" ? input.courseName.trim() : "";
+    if (!courseName) throw new BadRequestException("Informe o nome do curso solto.");
+    const contact = await mutateContactMetadata(this.prisma, request.user.tenantId, id, (current) =>
+      registerLooseCourseParticipation(current, {
+        courseName,
+        edition: typeof input?.edition === "string" ? input.edition : undefined,
+        origin: typeof input?.origin === "string" ? input.origin : undefined,
+        consent: typeof input?.consent === "boolean" ? input.consent : undefined,
+      }) as Prisma.InputJsonObject);
+    return { contact, audience: leadAudience(contact.metadata) };
+  }
+
+  /** Transições do produto principal: matrícula suprime prospecto; desistência vai ao winback. */
+  @Post(":id/main-enrollment")
+  async mainEnrollment(@Req() request: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body() input: any) {
+    const courseName = typeof input?.courseName === "string" ? input.courseName.trim() : "";
+    if (!courseName) throw new BadRequestException("Informe o curso principal.");
+    const dropout = input?.status === "DROPOUT";
+    const contact = await mutateContactMetadata(this.prisma, request.user.tenantId, id, (current) =>
+      (dropout ? dropoutMainCourse(current, courseName) : enrollMainCourse(current, courseName)) as Prisma.InputJsonObject);
+    return { contact, audience: leadAudience(contact.metadata) };
+  }
+
+  /** Audiência calculada: prospectos por curso/turma ou fila de winback. */
+  @Get("audiences/loose-courses")
+  async looseCourseAudience(@Req() request: AuthenticatedRequest, @Query("course") course?: string, @Query("edition") edition?: string, @Query("audience") audience?: string) {
+    const contacts = await this.prisma.contact.findMany({
+      where: { tenantId: request.user.tenantId },
+      select: { id: true, name: true, email: true, phone: true, metadata: true },
+      take: 1000,
+    });
+    const selected = audience === "winback"
+      ? contacts.filter((contact) => campaignEligible(contact.metadata, "winback"))
+      : course ? prospectSegment(contacts, course, edition) : contacts.filter((contact) => campaignEligible(contact.metadata, "prospect"));
+    return { audience: audience === "winback" ? "winback" : "prospect", course: course ?? null, total: selected.length, contacts: selected.map(({ metadata: _metadata, ...contact }) => contact) };
   }
 
   @Get("brand-settings")

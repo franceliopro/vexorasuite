@@ -180,11 +180,11 @@ publicação, imóvel criado nem mensagem entregue sem evidência externa.
 
 O Astro **não lê JSON de conteúdo**. O build usa Content Collections com
 `glob({ pattern: "**/*.md", base: "./src/content/properties" })`, definido em
-`sites/alto-araguaia-imoveis/src/content.config.ts`. O snapshot publicado é,
+`altoaraguaiaimoveis/src/content.config.ts` no repositório `franceliopro/vexora-sites`. O snapshot publicado é,
 portanto, um conjunto de arquivos Markdown versionados:
 
 ```text
-sites/alto-araguaia-imoveis/src/content/properties/<slug>.md
+altoaraguaiaimoveis/src/content/properties/<slug>.md (em `franceliopro/vexora-sites`)
 ```
 
 Cada arquivo tem frontmatter validado pelo schema da coleção `properties`:

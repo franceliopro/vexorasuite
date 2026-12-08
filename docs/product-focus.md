@@ -6,7 +6,7 @@ A Véxora passa a operar com núcleo comum pequeno e perfil por empresa. Cada cl
 
 Contextos reais: Rastreabem (atendimento, chatbot, multiatendentes e financeiro Asaas; CRM não é foco), Fermata (escola presencial: cobrança automática, financeiro completo, presença de aluno/professor, saldo de aulas, contratos e alunos por curso), Faeter (faculdade teológica/EJA: InfinitePay/assinaturas, ficha completa com presença/faltas/matérias e reposição, desistência/inadimplência, aulas do YouTube com login do aluno, prova com nota em tempo real e PDF via WhatsApp, PDF padronizado de aprovação EJA) e Véxora agência/matriz (sites, social media, tráfego, hospedagem Cloudflare, gestão de redes/contas de anúncios/Google, processos e atendimento próprios).
 
-Remover: Payload/Directus como CMS paralelo, Tauri/desktop, verticais e segmentos sem cliente real, automação social completa antes de processo aprovado e sites de clientes dentro do núcleo do SaaS. Os sites `rastreabem` e `morbeckxcarvalhinho` vivem no repositório privado `vexora-sites`.
+Remover: Payload/Directus como CMS paralelo, Tauri/desktop, verticais e segmentos sem cliente real, automação social completa antes de processo aprovado e sites de clientes dentro do núcleo do SaaS. Os sites `rastreabem`, `morbeckxcarvalhinho` e `altoaraguaiaimoveis`, além do `_template`, vivem no repositório privado `vexora-sites`; o site institucional de teste foi removido.
 
 Subfatias Payload e Directus (2026-12-07): cliente, app `infra/payload`, workflows, script de migração e o cliente Directus saem do núcleo. O processo de submissões/formulário do Alto Araguaia ainda não foi implantado direito e será revisto depois; sem destino configurado, API e Worker falham explicitamente em vez de fingir registro. Nenhum dado ou tabela de produção é apagado nesta etapa: `SiteHubSubmissionDecision` e o campo legado `directusId` permanecem para uma fatia posterior de migração de banco.
 O Zernio, usado hoje nas integrações oficiais, não faz parte desta fatia e seu caminho oficial fica preservado sem alteração.
@@ -64,15 +64,3 @@ duplicidade auditável, sem sobrescrever a baixa. Depende em produção de:
 empresa com provedor contratado InfinitePay, InfiniteTag/API Key configuradas
 na integração, matrícula ativa com mensalidade e próximo vencimento,
 telefone do aluno/responsável, sessão WhatsApp conectada e agendador ativo.
-
-## Faeter — prontuário acadêmico (2026-12-07)
-
-A escola ganha prontuário do aluno reaproveitando presença/faltas, cursos/
-matérias, notas e matrícula existentes: matérias podem ser marcadas como
-pendentes (falta cumprir/repor, inclusive para quem entra meses depois do
-início) ou cumpridas, com resumo claro do que falta. Evasão/desistência muda
-a matrícula para `DROPPED_OUT` com data, motivo e autor, preservando
-histórico e financeiro; cobrança mensal só roda para matrícula ativa e a
-reativação mantém o registro da evasão anterior. Próximas fatias Faeter, fora
-desta: aulas do YouTube atrás de login do aluno, provas com nota em tempo
-real e PDF com gráficos via WhatsApp, e PDF padronizado de aprovação EJA.

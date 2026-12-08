@@ -1,6 +1,6 @@
 # Stack híbrida dos sites públicos (decisão de 24/11/2026)
 
-> **Atualização 2026-12-07:** Payload e Directus foram removidos do núcleo. As referências a CMS abaixo são históricas; sem destino de submissões configurado, o formulário do Alto Araguaia falha explicitamente até o processo ser revisto.
+> **Atualização 2026-12-07:** Payload e Directus foram removidos do núcleo. As referências a CMS abaixo são históricas; sem destino de submissões configurado, o formulário do Alto Araguaia falha explicitamente até o processo ser revisto. Os sites de clientes e o template Astro vivem no repositório privado `franceliopro/vexora-sites`; o institucional de teste foi removido do núcleo.
 
 ## Decisão
 

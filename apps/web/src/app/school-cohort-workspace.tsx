@@ -323,7 +323,7 @@ export function SchoolCohortWorkspace({
                   <div key={item.enrollmentId} className={schoolTw.row}>
                     <strong className="text-sm font-bold">{item.studentName}</strong>
                     <div className="flex flex-wrap gap-2" role="group" aria-label={`Presença de ${item.studentName}`}>
-                      {[["PRESENT", "Presente"], ["ABSENT", "Ausente"], ["JUSTIFIED", "Justificada"]].map(([status, label]) => (
+                      {([["PRESENT", "Presente"], ["ABSENT", "Ausente"], ["JUSTIFIED", "Justificada"]] as const).map(([status, label]) => (
                         <button
                           key={status}
                           type="button"

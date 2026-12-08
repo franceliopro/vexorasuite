@@ -30,7 +30,7 @@ type Reservation = {
 type Delivery = { id: string; recipientRole: string; status: string; error: string | null; sentAt: string | null };
 type SignatureField = { role: "CONTRACTOR" | "CONTRACTED"; page: number; x: number; y: number; width: number; height: number };
 type SignatureRequest = {
-  id: string; status: string; fields: SignatureField[]; documentHash: string; finalHash: string | null;
+  id: string; status: string; title?: string; body?: string; fields: SignatureField[]; documentHash: string; finalHash: string | null;
   expiresAt: string | null; completedAt: string | null;
   signers: Array<{ role: string; name: string; status: string; method: string | null; signedAt: string | null }>;
 };
@@ -104,13 +104,11 @@ function SignatureEditor({ submission, busy, onPrepare, onRotate, onCancel }: {
           {request.finalHash ? ` · hash final ${request.finalHash.slice(0, 16)}…` : ""}
         </p>
       ) : null}
-      <p className={schoolTw.note}>Arraste cada caixa sobre a página do contrato e redimensione pelo canto inferior direito. As posições são salvas em coordenadas normalizadas da página.</p>
+      <p className={schoolTw.note}>Arraste cada caixa sobre o texto real do contrato e redimensione pelo canto inferior direito. As posições são salvas em coordenadas normalizadas da página.</p>
       <div ref={pageRef} className="relative mx-auto aspect-[210/297] w-full max-w-sm touch-none overflow-hidden rounded-lg border border-gray-300 bg-white shadow-token-sm"
         onPointerMove={move} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
-        <div className="absolute inset-x-6 top-6 grid gap-2" aria-hidden="true">
-          {[92, 100, 84, 96, 70, 100, 88, 60].map((width, index) => (
-            <span key={index} className="h-1.5 rounded bg-gray-200" style={{ width: `${width}%` }} />
-          ))}
+        <div className="absolute inset-0 overflow-hidden whitespace-pre-wrap p-5 text-[8px] leading-relaxed text-slate-600" aria-hidden="true">
+          {request?.body || "Prepare a assinatura para posicionar os campos sobre o texto real do contrato de matrícula."}
         </div>
         {fields.map((field) => (
           <div key={field.role} data-testid={`signature-field-${field.role.toLowerCase()}`}

@@ -578,7 +578,7 @@ export class SchoolEnrollmentsService {
           signatureRequests: {
             orderBy: { createdAt: "desc" }, take: 1,
             select: {
-              id: true, status: true, fields: true, documentHash: true, finalHash: true,
+              id: true, status: true, title: true, body: true, fields: true, documentHash: true, finalHash: true,
               expiresAt: true, completedAt: true,
               signers: { select: { role: true, name: true, status: true, method: true, signedAt: true } },
             },
@@ -636,6 +636,7 @@ export class SchoolEnrollmentsService {
         id: item.id,
         kind: item.kind,
         name: item.name,
+        bodyHtml: item.bodyHtml,
         source: item.source,
         driveFileId: item.driveFileId,
         variables: item.variables,

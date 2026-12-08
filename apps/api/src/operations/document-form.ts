@@ -223,7 +223,7 @@ export function renderFormDocument(body: string, input: FormValuesInput) {
 /** Próximo passo honesto: recebido não é assinado nem pago. */
 export function formNextStep(kind: string): string {
   if (kind === "CONTRACT") {
-    return "Contrato gerado e recebido pela equipe. Assinatura e pagamento ainda estão pendentes: a empresa envia o próximo passo. Nada foi assinado ou pago ainda.";
+    return "Contrato gerado e recebido pela equipe. Assinatura e pagamento ainda estão pendentes: a empresa prepara a assinatura dentro do documento e envia o link de cada parte. Nada foi assinado ou pago ainda.";
   }
   return "Documento gerado e recebido pela equipe. O próximo passo (assinatura ou pagamento, se houver) é enviado pela empresa. Nada foi assinado ou pago ainda.";
 }

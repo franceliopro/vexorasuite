@@ -207,7 +207,7 @@ export function compileGuidedModel(model: GuidedBuilderModel): GuidedFlow {
     compileNested: typeof compileList,
   ): GuidedStep => {
     const title = card.title?.trim() || guidedCardLabels[card.type];
-    const continueTransitions = nextId ? { Continuar: nextId } : {};
+    const continueTransitions: Record<string, string> = nextId ? { Continuar: nextId } : {};
     switch (card.type) {
       case "message":
         return { id: card.id, title, kind: "text", message: card.message, options: ["Continuar"], transitions: continueTransitions };
@@ -274,7 +274,7 @@ export function compileGuidedModel(model: GuidedBuilderModel): GuidedFlow {
       if (!step) return null;
       return { ...step, position: { x: 65 + (index % 4) * 330, y: 105 + Math.floor(index / 4) * 210 } };
     })
-    .filter((step): step is GuidedStep => step !== null);
+    .filter((step): step is GuidedStep & { position: { x: number; y: number } } => step !== null);
 
   return {
     name: model.name,

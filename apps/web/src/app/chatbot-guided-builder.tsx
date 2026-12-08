@@ -411,10 +411,19 @@ function GuidedCardEditor(props: CardEditorProps) {
             {(card.options ?? []).map((option, index) => (
               <GuidedOptionEditor
                 key={option.id}
-                {...props}
+                card={card}
+                depth={props.depth}
+                allCards={props.allCards}
+                allIds={props.allIds}
+                departments={props.departments}
+                agents={props.agents}
+                issues={props.issues}
+                answersBefore={props.answersBefore}
+                canMoveUp={props.canMoveUp}
+                canMoveDown={props.canMoveDown}
                 option={option}
                 index={index}
-                onChange={(next) =>
+                onChange={(next: GuidedOption) =>
                   set({ options: (card.options ?? []).map((item) => (item.id === option.id ? next : item)) })
                 }
                 onDelete={() => set({ options: (card.options ?? []).filter((item) => item.id !== option.id) })}
@@ -549,7 +558,7 @@ function GuidedCardEditor(props: CardEditorProps) {
   );
 }
 
-type OptionEditorProps = CardEditorProps & {
+type OptionEditorProps = Omit<CardEditorProps, "onChange" | "onMove" | "onDuplicate" | "onDelete"> & {
   option: GuidedOption;
   index: number;
   onChange: (option: GuidedOption) => void;
@@ -625,13 +634,17 @@ function GuidedOptionEditor(props: OptionEditorProps) {
           {nestedSteps.map((nested, nestedIndex) => (
             <GuidedCardEditor
               key={nested.id}
-              {...props}
+              allCards={props.allCards}
+              allIds={props.allIds}
+              departments={props.departments}
+              agents={props.agents}
+              issues={props.issues}
               card={nested}
               depth={props.depth + 1}
               answersBefore={answersBefore(props.allCards, nested.id)}
               canMoveUp={nestedIndex > 0}
               canMoveDown={nestedIndex < nestedSteps.length - 1}
-              onChange={(next) => updateNested(nestedSteps.map((item) => (item.id === nested.id ? next : item)))}
+              onChange={(next: GuidedCard) => updateNested(nestedSteps.map((item) => (item.id === nested.id ? next : item)))}
               onMove={(direction) => {
                 const target = nestedIndex + direction;
                 if (target < 0 || target >= nestedSteps.length) return;

@@ -88,24 +88,19 @@ export function SchoolStudentRecord({
   const [notice, setNotice] = useState("");
   const [dropoutReason, setDropoutReason] = useState<Record<string, string>>({});
 
-  useEffect(() => {
-    if (!studentId && students[0]) setStudentId(students[0].id);
-  }, [studentId, students]);
+  const selectedStudentId = studentId || students[0]?.id || "";
 
   const loadRecord = useCallback(async (id: string) => {
     if (!id) { setRecord(null); return; }
-    setBusy(true);
     try {
       setRecord(await api<StudentRecord>(`school/students/${id}/record`));
       setError("");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar o prontuário.");
-    } finally {
-      setBusy(false);
     }
   }, []);
 
-  useEffect(() => { void loadRecord(studentId); }, [loadRecord, studentId]);
+  useEffect(() => { void loadRecord(selectedStudentId); }, [loadRecord, selectedStudentId]);
 
   const mutate = async (path: string, body: Record<string, unknown>, success: string) => {
     setBusy(true);
@@ -113,7 +108,7 @@ export function SchoolStudentRecord({
       await api(path, { method: "POST", body: JSON.stringify(body) });
       setNotice(success);
       setError("");
-      await loadRecord(studentId);
+      await loadRecord(selectedStudentId);
       await onChanged();
     } catch (mutationError) {
       setError(mutationError instanceof Error ? mutationError.message : "Não foi possível concluir esta operação.");
@@ -129,7 +124,7 @@ export function SchoolStudentRecord({
       course.kind === "SUBJECT" && (course.id === courseId || course.parentId === courseId),
     );
   };
-  const fallbackEnrollments = enrollments.filter((item) => item.studentId === studentId);
+  const fallbackEnrollments = enrollments.filter((item) => item.studentId === selectedStudentId);
 
   return (
     <section className={schoolTw.section} aria-label="Prontuário do aluno">
@@ -144,7 +139,7 @@ export function SchoolStudentRecord({
           Aluno
           <select
             className={schoolTw.select}
-            value={studentId}
+            value={selectedStudentId}
             onChange={(event) => setStudentId(event.target.value)}
             data-testid="student-record-select"
           >
@@ -315,7 +310,7 @@ export function SchoolStudentRecord({
             </article>
           </div>
         </>
-      ) : !busy && studentId ? (
+      ) : !busy && selectedStudentId ? (
         <p className={schoolTw.empty}>
           {fallbackEnrollments.length ? "Não foi possível carregar o prontuário agora." : "Selecione um aluno com matrícula para ver o prontuário."}
         </p>

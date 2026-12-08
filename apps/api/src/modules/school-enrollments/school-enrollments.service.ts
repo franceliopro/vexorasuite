@@ -701,6 +701,10 @@ export class SchoolEnrollmentsService {
         const enrollment = enrollmentId ? enrollments.find((row) => row.id === enrollmentId) : null;
         return {
           ...item,
+          signatureRequests: item.signatureRequests.map((request) => ({
+            ...request,
+            fields: normalizeSignatureFields(request.fields),
+          })),
           enrollmentId,
           subscriptionId: enrollment?.asaasSubscriptionId ?? null,
           enrollmentStatus: enrollment?.status ?? null,
@@ -1376,7 +1380,7 @@ export class SchoolEnrollmentsService {
         include: { signers: true },
       });
       return {
-        requestId: updated.id, status: updated.status, fields: updated.fields,
+        requestId: updated.id, status: updated.status, fields: normalizeSignatureFields(updated.fields),
         contractorUrl: null, contractedUrl: null,
         message: "Posições salvas. Gere um novo link de signatário se precisar reenviar.",
       };
@@ -1394,7 +1398,7 @@ export class SchoolEnrollmentsService {
       createdById: userId,
     });
     return {
-      requestId: created.request.id, status: created.request.status, fields: created.request.fields,
+      requestId: created.request.id, status: created.request.status, fields: normalizeSignatureFields(created.request.fields),
       contractorUrl: created.contractorUrl, contractedUrl: created.contractedUrl,
       message: "Assinatura preparada na Véxora. Envie cada link somente ao respectivo signatário.",
     };
@@ -1469,7 +1473,7 @@ export class SchoolEnrollmentsService {
       tenantName: tenant?.name || "",
       title: request.title,
       body: request.body,
-      fields: request.fields,
+      fields: normalizeSignatureFields(request.fields),
       documentHash: request.documentHash,
       status: expired ? "EXPIRED" : request.status,
       expiresAt: request.expiresAt,

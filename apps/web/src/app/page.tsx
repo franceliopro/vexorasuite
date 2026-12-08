@@ -53,6 +53,7 @@ const workspacePreloaders:Partial<Record<string,()=>Promise<unknown>>>={
   "Cadastros":()=>import("./school-registry-workspace"),
   "Alunos":()=>import("./school-registry-workspace"),
   "Cursos":()=>import("./school-registry-workspace"),
+  "Professores":()=>import("./school-registry-workspace"),
   "Matrículas":()=>import("./school-enrollments-workspace"),
   "Tarefas":()=>import("./tasks-workspace"),
   "Chatbots":()=>import("./chatbot-workspace"),
@@ -796,8 +797,8 @@ export default function HomePage() {
             <TasksWorkspace />
           ) : active === "Calendários" || active === "Agenda" ? (
             <CalendarWorkspace />
-          ) : active === "Cadastros" || active === "Alunos" || active === "Cursos" ? (
-            canConfigure ? <SchoolRegistryWorkspace key={active} schoolName={session?.tenant.name || ""} initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar cadastros escolares.</p></section>
+          ) : active === "Cadastros" || active === "Alunos" || active === "Cursos" || active === "Professores" ? (
+            canConfigure ? <SchoolRegistryWorkspace key={active} schoolName={session?.tenant.name || ""} initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : active === "Professores" ? "professores" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar cadastros escolares.</p></section>
           ) : active === "Matrículas" ? (
             canConfigure ? <SchoolEnrollmentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar matrículas.</p></section>
           ) : active === "CRM" ? (

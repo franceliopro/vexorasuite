@@ -37,6 +37,7 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   "Cadastros": { module: "SCHOOL", renderable: true },
   "Alunos": { module: "SCHOOL", renderable: true },
   "Cursos": { module: "SCHOOL", renderable: true },
+  "Professores": { module: "SCHOOL", renderable: true },
   "Matrículas": { module: "SCHOOL", renderable: true },
   "Tarefas": { module: "TASKS", renderable: true },
   "Relatórios": { module: "INBOX", renderable: true },

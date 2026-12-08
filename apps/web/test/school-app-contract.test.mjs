@@ -94,7 +94,7 @@ test("o app é mobile first com botões grandes, cores e uma janela por vez", ()
   assert.match(experience, /onTabChange\(item\.id\); setSheet\(null\)/);
   assert.match(experience, /aria-current=\{tab === item\.id \? "page" : undefined\}/);
   assert.match(ui, /navTiles: "hidden grid-cols-6/);
-  assert.ok(page.includes("SCHOOL_DOCK_ITEMS.map"), "o dock mobile não renderiza os atalhos da escola");
+  assert.ok(page.includes("ACADEMIC_DOCK_ITEMS : SCHOOL_DOCK_ITEMS"), "o dock mobile não renderiza os atalhos da escola");
   assert.ok(!page.includes("schoolProfile ? null"), "o dock mobile ainda some para o perfil escolar");
   assert.match(page, /className=\{isOverview && schoolTab === item\.id \? "active" : ""\}/);
   assert.match(webPackage, /"@tailwindcss\/postcss": "4\.3\.5"/);

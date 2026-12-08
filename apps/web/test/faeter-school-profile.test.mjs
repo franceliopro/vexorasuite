@@ -19,12 +19,13 @@ test('Faeter vê a escola acadêmica e o InfinitePay contratado, sem Asaas forç
   for (const label of ['Visão geral', 'Cadastros', 'Alunos', 'Cursos', 'Matrículas', 'Calendários', 'Atendimento', 'Chatbots', 'Workflows', 'Conexões', 'InfinitePay', 'Configurações']) {
     assert.equal(canOpenRoute(label, faeter), true, label);
   }
+  assert.equal(canOpenRoute('Documentos', faeter), true);
   assert.equal(canOpenRoute('Asaas', faeter), false);
   assert.equal(canOpenRoute('Stripe', faeter), false);
 });
 
 test('módulos não contratados ficam ocultos e bloqueados para a Faeter', () => {
-  for (const label of ['CRM', 'Tarefas', 'Documentos', 'Planos e preços']) {
+  for (const label of ['CRM', 'Tarefas', 'Planos e preços']) {
     assert.equal(canSeeRoute(label, faeter), false, label);
     assert.equal(canOpenRoute(label, faeter), false, label);
   }

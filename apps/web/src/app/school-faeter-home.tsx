@@ -141,7 +141,7 @@ export function FaeterHome({
             className="grid content-start gap-1 rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-token-sm transition-colors hover:border-blue-600 dark:border-slate-700 dark:bg-slate-800"
           >
             <span className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">
-              <item.icon size={16} aria-hidden="true" style={{ color: identity.primary }} /> {item.label}
+              {(() => { const Icon = item.icon; return <Icon size={16} aria-hidden="true" style={{ color: identity.primary }} />; })()} {item.label}
             </span>
             <strong className="text-2xl font-extrabold text-slate-950 dark:text-white">{item.value}</strong>
             <span className={metaTw}>{item.hint}</span>

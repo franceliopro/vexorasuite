@@ -3,9 +3,10 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom";
 import { useModalDialog } from "../lib/use-modal-dialog";
 import { ContractBuilder } from "./contract-builder";
+import { DocumentSignaturePanel, SIGNATURE_LABELS, type SignatureSummary } from "./document-signature-panel";
 import type { ContractVariable } from "../lib/contract-blocks";
 import {
-  FileText, Plus, RefreshCw, Printer, Mail, Trash2, Pencil, Sparkles, Link2, Copy, Ban,
+  FileText, Plus, RefreshCw, Printer, Mail, Trash2, Pencil, Sparkles, Link2, Copy, Ban, PenLine,
 } from "lucide-react";
 
 type Variable = ContractVariable;
@@ -97,7 +98,7 @@ const api = async <T,>(path: string, init?: RequestInit): Promise<T> => {
 
 export function DocumentsWorkspace() {
   const [kind, setKind] = useState<string>("QUOTE");
-  const [view, setView] = useState<"templates" | "generate" | "history" | "form">("templates");
+  const [view, setView] = useState<"templates" | "generate" | "history" | "form" | "signature">("templates");
   const [templates, setTemplates] = useState<Template[]>([]);
   const [documents, setDocuments] = useState<Generated[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -118,6 +119,8 @@ export function DocumentsWorkspace() {
   const [formContactId, setFormContactId] = useState("");
   const [formDays, setFormDays] = useState("30");
   const [createdPath, setCreatedPath] = useState("");
+  const [signatureDocId, setSignatureDocId] = useState("");
+  const [signatures, setSignatures] = useState<Record<string, SignatureSummary>>({});
 
   useEffect(() => {
     try { const preset = new URLSearchParams(window.location.search).get("conversationId"); if (preset) setConversationTo(preset); } catch {}
@@ -139,14 +142,16 @@ export function DocumentsWorkspace() {
 
   const load = useCallback(async () => {
     setError("");
-    const [list, recent, contactList] = await Promise.allSettled([
+    const [list, recent, contactList, signatureList] = await Promise.allSettled([
       api<{ templates: Template[] }>("documents/templates"),
       api<{ documents: Generated[] }>("documents/recent"),
       api<Contact[]>("contacts"),
+      api<{ signatures: Record<string, SignatureSummary> }>("documents/generated/signature-summary"),
     ]);
     if (list.status === "fulfilled") setTemplates(list.value.templates);
     if (recent.status === "fulfilled") setDocuments(recent.value.documents);
     if (contactList.status === "fulfilled") setContacts(contactList.value);
+    if (signatureList.status === "fulfilled") setSignatures(signatureList.value.signatures);
     const failures: string[] = [];
     if (list.status === "rejected") failures.push("modelos");
     if (recent.status === "rejected") failures.push("documentos recentes");
@@ -282,6 +287,14 @@ export function DocumentsWorkspace() {
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao enviar."); } finally { setBusy(false); }
   }
 
+  function startSignature(documentId: string) {
+    setSignatureDocId(documentId);
+    setError(""); setNotice("");
+    setView("signature");
+  }
+  const signatureLabel = (documentId?: string | null) =>
+    documentId && signatures[documentId] ? SIGNATURE_LABELS[signatures[documentId].status] ?? signatures[documentId].status : null;
+
   const kindLabel = KINDS.find((k) => k.id === kind)?.label ?? "Documentos";
 
   return (
@@ -360,6 +373,7 @@ export function DocumentsWorkspace() {
               <>
                 <div className={previewActionsTw}>
                   <a className={primaryTw} href={`/api/backend/documents/${generated.id}/pdf`} download>Baixar PDF</a>
+                  <button type="button" className={secondaryTw} onClick={() => startSignature(generated.id)}><PenLine size={15} /> Preparar assinatura</button>
                   <button type="button" className={secondaryTw} onClick={() => window.print()}><Printer size={15} /> Imprimir</button>
                 </div>
                 <pre className={documentTw}>{generated.content}</pre>
@@ -400,7 +414,7 @@ export function DocumentsWorkspace() {
                 <li>Clique em “Gerar link do cliente” e copie o link — ele só aparece uma vez.</li>
                 <li>Envie o link ao cliente pelo WhatsApp ou e-mail.</li>
                 <li>O cliente responde, confere o documento completo e envia com consentimento.</li>
-                <li>Acompanhe o status aqui ao lado. Assinatura e pagamento são o passo seguinte, enviados pela equipe.</li>
+                <li>Acompanhe o status aqui ao lado. Quando receber, clique em “Preparar assinatura” no documento recebido, posicione as caixas e envie o link de cada parte. Pagamento continua sendo um passo separado.</li>
               </ol>
             </div>
             <label className={labelTw}>Contato já conhecido (opcional)<select className={controlTw} value={formContactId} onChange={(e) => setFormContactId(e.target.value)}><option value="">Sem contato (o cliente se identifica no formulário)</option>{contacts.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? " · " + c.phone : ""}</option>)}</select></label>
@@ -438,8 +452,10 @@ export function DocumentsWorkspace() {
                     <small className={historyMetaTw}>Respostas: {Object.entries(link.answers).map(([key, value]) => key + ": " + value).join(" · ")}</small>
                   ) : null}
                   {link.nextStep ? <small className={historyMetaTw}>{link.nextStep}</small> : null}
+                  {signatureLabel(link.generatedDocument?.id) ? <small className={historyMetaTw}>{signatureLabel(link.generatedDocument?.id)}</small> : null}
                 </span>
                 {link.generatedDocument ? <a className={textButtonTw} href={`/api/backend/documents/${link.generatedDocument.id}/pdf`} download>PDF</a> : null}
+                {link.generatedDocument ? <button type="button" className={textButtonTw} onClick={() => startSignature(link.generatedDocument!.id)}><PenLine size={15} /> Preparar assinatura</button> : null}
                 {link.state === "ACTIVE" ? (
                   <button type="button" className={iconBtnDangerTw} aria-label="Cancelar link" title="Cancelar link" disabled={busy} onClick={() => void revokeFormLink(link)}><Ban size={15} /></button>
                 ) : null}
@@ -455,11 +471,20 @@ export function DocumentsWorkspace() {
           {recent.length ? recent.map((doc) => (
             <div key={doc.id} className={historyItemTw}>
               <FileText size={16} aria-hidden="true" />
-              <span className={templateCopyTw}><strong className={templateNameTw}>{doc.name}</strong><small className={historyMetaTw}>{doc.contactName ?? "Sem contato"} · {new Date(doc.createdAt).toLocaleDateString("pt-BR")}{doc.sentAt ? " · enviado para " + doc.sentTo : ""}</small></span>
+              <span className={templateCopyTw}><strong className={templateNameTw}>{doc.name}</strong><small className={historyMetaTw}>{doc.contactName ?? "Sem contato"} · {new Date(doc.createdAt).toLocaleDateString("pt-BR")}{doc.sentAt ? " · enviado para " + doc.sentTo : ""}</small>{signatureLabel(doc.id) ? <small className={historyMetaTw}>{signatureLabel(doc.id)}</small> : null}</span>
               <a className={textButtonTw} href={`/api/backend/documents/${doc.id}/pdf`} download>PDF</a>
+              <button type="button" className={textButtonTw} onClick={() => startSignature(doc.id)}><PenLine size={15} /> Assinatura</button>
             </div>
           )) : <p className={emptyTw}>Nenhum documento gerado ainda para este tipo.</p>}
         </div>
+      ) : null}
+
+      {view === "signature" && signatureDocId ? (
+        <DocumentSignaturePanel
+          documentId={signatureDocId}
+          onBack={() => setView("history")}
+          onChanged={() => void load()}
+        />
       ) : null}
 
       {editing ? <TemplateEditor key={editing === "new" ? "new" : editing.id} kind={kind} template={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} /> : null}

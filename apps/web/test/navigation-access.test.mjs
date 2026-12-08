@@ -78,7 +78,7 @@ test('widgets decorativos e artefatos acessórios foram removidos', () => {
   for (const file of ['src/app/dashboard-widgets.tsx', 'testout.txt', 'testout2.txt']) {
     assert.equal(fs.existsSync(new URL(file, root)), false, `${file} deveria ter sido removido`);
   }
-  assert.equal(fs.existsSync(new URL('../../studio/sbuild2.txt', root)), false, 'sbuild2.txt deveria ter sido removido');
+  assert.equal(fs.existsSync(new URL('../studio/sbuild2.txt', root)), false, 'sbuild2.txt deveria ter sido removido');
   const page = fs.readFileSync(new URL('src/app/page.tsx', root), 'utf8');
   assert.doesNotMatch(page, /DashboardWidgets|dashboard-widgets/);
   assert.match(page, /navigation-access/);

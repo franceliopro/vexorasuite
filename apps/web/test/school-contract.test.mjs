@@ -111,7 +111,7 @@ test("o plano individual não aparece como turma na interface", () => {
   for (const file of [workspace, ui, page, registry]) {
     assert.doesNotMatch(file, />\s*Turma\b|\bTurmas\b|turma\(s\)/);
   }
-  assert.match(experience, /tab === "lesson" && academic/);
+  assert.match(experience, /\(tab === "lesson" \|\| tab === "history" \|\| tab === "enrollments"\) && academic/);
   assert.match(experience, /tab === "lesson" && !academic/);
   assert.match(service, /individualClass\(/);
   assert.match(service, /Plano do aluno/);

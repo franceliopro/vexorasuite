@@ -7,7 +7,7 @@ const workspace = read('../src/app/school-cohort-workspace.tsx');
 const experience = read('../src/app/school-experience.tsx');
 
 test('Faeter usa turmas e chamada coletiva; Fermata mantém aula individual', () => {
-  assert.match(experience, /tab === "lesson" && academic/);
+  assert.match(experience, /\(tab === "lesson" \|\| tab === "history" \|\| tab === "enrollments"\) && academic/);
   assert.match(experience, /<SchoolCohortWorkspace/);
   assert.match(experience, /tab === "lesson" && !academic/);
   assert.match(experience, /Turmas e chamada/);

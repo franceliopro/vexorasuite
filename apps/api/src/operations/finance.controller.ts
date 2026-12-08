@@ -49,7 +49,6 @@ export class FinanceController {
   @Get("executive")
   async executive(@Req() req:AuthenticatedRequest,@Query("months") raw?:string,@Query("from") from?:string,@Query("to") to?:string,@Query("all") all?:string){
     if(!["OWNER","ADMIN"].includes(req.user.role))throw new ForbiddenException("Acesso financeiro restrito à administração.");
-    await this.assertAsaas(req);
     const months=raw===undefined?6:Number(raw);
     if(![1,3,6,12].includes(months))throw new ForbiddenException("Período inválido.");
     const valid=(s:string|undefined)=>!!s&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s));
@@ -147,49 +146,49 @@ export class FinanceController {
   }
 
   @Get("services")
-  services(@Req() req: AuthenticatedRequest) {
+  async services(@Req() req: AuthenticatedRequest) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
     await this.assertAsaas(req);return this.asaas.listServices(req.user.tenantId);
   }
 
   @Post("services")
-  createService(@Req() req: AuthenticatedRequest, @Body() body: { name?: unknown; value?: unknown }) {
+  async createService(@Req() req: AuthenticatedRequest, @Body() body: { name?: unknown; value?: unknown }) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
     await this.assertAsaas(req);return this.asaas.createService(req.user.tenantId, body || {}, req.user.sub);
   }
 
   @Delete("services/:serviceId")
-  deleteService(@Req() req: AuthenticatedRequest, @Param("serviceId") serviceId: string) {
+  async deleteService(@Req() req: AuthenticatedRequest, @Param("serviceId") serviceId: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
     await this.assertAsaas(req);return this.asaas.deleteService(req.user.tenantId, serviceId);
   }
 
   @Get("customer-lookup")
-  customerLookup(@Req() req: AuthenticatedRequest, @Query("document") document?: string) {
+  async customerLookup(@Req() req: AuthenticatedRequest, @Query("document") document?: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
     await this.assertAsaas(req);return this.asaas.customerLookup(req.user.tenantId, document || "");
   }
 
   @Get("customer-search")
-  customerSearch(@Req() req: AuthenticatedRequest, @Query("q") query?: string) {
+  async customerSearch(@Req() req: AuthenticatedRequest, @Query("q") query?: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
     await this.assertAsaas(req);return this.asaas.customerSearch(req.user.tenantId, query || "");
   }
 
   @Post("subscriptions")
-  createSubscription(@Req() req: AuthenticatedRequest, @Body() body: { contactId?: unknown; customerId?: unknown; document?: unknown; customerName?: unknown; customerEmail?: unknown; customerPhone?: unknown; catalogItemId?: unknown; service?: unknown; value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown }) {
+  async createSubscription(@Req() req: AuthenticatedRequest, @Body() body: { contactId?: unknown; customerId?: unknown; document?: unknown; customerName?: unknown; customerEmail?: unknown; customerPhone?: unknown; catalogItemId?: unknown; service?: unknown; value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown }) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
     await this.assertAsaas(req);return this.asaas.createSubscription(req.user.tenantId, { ...(body || {}), userId: req.user.sub });
   }
 
   @Delete("subscriptions/:subscriptionId")
-  removeSubscription(@Req() req: AuthenticatedRequest, @Param("subscriptionId") subscriptionId: string) {
+  async removeSubscription(@Req() req: AuthenticatedRequest, @Param("subscriptionId") subscriptionId: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
     await this.assertAsaas(req);return this.asaas.removeSubscription(req.user.tenantId, subscriptionId, req.user.sub);
   }
 
   @Delete("customers/:customerId")
-  removeCustomer(@Req() req: AuthenticatedRequest, @Param("customerId") customerId: string) {
+  async removeCustomer(@Req() req: AuthenticatedRequest, @Param("customerId") customerId: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
     await this.assertAsaas(req);return this.asaas.removeCustomer(req.user.tenantId, customerId, req.user.sub);
   }

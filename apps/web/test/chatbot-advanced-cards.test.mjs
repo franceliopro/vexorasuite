@@ -10,5 +10,5 @@ test("avançado: ajuda atrás de ? e transferência sem conexões de saída", ()
 });
 test("fluxos salvos em cards pequenos 4-5 colunas", () => {
   const workspace = read("../src/app/chatbot-workspace.tsx");
-  assert.match(workspace, /sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5/);
+  assert.match(workspace, /sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5/);
 });

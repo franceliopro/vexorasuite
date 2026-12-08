@@ -53,6 +53,7 @@ const workspacePreloaders:Partial<Record<string,()=>Promise<unknown>>>={
   "Cadastros":()=>import("./school-registry-workspace"),
   "Alunos":()=>import("./school-registry-workspace"),
   "Cursos":()=>import("./school-registry-workspace"),
+  "Professores":()=>import("./school-registry-workspace"),
   "Matrículas":()=>import("./school-enrollments-workspace"),
   "Tarefas":()=>import("./tasks-workspace"),
   "Chatbots":()=>import("./chatbot-workspace"),
@@ -252,6 +253,13 @@ const MOBILE_NAV_STATE_TW:Record<string,string>={
 function mobileNavClass(isOverview:boolean){return isOverview?MOBILE_NAV_STATE_TW.dock:MOBILE_NAV_STATE_TW.actions;}
 
 /** Atalhos do segmento escolar no dock mobile. O estado da aba vive na home para o dock e a experiência escolar compartilharem a mesma fonte. */
+/** Dock mobile da escola acadêmica: poucos destinos, sem Aula/Aulas/Matrículas da escola de música. */
+const ACADEMIC_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typeof iconMap }> = [
+  { id: "home", label: "Início", icon: "layout-dashboard" },
+  { id: "lesson", label: "Turmas", icon: "book-open" },
+  { id: "students", label: "Alunos", icon: "users" },
+  { id: "finance", label: "Mensalidades", icon: "wallet" },
+];
 const SCHOOL_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typeof iconMap }> = [
   { id: "home", label: "Início", icon: "layout-dashboard" },
   { id: "lesson", label: "Aula", icon: "book-open" },
@@ -789,8 +797,8 @@ export default function HomePage() {
             <TasksWorkspace />
           ) : active === "Calendários" || active === "Agenda" ? (
             <CalendarWorkspace />
-          ) : active === "Cadastros" || active === "Alunos" || active === "Cursos" ? (
-            canConfigure ? <SchoolRegistryWorkspace key={active} schoolName={session?.tenant.name || ""} initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar cadastros escolares.</p></section>
+          ) : active === "Cadastros" || active === "Alunos" || active === "Cursos" || active === "Professores" ? (
+            canConfigure ? <SchoolRegistryWorkspace key={active} schoolName={session?.tenant.name || ""} initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : active === "Professores" ? "professores" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar cadastros escolares.</p></section>
           ) : active === "Matrículas" ? (
             canConfigure ? <SchoolEnrollmentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar matrículas.</p></section>
           ) : active === "CRM" ? (
@@ -852,7 +860,7 @@ export default function HomePage() {
           </>
         ) : schoolProfile ? (
           <>
-            {SCHOOL_DOCK_ITEMS.map((item) => (
+            {(segmentProfile?.id === "school" ? ACADEMIC_DOCK_ITEMS : SCHOOL_DOCK_ITEMS).map((item) => (
               <button
                 key={item.id}
                 type="button"

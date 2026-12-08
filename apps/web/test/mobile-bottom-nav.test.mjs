@@ -22,7 +22,9 @@ test("a barra inferior mobile é única, visível e com cor da sidebar", () => {
 });
 
 test("o dock escolar aparece em todas as telas e o atalho ativo usa a cor da marca", () => {
-  assert.match(page, /SCHOOL_DOCK_ITEMS\.map/);
+  assert.match(page, /segmentProfile\?\.id === "school" \? ACADEMIC_DOCK_ITEMS : SCHOOL_DOCK_ITEMS/);
+  assert.match(page, /\{ id: "lesson", label: "Turmas", icon: "book-open" \}/, "dock Faeter deve abrir Turmas");
+  assert.match(page, /\{ id: "finance", label: "Mensalidades", icon: "wallet" \}/, "dock Faeter deve abrir Mensalidades");
   assert.match(page, /className=\{isOverview && schoolTab === item\.id \? "active" : ""\}/);
   assert.doesNotMatch(page, /schoolProfile \? null/);
   assert.match(css, /\.mobile-bottom-nav button\.active\{[^}]*background:var\(--primary\)!important;color:var\(--primary-contrast\)!important/);

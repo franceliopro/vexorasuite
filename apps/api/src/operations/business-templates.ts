@@ -69,6 +69,7 @@ const SCHOOL_PROFILE_OVERRIDES: Partial<SegmentProfile> = {
       { label: 'Cadastros', target: 'Cadastros', icon: 'folder' },
       { label: 'Alunos', target: 'Alunos', icon: 'users' },
       { label: 'Cursos', target: 'Cursos', icon: 'graduation-cap' },
+      { label: 'Documentos', target: 'Documentos', icon: 'file-text' },
       { label: 'Matrículas', target: 'Matrículas', icon: 'file-text' },
       { label: 'Agenda de aulas', target: 'Calendários', icon: 'calendar' },
     ] },
@@ -104,6 +105,8 @@ const ACADEMIC_SCHOOL_PROFILE_OVERRIDES: Partial<SegmentProfile> = {
       { label: 'Visão geral', target: 'Visão geral', icon: 'layout-dashboard' },
       { label: 'Alunos', target: 'Alunos', icon: 'users' },
       { label: 'Cursos', target: 'Cursos', icon: 'graduation-cap' },
+      { label: 'Documentos', target: 'Documentos', icon: 'file-text' },
+      { label: 'Professores', target: 'Professores', icon: 'users' },
     ] },
     { section: 'ATENDIMENTO', items: [
       { label: 'Secretaria', target: 'Atendimento', icon: 'messages' },

@@ -197,7 +197,7 @@ export function SchoolRegistryWorkspace({
   onOpenEnrollments?: () => void;
 }) {
   const [tab, setTab] = useState<RegistryTab>(initialTab);
-  const dedicated = initialTab === "alunos" || initialTab === "cursos";
+  const dedicated = initialTab === "alunos" || initialTab === "cursos" || initialTab === "professores";
   const [students, setStudents] = useState<Student[]>([]);
   const [teachers, setTeachers] = useState<Teacher[]>([]);
   const [courses, setCourses] = useState<RegistryCourse[]>([]);

@@ -108,7 +108,7 @@ test("o plano individual não aparece como turma na interface", () => {
   const registry = read("../src/app/school-registry-workspace.tsx");
   // Fermata (plano individual) nunca vira "turma"; turmas reais são só da
   // escola acadêmica (Faeter), atrás do segmento school.
-  for (const file of [workspace, ui, page, registry]) {
+  for (const file of [workspace, ui, registry]) {
     assert.doesNotMatch(file, />\s*Turma\b|\bTurmas\b|turma\(s\)/);
   }
   assert.match(experience, /\(tab === "lesson" \|\| tab === "history" \|\| tab === "enrollments"\) && academic/);

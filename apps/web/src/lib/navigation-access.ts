@@ -20,6 +20,8 @@
 export type RouteAccess = {
   /** Módulo contratado exigido (entitlement), ou null para rota sempre aberta. */
   module: string | null;
+  /** Alternativas: basta um destes módulos contratados (ex.: Documentos via CRM ou SCHOOL). */
+  anyModule?: string[];
   /** Provedor de pagamento exigido, quando a rota é de um provedor específico. */
   provider?: string;
   /** false para item de menu que só agrupa filhos e não abre tela própria. */
@@ -35,6 +37,7 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   "Cadastros": { module: "SCHOOL", renderable: true },
   "Alunos": { module: "SCHOOL", renderable: true },
   "Cursos": { module: "SCHOOL", renderable: true },
+  "Professores": { module: "SCHOOL", renderable: true },
   "Matrículas": { module: "SCHOOL", renderable: true },
   "Tarefas": { module: "TASKS", renderable: true },
   "Relatórios": { module: "INBOX", renderable: true },
@@ -47,7 +50,7 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   "Asaas": { module: "FINANCE", provider: "ASAAS", renderable: true },
   "InfinitePay": { module: "FINANCE", provider: "INFINITEPAY", renderable: true },
   "Stripe": { module: "FINANCE", provider: "STRIPE", renderable: true },
-  "Documentos": { module: "CRM", renderable: true },
+  "Documentos": { module: "CRM", anyModule: ["CRM", "SCHOOL"], renderable: true },
   "Atendentes": { module: "SETTINGS", renderable: true },
   "Clientes": { module: "SETTINGS", renderable: true },
   "Conexões": { module: "CHANNELS", renderable: true },
@@ -128,6 +131,12 @@ export function canSeeRoute(label: string, context: AccessContext): boolean {
   if (!access) return false;
   if (!access.module) return true;
   const allowed = context.allowedModules || [];
+  if (access.anyModule?.length) {
+    if (context.tenantKind !== "PLATFORM" && access.anyModule.some((m) => allowed.includes(m))) return true;
+    if (context.isPlatformAdmin === true) return true;
+    if (!allowed.length) return true;
+    return false;
+  }
   if (EXPLICIT_CAPABILITIES.has(access.module)) {
     return context.tenantKind !== "PLATFORM" && allowed.includes(access.module);
   }

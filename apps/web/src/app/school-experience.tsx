@@ -107,7 +107,7 @@ export function SchoolExperience({
 }: {
   userName?: string;
   schoolName?: string;
-  /** Segmento da empresa: "school" é a escola acadêmica (Faeter); "music-school", aulas particulares (Fermata). */
+  /** Segmento da empresa: "school" é a escola acadêmica; "music-school", aulas particulares. */
   segmentId?: string;
   tab: SchoolTab;
   onTabChange: (tab: SchoolTab) => void;

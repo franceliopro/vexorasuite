@@ -95,29 +95,26 @@ const ACADEMIC_SCHOOL_PROFILE_OVERRIDES: Partial<SegmentProfile> = {
   departments: ['Secretaria', 'Coordenação', 'Docente', 'Tesouraria', 'Direção'],
   flows: ['Matrícula', 'Aula', 'Presença', 'Mensalidade', 'Lembrete', 'Baixa', 'Atendimento'],
   aiUses: [],
+  // Poucos destinos claros: turmas/chamada vivem na Visão geral, matrícula
+  // acontece dentro da turma/aluno e inadimplência é o próprio Financeiro.
+  // "Mais elaborada" é a operação (turmas, matérias, EJA, cursos soltos),
+  // não mais menus que a escola de música.
   navigation: [
     { section: 'ACADÊMICO', items: [
       { label: 'Visão geral', target: 'Visão geral', icon: 'layout-dashboard' },
-      { label: 'Cadastros', target: 'Cadastros', icon: 'folder' },
       { label: 'Alunos', target: 'Alunos', icon: 'users' },
       { label: 'Cursos', target: 'Cursos', icon: 'graduation-cap' },
-      { label: 'Matrículas', target: 'Matrículas', icon: 'file-text' },
-      { label: 'Agenda de aulas', target: 'Calendários', icon: 'calendar' },
     ] },
     { section: 'ATENDIMENTO', items: [
       { label: 'Secretaria', target: 'Atendimento', icon: 'messages' },
       { label: 'Chatbot da escola', target: 'Chatbots', icon: 'sparkles' },
-      { label: 'Automações e lembretes', target: 'Workflows', icon: 'workflow' },
-      { label: 'Conexões', target: 'Conexões', icon: 'share' },
     ] },
     { section: 'FINANCEIRO', items: [
       { label: 'Mensalidades', target: 'Financeiro', icon: 'wallet' },
       { label: 'InfinitePay', target: 'InfinitePay', icon: 'sparkles' },
       { label: 'Asaas', target: 'Asaas', icon: 'wallet' },
-      { label: 'Inadimplência', target: 'Financeiro', icon: 'chart' },
     ] },
     { section: 'SISTEMA', items: [
-      { label: 'Equipe e acessos', target: 'Atendentes', icon: 'users' },
       { label: 'Regras da escola', target: 'Configurações', icon: 'settings' },
     ] },
   ],

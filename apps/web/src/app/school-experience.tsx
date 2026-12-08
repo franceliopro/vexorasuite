@@ -23,6 +23,7 @@ import { SchoolEnrollmentsWorkspace } from "./school-enrollments-workspace";
 import { SchoolStudentRecord } from "./school-student-record";
 import { SchoolHomeWorkspace } from "./school-home-workspace";
 import { SchoolCohortWorkspace } from "./school-cohort-workspace";
+import { FaeterHome } from "./school-faeter-home";
 import {
   ActionTile,
   BarChart,
@@ -65,6 +66,7 @@ type Snapshot = {
   courses: Course[]; defaultCourses?: Course[]; people: Person[]; classes: ClassRow[]; enrollments: Enrollment[];
   sessions: SessionRow[]; attendances: Attendance[]; lessonPlans: LessonPlan[]; balances: Balance[];
   subjectProgress?: Array<{ id: string; enrollmentId: string; subjectId: string; status: string }>;
+  grades?: Array<{ id: string }>;
   paymentProvider?: string; warnings?: string[];
 };
 type SeedResult = { created: number; total: number };
@@ -370,14 +372,24 @@ export function SchoolExperience({
     } finally { setBusy(false); }
   };
 
-  const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string }> = [
-    { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
-    { id: "lesson", label: "Aula", icon: BookOpen, tone: "bg-amber-100 text-amber-600" },
-    { id: "history", label: "Aulas", icon: CalendarDays, tone: "bg-emerald-100 text-emerald-600" },
-    { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-100 text-rose-600" },
-    { id: "finance", label: "Financeiro", icon: Wallet, tone: "bg-violet-100 text-violet-600" },
-    { id: "enrollments", label: "Matrículas", icon: Link2, tone: "bg-sky-100 text-sky-600" },
-  ];
+  // Escola acadêmica (Faeter): poucos destinos claros — turmas/chamada,
+  // alunos e mensalidades. Aula/Aulas/Matrículas separados só existem na
+  // escola de aulas particulares (Fermata).
+  const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string }> = academic
+    ? [
+        { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
+        { id: "lesson", label: "Turmas", icon: BookOpen, tone: "bg-amber-100 text-amber-600" },
+        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-100 text-rose-600" },
+        { id: "finance", label: "Mensalidades", icon: Wallet, tone: "bg-violet-100 text-violet-600" },
+      ]
+    : [
+        { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
+        { id: "lesson", label: "Aula", icon: BookOpen, tone: "bg-amber-100 text-amber-600" },
+        { id: "history", label: "Aulas", icon: CalendarDays, tone: "bg-emerald-100 text-emerald-600" },
+        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-100 text-rose-600" },
+        { id: "finance", label: "Financeiro", icon: Wallet, tone: "bg-violet-100 text-violet-600" },
+        { id: "enrollments", label: "Matrículas", icon: Link2, tone: "bg-sky-100 text-sky-600" },
+      ];
 
   const navTiles = (
     <nav className={schoolTw.navTiles} aria-label="Navegação principal">
@@ -439,6 +451,15 @@ export function SchoolExperience({
 
           {navTiles}
 
+          {academic ? (
+            <FaeterHome
+              data={snapshot}
+              onOpenCohorts={() => onTabChange("lesson")}
+              onOpenStudents={() => onTabChange("students")}
+              onOpenFinance={() => onTabChange("finance")}
+            />
+          ) : (
+            <>
           <SchoolHomeWorkspace onOpenTeam={onOpenTeam} />
 
           <div className={schoolTw.metricGrid}>
@@ -462,6 +483,8 @@ export function SchoolExperience({
               <QuickAction icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => onTabChange("finance")} testId="school-quick-finance" />
             </div>
           </div>
+            </>
+          )}
         </>
       ) : null}
 

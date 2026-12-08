@@ -83,7 +83,8 @@ describe('department presets',()=>{
   expect(profile.vocabulary).not.toHaveProperty('instrumento');
   expect(vocabularyForSegment('school').disciplina).toBe('disciplina');
   const labels=profile.navigation.flatMap(group=>group.items.map(item=>item.label));
-  for(const label of ['Visão geral','Cadastros','Alunos','Cursos','Matrículas','Agenda de aulas','Secretaria','Mensalidades','InfinitePay','Chatbot da escola'])expect(labels).toContain(label);
+  for(const label of ['Visão geral','Alunos','Cursos','Secretaria','Mensalidades','InfinitePay','Chatbot da escola'])expect(labels).toContain(label);
+    for(const label of ['Cadastros','Matrículas','Agenda de aulas','Automações e lembretes','Conexões','Inadimplência','Equipe e acessos'])expect(labels).not.toContain(label);
   expect(labels).not.toContain('CRM');
   const targets=profile.navigation.flatMap(group=>group.items.map(item=>item.target));
   expect(targets).toContain('InfinitePay');

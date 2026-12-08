@@ -20,6 +20,27 @@ export type ContractVariable = {
   unknown?: boolean;
 };
 
+/** Bloco de cabeçalho acima de todos os blocos: colunas configuráveis. */
+export type DocumentHeader = {
+  enabled: boolean;
+  columns: 1 | 2 | 3;
+  logoDataUrl: string;
+  logoWidth: number;
+  companyText: string;
+  numberLabel: string;
+  showNumber: boolean;
+};
+
+export const DEFAULT_DOCUMENT_HEADER: DocumentHeader = {
+  enabled: true,
+  columns: 3,
+  logoDataUrl: "",
+  logoWidth: 120,
+  companyText: "{{empresa_nome}}\n{{empresa_endereco}}",
+  numberLabel: "Documento n.º",
+  showNumber: true,
+};
+
 export type ContractBlockKind = "title" | "paragraph" | "section" | "signature";
 
 export type ContractBlock = {

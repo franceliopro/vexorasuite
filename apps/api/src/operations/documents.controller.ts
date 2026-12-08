@@ -169,7 +169,7 @@ export class DocumentsController {
     const body = this.cleanBody(input?.body);
     validateTemplateSync(body, variables);
     const template = await this.prisma.documentTemplate.create({
-      data: { tenantId: req.user.tenantId, kind, name, description, variables, body, header: parseDocumentHeader(input?.header) ?? undefined },
+      data: { tenantId: req.user.tenantId, kind, name, description, variables, body, header: (parseDocumentHeader(input?.header) ?? undefined) as any },
       select: { id: true, kind: true, name: true, description: true, variables: true, header: true },
     });
     return { template };

@@ -22,6 +22,7 @@ import {
 import { SchoolEnrollmentsWorkspace } from "./school-enrollments-workspace";
 import { SchoolStudentRecord } from "./school-student-record";
 import { SchoolHomeWorkspace } from "./school-home-workspace";
+import { SchoolCohortWorkspace } from "./school-cohort-workspace";
 import {
   ActionTile,
   BarChart,
@@ -38,9 +39,13 @@ export type SchoolTab = "home" | "lesson" | "history" | "students" | "finance" |
 type Sheet = "course" | "payment" | null;
 
 type Person = { id: string; kind: "STUDENT" | "TEACHER"; name: string; active: boolean; email?: string | null; phone?: string | null };
-type ClassRow = { id: string; courseId: string; teacherId: string; name: string; weekday: number; startTime: string; durationMinutes: number; active: boolean };
+type ClassRow = { id: string; courseId: string; teacherId: string; name: string; weekday: number; startTime: string; durationMinutes: number; active: boolean; modality?: string | null; startDate?: string | null };
 type Enrollment = { id: string; classId: string; studentId: string; contractedSessions: number; purchasedSessions: number; status: string; dropoutAt?: string | null; dropoutReason?: string | null };
-type SessionRow = { id: string; classId: string; sessionDate: string; status: string; summaryHtml?: string | null };
+type SessionRow = {
+  id: string; classId: string; sessionDate: string; status: string; summaryHtml?: string | null;
+  subjectId?: string | null; lessonNumber?: number | null; title?: string | null;
+  teacherId?: string | null; substituteTeacherId?: string | null; attendancePhase?: string | null;
+};
 type Attendance = { id: string; sessionId: string; personId: string; personKind: string; status: string; note: string | null };
 type LessonPlan = { id: string; classId: string; title: string; contentHtml?: string | null; version: number; createdAt: string | null };
 type TuitionCharge = {
@@ -451,7 +456,7 @@ export function SchoolExperience({
           <div className={schoolTw.section}>
             <div className="flex flex-wrap gap-2">
               <QuickAction icon={<ClipboardCheck size={20} />} label="Cadastros" hint={academic ? "Alunos, professores e cursos da instituição" : "Alunos e cursos em janelas próprias"} onClick={() => onNavigate?.("Cadastros")} testId="school-quick-registry" />
-              <QuickAction icon={<BookOpen size={20} />} label="Nova aula" hint="Aluno, curso, conteúdo e presença" onClick={() => onTabChange("lesson")} testId="school-quick-lesson" />
+              <QuickAction icon={<BookOpen size={20} />} label={academic ? "Turmas e chamada" : "Nova aula"} hint={academic ? "Aula da turma, matéria numerada e presença coletiva" : "Aluno, curso, conteúdo e presença"} onClick={() => onTabChange("lesson")} testId="school-quick-lesson" />
               <QuickAction icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => onTabChange("history")} testId="school-quick-history" />
               <QuickAction icon={<UsersRound size={20} />} label="Alunos" hint="Prontuário, pendências e evasão" onClick={() => onTabChange("students")} testId="school-quick-students" />
               <QuickAction icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => onTabChange("finance")} testId="school-quick-finance" />
@@ -462,7 +467,19 @@ export function SchoolExperience({
 
       {tab !== "home" ? navTiles : null}
 
-      {tab === "lesson" ? (
+      {tab === "lesson" && academic ? (
+        <SchoolCohortWorkspace
+          courses={courses}
+          people={people}
+          classes={classes}
+          enrollments={enrollments}
+          sessions={sessions}
+          attendances={attendances}
+          onReload={() => load(false)}
+        />
+      ) : null}
+
+      {tab === "lesson" && !academic ? (
         <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_20rem]">
           <section className={schoolTw.card} aria-label="Registro de aula">
             <div className={schoolTw.sectionHead}>

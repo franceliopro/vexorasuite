@@ -36,25 +36,62 @@ export type CohortProgress = {
   currentSubject: string | null;
   completedSubjects: string[];
   remainingSubjects: string[];
-  forecastEndDate: string;
 };
 
-/** Tempo em aula, matéria atual, progresso e previsão da turma. */
-export function cohortProgress(cohort: Cohort, curriculum: string[], today = new Date()): CohortProgress {
+/**
+ * Tempo em aula e progresso da turma presencial. Presencial NÃO é uma
+ * matéria por mês: matéria atual/concluídas vêm das aulas registradas e
+ * do progresso marcado, nunca do calendário sozinho.
+ */
+export function cohortProgress(
+  cohort: Cohort,
+  curriculum: string[],
+  today = new Date(),
+  completedSubjects: string[] = [],
+): CohortProgress {
   const start = new Date(`${cohort.startDate}T12:00:00`);
   const monthsElapsed = monthsBetween(start, today);
-  const completedSubjects = curriculum.slice(0, Math.min(monthsElapsed, curriculum.length));
-  const currentSubject = curriculum[monthsElapsed] ?? null;
-  const remainingSubjects = curriculum.slice(Math.min(monthsElapsed + 1, curriculum.length));
-  const forecast = new Date(start);
-  forecast.setMonth(forecast.getMonth() + curriculum.length);
+  const completed = curriculum.filter((subject) => completedSubjects.includes(subject));
+  const remainingSubjects = curriculum.filter((subject) => !completed.includes(subject));
   return {
     monthsElapsed,
-    currentSubject,
-    completedSubjects,
-    remainingSubjects,
-    forecastEndDate: forecast.toISOString().slice(0, 10),
+    currentSubject: remainingSubjects[0] ?? null,
+    completedSubjects: completed,
+    remainingSubjects: remainingSubjects.slice(1),
   };
+}
+
+/** Nome da aula presencial: "Escatologia - Aula 2". */
+export function lessonTitle(subjectName: string, lessonNumber: number): string {
+  if (!subjectName.trim()) throw new Error("Informe a matéria da aula.");
+  if (!Number.isInteger(lessonNumber) || lessonNumber < 1 || lessonNumber > 500) {
+    throw new Error("Informe o número da aula na matéria (1 a 500).");
+  }
+  return `${subjectName.trim()} - Aula ${lessonNumber}`;
+}
+
+export type CohortAttendanceEntry = { studentId: string; status: string };
+
+/**
+ * Valida a chamada coletiva: todo aluno ativo da turma marcado uma vez,
+ * ninguém de fora, status somente presente/ausente/justificado.
+ */
+export function validateCollectiveAttendance(
+  rosterStudentIds: string[],
+  entries: CohortAttendanceEntry[],
+): CohortAttendanceEntry[] {
+  const allowed = new Set(["PRESENT", "ABSENT", "JUSTIFIED"]);
+  const roster = new Set(rosterStudentIds);
+  if (!roster.size) throw new Error("A turma ainda não tem alunos matriculados para a chamada.");
+  const seen = new Set<string>();
+  for (const entry of entries) {
+    if (!roster.has(entry.studentId)) throw new Error("A chamada contém aluno que não pertence a esta turma.");
+    if (seen.has(entry.studentId)) throw new Error("A chamada contém aluno repetido.");
+    if (!allowed.has(entry.status)) throw new Error("Status de presença inválido na chamada da turma.");
+    seen.add(entry.studentId);
+  }
+  if (seen.size !== roster.size) throw new Error("Marque presença ou ausência de todos os alunos da turma.");
+  return entries;
 }
 
 export type RosterStudent = { enrollmentId: string; studentId: string; studentName: string; classId: string };

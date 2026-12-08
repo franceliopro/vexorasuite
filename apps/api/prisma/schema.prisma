@@ -1696,6 +1696,10 @@ model SchoolClass {
   teacherId       String   @map("teacher_id") @db.Uuid
   roomId          String?  @map("room_id") @db.Uuid
   name            String
+  /// INDIVIDUAL (Fermata) ou PRESENCIAL/ONLINE/EJA/CURSO_SOLTO (Faeter).
+  modality        String   @default("INDIVIDUAL")
+  /// Início da turma presencial; editável, base do tempo em aula.
+  startDate       DateTime? @db.Date @map("start_date")
   weekday         Int
   startTime       String   @map("start_time")
   durationMinutes Int      @default(60) @map("duration_minutes")
@@ -1784,6 +1788,17 @@ model SchoolSession {
   classId     String   @map("class_id") @db.Uuid
   sessionDate        DateTime  @db.Date @map("session_date")
   status             String    @default("SCHEDULED")
+  /// Aula de turma presencial (Faeter): matéria, número da aula na matéria
+  /// ("Escatologia - Aula 2"), professor titular e substituto só desta aula.
+  subjectId          String?   @map("subject_id") @db.Uuid
+  lessonNumber       Int?      @map("lesson_number")
+  title              String?
+  teacherId          String?   @map("teacher_id") @db.Uuid
+  substituteTeacherId String?  @map("substitute_teacher_id") @db.Uuid
+  /// START = chamada no início; END = chamada no fim da aula.
+  attendancePhase    String?   @map("attendance_phase")
+  attendanceRecordedAt DateTime? @map("attendance_recorded_at")
+  attendanceRecordedById String? @map("attendance_recorded_by_id") @db.Uuid
   summaryHtml        String?   @map("summary_html")
   summaryRecordedAt  DateTime? @map("summary_recorded_at")
   createdById String   @map("created_by_id") @db.Uuid

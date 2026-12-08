@@ -2,7 +2,9 @@ import {
   FAETER_FIRST_COHORT,
   cohortProgress,
   collectiveAttendanceRoster,
+  lessonTitle,
   onlineUnlock,
+  validateCollectiveAttendance,
   type Cohort,
 } from "./faeter-cohorts";
 
@@ -14,9 +16,13 @@ describe("Faeter turmas e modalidades", () => {
     expect(FAETER_FIRST_COHORT.name).toBe("Turma 03/2025 – 2ª-feira");
     const progress = cohortProgress(cohort, curriculum, new Date("2025-06-10T12:00:00"));
     expect(progress.monthsElapsed).toBe(3);
-    expect(progress.currentSubject).toBe("Homilética");
-    expect(progress.completedSubjects).toHaveLength(3);
-    expect(progress.forecastEndDate).toBe("2025-09-03");
+    // Presencial não é uma matéria por mês: sem matéria concluída marcada,
+    // a matéria atual continua sendo a primeira do currículo.
+    expect(progress.currentSubject).toBe("Introdução");
+    expect(progress.completedSubjects).toHaveLength(0);
+    const advanced = cohortProgress(cohort, curriculum, new Date("2025-06-10T12:00:00"), ["Introdução", "Antigo Testamento"]);
+    expect(advanced.currentSubject).toBe("Novo Testamento");
+    expect(advanced.remainingSubjects).toEqual(["Homilética", "Escatologia", "Missiologia"]);
   });
 
   it("chamada coletiva só com alunos da turma, sem presença de professor", () => {
@@ -32,6 +38,24 @@ describe("Faeter turmas e modalidades", () => {
     const outra: Cohort = { id: "turma-2", courseName: "Bacharel em Teologia", modality: "PRESENCIAL", name: "Turma 06/2027 – 4ª-feira", weekday: 3, startDate: "2027-06-02" };
     expect(cohortProgress(outra, curriculum, new Date("2027-06-02T12:00:00")).monthsElapsed).toBe(0);
     expect(cohortProgress(cohort, curriculum, new Date("2027-06-02T12:00:00")).monthsElapsed).toBeGreaterThan(12);
+  });
+
+  it("aula presencial é contada por matéria e número da aula", () => {
+    expect(lessonTitle("Escatologia", 2)).toBe("Escatologia - Aula 2");
+    expect(lessonTitle("Psicologia Pastoral", 1)).toBe("Psicologia Pastoral - Aula 1");
+    expect(() => lessonTitle("Escatologia", 0)).toThrow("número da aula");
+  });
+
+  it("chamada coletiva exige todos os alunos da turma, sem repetição nem estranhos", () => {
+    const entries = [
+      { studentId: "s1", status: "PRESENT" },
+      { studentId: "s2", status: "ABSENT" },
+    ];
+    expect(validateCollectiveAttendance(["s1", "s2"], entries)).toEqual(entries);
+    expect(() => validateCollectiveAttendance(["s1", "s2"], [entries[0]])).toThrow("todos os alunos");
+    expect(() => validateCollectiveAttendance(["s1"], [...entries])).toThrow("não pertence");
+    expect(() => validateCollectiveAttendance(["s1", "s1"], [entries[0], entries[0]])).toThrow("repetido");
+    expect(() => validateCollectiveAttendance([], [])).toThrow("ainda não tem alunos");
   });
 
   it("online: 0, 2 e 5 mensalidades pagas liberam 0, 2 e 5 matérias na ordem", () => {

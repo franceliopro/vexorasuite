@@ -8,8 +8,8 @@ import {
 import {
   VARIABLE_CATALOG, VARIABLE_GROUPS, appendVariable, blocksToBody, exampleValues,
   extractVariableKeys, groupLabel, importTextToTemplate, inferVariable, moveBlock,
-  parseBodyToBlocks, previewSegments, slugifyKey, sourceLabel, syncVariables,
-  type ContractBlock, type ContractBlockKind, type ContractVariable,
+  parseBodyToBlocks, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables,
+  DEFAULT_DOCUMENT_HEADER, type ContractBlock, type ContractBlockKind, type ContractVariable, type DocumentHeader,
 } from "../lib/contract-blocks";
 
 const panelTw = "grid content-start gap-3 rounded-xl border border-slate-200 bg-white p-4";
@@ -54,14 +54,39 @@ const newBlock = (kind: ContractBlockKind): ContractBlock => ({
 export function ContractBuilder({
   initialBody,
   initialVariables,
+  initialHeader,
   onChange,
+  onHeaderChange,
   onReviewPendingChange,
 }: {
   initialBody: string;
   initialVariables: ContractVariable[];
+  initialHeader?: DocumentHeader | null;
   onChange: (body: string, variables: ContractVariable[]) => void;
+  onHeaderChange?: (header: DocumentHeader) => void;
   onReviewPendingChange?: (pending: boolean) => void;
 }) {
+  const [header, setHeader] = useState<DocumentHeader>(initialHeader ?? DEFAULT_DOCUMENT_HEADER);
+  const updateHeader = (patch: Partial<DocumentHeader>) => {
+    const next = { ...header, ...patch };
+    setHeader(next);
+    onHeaderChange?.(next);
+  };
+  const logoRef = useRef<HTMLInputElement>(null);
+  const loadLogo = (file: File) => {
+    const url = URL.createObjectURL(file);
+    const image = new Image();
+    image.onload = () => {
+      const scale = Math.min(1, 480 / image.width);
+      const canvas = document.createElement("canvas");
+      canvas.width = Math.max(1, Math.round(image.width * scale));
+      canvas.height = Math.max(1, Math.round(image.height * scale));
+      canvas.getContext("2d")?.drawImage(image, 0, 0, canvas.width, canvas.height);
+      URL.revokeObjectURL(url);
+      updateHeader({ logoDataUrl: canvas.toDataURL("image/png") });
+    };
+    image.src = url;
+  };
   const [blocks, setBlocks] = useState<ContractBlock[]>(() =>
     parseBodyToBlocks(initialBody.trim() ? initialBody : DEFAULT_BODY));
   const [variables, setVariables] = useState<ContractVariable[]>(() =>
@@ -205,6 +230,62 @@ export function ContractBuilder({
         ) : null}
       </section>
 
+      <section className={panelTw} aria-label="Cabeçalho do documento">
+        <div className="flex flex-wrap items-center gap-3">
+          <h3 className={titleTw}>Cabeçalho (acima de todos os blocos)</h3>
+          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
+            <input type="checkbox" checked={header.enabled} onChange={(event) => updateHeader({ enabled: event.target.checked })} />
+            Mostrar cabeçalho
+          </label>
+          <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
+            Colunas
+            <select className="rounded-md border border-slate-200 px-1.5 py-1" value={header.columns}
+              onChange={(event) => updateHeader({ columns: Number(event.target.value) as 1 | 2 | 3 })}>
+              <option value={1}>1 coluna</option>
+              <option value={2}>2 colunas</option>
+              <option value={3}>3 colunas</option>
+            </select>
+          </label>
+        </div>
+        {header.enabled ? (
+          <div className="grid gap-3 md:grid-cols-3">
+            <div className="grid content-start gap-2">
+              <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-500">1ª coluna · Logotipo</strong>
+              {header.logoDataUrl ? (
+                // eslint-disable-next-line @next/next/no-img-element
+                <img src={header.logoDataUrl} alt="Logotipo do cabeçalho" style={{ width: header.logoWidth }} className="max-w-full" />
+              ) : <p className={hintTw}>Sem logotipo: aparece o nome da empresa.</p>}
+              <input ref={logoRef} type="file" accept="image/png,image/jpeg" className="hidden" aria-label="Imagem do logotipo"
+                onChange={(event) => { const file = event.target.files?.[0]; if (file) loadLogo(file); event.target.value = ""; }} />
+              <div className="flex flex-wrap gap-2">
+                <button type="button" className={smallBtnTw} onClick={() => logoRef.current?.click()}>Inserir imagem</button>
+                {header.logoDataUrl ? <button type="button" className={smallBtnTw} onClick={() => updateHeader({ logoDataUrl: "" })}>Remover</button> : null}
+              </div>
+              <label className="grid gap-1 text-xs font-bold text-slate-600">
+                Tamanho do logotipo: {header.logoWidth}px
+                <input type="range" min={40} max={220} value={header.logoWidth}
+                  onChange={(event) => updateHeader({ logoWidth: Number(event.target.value) })} />
+              </label>
+            </div>
+            <label className="grid content-start gap-1.5 text-xs font-bold text-slate-600">
+              <span className="font-extrabold uppercase tracking-wide text-slate-500">2ª coluna · Dados da empresa</span>
+              <textarea className={inputTw} rows={4} value={header.companyText}
+                onChange={(event) => updateHeader({ companyText: event.target.value })} />
+              <span className={hintTw}>Use dados como {"{{empresa_nome}}"} e {"{{empresa_endereco}}"}.</span>
+            </label>
+            <div className="grid content-start gap-2">
+              <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-500">3ª coluna · Número</strong>
+              <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
+                <input type="checkbox" checked={header.showNumber} onChange={(event) => updateHeader({ showNumber: event.target.checked })} />
+                Mostrar número do documento
+              </label>
+              <input className={inputTw} value={header.numberLabel} aria-label="Rótulo do número"
+                placeholder="Ex.: Contrato n.º" onChange={(event) => updateHeader({ numberLabel: event.target.value })} />
+            </div>
+          </div>
+        ) : null}
+      </section>
+
       <div className="grid items-start gap-4 xl:grid-cols-2">
         <section className={panelTw} aria-label="Montar o documento">
           <h3 className={titleTw}>Monte o documento</h3>
@@ -291,6 +372,21 @@ export function ContractBuilder({
               </p>
             ) : null}
             <div className="mx-auto aspect-[210/297] w-full max-w-xl overflow-auto rounded-md border border-slate-300 bg-white p-8 shadow-md">
+              {header.enabled ? (
+                <div className="mb-4 grid items-start gap-3 border-b-2 border-blue-900 pb-3"
+                  style={{ gridTemplateColumns: header.columns === 1 ? "1fr" : header.columns === 2 ? "2fr 3fr" : "3fr 4.5fr 2.5fr" }}>
+                  <div>
+                    {header.logoDataUrl ? (
+                      // eslint-disable-next-line @next/next/no-img-element
+                      <img src={header.logoDataUrl} alt="" style={{ width: header.logoWidth }} className="max-w-full" />
+                    ) : <strong className="text-blue-950">{examples.empresa_nome || "Empresa"}</strong>}
+                  </div>
+                  {header.columns >= 2 ? <p className="m-0 whitespace-pre-wrap text-xs text-slate-800">{renderPreviewText(header.companyText, examples)}</p> : null}
+                  {header.columns >= 3 && header.showNumber ? (
+                    <p className="m-0 text-right text-xs text-slate-600">{header.numberLabel}<br /><strong className="text-base text-slate-950">{examples.documento || "123456"}</strong></p>
+                  ) : null}
+                </div>
+              ) : null}
               <p className="m-0 whitespace-pre-wrap font-serif text-sm leading-relaxed text-slate-900">
                 {preview.segments.map((segment, index) =>
                   segment.missing ? (

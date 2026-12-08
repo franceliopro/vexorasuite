@@ -4,14 +4,15 @@ import { createPortal } from "react-dom";
 import { useModalDialog } from "../lib/use-modal-dialog";
 import { ContractBuilder } from "./contract-builder";
 import { DocumentSignaturePanel, SIGNATURE_LABELS, type SignatureSummary } from "./document-signature-panel";
-import type { ContractVariable } from "../lib/contract-blocks";
+import type { ContractVariable, DocumentHeader } from "../lib/contract-blocks";
 import {
   FileText, Plus, RefreshCw, Printer, Mail, Trash2, Pencil, Sparkles, Link2, Copy, Ban, PenLine,
 } from "lucide-react";
 
 type Variable = ContractVariable;
 type DocumentPreview = { content: string; missing: Array<{ key: string; label: string; required: boolean }>; sources: Array<{ key: string; label: string; group: string; source: string; value: string; filled: boolean }> };
-type Template = { id: string; kind: string; name: string; description: string; variables: Variable[] };
+type Template = { id: string; kind: string; name: string; description: string; variables: Variable[]; header?: DocumentHeader | null };
+type CatalogItem = { id: string; kind: string; name: string; priceCents: number; currency: string; unit: string; category?: string | null };
 type Generated = { id: string; name: string; kind: string; contactName?: string | null; sentAt?: string | null; sentTo?: string | null; createdAt: string; content?: string };
 type Contact = { id: string; name: string; phone?: string | null; email?: string | null };
 type FormLink = {
@@ -82,11 +83,32 @@ const editorTitleTw = "m-0";
 const editorScrollTw = "grid min-h-0 min-w-0 content-start gap-4 overflow-auto overscroll-contain bg-surface px-docs-editor-x pb-7 pt-4";
 const editorActionsTw = "flex justify-end gap-2.5 border-t border-line bg-surface px-docs-editor-x pb-docs-safe-bottom pt-3";
 const KINDS = [
-  { id: "QUOTE", label: "Orçamentos" },
+  { id: "STUDENT_FORM", label: "Ficha do Aluno" },
+  { id: "CLIENT_FORM", label: "Ficha de Clientes" },
   { id: "CONTRACT", label: "Contratos" },
-  { id: "WORK_ORDER", label: "Ordens de serviço" },
   { id: "RECEIPT", label: "Recibos" },
+  { id: "QUOTE", label: "Orçamentos" },
+  { id: "COURSE_CATALOG", label: "Catálogo de Cursos" },
+  { id: "PRODUCT_CATALOG", label: "Catálogo de Produtos" },
+  { id: "WORK_ORDER", label: "Ordens de serviço" },
 ] as const;
+
+const digits = (value: string) => value.replace(/\D/g, "");
+const formatField = (key: string, value: string) => {
+  const d = digits(value);
+  if (/cpf/.test(key) && d.length === 11) return d.replace(/(\d{3})(\d{3})(\d{3})(\d{2})/, "$1.$2.$3-$4");
+  if (key === "cep" && d.length === 8) return d.replace(/(\d{5})(\d{3})/, "$1-$2");
+  if (/telefone/.test(key) && (d.length === 10 || d.length === 11)) return d.replace(/(\d{2})(\d{4,5})(\d{4})/, "($1) $2-$3");
+  return value;
+};
+const fieldError = (key: string, value: string) => {
+  if (!value.trim()) return "";
+  const d = digits(value);
+  if (/cpf/.test(key) && d.length !== 11) return "CPF deve ter 11 dígitos.";
+  if (key === "cep" && d.length !== 8) return "CEP deve ter 8 dígitos.";
+  if (/telefone/.test(key) && d.length !== 10 && d.length !== 11) return "Telefone/WhatsApp deve ter DDD + número.";
+  return "";
+};
 
 const api = async <T,>(path: string, init?: RequestInit): Promise<T> => {
   const response = await fetch("/api/backend/" + path, { cache: "no-store", ...init });
@@ -121,6 +143,9 @@ export function DocumentsWorkspace() {
   const [createdPath, setCreatedPath] = useState("");
   const [signatureDocId, setSignatureDocId] = useState("");
   const [signatures, setSignatures] = useState<Record<string, SignatureSummary>>({});
+  const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
+  const [catalogSelection, setCatalogSelection] = useState<Record<string, number>>({});
+  const [autofilled, setAutofilled] = useState<Record<string, string>>({});
 
   useEffect(() => {
     try { const preset = new URLSearchParams(window.location.search).get("conversationId"); if (preset) setConversationTo(preset); } catch {}
@@ -142,16 +167,18 @@ export function DocumentsWorkspace() {
 
   const load = useCallback(async () => {
     setError("");
-    const [list, recent, contactList, signatureList] = await Promise.allSettled([
+    const [list, recent, contactList, signatureList, catalogList] = await Promise.allSettled([
       api<{ templates: Template[] }>("documents/templates"),
       api<{ documents: Generated[] }>("documents/recent"),
       api<Contact[]>("contacts"),
       api<{ signatures: Record<string, SignatureSummary> }>("documents/generated/signature-summary"),
+      api<{ items: CatalogItem[] }>("catalog?limit=200"),
     ]);
     if (list.status === "fulfilled") setTemplates(list.value.templates);
     if (recent.status === "fulfilled") setDocuments(recent.value.documents);
     if (contactList.status === "fulfilled") setContacts(contactList.value);
     if (signatureList.status === "fulfilled") setSignatures(signatureList.value.signatures);
+    if (catalogList.status === "fulfilled") setCatalogItems(catalogList.value.items);
     const failures: string[] = [];
     if (list.status === "rejected") failures.push("modelos");
     if (recent.status === "rejected") failures.push("documentos recentes");
@@ -187,6 +214,8 @@ export function DocumentsWorkspace() {
     setSelected(template);
     setValues(Object.fromEntries(template.variables.map((v) => [v.key, ""])));
     setContactId("");
+    setCatalogSelection({});
+    setAutofilled({});
     setGenerated(null);
     setPreview(null);
     setView("generate");
@@ -250,7 +279,7 @@ export function DocumentsWorkspace() {
       const result = await api<{ preview: DocumentPreview }>("documents/preview", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ templateId: selected.id, values, contactId: contactId || undefined }),
+        body: JSON.stringify({ templateId: selected.id, values, contactId: contactId || undefined, catalogItems: Object.entries(catalogSelection).filter(([, q]) => q > 0).map(([id, quantity]) => ({ id, quantity })) }),
       });
       setPreview(result.preview);
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao montar a prévia."); } finally { setBusy(false); }
@@ -263,7 +292,7 @@ export function DocumentsWorkspace() {
       const result = await api<{ document: Generated }>("documents/generate", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ templateId: selected.id, values, contactId: contactId || undefined }),
+        body: JSON.stringify({ templateId: selected.id, values, contactId: contactId || undefined, catalogItems: Object.entries(catalogSelection).filter(([, q]) => q > 0).map(([id, quantity]) => ({ id, quantity })) }),
       });
       setGenerated(result.document);
       setNotice("Documento gerado. Baixe o PDF ou envie por e-mail.");
@@ -329,7 +358,7 @@ export function DocumentsWorkspace() {
           <div className={listTw}>
             <div className={listHeadTw}>
               <strong className={listHeadTitleTw}>Modelos de {kindLabel.toLowerCase()}</strong>
-              {!filtered.length && !loadErrors.includes("modelos") ? <button type="button" className={primaryTw} disabled={busy} onClick={() => void seed()}><Sparkles size={16} /> Criar modelos iniciais</button> : null}
+              <button type="button" className={primaryTw} disabled={busy} onClick={() => void seed()}><Sparkles size={16} /> Criar modelos iniciais</button>
             </div>
             {filtered.map((template) => (
               <div key={template.id} role="button" tabIndex={0} className={templateItemTw} onClick={() => startGenerate(template)} onKeyDown={(e) => { if (e.key === "Enter" || e.key === " ") { e.preventDefault(); startGenerate(template); } }}>
@@ -354,12 +383,46 @@ export function DocumentsWorkspace() {
         <div className={generateTw}>
           <div className={formTw}>
             <header className={formHeadTw}><FileText size={18} aria-hidden="true" /><div className={templateCopyTw}><strong className={templateNameTw}>{selected.name}</strong><small className={templateDescTw}>{selected.description}</small></div></header>
-            <label className={labelTw}>Contato (opcional)<select className={controlTw} value={contactId} onChange={(e) => { setContactId(e.target.value); setPreview(null); }}><option value="">Sem contato (preencher manualmente)</option>{contacts.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? " · " + c.phone : ""}</option>)}</select></label>
+            <label className={labelTw}>Lead/pessoa/aluno (opcional)<select className={controlTw} value={contactId} onChange={(e) => {
+              const contact = contacts.find((c) => c.id === e.target.value);
+              setContactId(e.target.value); setPreview(null);
+              if (contact) {
+                const known: Record<string, string> = { nome_cliente: contact.name, telefone: contact.phone ?? "", email: contact.email ?? "" };
+                const filled: Record<string, string> = {};
+                setValues((current) => {
+                  const next = { ...current };
+                  for (const [key, value] of Object.entries(known)) if (value && key in next) { next[key] = formatField(key, value); filled[key] = "do cadastro"; }
+                  return next;
+                });
+                setAutofilled(filled);
+                if (contact.email) setEmailTo(contact.email);
+              } else setAutofilled({});
+            }}><option value="">Sem contato (preencher manualmente)</option>{contacts.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? " · " + c.phone : ""}</option>)}</select>
+            <small className={hintTw}>Ao escolher, os dados existentes preenchem os campos — confira e corrija sem duplicar a pessoa.</small></label>
+            {catalogItems.length && selected.variables.some((variable) => variable.source === "catalogo") ? (
+              <fieldset className="grid gap-2 rounded-docs-card border border-line p-3">
+                <legend className="px-1 text-small font-bold text-ink-secondary">Itens do catálogo (preço real)</legend>
+                {catalogItems.map((item) => (
+                  <label key={item.id} className="flex flex-wrap items-center gap-2 text-body text-ink">
+                    <input type="checkbox" checked={(catalogSelection[item.id] ?? 0) > 0}
+                      onChange={(e) => { setCatalogSelection((current) => ({ ...current, [item.id]: e.target.checked ? 1 : 0 })); setPreview(null); }} />
+                    <span className="min-w-0 flex-1">{item.name} · {(item.priceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: item.currency || "BRL" })}/{item.unit}</span>
+                    {(catalogSelection[item.id] ?? 0) > 0 ? (
+                      <input type="number" min={1} max={1000} aria-label={`Quantidade de ${item.name}`} className={`${controlTw} w-20`}
+                        value={catalogSelection[item.id]} onChange={(e) => { setCatalogSelection((current) => ({ ...current, [item.id]: Math.max(1, Number(e.target.value) || 1) })); setPreview(null); }} />
+                    ) : null}
+                  </label>
+                ))}
+                <small className={hintTw}>Os itens escolhidos preenchem escopo e valor na prévia e no PDF.</small>
+              </fieldset>
+            ) : null}
             {selected.variables.map((variable) => (
               <label key={variable.key} className={labelTw}>{variable.label}{variable.required ? <b className={requiredTw}> *</b> : null}
                 {variable.type === "longtext"
                   ? <textarea className={controlTw} rows={3} maxLength={4000} value={values[variable.key] ?? ""} onChange={(e) => { setValues((v) => ({ ...v, [variable.key]: e.target.value })); setPreview(null); }} />
-                  : <input className={controlTw} type={variable.type === "date" ? "date" : "text"} maxLength={4000} value={values[variable.key] ?? ""} onChange={(e) => { setValues((v) => ({ ...v, [variable.key]: e.target.value })); setPreview(null); }} placeholder={variable.type === "money" ? "Ex.: R$ 1.500,00" : ""} />}
+                  : <input className={controlTw} type={variable.type === "date" ? "date" : "text"} maxLength={4000} value={values[variable.key] ?? ""} onChange={(e) => { setValues((v) => ({ ...v, [variable.key]: e.target.value })); setPreview(null); }} onBlur={(e) => setValues((v) => ({ ...v, [variable.key]: formatField(variable.key, e.target.value) }))} placeholder={variable.type === "money" ? "Ex.: R$ 1.500,00" : ""} />}
+                {autofilled[variable.key] ? <small className={hintTw}>Preenchido {autofilled[variable.key]} — pode corrigir.</small> : null}
+                {fieldError(variable.key, values[variable.key] ?? "") ? <small role="alert" className="text-docs-hint font-bold text-red-600">{fieldError(variable.key, values[variable.key] ?? "")}</small> : null}
               </label>
             ))}
             <div className={actionsTw}>
@@ -497,6 +560,7 @@ function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; te
   const [description, setDescription] = useState(template?.description ?? "");
   const [variables, setVariables] = useState<Variable[]>(template?.variables ?? []);
   const [body, setBody] = useState("");
+  const [header, setHeader] = useState<DocumentHeader | null>(template?.header ?? null);
   const [loadingBody, setLoadingBody] = useState(template !== null);
   const [reviewPending, setReviewPending] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
@@ -512,6 +576,7 @@ function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; te
         if (!live) return;
         setBody(typeof res.template.body === "string" ? res.template.body : "");
         setVariables(Array.isArray(res.template.variables) ? res.template.variables : []);
+        setHeader(res.template.header ?? null);
       })
       .catch((e) => {
         if (live) setError(e instanceof Error ? e.message : "Não foi possível abrir o modelo.");
@@ -536,7 +601,7 @@ function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; te
       await api(`documents/templates${template ? "/" + template.id : ""}`, {
         method: template ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ kind, name: name.trim(), description: description.trim(), variables: cleanVars, body }),
+        body: JSON.stringify({ kind, name: name.trim(), description: description.trim(), variables: cleanVars, body, header }),
       });
       onSaved();
     } catch (e) { setError(e instanceof Error ? e.message : "Falha ao salvar."); } finally { setBusy(false); }
@@ -557,6 +622,8 @@ function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; te
             key={template?.id ?? "new"}
             initialBody={body}
             initialVariables={variables}
+            initialHeader={header}
+            onHeaderChange={setHeader}
             onChange={(nextBody, nextVariables) => { setBody(nextBody); setVariables(nextVariables); }}
             onReviewPendingChange={setReviewPending}
           />

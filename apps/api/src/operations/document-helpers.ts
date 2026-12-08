@@ -11,10 +11,17 @@ export const VARIABLE_TYPES = new Set(["text", "longtext", "date", "money"]);
 export const VARIABLE_GROUPS = new Set(["empresa", "cliente", "objeto", "pagamento", "datas", "assinaturas", "formulario"]);
 export const VARIABLE_SOURCES = new Set(["empresa", "contato", "catalogo", "sistema", "manual", "formulario"]);
 /** Chaves preenchidas sozinhas (empresa/sistema): não precisam ser declaradas. */
-export const AUTOMATIC_KEYS = new Set(["empresa_nome", "empresa_cnpj", "empresa_endereco", "empresa_cidade_uf", "empresa_uf", "empresa_mapa", "data", "documento", "protocolo"]);
+export const AUTOMATIC_KEYS = new Set(["empresa_nome", "empresa_subtitulo", "empresa_cnpj", "empresa_contatos", "empresa_telefone", "empresa_celular", "empresa_email", "empresa_social", "empresa_site", "empresa_endereco", "empresa_cidade_uf", "empresa_uf", "empresa_mapa", "data", "documento", "protocolo"]);
 export const AUTOMATIC_LABELS: Record<string, { label: string; group: string; source: string }> = {
-  empresa_nome: { label: "Nome da empresa (contratada)", group: "empresa", source: "empresa" },
-  empresa_cnpj: { label: "CNPJ da empresa", group: "empresa", source: "empresa" },
+  empresa_nome: { label: "Nome da instituição/empresa (contratada)", group: "empresa", source: "empresa" },
+  empresa_subtitulo: { label: "Subtítulo da instituição", group: "empresa", source: "empresa" },
+  empresa_cnpj: { label: "CNPJ da instituição/empresa", group: "empresa", source: "empresa" },
+  empresa_contatos: { label: "Contatos da instituição (telefone, celular, e-mail, social e site)", group: "empresa", source: "empresa" },
+  empresa_telefone: { label: "Telefone da instituição", group: "empresa", source: "empresa" },
+  empresa_celular: { label: "Celular/WhatsApp da instituição", group: "empresa", source: "empresa" },
+  empresa_email: { label: "E-mail da instituição", group: "empresa", source: "empresa" },
+  empresa_social: { label: "Rede social da instituição", group: "empresa", source: "empresa" },
+  empresa_site: { label: "Site da instituição", group: "empresa", source: "empresa" },
   empresa_endereco: { label: "Endereço da empresa", group: "empresa", source: "empresa" },
   empresa_cidade_uf: { label: "Cidade/UF da empresa", group: "empresa", source: "empresa" },
   empresa_uf: { label: "UF da empresa", group: "empresa", source: "empresa" },
@@ -37,6 +44,8 @@ export interface CompanyPdfHeader {
   title: string;
   subtitle?: string;
   line?: string;
+  contacts?: string;
+  logoDataUrl?: string;
 }
 
 /** Bloco de cabeçalho do modelo: colunas configuráveis acima do documento. */
@@ -74,12 +83,17 @@ export function parseDocumentHeader(input: unknown): DocumentHeaderConfig | null
 export function companyHeader(integrations: unknown, tenantName: string): CompanyPdfHeader | null {
   const root = object(integrations);
   const org = object(root.organization);
-  const title = trim(org.legalName, 120) || trim(tenantName, 120);
+  // Cadastro da Instituição: nome exibido da empresa vence; razão social só
+  // entra quando não há nome cadastrado. Nunca cai para a marca da plataforma.
+  const title = trim(tenantName, 120) || trim(org.legalName, 120);
   if (!title) return null;
   const cnpj = trim(org.cnpj, 18);
   const addressLine = [[org.address, org.city, org.state].filter((v) => typeof v === "string" && v.trim()).join(" · "), trim(org.zipCode, 10)].filter(Boolean).join(" · ");
-  const subtitle = [cnpj ? `CNPJ: ${cnpj}` : ""].filter(Boolean).join(" · ") || undefined;
-  return { title, line: addressLine || undefined, subtitle };
+  const subtitle = trim(org.subtitle, 160) || (cnpj ? `CNPJ: ${cnpj}` : undefined);
+  const contacts = [org.phone, org.mobile, org.email, org.social, org.website]
+    .filter((v) => typeof v === "string" && v.trim()).map((v) => String(v).trim()).join(" · ") || undefined;
+  const logoDataUrl = typeof org.logoDataUrl === "string" && /^data:image\/(png|jpeg);base64,/.test(org.logoDataUrl) ? org.logoDataUrl : undefined;
+  return { title, line: addressLine || undefined, subtitle, contacts, logoDataUrl };
 }
 
 /** Variáveis exclusivas da empresa (nome, CNPJ, endereço…) para auto-preenchimento. */
@@ -87,10 +101,16 @@ export function companyAutofill(integrations: unknown, tenantName: string): Reco
   const root = object(integrations);
   const org = object(root.organization);
   const out: Record<string, string> = {};
-  const legal = trim(org.legalName, 160) || trim(tenantName, 160);
+  const legal = trim(tenantName, 160) || trim(org.legalName, 160);
   if (legal) out.empresa_nome = legal;
+  const subtitle = trim(org.subtitle, 160);
+  if (subtitle) out.empresa_subtitulo = subtitle;
   const cnpj = trim(org.cnpj, 18);
   if (cnpj) out.empresa_cnpj = cnpj;
+  const contactFields: Array<[string, unknown]> = [["empresa_telefone", org.phone], ["empresa_celular", org.mobile], ["empresa_email", org.email], ["empresa_social", org.social], ["empresa_site", org.website]];
+  for (const [key, value] of contactFields) { const text = trim(value, 160); if (text) out[key] = text; }
+  const contacts = contactFields.map(([, value]) => trim(value, 160)).filter(Boolean).join(" · ");
+  if (contacts) out.empresa_contatos = contacts;
   const address = [org.address, org.city, org.state].filter((v: unknown) => typeof v === "string" && (v as string).trim()).join(" · ").slice(0, 200);
   if (address) out.empresa_endereco = address;
   const uf = trim(org.state, 2);
@@ -238,17 +258,139 @@ export function contactAutofill(contact: any): Record<string, string> {
   return out;
 }
 
+function parseFaeterForm(content: string): { course: string; fields: Record<string, string> } | null {
+  if (!/FORMULÁRIO DE MATRÍCULA/i.test(content) || !/Nome Completo:/i.test(content) || !/Ministério a que pertence:/i.test(content)) return null;
+  const fields: Record<string, string> = {};
+  let course = "";
+  for (const rawLine of content.split(/\n/)) {
+    const line = rawLine.trim();
+    const courseMatch = line.match(/^CURSO:\s*(.*)$/i);
+    if (courseMatch) { course = courseMatch[1]!.trim(); continue; }
+    const match = line.match(/^([^:]{2,60}):\s*(.*)$/);
+    if (match) fields[match[1]!.trim().toLocaleLowerCase("pt-BR")] = match[2]!.trim();
+  }
+  return { course, fields };
+}
+
+function drawFaeterEnrollmentPdf(doc: any, name: string, content: string, header?: CompanyPdfHeader | null, options?: { headerConfig?: DocumentHeaderConfig | null; values?: Record<string, string> }) {
+  const parsed = parseFaeterForm(content)!;
+  const values = options?.values ?? {};
+  const headerConfig = options?.headerConfig?.enabled ? options.headerConfig : null;
+  const institution = values.empresa_nome || header?.title || "Instituição";
+  const subtitle = values.empresa_subtitulo || header?.subtitle || "";
+  const contacts = values.empresa_contatos || header?.contacts || "";
+  const logo = headerConfig?.logoDataUrl || header?.logoDataUrl || "";
+  const left = 42; const width = 511; const top = 42;
+  // Folha do modelo: cartão branco, cabeçalho azul-marinho, faixa dourada.
+  doc.roundedRect(left, top, width, 758, 18).fillAndStroke("#ffffff", "#e2e8f0");
+  doc.save();
+  doc.roundedRect(left, top, width, 112, 18).clip();
+  doc.rect(left, top, width, 112).fill("#162a45");
+  doc.rect(left, top + 62, width, 50).fill("#1f3b61");
+  doc.restore();
+  doc.rect(left, top + 109, width, 3).fill("#c59b27");
+  let titleX = left + 24;
+  if (logo) {
+    try {
+      const buffer = Buffer.from(logo.split(",")[1] ?? "", "base64");
+      doc.roundedRect(left + 22, top + 14, 54, 54, 14).fill("#ffffff");
+      doc.image(buffer, left + 25, top + 17, { fit: [48, 48], align: "center", valign: "center" });
+      titleX = left + 90;
+    } catch { /* logo inválida não quebra a ficha */ }
+  } else {
+    doc.roundedRect(left + 22, top + 14, 54, 54, 14).fill("#ffffff");
+    doc.fillColor("#162a45").fontSize(22).text((institution.trim()[0] || "F").toUpperCase(), left + 22, top + 29, { width: 54, align: "center" });
+    titleX = left + 90;
+  }
+  const headerText = headerConfig?.companyText ? renderTemplate(headerConfig.companyText, values).split(/\n/).map((line) => line.trim()).filter(Boolean) : [];
+  const displayTitle = headerText[0] || institution;
+  const displaySubtitle = headerText[1] || subtitle;
+  doc.fillColor("#ffffff").fontSize(17).text(displayTitle, titleX, top + 20, { width: width - (titleX - left) - 22 });
+  if (displaySubtitle) doc.fillColor("#dbeafe").fontSize(8.5).text(displaySubtitle.toUpperCase(), titleX, top + 46, { width: width - (titleX - left) - 22 });
+  if (contacts) {
+    doc.strokeColor("rgba(255,255,255,0.25)").lineWidth(0.7).moveTo(left + 22, top + 80).lineTo(left + width - 22, top + 80).stroke();
+    doc.fillColor("#e2e8f0").fontSize(8).text(contacts, left + 22, top + 88, { width: width - 44, align: "center" });
+  }
+  let y = top + 126;
+  doc.roundedRect(left + 18, y, width - 36, 58, 12).fill("#eef2f7");
+  doc.fillColor("#162a45").fontSize(11).text((parsed.course || values.curso || "Curso").toUpperCase(), left + 28, y + 10, { width: width - 56, align: "center" });
+  doc.fillColor("#162a45").fontSize(19).text("Formulário de Matrícula", left + 28, y + 28, { width: width - 56, align: "center" });
+  y += 72;
+  const f = parsed.fields;
+  const get = (...labels: string[]) => labels.map((label) => f[label.toLocaleLowerCase("pt-BR")] || "").find(Boolean) || "";
+  const rows: Array<Array<{ label: string; value: string; weight: number; height?: number }>> = [
+    [{ label: "Nome Completo", value: get("Nome Completo"), weight: 1 }],
+    [
+      { label: "Sexo", value: get("Sexo"), weight: 1 },
+      { label: "Data de Nascimento", value: get("Data de Nascimento"), weight: 1 },
+      { label: "Naturalidade", value: get("Naturalidade"), weight: 1 },
+    ],
+    [
+      { label: "Nacionalidade", value: get("Nacionalidade"), weight: 1 },
+      { label: "Estado Civil", value: get("Estado Civil"), weight: 1 },
+    ],
+    [
+      { label: "Nome da Mãe", value: get("Nome da Mãe"), weight: 1 },
+      { label: "Nome do Pai", value: get("Nome do Pai"), weight: 1 },
+    ],
+    [
+      { label: "RG/Órgão Expedidor", value: get("RG/Órgão Expedidor"), weight: 1.25 },
+      { label: "CPF", value: get("CPF"), weight: 1 },
+      { label: "CEP", value: get("CEP"), weight: 0.8 },
+    ],
+    [
+      { label: "Endereço", value: get("Endereço"), weight: 2 },
+      { label: "N°/Apto", value: get("N°/Apto", "Número/apto"), weight: 0.7 },
+      { label: "Bairro", value: get("Bairro"), weight: 1.1 },
+    ],
+    [
+      { label: "Cidade", value: get("Cidade"), weight: 1 },
+      { label: "UF", value: get("UF"), weight: 1.4 },
+    ],
+    [
+      { label: "WhatsApp", value: get("WhatsApp"), weight: 1 },
+      { label: "E-mail", value: get("E-mail"), weight: 1 },
+    ],
+    [
+      { label: "Ministério a que pertence", value: get("Ministério a que pertence"), weight: 1 },
+      { label: "Nome de quem te indicou", value: get("Nome de quem te indicou", "Quem indicou"), weight: 1 },
+    ],
+    [
+      { label: "Assinatura", value: "", weight: 1, height: 76 },
+      { label: "Obs", value: get("Obs", "Observações"), weight: 1.6, height: 76 },
+    ],
+  ];
+  const innerLeft = left + 18; const innerWidth = width - 36; const gap = 10;
+  for (const row of rows) {
+    const height = Math.max(...row.map((cell) => cell.height || 48));
+    const totalWeight = row.reduce((sum, cell) => sum + cell.weight, 0);
+    let x = innerLeft;
+    for (const cell of row) {
+      const cellWidth = (innerWidth - gap * (row.length - 1)) * (cell.weight / totalWeight);
+      doc.roundedRect(x, y, cellWidth, height, 12).fillAndStroke("#fbfcfe", "#e2e8f0");
+      doc.fillColor("#64748b").fontSize(7).text(cell.label.toUpperCase(), x + 10, y + 8, { width: cellWidth - 20 });
+      if (cell.value) doc.fillColor("#1e293b").fontSize(10).text(cell.value, x + 10, y + 22, { width: cellWidth - 20, height: height - 26 });
+      x += cellWidth + gap;
+    }
+    y += height + gap;
+  }
+}
+
 export async function buildPdf(name: string, content: string, header?: CompanyPdfHeader | null, options?: { headerConfig?: DocumentHeaderConfig | null; values?: Record<string, string> }): Promise<Buffer> {
   return new Promise((resolve, reject) => {
-    const doc = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 56, left: 52, right: 52 }, info: { Title: name } });
+    const isFaeterForm = Boolean(parseFaeterForm(content));
+    const doc = new PDFDocument({ size: "A4", margins: isFaeterForm ? { top: 0, bottom: 0, left: 0, right: 0 } : { top: 56, bottom: 56, left: 52, right: 52 }, info: { Title: name } });
     const chunks: Buffer[] = [];
     doc.on("data", (chunk: Buffer) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
+    if (isFaeterForm) {
+      drawFaeterEnrollmentPdf(doc, name, content, header, options);
+      doc.end();
+      return;
+    }
     const headerConfig = options?.headerConfig?.enabled ? options.headerConfig : null;
     if (headerConfig) {
-      // Bloco de cabeçalho do modelo, acima de todos os outros blocos:
-      // 1ª coluna logotipo, 2ª dados da empresa, 3ª número do documento.
       const left = 52; const totalWidth = 491; const top = doc.y;
       const widths = headerConfig.columns === 1 ? [totalWidth]
         : headerConfig.columns === 2 ? [totalWidth * 0.4, totalWidth * 0.6]
@@ -261,9 +403,10 @@ export async function buildPdf(name: string, content: string, header?: CompanyPd
         x += widths[index]!;
       };
       column(0, (cx, cw) => {
-        if (headerConfig.logoDataUrl) {
+        const logo = headerConfig.logoDataUrl || header?.logoDataUrl || "";
+        if (logo) {
           try {
-            const buffer = Buffer.from(headerConfig.logoDataUrl.split(",")[1] ?? "", "base64");
+            const buffer = Buffer.from(logo.split(",")[1] ?? "", "base64");
             const width = Math.min(headerConfig.logoWidth, cw);
             doc.image(buffer, cx, top, { width });
             return width * 0.6;
@@ -286,24 +429,17 @@ export async function buildPdf(name: string, content: string, header?: CompanyPd
       doc.strokeColor("#204f9c").lineWidth(1.1).moveTo(left, doc.y).lineTo(left + totalWidth, doc.y).stroke();
       doc.moveDown(0.6);
     } else if (header?.title) {
-      // Cabeçalho da empresa (quando configurado) — substitui a marca Véxora
       doc.fillColor("#204f9c").fontSize(13).text(header.title, { align: "left" });
-      if (header.subtitle) {
-        doc.fontSize(8).fillColor("#5a6b86").text(header.subtitle);
-      }
-      if (header.line) {
-        doc.fontSize(8).fillColor("#5a6b86").text(header.line);
-      }
+      if (header.subtitle) doc.fontSize(8).fillColor("#5a6b86").text(header.subtitle);
+      if (header.contacts) doc.fontSize(8).fillColor("#5a6b86").text(header.contacts);
+      if (header.line) doc.fontSize(8).fillColor("#5a6b86").text(header.line);
       doc.moveDown(0.3);
       doc.strokeColor("#204f9c").lineWidth(1.1).moveTo(52, doc.y).lineTo(543, doc.y).stroke();
       doc.moveDown(0.6);
-    } else {
-      doc.fillColor("#2456a7").fontSize(10).text("VÉXORA SUITE", { align: "left" });
-      doc.moveDown(0.4);
     }
     doc.fillColor("#16243a").fontSize(20).text(name, { lineGap: 4 });
     doc.moveDown(0.4);
-    if (!header?.title) {
+    if (!header?.title && !headerConfig) {
       doc.strokeColor("#204f9c").lineWidth(1.2).moveTo(52, doc.y).lineTo(543, doc.y).stroke();
       doc.moveDown(0.6);
     }
@@ -311,8 +447,6 @@ export async function buildPdf(name: string, content: string, header?: CompanyPd
     for (const paragraph of content.split(/\n{2,}/)) {
       const flat = paragraph.replace(/\n/g, " ").trim();
       if (/^CURSO:/i.test(flat)) {
-        // Nome do curso em destaque (azul institucional + acento laranja
-        // do logotipo), logo abaixo do cabeçalho e acima do título da ficha.
         doc.fillColor("#123a7a").fontSize(17).text(flat.replace(/^CURSO:\s*/i, ""), { align: "center" });
         const lineY = doc.y + 4;
         doc.strokeColor("#f59e0b").lineWidth(2.4).moveTo(227, lineY).lineTo(368, lineY).stroke();
@@ -323,7 +457,7 @@ export async function buildPdf(name: string, content: string, header?: CompanyPd
       doc.text(paragraph.replace(/\n/g, " "), { lineGap: 3.5, paragraphGap: 4 });
     }
     doc.moveDown(1);
-    doc.fontSize(9).fillColor("#5a6b86").text("Gerado pela Véxora Suite em " + new Date().toLocaleDateString("pt-BR"), { align: "left" });
+    doc.fontSize(9).fillColor("#5a6b86").text("Documento gerado em " + new Date().toLocaleDateString("pt-BR"), { align: "left" });
     doc.end();
   });
 }

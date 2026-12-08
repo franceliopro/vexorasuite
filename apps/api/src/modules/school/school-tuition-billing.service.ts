@@ -288,6 +288,27 @@ export class SchoolTuitionBillingService {
     };
   }
 
+  /** Lembrete manual de uma cobrança já gerada, sem criar outra competência. */
+  async remindCharge(tenantId: string, role: string, chargeId: string) {
+    this.assertManager(role);
+    await this.assertInfinitePayTenant(tenantId);
+    const charge = await this.prisma.schoolTuitionCharge.findFirst({ where: { id: chargeId, tenantId } });
+    if (!charge) throw new NotFoundException("Cobrança não encontrada nesta empresa.");
+    if (charge.status === "PAID") {
+      return { charge, sent: false, message: "Mensalidade já paga; lembrete suspenso." };
+    }
+    if (charge.status !== "PENDING") throw new BadRequestException("Esta cobrança não está em aberto.");
+    const delivery = await this.deliverCharge(tenantId, charge, "MANUAL");
+    const fresh = await this.prisma.schoolTuitionCharge.findFirst({ where: { id: charge.id, tenantId } });
+    return {
+      charge: fresh,
+      sent: delivery.sent,
+      message: delivery.sent
+        ? "Lembrete com link InfinitePay enviado pelo WhatsApp."
+        : `Lembrete não enviado: ${delivery.error}`,
+    };
+  }
+
   /**
    * "Recebi em espécie": baixa manual com valor e data confirmados. Marca a
    * cobrança como paga para todos os fins (atraso, lembretes e relatórios).

@@ -5,11 +5,14 @@ describe("modelos pré-prontos por perfil", () => {
     const seeds = documentSeedsForSegment("school");
     const kinds = seeds.map((seed) => seed.kind);
     expect(kinds).toEqual(expect.arrayContaining(["STUDENT_FORM", "CONTRACT", "RECEIPT", "COURSE_CATALOG", "QUOTE"]));
-    expect(seeds.map((seed) => seed.name)).toContain("Cursos Soltos");
+    expect(seeds.map((seed) => seed.name)).toContain("Cursos Teológicos");
+    expect(seeds.map((seed) => seed.name)).not.toContain("Cursos Soltos");
     const form = seeds.find((seed) => seed.kind === "STUDENT_FORM")!;
     expect(form.body).toContain("CURSO: {{curso}}");
     expect(form.body).toContain("FORMULÁRIO DE MATRÍCULA");
     expect(form.body).toContain("Ministério a que pertence");
+    expect(form.body).toContain("RG/Órgão Expedidor:");
+    expect(form.body).toContain("Nome de quem te indicou:");
     expect(seeds.map((seed) => seed.body).join(" ")).not.toContain("MUSICOTERAPIA");
   });
 

@@ -70,6 +70,19 @@ type Snapshot = {
   paymentProvider?: string; warnings?: string[];
 };
 type SeedResult = { created: number; total: number };
+type FinanceGroup = { label: string; amountCents: number; count: number };
+type FinanceItem = { chargeId: string | null; enrollmentId: string; studentName: string; courseName: string; cohortName: string; modality: string; amountCents: number; dueDate: string; daysOverdue?: number; checkoutUrl?: string | null; deliveryStatus?: string | null };
+type SchoolFinanceDashboard = {
+  caveat?: string;
+  school?: {
+    caveat: string;
+    summary: { receivedThisMonthCents: number; receivableCents: number; overdueCents: number; forecast30Cents: number; billedCents: number; paidCents: number; openCents: number; overdueCount: number; overdueStudentCount: number; conversionRate: number | null; amountConversionRate: number | null };
+    links: { generated: number; paid: number; pending: number; sent: number; failed: number; notGenerated: number; duplicatePayments: number };
+    monthly: Array<{ month: string; billedCents: number; paidCents: number; openCents: number; overdueCents: number }>;
+    byCourse: FinanceGroup[]; byCohort: FinanceGroup[]; byModality: FinanceGroup[]; byMethod: FinanceGroup[];
+    overdueStudents: FinanceItem[]; upcoming: FinanceItem[];
+  };
+};
 
 const STATUS_LABEL: Record<string, string> = {
   PRESENT: "Presente",
@@ -131,6 +144,9 @@ export function SchoolExperience({
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
+  const [financeDashboard, setFinanceDashboard] = useState<SchoolFinanceDashboard | null>(null);
+  const [financeMonths, setFinanceMonths] = useState(6);
+  const [financeLoading, setFinanceLoading] = useState(false);
 
   const [sheet, setSheet] = useState<Sheet>(null);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
@@ -167,6 +183,16 @@ export function SchoolExperience({
   }, [userName]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (tab !== "finance" || !academic || snapshot?.paymentProvider !== "INFINITEPAY") return;
+    let live = true;
+    setFinanceLoading(true);
+    api<SchoolFinanceDashboard>(`finance/INFINITEPAY/dashboard?months=${financeMonths}`)
+      .then((data) => { if (live) setFinanceDashboard(data); })
+      .catch((loadError) => { if (live) setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar o dashboard InfinitePay."); })
+      .finally(() => { if (live) setFinanceLoading(false); });
+    return () => { live = false; };
+  }, [tab, academic, snapshot?.paymentProvider, financeMonths, notice]);
 
   const people = snapshot?.people || [];
   const courses = snapshot?.courses || [];
@@ -360,6 +386,17 @@ export function SchoolExperience({
     } finally { setBusy(false); }
   };
 
+  const remindTuitionCharge = async (chargeId: string) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api<{ sent: boolean; message: string }>(`school/tuition-charges/${chargeId}/remind`, { method: "POST", body: "{}" });
+      setNotice(result.message);
+      await load(false);
+    } catch (remindError) {
+      setError(remindError instanceof Error ? remindError.message : "Não foi possível lembrar esta mensalidade.");
+    } finally { setBusy(false); }
+  };
+
   const reverseCashPayment = async (chargeId: string) => {
     if (!confirm("Estornar a baixa em espécie? A mensalidade volta a ficar em aberto e o registro fica auditado.")) return;
     setBusy(true); setError(""); setNotice("");
@@ -371,6 +408,11 @@ export function SchoolExperience({
       setError(reverseError instanceof Error ? reverseError.message : "Não foi possível estornar a baixa.");
     } finally { setBusy(false); }
   };
+
+  const financeSchool = financeDashboard?.school;
+  const financeMaxMonthly = Math.max(1, ...(financeSchool?.monthly || []).flatMap((row) => [row.billedCents, row.paidCents, row.openCents, row.overdueCents]));
+  const financeGroupMax = (rows: FinanceGroup[] = []) => Math.max(1, ...rows.map((row) => row.amountCents));
+  const modalityLabel = (value: string) => ({ PRESENCIAL: "Presencial", ONLINE: "Online", EJA: "EJA", CURSO_SOLTO: "Cursos teológicos", INDIVIDUAL: "Individual" } as Record<string, string>)[value] || value;
 
   // Escola acadêmica (acadêmica): poucos destinos claros — turmas/chamada,
   // alunos e mensalidades. Aula/Aulas/Matrículas separados só existem na
@@ -656,20 +698,116 @@ export function SchoolExperience({
         <>
           <div className={schoolTw.hero}>
             <div>
-              <h2 className={schoolTw.heroTitle}>Financeiro por aluno e consolidado</h2>
-              <p className={schoolTw.heroCopy}>Valores informados por pessoas, com recebimentos registrados. Nenhuma cobrança é reivindicada como enviada sem confirmação.</p>
+              <h2 className={schoolTw.heroTitle}>{academic && isInfinitePay ? "Mensalidades InfinitePay" : "Financeiro por aluno e consolidado"}</h2>
+              <p className={schoolTw.heroCopy}>{academic && isInfinitePay ? "Dashboard das mensalidades geradas nesta instituição: links InfinitePay reconciliados e baixas em espécie. Não é saldo nem extrato da conta InfinitePay." : "Valores informados por pessoas, com recebimentos registrados. Nenhuma cobrança é reivindicada como enviada sem confirmação."}</p>
             </div>
             <button type="button" className={schoolTw.buttonPrimary} disabled={!enrollments.length} onClick={() => openPayment()} data-testid="finance-register-receipt">
               <Wallet size={17} aria-hidden="true" /> Registrar recebimento
             </button>
           </div>
-          <div className={schoolTw.metricGrid}>
+          {academic && isInfinitePay ? (
+            <section className="grid gap-3" data-testid="faeter-infinitepay-dashboard" aria-label="Dashboard InfinitePay">
+              <div className="overflow-hidden rounded-3xl text-white shadow-token" style={{ background: "linear-gradient(125deg,#123B7A 0%,#123B7A 58%,#E86A17 145%)" }}>
+                <div className="grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-end">
+                  <div>
+                    <p className="m-0 text-xs font-extrabold uppercase tracking-widest text-white/80">{schoolName || "Instituição"} · InfinitePay</p>
+                    <h3 className="m-0 mt-1 text-3xl font-extrabold tracking-tight">{financeSchool ? money(financeSchool.summary.receivedThisMonthCents) : "—"}</h3>
+                    <p className="m-0 mt-1 text-sm text-white/85">Recebido neste mês nas cobranças geradas aqui</p>
+                  </div>
+                  <div className="flex flex-wrap gap-2" role="group" aria-label="Período do dashboard">
+                    {[3, 6, 12].map((value) => <button key={value} type="button" aria-pressed={financeMonths === value} onClick={() => setFinanceMonths(value)} className={financeMonths === value ? "min-h-10 rounded-full bg-white px-4 text-sm font-extrabold text-blue-900" : "min-h-10 rounded-full bg-white/15 px-4 text-sm font-bold text-white"}>{value} meses</button>)}
+                  </div>
+                </div>
+                {financeSchool ? <div className="grid grid-cols-2 gap-px bg-white/20 lg:grid-cols-4">
+                  {[
+                    ["A receber", money(financeSchool.summary.receivableCents)],
+                    ["Vencido", money(financeSchool.summary.overdueCents)],
+                    ["Previsão 30 dias", money(financeSchool.summary.forecast30Cents)],
+                    ["Conversão", financeSchool.summary.conversionRate === null ? "—" : `${financeSchool.summary.conversionRate}%`],
+                  ].map(([label, value]) => <div key={label} className="bg-[#123B7A]/35 p-4"><span className="block text-[11px] font-extrabold uppercase tracking-wider text-white/75">{label}</span><strong className="text-xl font-extrabold">{value}</strong></div>)}
+                </div> : <p className="m-0 p-5 text-sm text-white/90" role="status">{financeLoading ? "Carregando mensalidades…" : "Sem dados de mensalidades ainda. Gere o primeiro link em um aluno abaixo."}</p>}
+              </div>
+              {financeSchool ? <>
+                <p className={schoolTw.note}>{financeSchool.caveat}</p>
+                <div className={schoolTw.metricGrid}>
+                  <MetricTile icon={<Wallet size={20} />} label="Recebido no período" value={money(financeSchool.summary.paidCents)} hint={`Faturado ${money(financeSchool.summary.billedCents)}`} testId="finance-period-paid" tone="green" />
+                  <MetricTile icon={<AlertTriangle size={20} />} label="Inadimplência" value={money(financeSchool.summary.overdueCents)} hint={`${financeSchool.summary.overdueStudentCount} aluno(s) · ${financeSchool.summary.overdueCount} cobrança(s)`} testId="finance-overdue-value" tone="red" />
+                  <MetricTile icon={<Link2 size={20} />} label="Links gerados" value={financeSchool.links.generated} hint={`${financeSchool.links.paid} pagos · ${financeSchool.links.pending} pendentes`} testId="finance-links" tone="blue" />
+                  <MetricTile icon={<ClipboardCheck size={20} />} label="Conversão em valor" value={financeSchool.summary.amountConversionRate === null ? "—" : `${financeSchool.summary.amountConversionRate}%`} hint="Cobranças vencidas até hoje" testId="finance-conversion" tone="amber" />
+                </div>
+                <div className="grid gap-3 xl:grid-cols-2">
+                  <section className={schoolTw.card} aria-label="Evolução mensal">
+                    <h3 className={schoolTw.sectionTitle}>Evolução mensal</h3>
+                    <div className="flex h-44 items-end gap-2 overflow-x-auto pb-1" role="img" aria-label="Barras de faturado, recebido, em aberto e vencido por mês">
+                      {financeSchool.monthly.map((row) => <div key={row.month} className="grid min-w-14 flex-1 justify-items-center gap-1" title={`${row.month}: faturado ${money(row.billedCents)}, recebido ${money(row.paidCents)}, aberto ${money(row.openCents)}, vencido ${money(row.overdueCents)}`}>
+                        <div className="flex h-32 items-end gap-1">
+                          <span className="w-2.5 rounded-t bg-blue-700" style={{ height: `${Math.max(3, row.billedCents / financeMaxMonthly * 100)}%` }} />
+                          <span className="w-2.5 rounded-t bg-emerald-500" style={{ height: `${Math.max(3, row.paidCents / financeMaxMonthly * 100)}%` }} />
+                          <span className="w-2.5 rounded-t bg-orange-500" style={{ height: `${Math.max(3, row.openCents / financeMaxMonthly * 100)}%` }} />
+                          <span className="w-2.5 rounded-t bg-red-500" style={{ height: `${Math.max(3, row.overdueCents / financeMaxMonthly * 100)}%` }} />
+                        </div>
+                        <small className="text-[10px] font-bold text-slate-500">{row.month.slice(5)}/{row.month.slice(2, 4)}</small>
+                      </div>)}
+                    </div>
+                    <p className={schoolTw.note}><span className="text-blue-700">■</span> Faturado <span className="text-emerald-500">■</span> Recebido <span className="text-orange-500">■</span> Em aberto <span className="text-red-500">■</span> Vencido</p>
+                  </section>
+                  <section className={schoolTw.card} aria-label="Links InfinitePay">
+                    <h3 className={schoolTw.sectionTitle}>Links e envios</h3>
+                    <div className="grid grid-cols-2 gap-2 sm:grid-cols-3">
+                      {[["Gerados", financeSchool.links.generated], ["Pagos", financeSchool.links.paid], ["Pendentes", financeSchool.links.pending], ["Enviados", financeSchool.links.sent], ["Falha no envio", financeSchool.links.failed], ["Sem link", financeSchool.links.notGenerated]].map(([label, value]) => <div key={label} className="rounded-xl bg-zinc-100 p-3 dark:bg-slate-900"><span className="block text-[11px] font-extrabold uppercase tracking-wide text-slate-500">{label}</span><strong className="text-2xl font-extrabold text-slate-950 dark:text-white">{value}</strong></div>)}
+                    </div>
+                    {financeSchool.links.duplicatePayments ? <p className={schoolTw.note}>{financeSchool.links.duplicatePayments} pagamento(s) duplicado(s) auditado(s), sem duplicar receita.</p> : null}
+                  </section>
+                </div>
+                <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+                  {[
+                    ["Recebido por curso", financeSchool.byCourse],
+                    ["Recebido por turma", financeSchool.byCohort],
+                    ["Recebido por modalidade", financeSchool.byModality.map((row) => ({ ...row, label: modalityLabel(row.label) }))],
+                    ["Pix, cartão e espécie", financeSchool.byMethod],
+                  ].map(([title, rows]) => <section key={title as string} className={schoolTw.card} aria-label={title as string}>
+                    <h3 className="m-0 text-sm font-extrabold text-slate-950 dark:text-white">{title as string}</h3>
+                    {(rows as FinanceGroup[]).length ? (rows as FinanceGroup[]).slice(0, 6).map((row) => <div key={row.label} className="grid gap-1">
+                      <div className="flex items-center justify-between gap-2 text-xs"><span className="truncate font-bold text-slate-700 dark:text-slate-300">{row.label}</span><strong className="tabular-nums text-slate-950 dark:text-white">{money(row.amountCents)}</strong></div>
+                      <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-slate-700"><div className="h-full rounded-full" style={{ width: `${Math.max(4, row.amountCents / financeGroupMax(rows as FinanceGroup[]) * 100)}%`, background: "linear-gradient(90deg,#123B7A,#E86A17)" }} /></div>
+                      <small className="text-[11px] text-slate-500">{row.count} pagamento(s)</small>
+                    </div>) : <p className={schoolTw.note}>Sem recebimentos no período.</p>}
+                  </section>)}
+                </div>
+                <div className="grid gap-3 xl:grid-cols-2">
+                  <section className={schoolTw.card} aria-label="Alunos em atraso">
+                    <h3 className={schoolTw.sectionTitle}><AlertTriangle size={18} aria-hidden="true" /> Alunos em atraso</h3>
+                    {financeSchool.overdueStudents.length ? financeSchool.overdueStudents.map((item) => <article key={`${item.enrollmentId}-${item.chargeId}`} className={schoolTw.row}>
+                      <div className="grid min-w-0 gap-1"><strong className="truncate text-sm font-extrabold text-slate-950 dark:text-white">{item.studentName}</strong><span className={schoolTw.note}>{item.courseName} · {item.cohortName} · {modalityLabel(item.modality)} · venceu {dateLabel(item.dueDate)} ({item.daysOverdue || 0} dia(s))</span><strong className="text-sm text-red-600">{money(item.amountCents)}</strong></div>
+                      <div className={schoolTw.actions}>
+                        {item.chargeId ? <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => void remindTuitionCharge(item.chargeId!)}><Send size={15} aria-hidden="true" /> Lembrar</button> : null}
+                        <button type="button" className={schoolTw.button} disabled={busy} onClick={() => void generateTuitionCharge(item.enrollmentId)}>Gerar link</button>
+                        <button type="button" className={schoolTw.buttonPrimary} disabled={busy} onClick={() => openPayment(item.enrollmentId)}>Recebi em espécie</button>
+                      </div>
+                    </article>) : <p className={schoolTw.empty}>Nenhum aluno em atraso.</p>}
+                  </section>
+                  <section className={schoolTw.card} aria-label="Próximos vencimentos">
+                    <h3 className={schoolTw.sectionTitle}><CalendarDays size={18} aria-hidden="true" /> Próximos vencimentos</h3>
+                    {financeSchool.upcoming.length ? financeSchool.upcoming.slice(0, 12).map((item) => <article key={`${item.enrollmentId}-${item.dueDate}-${item.chargeId || "forecast"}`} className={schoolTw.row}>
+                      <div className="grid min-w-0 gap-1"><strong className="truncate text-sm font-extrabold text-slate-950 dark:text-white">{item.studentName}</strong><span className={schoolTw.note}>{item.courseName} · {item.cohortName} · vence {dateLabel(item.dueDate)}{item.chargeId ? "" : " · ainda sem cobrança gerada"}</span><strong className="text-sm text-blue-800 dark:text-blue-300">{money(item.amountCents)}</strong></div>
+                      <div className={schoolTw.actions}>
+                        {item.chargeId ? <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => void remindTuitionCharge(item.chargeId!)}><Send size={15} aria-hidden="true" /> Lembrar</button> : null}
+                        <button type="button" className={schoolTw.button} disabled={busy} onClick={() => void generateTuitionCharge(item.enrollmentId)}>Gerar link</button>
+                        <button type="button" className={schoolTw.buttonPrimary} disabled={busy} onClick={() => openPayment(item.enrollmentId)}>Recebi em espécie</button>
+                      </div>
+                    </article>) : <p className={schoolTw.empty}>Nenhum vencimento próximo.</p>}
+                  </section>
+                </div>
+              </> : null}
+            </section>
+          ) : null}
+          {!(academic && isInfinitePay) ? <><div className={schoolTw.metricGrid}>
             <MetricTile icon={<Wallet size={20} />} label="Recebido" value={money(paidCents)} hint="Soma dos recebimentos" testId="finance-paid" tone="green" />
             <MetricTile icon={<ClipboardCheck size={20} />} label="Valor contratado" value={money(contractCents)} hint="Soma dos contratos" testId="finance-contract" tone="blue" />
             <MetricTile icon={<AlertTriangle size={20} />} label="Em atraso" value={overdue} hint="Matrículas com parcelas vencidas" testId="finance-overdue" tone="red" />
             <MetricTile icon={<Clock3 size={20} />} label="Aulas restantes" value={remaining} hint="Saldo contratual" testId="finance-remaining" tone="amber" />
           </div>
-          <BarChart title="Recebido por aluno (R$)" values={financeChart.map((item) => item.value)} captions={financeChart.map((item) => item.caption)} testId="finance-chart-students" />
+          <BarChart title="Recebido por aluno (R$)" values={financeChart.map((item) => item.value)} captions={financeChart.map((item) => item.caption)} testId="finance-chart-students" /></> : null}
           <div className={schoolTw.section}>
             <h3 className={schoolTw.sectionTitle}><UsersRound size={18} aria-hidden="true" /> Alunos</h3>
             {balances.length === 0 ? <p className={schoolTw.empty}>Nenhuma matrícula financeira encontrada.</p> : (
@@ -680,12 +818,12 @@ export function SchoolExperience({
                     <article key={balance.enrollmentId} className={schoolTw.row} data-testid={`finance-student-${balance.studentId}`}>
                       <div className="grid min-w-0 gap-1">
                         <strong className="truncate text-sm font-extrabold text-slate-950">{student?.name || "Aluno"}</strong>
-                        <span className={schoolTw.note}>{classLabel(balance.classId)} · {balance.balance} aula(s) restante(s)</span>
+                        <span className={schoolTw.note}>{academic ? `${courseOf(classes.find((item) => item.id === balance.classId)?.courseId)?.name || "Curso"} · ${classes.find((item) => item.id === balance.classId)?.name || "Turma"}` : `${classLabel(balance.classId)} · ${balance.balance} aula(s) restante(s)`}</span>
                         <div className="flex flex-wrap gap-1.5">
                           <span className={schoolTw.chip}>Pago: {money(balance.paidCents || 0)}</span>
                           <span className={schoolTw.chip}>Mensalidade: {money(balance.tuition.amountCents)}</span>
                           {balance.tuition.nextDueDate ? <span className={schoolTw.chip}>Vence {dateLabel(balance.tuition.nextDueDate)}</span> : null}
-                          {balance.asaasSubscriptionId ? <span className={schoolTw.chip}><Wallet size={13} aria-hidden="true" /> Assinatura no Asaas</span> : null}
+                          {!isInfinitePay && balance.asaasSubscriptionId ? <span className={schoolTw.chip}><Wallet size={13} aria-hidden="true" /> Assinatura no Asaas</span> : null}
                           {isInfinitePay ? (() => {
                             const charge = (balance.tuitionCharges || [])[0];
                             if (!charge) return <span className={schoolTw.chip}>Mensalidade InfinitePay ainda não gerada</span>;
@@ -700,8 +838,12 @@ export function SchoolExperience({
                           <>
                             <button type="button" className={schoolTw.buttonPrimary} disabled={busy} onClick={() => openPayment(balance.enrollmentId)} data-testid={`finance-cash-${balance.studentId}`}>Recebi em espécie</button>
                             <button type="button" className={schoolTw.button} disabled={busy} onClick={() => void generateTuitionCharge(balance.enrollmentId)} data-testid={`finance-tuition-link-${balance.studentId}`}>
-                              <Wallet size={15} aria-hidden="true" /> Enviar link mensal
+                              <Wallet size={15} aria-hidden="true" /> Gerar link
                             </button>
+                            {(() => {
+                              const charge = (balance.tuitionCharges || []).find((item) => item.status === "PENDING" && item.checkoutUrl);
+                              return charge ? <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => void remindTuitionCharge(charge.id)}><Send size={15} aria-hidden="true" /> Lembrar</button> : null;
+                            })()}
                             {(() => {
                               const charge = (balance.tuitionCharges || []).find((item) => item.status === "PAID" && item.paidMethod === "CASH");
                               return charge ? (

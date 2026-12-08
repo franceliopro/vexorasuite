@@ -92,7 +92,7 @@ export function FaeterHome({
           <Flame size={24} strokeWidth={2.2} />
         </span>
         <span className="grid">
-          <strong className="text-sm font-extrabold tracking-wide">Faculdade · EJA · Cursos soltos</strong>
+          <strong className="text-sm font-extrabold tracking-wide">Faculdade · EJA · Cursos teológicos</strong>
           <span className="text-xs text-white/85">Turmas, matérias, provas e certificados</span>
         </span>
         <Award size={22} className="ml-auto text-white/85" />
@@ -149,10 +149,10 @@ export function FaeterHome({
         ))}
       </div>
 
-      <section className={cardTw} aria-label="Cursos soltos, EJA e documentos">
-        <h3 className="m-0 text-base font-extrabold text-slate-950 dark:text-white">Cursos soltos, EJA e documentos</h3>
+      <section className={cardTw} aria-label="Cursos teológicos, EJA e documentos">
+        <h3 className="m-0 text-base font-extrabold text-slate-950 dark:text-white">Cursos teológicos, EJA e documentos</h3>
         <p className={metaTw}>
-          Participante de curso solto entra como lead (nome, e-mail e WhatsApp), sem login: fica na lista de remarketing do
+          Participante de curso teológico entra como lead (nome, e-mail e WhatsApp), sem login: fica na lista de remarketing do
           curso e sai dela ao se matricular no curso principal. Fichas, contratos e recibos ficam em Documentos, com os
           modelos da instituição. Mensalidades são geradas e acompanhadas no Financeiro ({providerLabel}).
         </p>

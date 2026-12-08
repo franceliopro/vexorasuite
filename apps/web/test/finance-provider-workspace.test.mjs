@@ -10,7 +10,7 @@ test("Financeiro é o menu; Asaas, InfinitePay e Stripe são o submenu e herdam 
   assert.match(navigationAccess, /label: "Financeiro", icon: "wallet", children: \[/);
   assert.ok(page.includes('"Financeiro":()=>import("./finance-workspace")'));
   assert.ok(page.includes('"Asaas":()=>import("./finance-workspace")'));
-  assert.match(page, /active === "Asaas" \|\| \(\(active === "Financeiro" \|\| active === "Gestão"\) && effectivePaymentProvider === "ASAAS"\)/);
+  assert.match(page, /\(active === "Asaas" && effectivePaymentProvider === "ASAAS"\) \|\| \(\(active === "Financeiro" \|\| active === "Gestão"\) && effectivePaymentProvider === "ASAAS"\)/);
   assert.match(page, /<FinanceWorkspace initialTab=\{financeInitialTab\} \/>/);
   const submenuOrder = ["Asaas", "InfinitePay", "Stripe"].map((label) => navigationAccess.indexOf(`{ label: "${label}", icon:`));
   assert.ok(submenuOrder.every((position) => position >= 0), "submenu Financeiro incompleto");

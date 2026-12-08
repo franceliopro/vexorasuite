@@ -110,6 +110,12 @@ export class SchoolController {
     return this.tuitionBilling.generateAndSend(req.user.tenantId, req.user.role, id);
   }
 
+  /** Lembrete manual da cobrança InfinitePay já gerada. */
+  @Post("tuition-charges/:id/remind")
+  remindTuitionCharge(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.tuitionBilling.remindCharge(req.user.tenantId, req.user.role, id);
+  }
+
   /** "Recebi em espécie": baixa manual que marca a mensalidade como paga. */
   @Post("tuition-charges/cash-payment")
   recordCashPayment(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {

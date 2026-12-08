@@ -225,13 +225,29 @@ export class DocumentsController {
   async seedTemplates(@Req() req: AuthenticatedRequest) {
     this.adminOnly(req);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: req.user.tenantId }, select: { integrations: true } });
-    const seeds = documentSeedsForSegment(segmentIdFromIntegrations(tenant?.integrations));
+    const segmentId = segmentIdFromIntegrations(tenant?.integrations);
+    const seeds = documentSeedsForSegment(segmentId);
     const created: any[] = [];
     for (const seed of seeds) {
-      const exists = await this.prisma.documentTemplate.findFirst({ where: { tenantId: req.user.tenantId, kind: seed.kind, name: seed.name }, select: { id: true } });
+      const exists = await this.prisma.documentTemplate.findFirst({ where: { tenantId: req.user.tenantId, kind: seed.kind, name: seed.name }, select: { id: true, body: true } });
       if (exists) {
+        // Ficha Faeter antiga (seed anterior) é atualizada para o modelo
+        // oficial; modelo já no formato novo não é sobrescrito.
+        if (segmentId === "school" && seed.kind === "STUDENT_FORM" && !String(exists.body || "").includes("RG/Órgão Expedidor:")) {
+          await this.prisma.documentTemplate.update({ where: { id: exists.id }, data: { description: seed.description, variables: seed.variables as any, body: seed.body, header: seed.header as any } });
+          created.push({ kind: seed.kind, name: seed.name, skipped: false, updated: true });
+          continue;
+        }
         created.push({ kind: seed.kind, name: seed.name, skipped: true });
         continue;
+      }
+      if (segmentId === "school" && seed.name === "Cursos Teológicos") {
+        const legacy = await this.prisma.documentTemplate.findFirst({ where: { tenantId: req.user.tenantId, kind: seed.kind, name: "Cursos Soltos" }, select: { id: true } });
+        if (legacy) {
+          await this.prisma.documentTemplate.update({ where: { id: legacy.id }, data: { name: seed.name, description: seed.description, body: seed.body } });
+          created.push({ kind: seed.kind, name: seed.name, skipped: false, updated: true });
+          continue;
+        }
       }
       const template = await this.prisma.documentTemplate.create({
         data: { tenantId: req.user.tenantId, ...seed } as any,

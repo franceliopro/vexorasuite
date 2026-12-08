@@ -16,7 +16,7 @@ test("home Faeter mostra operação acadêmica real, sem cópia da Fermata", () 
     "Desistentes",
     "winback",
     "Mensalidades em atraso",
-    "Cursos soltos, EJA e documentos",
+    "Cursos teológicos, EJA e documentos",
     "remarketing",
   ]) assert.match(home, new RegExp(label.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   for (const forbidden of ["Data e hora", "Clima", "Calendário", "Planos individuais", "Aulas restantes", "reposição", "Nova aula"]) {

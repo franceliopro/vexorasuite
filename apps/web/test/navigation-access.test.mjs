@@ -70,7 +70,7 @@ test('só o provedor financeiro contratado aparece', () => {
   assert.equal(providerVisible('Stripe', 'ASAAS'), false);
   assert.equal(providerVisible('InfinitePay', 'INFINITEPAY'), true);
   assert.equal(providerVisible('Financeiro', 'INFINITEPAY'), true);
-  assert.equal(providerVisible('Asaas', undefined), true);
+  assert.equal(providerVisible('Asaas', undefined), false);
 });
 
 test('widgets decorativos e artefatos acessórios foram removidos', () => {

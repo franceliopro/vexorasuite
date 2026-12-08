@@ -552,7 +552,7 @@ export function SchoolRegistryWorkspace({
           <p className={schoolTw.heroCopy}>{subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
-          {logo ? <img src={logo} alt="Logo da escola" className="max-h-12 max-w-40 object-contain" /> : <span className="grid size-11 place-items-center rounded-xl bg-blue-600 text-sm font-extrabold text-white">V</span>}
+          {logo ? <img src={logo} alt="Logo da escola" className="max-h-12 max-w-40 object-contain" /> : <span className="grid size-11 place-items-center rounded-xl bg-blue-600 text-sm font-extrabold text-white">{(schoolName.trim()[0]||"E").toUpperCase()}</span>}
         </div>
       </div>
 

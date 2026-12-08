@@ -128,7 +128,7 @@ test("os contratos funcionais da home permanecem", () => {
   assert.equal(page.includes('import("./sites-workspace")'), false, "Sites não deve ser carregado pela home");
   assert.equal(page.includes('label: "Planos e pacotes"'), false, "o menu Planos e pacotes não deve aparecer na home");
   assert.equal(page.includes('active === "Planos e pacotes"'), false, "o workspace Planos e pacotes não deve ser renderizado");
-  assert.ok(page.includes('label: "Planos e preços"'), "o rótulo da capacidade permanece no catálogo de módulos");
+  assert.ok(navigationAccess.includes('label: "Planos e preços"'), "o rótulo da capacidade permanece no catálogo de módulos");
   assert.ok(navigationAccess.includes('"Planos e preços": { module: "PLANS"'), "Planos e preços deve usar o módulo PLANS, não SETTINGS");
   assert.ok(page.includes('const plansMenuVisible = session?.tenant.kind !== "PLATFORM" && (session?.allowedModules || []).includes("PLANS")'), "o menu de clientes precisa do gate explícito de PLANS");
   assert.ok(page.includes('(target !== "Planos e preços" || plansMenuVisible)'), "Planos e preços não pode aparecer por padrão no menu do cliente");

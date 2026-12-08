@@ -59,8 +59,8 @@ test("a biblioteca usa utilities literais e tokens do preset, sem remendos", () 
   for (const utility of [
     "grid min-w-0 gap-3 rounded-token-lg border border-line bg-surface-2 p-pad shadow-none",
     "flex flex-wrap items-center justify-between gap-3",
-    "grid gap-3",
-    "flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-token-lg border border-line bg-surface-2 p-pad shadow-none",
+    "grid gap-3 sm:grid-cols-2 lg:grid-cols-4 2xl:grid-cols-5",
+    "grid min-w-0 content-start gap-2 rounded-token-lg border border-line bg-surface-2 p-3 shadow-none",
     "flex flex-wrap items-center gap-2",
     "grid gap-1 text-body text-ink-secondary",
     "grid min-w-0 gap-2 rounded-token-lg border border-line bg-surface-2 p-pad shadow-none",

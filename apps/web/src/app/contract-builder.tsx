@@ -1,0 +1,355 @@
+"use client";
+
+import { useEffect, useMemo, useRef, useState } from "react";
+import {
+  AlertTriangle, ArrowDown, ArrowUp, FileUp, GripVertical, Heading1, ListPlus,
+  PenLine, Plus, Trash2, Type,
+} from "lucide-react";
+import {
+  VARIABLE_CATALOG, VARIABLE_GROUPS, appendVariable, blocksToBody, exampleValues,
+  extractVariableKeys, groupLabel, importTextToTemplate, inferVariable, moveBlock,
+  parseBodyToBlocks, previewSegments, slugifyKey, sourceLabel, syncVariables,
+  type ContractBlock, type ContractBlockKind, type ContractVariable,
+} from "../lib/contract-blocks";
+
+const panelTw = "grid content-start gap-3 rounded-xl border border-slate-200 bg-white p-4";
+const titleTw = "m-0 text-sm font-extrabold text-slate-950";
+const hintTw = "m-0 text-xs leading-normal text-slate-600";
+const chipTw = "rounded-full border border-blue-200 bg-blue-50 px-2.5 py-1 text-xs font-semibold text-blue-800 transition-colors hover:border-blue-500 hover:bg-blue-100";
+const smallBtnTw = "inline-flex items-center gap-1.5 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs font-bold text-slate-800 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-50";
+const iconBtnTw = "inline-grid size-7 place-items-center rounded-md border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 disabled:cursor-not-allowed disabled:opacity-40";
+const inputTw = "min-h-9 w-full min-w-0 rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-sm text-slate-950 focus:outline focus:outline-2 focus:outline-offset-1 focus:outline-blue-600";
+
+const BLOCK_LABEL: Record<ContractBlockKind, string> = {
+  title: "Título",
+  paragraph: "Texto",
+  section: "Cláusula / seção",
+  signature: "Assinatura",
+};
+
+const NEW_BLOCK_TEXT: Record<ContractBlockKind, string> = {
+  title: "CONTRATO DE PRESTAÇÃO DE SERVIÇOS",
+  paragraph: "Escreva aqui o texto. Toque em um dado ao lado para inserir no texto, sem digitar códigos.",
+  section: "1. OBJETO\nDescreva aqui esta cláusula.",
+  signature: "CONTRATANTE: ______________________________\nCONTRATADA: ______________________________",
+};
+
+const DEFAULT_BODY = [
+  "CONTRATO DE PRESTAÇÃO DE SERVIÇOS",
+  "CONTRATANTE: {{nome_cliente}}, CPF/CNPJ {{cpf_cnpj}}, com sede/residência em {{endereco}}.",
+  "CONTRATADA: {{empresa_nome}}, CNPJ {{empresa_cnpj}}, com sede em {{empresa_endereco}}.",
+  "1. OBJETO\n{{objetivo}}",
+  "2. VALOR E PAGAMENTO\nO valor acordado é de {{valor}}, pago da seguinte forma: {{forma_pagamento}}.",
+  "3. PRAZO\nEste contrato vigora pelo prazo de {{prazo}}, a partir da assinatura.",
+  "CONTRATANTE: ______________________________\nCONTRATADA: ______________________________",
+].join("\n\n");
+
+let localSequence = 0;
+const newBlock = (kind: ContractBlockKind): ContractBlock => ({
+  id: `novo-${++localSequence}`,
+  kind,
+  text: NEW_BLOCK_TEXT[kind],
+});
+
+export function ContractBuilder({
+  initialBody,
+  initialVariables,
+  onChange,
+  onReviewPendingChange,
+}: {
+  initialBody: string;
+  initialVariables: ContractVariable[];
+  onChange: (body: string, variables: ContractVariable[]) => void;
+  onReviewPendingChange?: (pending: boolean) => void;
+}) {
+  const [blocks, setBlocks] = useState<ContractBlock[]>(() =>
+    parseBodyToBlocks(initialBody.trim() ? initialBody : DEFAULT_BODY));
+  const [variables, setVariables] = useState<ContractVariable[]>(() =>
+    syncVariables(blocksToBody(parseBodyToBlocks(initialBody.trim() ? initialBody : DEFAULT_BODY)), initialVariables));
+  const [selectedId, setSelectedId] = useState<string | null>(null);
+  const [dragIndex, setDragIndex] = useState<number | null>(null);
+  const [pasteText, setPasteText] = useState("");
+  const [reviewPending, setReviewPending] = useState(false);
+  const [importNotice, setImportNotice] = useState("");
+  const [customLabel, setCustomLabel] = useState("");
+  const fileRef = useRef<HTMLInputElement>(null);
+
+  const body = useMemo(() => blocksToBody(blocks), [blocks]);
+  const examples = useMemo(() => exampleValues(body, variables), [body, variables]);
+  const preview = useMemo(() => previewSegments(body, examples, variables), [body, examples, variables]);
+  const keysInBody = useMemo(() => extractVariableKeys(body), [body]);
+
+  // Modelo novo: já nasce com um contrato de exemplo editável.
+  useEffect(() => {
+    if (!initialBody.trim()) onChange(body, variables);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
+  function emit(nextBlocks: ContractBlock[], nextVariables: ContractVariable[]) {
+    const nextBody = blocksToBody(nextBlocks);
+    const synced = syncVariables(nextBody, nextVariables);
+    setBlocks(nextBlocks);
+    setVariables(synced);
+    onChange(nextBody, synced);
+  }
+
+  function setReview(pending: boolean) {
+    setReviewPending(pending);
+    onReviewPendingChange?.(pending);
+  }
+
+  function updateBlock(id: string, patch: Partial<ContractBlock>) {
+    emit(blocks.map((block) => (block.id === id ? { ...block, ...patch } : block)), variables);
+  }
+
+  function insertVariable(key: string) {
+    const target = blocks.find((block) => block.id === selectedId) ?? blocks[blocks.length - 1];
+    if (!target) return;
+    setSelectedId(target.id);
+    updateBlock(target.id, { text: appendVariable(target.text, key) });
+  }
+
+  function addCustomField() {
+    const label = customLabel.trim();
+    if (!label) return;
+    let key = slugifyKey(label);
+    if (keysInBody.includes(key)) key = `${key}_2`.slice(0, 40);
+    setCustomLabel("");
+    const target = blocks.find((block) => block.id === selectedId) ?? blocks[blocks.length - 1];
+    if (!target) return;
+    const nextBlocks = blocks.map((block) =>
+      block.id === target.id ? { ...block, text: appendVariable(block.text, key) } : block);
+    emit(nextBlocks, [...variables, { key, label, type: "text", required: false, group: "formulario", source: "formulario" }]);
+  }
+
+  function removeVariable(variable: ContractVariable) {
+    const token = new RegExp(`\\{\\{${variable.key}\\}\\}`, "gi");
+    emit(
+      blocks.map((block) => ({ ...block, text: block.text.replace(token, "").replace(/[ \t]{2,}/g, " ") })),
+      variables.filter((item) => item.key !== variable.key),
+    );
+  }
+
+  function applyImport(raw: string, filename = "") {
+    const imported = importTextToTemplate(raw, filename);
+    if (!imported.body) {
+      setImportNotice("Não encontrei texto nesse arquivo. Confira e tente de novo.");
+      return;
+    }
+    setBlocks(imported.blocks);
+    setVariables(imported.variables);
+    setSelectedId(imported.blocks[0]?.id ?? null);
+    onChange(imported.body, imported.variables);
+    setReview(true);
+    setImportNotice(
+      imported.unknownKeys.length
+        ? `Importado para revisão. ${imported.variables.length} campo(s) detectado(s); ${imported.unknownKeys.length} desconhecido(s) (${imported.unknownKeys.join(", ")}) — confira grupo e rótulo abaixo antes de salvar.`
+        : `Importado para revisão. ${imported.variables.length} campo(s) detectado(s) — confira abaixo antes de salvar.`,
+    );
+  }
+
+  async function importFile(file: File) {
+    if (!/\.(txt|md|markdown|html?)$/i.test(file.name)) {
+      setImportNotice("Nesta etapa a importação aceita .txt, .md e .html. Arquivos .docx e .pdf ainda não são importados — copie o texto e cole abaixo.");
+      return;
+    }
+    applyImport(await file.text(), file.name);
+  }
+
+  return (
+    <div className="grid gap-4">
+      <section className={panelTw} aria-label="Importar modelo existente">
+        <h3 className={titleTw}>Importar um modelo que você já tem</h3>
+        <p className={hintTw}>
+          Envie um arquivo <strong>.txt</strong>, <strong>.md</strong> ou <strong>.html</strong>, ou cole o texto.
+          Arquivos <strong>.docx</strong> e <strong>.pdf</strong> ainda não são importados nesta etapa.
+          Os campos detectados aparecem para revisão e o modelo só salva depois que você confirmar.
+        </p>
+        <div className="flex flex-wrap items-center gap-2">
+          <input ref={fileRef} type="file" accept=".txt,.md,.markdown,.html,.htm" className="hidden"
+            aria-label="Arquivo do modelo" onChange={(event) => { const file = event.target.files?.[0]; if (file) void importFile(file); event.target.value = ""; }} />
+          <button type="button" className={smallBtnTw} onClick={() => fileRef.current?.click()}>
+            <FileUp size={14} aria-hidden="true" /> Escolher arquivo .txt/.md/.html
+          </button>
+        </div>
+        <label className="grid gap-1.5 text-xs font-bold text-slate-600">
+          Ou cole o texto do contrato
+          <textarea className={inputTw} rows={4} value={pasteText} onChange={(event) => setPasteText(event.target.value)}
+            placeholder={"CONTRATO...\nContratante: [Nome do cliente]\nValor: {{valor}}"} />
+        </label>
+        <div>
+          <button type="button" className={smallBtnTw} disabled={!pasteText.trim()}
+            onClick={() => applyImport(pasteText)}>
+            Importar texto colado para revisão
+          </button>
+        </div>
+        {importNotice ? (
+          <p role="status" className="m-0 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+            <AlertTriangle size={14} aria-hidden="true" /> {importNotice}
+          </p>
+        ) : null}
+        {reviewPending ? (
+          <button type="button" className={smallBtnTw} onClick={() => setReview(false)}>
+            Revisei os campos importados — liberar salvamento
+          </button>
+        ) : null}
+      </section>
+
+      <div className="grid items-start gap-4 xl:grid-cols-2">
+        <section className={panelTw} aria-label="Montar o documento">
+          <h3 className={titleTw}>Monte o documento</h3>
+          <p className={hintTw}>Arraste pela alça ou use as setas para reordenar. Toque em um bloco e depois em um dado para inserir no texto.</p>
+          <div className="flex flex-wrap gap-2">
+            <button type="button" className={smallBtnTw} onClick={() => emit([...blocks, newBlock("title")], variables)}><Heading1 size={14} /> Título</button>
+            <button type="button" className={smallBtnTw} onClick={() => emit([...blocks, newBlock("paragraph")], variables)}><Type size={14} /> Texto</button>
+            <button type="button" className={smallBtnTw} onClick={() => emit([...blocks, newBlock("section")], variables)}><ListPlus size={14} /> Cláusula</button>
+            <button type="button" className={smallBtnTw} onClick={() => emit([...blocks, newBlock("signature")], variables)}><PenLine size={14} /> Assinatura</button>
+          </div>
+
+          <div className="grid gap-2.5">
+            {blocks.map((block, index) => (
+              <article key={block.id}
+                className={`grid gap-2 rounded-xl border bg-white p-3 shadow-sm ${selectedId === block.id ? "border-blue-500" : "border-slate-200"}`}
+                onClick={() => setSelectedId(block.id)}
+                onDragOver={(event) => event.preventDefault()}
+                onDrop={(event) => { event.preventDefault(); if (dragIndex !== null) emit(moveBlock(blocks, dragIndex, index), variables); setDragIndex(null); }}>
+                <header className="flex items-center gap-1.5">
+                  <span draggable aria-label={`Arrastar bloco ${index + 1}`} title="Arraste para reordenar"
+                    className="cursor-grab text-slate-400" onDragStart={() => setDragIndex(index)} onDragEnd={() => setDragIndex(null)}>
+                    <GripVertical size={16} aria-hidden="true" />
+                  </span>
+                  <select aria-label="Tipo do bloco" className="rounded-md border border-slate-200 px-1.5 py-1 text-xs font-bold text-slate-700"
+                    value={block.kind} onChange={(event) => updateBlock(block.id, { kind: event.target.value as ContractBlockKind })}>
+                    {(Object.keys(BLOCK_LABEL) as ContractBlockKind[]).map((kind) => (
+                      <option key={kind} value={kind}>{BLOCK_LABEL[kind]}</option>
+                    ))}
+                  </select>
+                  <span className="ml-auto flex gap-1">
+                    <button type="button" className={iconBtnTw} aria-label="Mover bloco para cima" disabled={index === 0}
+                      onClick={() => emit(moveBlock(blocks, index, index - 1), variables)}><ArrowUp size={14} /></button>
+                    <button type="button" className={iconBtnTw} aria-label="Mover bloco para baixo" disabled={index === blocks.length - 1}
+                      onClick={() => emit(moveBlock(blocks, index, index + 1), variables)}><ArrowDown size={14} /></button>
+                    <button type="button" className={iconBtnTw} aria-label="Remover bloco" disabled={blocks.length === 1}
+                      onClick={() => emit(blocks.filter((item) => item.id !== block.id), variables)}><Trash2 size={14} /></button>
+                  </span>
+                </header>
+                <textarea aria-label={`${BLOCK_LABEL[block.kind]} ${index + 1}`}
+                  className={`${inputTw} ${block.kind === "title" ? "text-center font-extrabold uppercase" : ""}`}
+                  rows={block.kind === "title" ? 1 : Math.min(8, Math.max(2, block.text.split("\n").length + 1))}
+                  value={block.text}
+                  onFocus={() => setSelectedId(block.id)}
+                  onChange={(event) => updateBlock(block.id, { text: event.target.value })} />
+              </article>
+            ))}
+          </div>
+
+          <div className="grid gap-3 border-t border-slate-200 pt-3">
+            <h4 className={titleTw}>Inserir dado no bloco selecionado</h4>
+            {VARIABLE_GROUPS.filter((group) => group.id !== "formulario").map((group) => (
+              <div key={group.id} className="grid gap-1.5">
+                <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-500">{group.label}</strong>
+                <div className="flex flex-wrap gap-1.5">
+                  {VARIABLE_CATALOG.filter((entry) => entry.group === group.id).map((entry) => (
+                    <button key={entry.key} type="button" className={chipTw} title={`${entry.label} — ${sourceLabel(entry.source)}`}
+                      onClick={() => insertVariable(entry.key)}>
+                      + {entry.label}
+                    </button>
+                  ))}
+                </div>
+              </div>
+            ))}
+            <div className="grid gap-1.5">
+              <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-500">Campos do formulário</strong>
+              <p className={hintTw}>Crie um campo próprio (respondido ao gerar e, na próxima etapa, pelo formulário do cliente).</p>
+              <div className="flex flex-wrap gap-2">
+                <input className={`${inputTw} max-w-xs`} value={customLabel} onChange={(event) => setCustomLabel(event.target.value)}
+                  placeholder="Ex.: Nome do responsável" aria-label="Nome do novo campo" />
+                <button type="button" className={smallBtnTw} disabled={!customLabel.trim()} onClick={addCustomField}>
+                  <Plus size={14} /> Adicionar campo
+                </button>
+              </div>
+            </div>
+          </div>
+        </section>
+
+        <div className="grid content-start gap-4">
+          <section className={panelTw} aria-label="Prévia do documento completo">
+            <h3 className={titleTw}>Prévia completa (valores de exemplo)</h3>
+            {preview.missing.length ? (
+              <p role="alert" className="m-0 rounded-lg border border-red-300 bg-red-50 px-3 py-2 text-xs font-semibold text-red-700">
+                Faltando preencher: {preview.missing.map((key) => variables.find((v) => v.key === key)?.label ?? inferVariable(key).label).join(", ")}
+              </p>
+            ) : null}
+            <div className="mx-auto aspect-[210/297] w-full max-w-xl overflow-auto rounded-md border border-slate-300 bg-white p-8 shadow-md">
+              <p className="m-0 whitespace-pre-wrap font-serif text-sm leading-relaxed text-slate-900">
+                {preview.segments.map((segment, index) =>
+                  segment.missing ? (
+                    <mark key={index} className="rounded bg-red-100 px-1 font-bold text-red-700">{segment.text}</mark>
+                  ) : segment.key ? (
+                    <span key={index} className="rounded bg-blue-50 px-0.5 text-blue-900" title={inferVariable(segment.key).label}>{segment.text}</span>
+                  ) : (
+                    <span key={index}>{segment.text}</span>
+                  ))}
+              </p>
+            </div>
+          </section>
+
+          <section className={panelTw} aria-label="De onde vem cada dado">
+            <h3 className={titleTw}>De onde vem cada dado</h3>
+            {keysInBody.length ? (
+              <ul className="m-0 grid list-none gap-1.5 p-0 text-xs text-slate-700">
+                {keysInBody.map((key) => {
+                  const variable = variables.find((item) => item.key === key);
+                  const inferred = inferVariable(key);
+                  return (
+                    <li key={key} className="flex flex-wrap items-baseline gap-x-2">
+                      <strong>{variable?.label ?? inferred.label}</strong>
+                      <span className="text-slate-500">{groupLabel(variable?.group ?? inferred.group)} · {sourceLabel(variable?.source ?? inferred.source)}</span>
+                      {variable?.unknown ? <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">revisar</span> : null}
+                    </li>
+                  );
+                })}
+              </ul>
+            ) : <p className={hintTw}>Nenhum dado inserido ainda.</p>}
+          </section>
+
+          <section className={panelTw} aria-label="Campos que serão pedidos">
+            <h3 className={titleTw}>Campos que serão pedidos ao gerar</h3>
+            {variables.length ? variables.map((variable) => (
+              <div key={variable.key} className="grid gap-1.5 rounded-lg border border-slate-200 p-2.5">
+                <div className="flex items-center gap-2">
+                  <input className={inputTw} value={variable.label} aria-label={`Rótulo de ${variable.key}`}
+                    onChange={(event) => emit(blocks, variables.map((item) => item.key === variable.key ? { ...item, label: event.target.value, unknown: false } : item))} />
+                  <button type="button" className={iconBtnTw} aria-label={`Remover campo ${variable.label}`} onClick={() => removeVariable(variable)}>
+                    <Trash2 size={14} />
+                  </button>
+                </div>
+                <div className="flex flex-wrap items-center gap-2 text-xs text-slate-600">
+                  <select className="rounded-md border border-slate-200 px-1.5 py-1 font-semibold" value={variable.group ?? "formulario"}
+                    aria-label={`Grupo de ${variable.label}`}
+                    onChange={(event) => emit(blocks, variables.map((item) => item.key === variable.key ? { ...item, group: event.target.value, unknown: false } : item))}>
+                    {VARIABLE_GROUPS.map((group) => <option key={group.id} value={group.id}>{group.label}</option>)}
+                  </select>
+                  <select className="rounded-md border border-slate-200 px-1.5 py-1 font-semibold" value={variable.type}
+                    aria-label={`Tipo de ${variable.label}`}
+                    onChange={(event) => emit(blocks, variables.map((item) => item.key === variable.key ? { ...item, type: event.target.value as ContractVariable["type"] } : item))}>
+                    <option value="text">Texto</option>
+                    <option value="longtext">Texto longo</option>
+                    <option value="date">Data</option>
+                    <option value="money">Dinheiro</option>
+                  </select>
+                  <label className="inline-flex items-center gap-1.5 font-semibold">
+                    <input type="checkbox" checked={variable.required === true}
+                      onChange={(event) => emit(blocks, variables.map((item) => item.key === variable.key ? { ...item, required: event.target.checked } : item))} />
+                    Obrigatório
+                  </label>
+                  {variable.unknown ? <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">desconhecido — revise</span> : null}
+                </div>
+              </div>
+            )) : <p className={hintTw}>Nenhum campo manual: tudo vem automático da empresa/sistema.</p>}
+          </section>
+        </div>
+      </div>
+    </div>
+  );
+}

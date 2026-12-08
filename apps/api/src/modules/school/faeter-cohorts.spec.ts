@@ -52,9 +52,9 @@ describe("Faeter turmas e modalidades", () => {
       { studentId: "s2", status: "ABSENT" },
     ];
     expect(validateCollectiveAttendance(["s1", "s2"], entries)).toEqual(entries);
-    expect(() => validateCollectiveAttendance(["s1", "s2"], [entries[0]])).toThrow("todos os alunos");
+    expect(() => validateCollectiveAttendance(["s1", "s2"], entries.slice(0, 1))).toThrow("todos os alunos");
     expect(() => validateCollectiveAttendance(["s1"], [...entries])).toThrow("não pertence");
-    expect(() => validateCollectiveAttendance(["s1", "s1"], [entries[0], entries[0]])).toThrow("repetido");
+    expect(() => validateCollectiveAttendance(["s1", "s1"], [...entries.slice(0, 1), ...entries.slice(0, 1)])).toThrow("repetido");
     expect(() => validateCollectiveAttendance([], [])).toThrow("ainda não tem alunos");
   });
 

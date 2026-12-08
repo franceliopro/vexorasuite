@@ -1041,7 +1041,7 @@ export class SchoolService {
         const teacherId = this.optionalUuid(body?.teacherId, "Professor") ?? cohort.teacherId;
         const teacher = await this.find(tx, "schoolPerson", { id: teacherId, tenantId, kind: "TEACHER", active: true }, "Professor");
         const substituteTeacherId = this.optionalUuid(body?.substituteTeacherId, "Professor substituto");
-        let substitute = null;
+        let substitute: any = null;
         if (substituteTeacherId) {
           if (substituteTeacherId === teacherId) throw new Error("O substituto precisa ser diferente do professor titular.");
           substitute = await this.find(tx, "schoolPerson", { id: substituteTeacherId, tenantId, kind: "TEACHER", active: true }, "Professor substituto");

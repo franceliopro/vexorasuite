@@ -265,6 +265,161 @@ export class InfinitePayService {
     );
   }
 
+  /**
+   * Link avulso da mensalidade escolar. A cobrança mensal vive em
+   * SchoolTuitionCharge (sem conversa/contato); order_nsu é determinístico
+   * por cobrança e o link criado é reaproveitado, nunca duplicado.
+   */
+  async createSchoolTuitionLink(tenantId: string, chargeId: string) {
+    const charge = await this.prisma.schoolTuitionCharge.findFirst({
+      where: { id: chargeId, tenantId, status: "PENDING" },
+    });
+    if (!charge) throw new BadRequestException("Cobrança mensal pendente não encontrada para esta empresa.");
+    if (charge.checkoutUrl) return { chargeId, url: charge.checkoutUrl, orderNsu: charge.orderNsu };
+    if (charge.amountCents < 100) throw new BadRequestException("O valor mínimo da InfinitePay é R$ 1,00.");
+    const credentials = await this.credentials(tenantId);
+    const orderNsu = charge.orderNsu || `school-tuition-${charge.id}`;
+    const enrollment = await this.prisma.schoolEnrollment.findFirst({
+      where: { id: charge.enrollmentId, tenantId },
+      select: { studentId: true, billingMode: true, billingPersonId: true },
+    });
+    const payerId = enrollment?.billingMode === "RESPONSIBLE" && enrollment.billingPersonId
+      ? enrollment.billingPersonId : enrollment?.studentId;
+    const payer = payerId ? await this.prisma.schoolPerson.findFirst({
+      where: { id: payerId, tenantId }, select: { name: true, email: true, phone: true },
+    }) : null;
+    const payload: Record<string, unknown> = {
+      items: [{
+        quantity: 1, price: charge.amountCents,
+        description: `Mensalidade ${charge.periodKey}`.slice(0, 120),
+      }],
+      order_nsu: orderNsu,
+      webhook: {
+        url: publicAppOrigin() + "/api/webhooks/infinitepay/" + tenantId,
+        events: ["paid", "canceled", "refunded", "payment_failed"],
+      },
+    };
+    if (credentials.handle) payload.handle = credentials.handle;
+    if (payer?.name || payer?.email || payer?.phone) {
+      payload.customer = {
+        ...(payer.name ? { name: payer.name.slice(0, 120) } : {}),
+        ...(payer.email ? { email: payer.email.slice(0, 160) } : {}),
+        ...(payer.phone ? { phone_number: payer.phone.replace(/\D/g, "").slice(0, 20) } : {}),
+      };
+    }
+    if (credentials.apiKey) {
+      // Um pagamento só por link e validade após o vencimento, quando a
+      // chave permite options. Sem chave, duplicidade é tratada no webhook.
+      const validUntil = new Date(charge.dueDate);
+      validUntil.setUTCDate(validUntil.getUTCDate() + 60);
+      payload.options = { single_payment: true, valid_until: validUntil.toISOString() };
+    }
+    const result = await this.request<{ url?: string; link?: string; checkout_url?: string; slug?: string }>(
+      "/links", payload, credentials.apiKey,
+    );
+    let url: string;
+    try {
+      const parsed = new URL(firstString(result.url || result.link || result.checkout_url));
+      if (parsed.protocol !== "https:" || parsed.username || parsed.password) throw new Error("Invalid checkout URL");
+      url = parsed.href;
+    } catch {
+      throw new ServiceUnavailableException("A InfinitePay não devolveu um link de pagamento utilizável.");
+    }
+    const saved = await this.prisma.schoolTuitionCharge.updateMany({
+      where: { id: charge.id, tenantId, status: "PENDING", checkoutUrl: null },
+      data: { checkoutUrl: url, orderNsu },
+    });
+    if (!saved.count) {
+      const fresh = await this.prisma.schoolTuitionCharge.findFirst({ where: { id: charge.id, tenantId } });
+      if (fresh?.checkoutUrl) return { chargeId, url: fresh.checkoutUrl, orderNsu: fresh.orderNsu };
+      throw new BadRequestException("A cobrança mudou durante a criação do link.");
+    }
+    await this.prisma.auditLog.create({
+      data: {
+        tenantId, action: "school_tuition.link_created", entityType: "school_tuition_charge",
+        entityId: charge.id, details: { orderNsu, periodKey: charge.periodKey },
+      },
+    });
+    return { chargeId, url, orderNsu };
+  }
+
+  /**
+   * Concilia cobrança mensal escolar. Webhook não assinado só vale após
+   * /payment_check com valor original conferido. Link pago depois de baixa
+   * em espécie vira duplicidade auditável, sem sobrescrever a baixa.
+   */
+  private async settleSchoolTuitionWebhook(
+    tenantId: string,
+    input: { orderNsu: string; transactionNsu: string; slug: string; event: string },
+  ) {
+    const charge = await this.prisma.schoolTuitionCharge.findFirst({
+      where: { tenantId, orderNsu: input.orderNsu },
+    });
+    if (!charge) return null;
+    const check = await this.paymentCheck(tenantId, input);
+    if (!infinitepayPaymentApproved(check, charge.amountCents)) return null;
+    const details = {
+      event: input.event, transactionNsu: input.transactionNsu, slug: input.slug,
+      paidAmount: check.paid_amount ?? null, captureMethod: check.capture_method ?? null,
+    };
+    if (charge.status === "PAID") {
+      if (!charge.duplicatePaymentAt) {
+        await this.prisma.$transaction(async (tx: any) => {
+          await tx.schoolTuitionCharge.updateMany({
+            where: { id: charge.id, tenantId, status: "PAID", duplicatePaymentAt: null },
+            data: { duplicatePaymentAt: new Date(), duplicateDetails: details },
+          });
+          await tx.auditLog.create({
+            data: {
+              tenantId, action: "school_tuition.duplicate_payment",
+              entityType: "school_tuition_charge", entityId: charge.id,
+              details: { ...details, paidMethod: charge.paidMethod, periodKey: charge.periodKey },
+            },
+          });
+        });
+      }
+      return { schoolCharge: charge, duplicate: true, paid: true };
+    }
+    if (charge.status !== "PENDING") return null;
+    const settled = await this.prisma.$transaction(async (tx: any) => {
+      const changed = await tx.schoolTuitionCharge.updateMany({
+        where: { id: charge.id, tenantId, status: "PENDING" },
+        data: {
+          status: "PAID", paidAt: new Date(), paidMethod: "INFINITEPAY",
+          paidAmountCents: check.paid_amount ?? charge.amountCents,
+        },
+      });
+      if (!changed.count) return null;
+      await tx.schoolPaymentReceipt.create({
+        data: {
+          tenantId, enrollmentId: charge.enrollmentId, chargeId: charge.id,
+          amountCents: charge.amountCents, paidAt: new Date(),
+          periodKey: charge.periodKey, source: "PROVIDER_CONFIRMED",
+          externalReference: input.transactionNsu, recordedById: null,
+        },
+      });
+      const enrollment = await tx.schoolEnrollment.findFirst({
+        where: { id: charge.enrollmentId, tenantId },
+      });
+      const todayIso = new Date().toISOString().slice(0, 10);
+      if (enrollment && charge.dueDate.toISOString().slice(0, 10) < todayIso
+        && Number(enrollment.overdueInstallments) > 0) {
+        await tx.schoolEnrollment.update({
+          where: { id: enrollment.id },
+          data: { overdueInstallments: Number(enrollment.overdueInstallments) - 1 },
+        });
+      }
+      await tx.auditLog.create({
+        data: {
+          tenantId, action: "school_tuition.paid", entityType: "school_tuition_charge",
+          entityId: charge.id, details: { ...details, periodKey: charge.periodKey },
+        },
+      });
+      return tx.schoolTuitionCharge.findFirst({ where: { id: charge.id, tenantId } });
+    });
+    return settled ? { schoolCharge: settled, duplicate: false, paid: true } : null;
+  }
+
   async settleWebhook(tenantId: string, body: unknown) {
     const envelope = objectOf(body);
     const orderNsu = firstString(envelope.order_nsu);
@@ -275,7 +430,12 @@ export class InfinitePayService {
       where: { tenantId, provider: { in: paymentProviderAliases("INFINITEPAY") }, externalId: orderNsu },
       select: { id: true, amount: true, status: true },
     });
-    if (!local) return null;
+    if (!local) {
+      return this.settleSchoolTuitionWebhook(tenantId, {
+        orderNsu, transactionNsu, slug,
+        event: firstString(envelope.event) || "webhook",
+      });
+    }
     const check = await this.paymentCheck(tenantId, { orderNsu, transactionNsu, slug });
     const expectedCents = amountToCents(local.amount);
     const details = {

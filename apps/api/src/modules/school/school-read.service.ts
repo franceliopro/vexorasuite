@@ -1,5 +1,6 @@
 import { Injectable, Logger } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
+import { paymentProviderOf } from "../../auth/entitlements";
 import {
   DEFAULT_BILLING_POLICY,
   attendanceStats,
@@ -49,6 +50,8 @@ export class SchoolReadService {
       materials,
       billingPolicies,
       paymentReceipts,
+      tuitionCharges,
+      tenantRow,
     ] = await Promise.all([
       this.safe("Cursos", () => this.prisma.schoolCourse.findMany({ where: { tenantId }, orderBy: { name: "asc" }, take: 500 }), [], warnings),
       this.safe("Pessoas", () => this.prisma.schoolPerson.findMany({ where: { tenantId }, orderBy: { name: "asc" }, take: 500 }), [], warnings),
@@ -64,6 +67,8 @@ export class SchoolReadService {
       this.safe("Materiais", () => this.prisma.schoolMaterial.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 500 }), [], warnings),
       this.safe("Política de cobrança", () => this.prisma.schoolBillingPolicy.findMany({ where: { tenantId }, take: 5 }), [], warnings),
       this.safe("Recebimentos", () => this.prisma.schoolPaymentReceipt.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 500 }), [], warnings),
+      this.safe("Mensalidades", () => this.prisma.schoolTuitionCharge.findMany({ where: { tenantId }, orderBy: { dueDate: "desc" }, take: 500 }), [], warnings),
+      this.safe("Empresa", () => this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { entitlements: true } }), null, warnings),
     ]);
 
     const storedPolicy = billingPolicies[0] ?? null;
@@ -97,7 +102,7 @@ export class SchoolReadService {
         ...own.map((record) => record.status),
         ...teacherEvents,
       ]);
-      const ownReceipts = paymentReceipts.filter((receipt) => receipt.enrollmentId === enrollment.id);
+      const ownReceipts = paymentReceipts.filter((receipt) => receipt.enrollmentId === enrollment.id && !receipt.voidedAt);
       const paidCents = ownReceipts.reduce((sum, receipt) => sum + Number(receipt.amountCents), 0);
       const enrollmentClass = classes.find((item) => item.id === enrollment.classId);
       const studentName = people.find((item) => item.id === enrollment.studentId)?.name ?? null;
@@ -173,6 +178,7 @@ export class SchoolReadService {
           sent: false,
         },
         receipts: ownReceipts,
+        tuitionCharges: tuitionCharges.filter((charge) => charge.enrollmentId === enrollment.id),
         ...balance,
       };
     });
@@ -211,7 +217,9 @@ export class SchoolReadService {
       notices,
       materials,
       billingPolicy: policy,
-      paymentReceipts,
+      paymentProvider: paymentProviderOf(tenantRow?.entitlements),
+      paymentReceipts: paymentReceipts.filter((receipt) => !receipt.voidedAt),
+      tuitionCharges,
       balances,
       stats: attendanceStats(attendances as AttendanceLike[]),
       warnings: warnings.filter((warning) => !warning.startsWith("Resumos indisponível nesta instalação.")),

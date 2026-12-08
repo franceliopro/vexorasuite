@@ -581,7 +581,7 @@ export class SchoolService {
             },
           });
           const receipts = await tx.schoolPaymentReceipt.findMany({
-            where: { tenantId, enrollmentId }, select: { amountCents: true }, take: 1000,
+            where: { tenantId, enrollmentId, voidedAt: null }, select: { amountCents: true }, take: 1000,
           });
           const paidCents = receipts.reduce((sum: number, item: any) => sum + Number(item.amountCents), 0);
           const policy = await this.policyFor(tx, tenantId, userId);
@@ -622,7 +622,7 @@ export class SchoolService {
             status = "APPROVED";
             enrollmentStatus = "SUSPENDED";
             const receipts = await tx.schoolPaymentReceipt.findMany({
-              where: { tenantId, enrollmentId }, select: { amountCents: true }, take: 1000,
+              where: { tenantId, enrollmentId, voidedAt: null }, select: { amountCents: true }, take: 1000,
             });
             const paidCents = receipts.reduce((sum: number, item: any) => sum + Number(item.amountCents), 0);
             const penalty = penaltyForBreach(enrollment.contractTotalCents, paidCents, policy.breachPenaltyPercent);
@@ -660,7 +660,7 @@ export class SchoolService {
             throw new ForbiddenException("Somente responsáveis pela empresa podem aprovar o cancelamento.");
           }
           const receipts = await tx.schoolPaymentReceipt.findMany({
-            where: { tenantId, enrollmentId }, select: { amountCents: true }, take: 1000,
+            where: { tenantId, enrollmentId, voidedAt: null }, select: { amountCents: true }, take: 1000,
           });
           const paidCents = receipts.reduce((sum: number, item: any) => sum + Number(item.amountCents), 0);
           const penaltyCents = penaltyForBreach(enrollment.contractTotalCents, paidCents, policy.breachPenaltyPercent);

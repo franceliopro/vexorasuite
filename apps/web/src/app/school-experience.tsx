@@ -42,17 +42,23 @@ type Enrollment = { id: string; classId: string; studentId: string; contractedSe
 type SessionRow = { id: string; classId: string; sessionDate: string; status: string; summaryHtml?: string | null };
 type Attendance = { id: string; sessionId: string; personId: string; personKind: string; status: string; note: string | null };
 type LessonPlan = { id: string; classId: string; title: string; contentHtml?: string | null; version: number; createdAt: string | null };
+type TuitionCharge = {
+  id: string; periodKey: string; amountCents: number; dueDate: string; status: string;
+  checkoutUrl?: string | null; paidMethod?: string | null; deliveryStatus?: string | null;
+  deliveryError?: string | null; duplicatePaymentAt?: string | null;
+};
 type Balance = {
   enrollmentId: string; classId: string; studentId: string;
   contracted: number; consumed: number; balance: number; pendingMakeups: number;
   paidCents?: number; contractTotalCents?: number | null; overdueInstallments?: number;
   asaasSubscriptionId?: string | null; asaasSyncStatus?: string;
   tuition: { status: string; amountCents: number | null; nextDueDate: string | null };
+  tuitionCharges?: TuitionCharge[];
 };
 type Snapshot = {
   courses: Course[]; defaultCourses?: Course[]; people: Person[]; classes: ClassRow[]; enrollments: Enrollment[];
   sessions: SessionRow[]; attendances: Attendance[]; lessonPlans: LessonPlan[]; balances: Balance[];
-  warnings?: string[];
+  paymentProvider?: string; warnings?: string[];
 };
 type SeedResult = { created: number; total: number };
 
@@ -115,7 +121,7 @@ export function SchoolExperience({
 
   const [sheet, setSheet] = useState<Sheet>(null);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
-  const [payment, setPayment] = useState({ enrollmentId: "", amountCents: "", paidAt: today(), source: "CASH", externalReference: "" });
+  const [payment, setPayment] = useState({ enrollmentId: "", chargeId: "", amountCents: "", amountReais: "", paidAt: today(), source: "CASH", externalReference: "", notes: "" });
   const [form, setForm] = useState({
     studentId: "", teacherId: "", courseId: "", sessionId: "new",
     sessionDate: today(), title: "", content: "", studentStatus: "PRESENT" as typeof ATTENDANCE_STATES[number],
@@ -156,6 +162,7 @@ export function SchoolExperience({
   const attendances = snapshot?.attendances || [];
   const enrollments = snapshot?.enrollments || [];
   const balances = snapshot?.balances || [];
+  const isInfinitePay = snapshot?.paymentProvider === "INFINITEPAY";
   const lessonPlans = snapshot?.lessonPlans || [];
   const students = people.filter((person) => person.kind === "STUDENT" && person.active !== false);
   const teachers = people.filter((person) => person.kind === "TEACHER" && person.active !== false);
@@ -248,15 +255,28 @@ export function SchoolExperience({
     setBusy(true);
     setError("");
     try {
-      await api("school/records", {
-        method: "POST",
-        body: JSON.stringify({
-          kind: "PAYMENT_RECEIPT", enrollmentId: payment.enrollmentId,
-          amountCents: Number(payment.amountCents), paidAt: payment.paidAt,
-          source: payment.source, externalReference: payment.externalReference,
-        }),
-      });
-      setNotice("Recebimento registrado. Nenhuma cobrança automática foi enviada.");
+      if (isInfinitePay) {
+        const amountCents = Math.round(Number(String(payment.amountReais).replace(",", ".")) * 100);
+        if (!amountCents || amountCents < 1) throw new Error("Confirme o valor recebido em espécie.");
+        await api("school/tuition-charges/cash-payment", {
+          method: "POST",
+          body: JSON.stringify({
+            chargeId: payment.chargeId || undefined, enrollmentId: payment.enrollmentId,
+            amountCents, paidAt: payment.paidAt, notes: payment.notes || undefined,
+          }),
+        });
+        setNotice("Recebido em espécie e marcado como pago. Lembretes desta mensalidade foram suspensos.");
+      } else {
+        await api("school/records", {
+          method: "POST",
+          body: JSON.stringify({
+            kind: "PAYMENT_RECEIPT", enrollmentId: payment.enrollmentId,
+            amountCents: Number(payment.amountCents), paidAt: payment.paidAt,
+            source: payment.source, externalReference: payment.externalReference,
+          }),
+        });
+        setNotice("Recebimento registrado. Nenhuma cobrança automática foi enviada.");
+      }
       setSheet(null);
       await load();
     } catch (submitError) {
@@ -302,8 +322,41 @@ export function SchoolExperience({
   };
 
   const openPayment = (enrollmentId = "") => {
-    setPayment({ enrollmentId, amountCents: "", paidAt: today(), source: "CASH", externalReference: "" });
+    const balance = balances.find((item) => item.enrollmentId === enrollmentId);
+    const openCharge = (balance?.tuitionCharges || []).find((charge) => charge.status === "PENDING");
+    const amountCents = openCharge?.amountCents ?? balance?.tuition.amountCents ?? null;
+    setPayment({
+      enrollmentId, chargeId: openCharge?.id || "",
+      amountCents: amountCents ? String(amountCents) : "",
+      amountReais: amountCents ? (amountCents / 100).toFixed(2).replace(".", ",") : "",
+      paidAt: today(), source: "CASH", externalReference: "", notes: "",
+    });
     setSheet("payment");
+  };
+
+  const generateTuitionCharge = async (enrollmentId: string) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api<{ sent: boolean; message: string }>(
+        `school/enrollments/${enrollmentId}/tuition-charge`, { method: "POST", body: "{}" },
+      );
+      setNotice(result.message);
+      await load();
+    } catch (chargeError) {
+      setError(chargeError instanceof Error ? chargeError.message : "Não foi possível gerar a mensalidade InfinitePay.");
+    } finally { setBusy(false); }
+  };
+
+  const reverseCashPayment = async (chargeId: string) => {
+    if (!confirm("Estornar a baixa em espécie? A mensalidade volta a ficar em aberto e o registro fica auditado.")) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      await api(`school/tuition-charges/${chargeId}/reverse-cash-payment`, { method: "POST", body: "{}" });
+      setNotice("Baixa em espécie estornada. Mensalidade em aberto novamente.");
+      await load();
+    } catch (reverseError) {
+      setError(reverseError instanceof Error ? reverseError.message : "Não foi possível estornar a baixa.");
+    } finally { setBusy(false); }
   };
 
   const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string }> = [
@@ -584,13 +637,34 @@ export function SchoolExperience({
                           <span className={schoolTw.chip}>Mensalidade: {money(balance.tuition.amountCents)}</span>
                           {balance.tuition.nextDueDate ? <span className={schoolTw.chip}>Vence {dateLabel(balance.tuition.nextDueDate)}</span> : null}
                           {balance.asaasSubscriptionId ? <span className={schoolTw.chip}><Wallet size={13} aria-hidden="true" /> Assinatura no Asaas</span> : null}
+                          {isInfinitePay ? (() => {
+                            const charge = (balance.tuitionCharges || [])[0];
+                            if (!charge) return <span className={schoolTw.chip}>Mensalidade InfinitePay ainda não gerada</span>;
+                            if (charge.status === "PAID") return <span className={schoolTw.chip}>Pago{charge.paidMethod === "CASH" ? " em espécie" : " via InfinitePay"} · {charge.periodKey}</span>;
+                            return <span className={schoolTw.chip}>Em aberto · {charge.periodKey}{charge.deliveryStatus === "FAILED" ? " · envio falhou" : charge.deliveryStatus === "SENT" ? " · link enviado" : ""}</span>;
+                          })() : null}
                           {Number(balance.overdueInstallments || 0) > 0 ? <span className="rounded-full bg-red-100 px-2.5 py-1 text-[11px] font-extrabold text-red-600">{balance.overdueInstallments} atraso(s)</span> : null}
                         </div>
                       </div>
                       <div className={schoolTw.actions}>
-                        <button type="button" className={schoolTw.buttonPrimary} onClick={() => openPayment(balance.enrollmentId)}>Registrar recebimento</button>
+                        {isInfinitePay ? (
+                          <>
+                            <button type="button" className={schoolTw.buttonPrimary} disabled={busy} onClick={() => openPayment(balance.enrollmentId)} data-testid={`finance-cash-${balance.studentId}`}>Recebi em espécie</button>
+                            <button type="button" className={schoolTw.button} disabled={busy} onClick={() => void generateTuitionCharge(balance.enrollmentId)} data-testid={`finance-tuition-link-${balance.studentId}`}>
+                              <Wallet size={15} aria-hidden="true" /> Enviar link mensal
+                            </button>
+                            {(() => {
+                              const charge = (balance.tuitionCharges || []).find((item) => item.status === "PAID" && item.paidMethod === "CASH");
+                              return charge ? (
+                                <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => void reverseCashPayment(charge.id)}>Estornar espécie</button>
+                              ) : null;
+                            })()}
+                          </>
+                        ) : (
+                          <button type="button" className={schoolTw.buttonPrimary} onClick={() => openPayment(balance.enrollmentId)}>Registrar recebimento</button>
+                        )}
                         <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => void markOverdue(balance.enrollmentId)}>Marcar atraso</button>
-                        {!balance.asaasSubscriptionId ? (
+                        {!isInfinitePay && !balance.asaasSubscriptionId ? (
                           <button type="button" className={schoolTw.button} disabled={busy} onClick={() => void createSubscription(balance.enrollmentId)} data-testid={`finance-subscription-${balance.studentId}`}>
                             <Wallet size={15} aria-hidden="true" /> Criar assinatura no Asaas
                           </button>
@@ -653,11 +727,11 @@ export function SchoolExperience({
 
       {sheet === "payment" ? (
         <SchoolSheet
-          title="Registrar recebimento"
-          subtitle="Baixa informada por humano — nenhuma cobrança automática é executada"
+          title={isInfinitePay ? "Recebi em espécie" : "Registrar recebimento"}
+          subtitle={isInfinitePay ? "Confirme valor e data: a mensalidade fica paga e os lembretes param" : "Baixa informada por humano — nenhuma cobrança automática é executada"}
           onClose={() => setSheet(null)}
           testId="school-payment-sheet"
-          footer={<button type="submit" form="school-payment-form" className={schoolTw.buttonPrimary} disabled={busy}>{busy ? "Salvando…" : "Salvar recebimento"}</button>}
+          footer={<button type="submit" form="school-payment-form" className={schoolTw.buttonPrimary} disabled={busy}>{busy ? "Salvando…" : isInfinitePay ? "Marcar como pago" : "Salvar recebimento"}</button>}
         >
           <form id="school-payment-form" className="grid gap-3" onSubmit={(event) => void submitPayment(event)}>
             <label className={schoolTw.label}>Matrícula
@@ -666,21 +740,35 @@ export function SchoolExperience({
                 {enrollments.map((item) => <option key={item.id} value={item.id}>{nameOf(people, item.studentId)} — {classLabel(item.classId)}</option>)}
               </select>
             </label>
-            <label className={schoolTw.label}>Valor recebido (centavos)
-              <input className={schoolTw.input} type="number" min={1} required value={payment.amountCents} onChange={(event) => setPayment({ ...payment, amountCents: event.target.value })} />
-            </label>
+            {isInfinitePay ? (
+              <label className={schoolTw.label}>Valor recebido em espécie (R$)
+                <input className={schoolTw.input} inputMode="decimal" required value={payment.amountReais} onChange={(event) => setPayment({ ...payment, amountReais: event.target.value })} data-testid="cash-amount" />
+              </label>
+            ) : (
+              <label className={schoolTw.label}>Valor recebido (centavos)
+                <input className={schoolTw.input} type="number" min={1} required value={payment.amountCents} onChange={(event) => setPayment({ ...payment, amountCents: event.target.value })} />
+              </label>
+            )}
             <label className={schoolTw.label}>Data
               <input className={schoolTw.input} type="date" required value={payment.paidAt} onChange={(event) => setPayment({ ...payment, paidAt: event.target.value })} />
             </label>
-            <label className={schoolTw.label}>Origem
-              <select className={schoolTw.select} value={payment.source} onChange={(event) => setPayment({ ...payment, source: event.target.value })}>
-                <option value="CASH">Informado por humano</option>
-                <option value="PROVIDER_CONFIRMED">Provedor confirmado</option>
-              </select>
-            </label>
-            <label className={schoolTw.label}>Referência externa
-              <input className={schoolTw.input} value={payment.externalReference} onChange={(event) => setPayment({ ...payment, externalReference: event.target.value })} />
-            </label>
+            {isInfinitePay ? (
+              <label className={schoolTw.label}>Observação (opcional)
+                <input className={schoolTw.input} maxLength={240} value={payment.notes} onChange={(event) => setPayment({ ...payment, notes: event.target.value })} />
+              </label>
+            ) : (
+              <>
+                <label className={schoolTw.label}>Origem
+                  <select className={schoolTw.select} value={payment.source} onChange={(event) => setPayment({ ...payment, source: event.target.value })}>
+                    <option value="CASH">Informado por humano</option>
+                    <option value="PROVIDER_CONFIRMED">Provedor confirmado</option>
+                  </select>
+                </label>
+                <label className={schoolTw.label}>Referência externa
+                  <input className={schoolTw.input} value={payment.externalReference} onChange={(event) => setPayment({ ...payment, externalReference: event.target.value })} />
+                </label>
+              </>
+            )}
           </form>
         </SchoolSheet>
       ) : null}

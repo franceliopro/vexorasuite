@@ -1,3 +1,4 @@
+successfully downloaded text file (SHA: 417557a893cea5ffa0f1ee309dfaed3eea62caf2)
 import fs from "node:fs";
 import path from "node:path";
 import { SchoolService } from "./school.service";
@@ -412,8 +413,8 @@ describe("Gestão escolar — prontuário, pendências e evasão", () => {
       { subjectId: SUBJECT, status: "COMPLETED" },
       TENANT, "OWNER", USER,
     );
-    expect(completed.status).toBe("COMPLETED");
-    expect(completed.completedAt).toBeInstanceOf(Date);
+    expect(completed!.status).toBe("COMPLETED");
+    expect(completed!.completedAt).toBeInstanceOf(Date);
     expect(state.subjectProgress).toHaveLength(1);
     await expect(service.setSubjectProgress(
       ENROLL, { subjectId: SUBJECT, status: "PENDING" }, OTHER, "OWNER", USER,
@@ -450,7 +451,7 @@ describe("Gestão escolar — prontuário, pendências e evasão", () => {
     });
     expect(state.enrollments).toHaveLength(1);
     const again = await service.recordDropout(ENROLL, { reason: "Outro" }, TENANT, "OWNER", USER);
-    expect(again.dropoutReason).toBe("Mudança de cidade");
+    expect(again!.dropoutReason).toBe("Mudança de cidade");
     const reactivated = await service.reactivateEnrollment(ENROLL, TENANT, "OWNER");
     expect(reactivated).toMatchObject({ status: "ACTIVE", dropoutReason: "Mudança de cidade" });
     await expect(service.reactivateEnrollment(ENROLL, TENANT, "OWNER")).rejects.toThrow(/Só matrícula evadida/);

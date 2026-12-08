@@ -9,7 +9,7 @@ test("cada empresa tem identidade própria", () => {
   for (const token of ["#123B7A", "#E86A17", "flame-book", "music", "radar", "agency", "vehicle-tracking", "music-school"]) {
     assert.ok(identity.includes(token), token);
   }
-  assert.match(home, /profileIdentity\("school"\)/);
-  assert.match(home, /<Flame /);
-  assert.match(home, /Faculdade · EJA · Cursos soltos/);
+  assert.match(home, /FaeterGlyph/);
+  assert.match(home, /name="home"/);
+  assert.match(home, /Faculdade · EJA · Cursos teológicos/);
 });

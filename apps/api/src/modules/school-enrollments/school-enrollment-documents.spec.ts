@@ -1,7 +1,6 @@
 ﻿import { BadRequestException } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { WahaService } from "../../operations/waha.service";
-import { DocumensoClient } from "./documenso.client";
 import { SchoolEnrollmentsService } from "./school-enrollments.service";
 
 const SUBMISSION_ID = "11111111-1111-4111-8111-111111111111";
@@ -76,7 +75,7 @@ describe("SchoolEnrollmentsService documentos e envio", () => {
           body: args.create.body,
           generatedAt: new Date(),
         })),
-        findFirst: jest.fn().mockResolvedValue({ ...documents[0], submission: { signedAt: options.signedAt ?? null } }),
+        findFirst: jest.fn().mockResolvedValue({ ...documents[0], submission: { signedAt: options.signedAt ?? null, signatureRequests: [] } }),
         findMany: jest.fn().mockResolvedValue(documents),
       },
       schoolEnrollmentDelivery: {
@@ -84,6 +83,7 @@ describe("SchoolEnrollmentsService documentos e envio", () => {
         update: jest.fn(),
       },
       channelConnection: { findFirst: jest.fn().mockResolvedValue({ id: "channel-1" }) },
+      schoolSignatureRequest: { findFirst: jest.fn().mockResolvedValue(null) },
     } as unknown as PrismaService;
 
     const waha = {
@@ -91,8 +91,7 @@ describe("SchoolEnrollmentsService documentos e envio", () => {
       sendText: jest.fn().mockResolvedValue("msg_text"),
       sendMedia: jest.fn().mockResolvedValue("msg_media"),
     } as unknown as WahaService;
-    const documenso = { isConfigured: () => true } as unknown as DocumensoClient;
-    const service = new SchoolEnrollmentsService(prisma, documenso, waha);
+    const service = new SchoolEnrollmentsService(prisma, waha);
     return { service, prisma: prisma as any, waha: waha as any };
   }
 
@@ -151,5 +150,24 @@ describe("SchoolEnrollmentsService documentos e envio", () => {
     expect(prisma.schoolEnrollmentDelivery.update).toHaveBeenCalledWith(expect.objectContaining({
       data: expect.objectContaining({ status: "FAILED", sentAt: null }),
     }));
+  });
+});
+
+describe("SchoolEnrollmentsService PDF final assinado", () => {
+  it("download do contrato prefere o PDF final com assinaturas ao texto regenerado", async () => {
+    const finalPdf = Buffer.from("%PDF-final-assinado");
+    const prisma = {
+      schoolEnrollmentDocument: {
+        findFirst: jest.fn().mockResolvedValue({
+          id: CONTRACT_DOCUMENT_ID, tenantId: "tenant-1", kind: "CONTRACT",
+          name: "Contrato · Aluno Teste", body: "<p>Contrato</p>",
+          submission: { signedAt: new Date(), signatureRequests: [{ finalPdf }] },
+        }),
+      },
+      tenant: { findUnique: jest.fn().mockResolvedValue({ name: "Escola Fermata" }) },
+    } as unknown as PrismaService;
+    const service = new SchoolEnrollmentsService(prisma, {} as unknown as WahaService);
+    const file = await service.documentFile(CONTRACT_DOCUMENT_ID, "tenant-1", "OWNER");
+    expect(file.bytes.equals(finalPdf)).toBe(true);
   });
 });

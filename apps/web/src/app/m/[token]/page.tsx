@@ -153,10 +153,10 @@ export default function SchoolEnrollmentPage({ params }: { params: Promise<{ tok
           </div>
           {result.signingUrl ? (
             <a className={schoolTw.buttonPrimary} href={result.signingUrl} target="_blank" rel="noreferrer" data-testid="enrollment-signing-url">
-              <FileText size={18} aria-hidden="true" /> Assinar contrato no Documenso
+              <FileText size={18} aria-hidden="true" /> Assinar contrato na Véxora
             </a>
           ) : (
-            <p className={schoolTw.note}><AlertTriangle size={14} aria-hidden="true" /> O link de assinatura será disponibilizado assim que a escola configurar o contrato e o Documenso.</p>
+            <p className={schoolTw.note}><AlertTriangle size={14} aria-hidden="true" /> O link de assinatura será disponibilizado assim que a escola configurar o modelo de contrato e preparar a assinatura.</p>
           )}
           <p className={schoolTw.note}>Protocolo: {result.submissionId}. Contrato e ficha só são gerados após confirmação da assinatura. Nenhum envio é afirmado sem confirmação do provedor.</p>
         </section>
@@ -271,7 +271,7 @@ export default function SchoolEnrollmentPage({ params }: { params: Promise<{ tok
       ) : null}
 
       <footer className="pb-6 text-center text-xs text-slate-600">
-        Formulário da {data?.tenantName || "escola"} · assinatura digital via Documenso · sem dados pessoais pré-preenchidos.
+        Formulário da {data?.tenantName || "escola"} · assinatura eletrônica na Véxora · sem dados pessoais pré-preenchidos.
       </footer>
     </main>
   );

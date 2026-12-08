@@ -65,7 +65,7 @@ export function routeModules(path: string, method: string): string[] {
   if (/^api\/public\/reviews(?:\/|$)/.test(p)) return [];
   if (/^health(?:\/|$)/.test(p)) return [];
   // Matrícula escolar pública: o token do link é a única credencial do visitante e
-  // o webhook é autenticado pelo segredo do Documenso. Nenhuma sessão é necessária.
+  // a assinatura usa token por signatário e o webhook legado é autenticado por segredo. Nenhuma sessão é necessária.
   if (/^school-enrollments\/(?:public(?:\/|$)|webhook(?:\/|$))/.test(p)) return [];
   // Vitrine pública: o token substitui a sessão e limita o escopo ao catálogo do tenant.
   if (/^public\/storefront(?:\/|$)/.test(p)) return [];

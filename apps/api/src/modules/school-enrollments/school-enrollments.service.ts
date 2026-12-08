@@ -6,12 +6,11 @@ import {
   ServiceUnavailableException,
   UnauthorizedException,
 } from "@nestjs/common";
-import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { createHash, createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { PrismaService } from "../../prisma/prisma.service";
 import { buildPdf } from "../../operations/document-helpers";
 import { WahaService } from "../../operations/waha.service";
 import { isManager } from "../school/school-rules";
-import { DocumensoClient } from "./documenso.client";
 import {
   TEMPLATE_KINDS,
   WEEKDAYS,
@@ -43,6 +42,17 @@ import {
   type ScheduleAvailability,
   type ScheduleOccupancyInput,
 } from "./schedule-rules";
+import {
+  SIGNER_ROLES,
+  SIGNER_TOKEN_RE,
+  buildSignedPdf,
+  hashSignerToken,
+  newSignerToken,
+  normalizeSignatureFields,
+  parseSignatureImage,
+  signatureStatus,
+  type SignerRole,
+} from "./signature";
 
 const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 const TOKEN_RE = /^[a-f0-9]{48}$/;
@@ -62,7 +72,6 @@ const DEFAULT_ENROLLMENT_WELCOME_MESSAGE = "Olá! Que bom ter você conosco. Pre
 export class SchoolEnrollmentsService {
   constructor(
     private readonly prisma: PrismaService,
-    private readonly documenso: DocumensoClient,
     private readonly waha: WahaService,
   ) {}
 
@@ -179,13 +188,13 @@ export class SchoolEnrollmentsService {
     const student = await this.findOrCreatePerson(
       tx, tenantId, "STUDENT", submission.studentName,
       submission.studentEmail, submission.studentPhone, submission.studentCpf, submission.addressLine,
-      "DOCUMENSO_SIGNED", submission.id, createdById,
+      "CONTRACT_SIGNED", submission.id, createdById,
     );
     const guardian = submission.guardianName
       ? await this.findOrCreatePerson(
           tx, tenantId, "RESPONSIBLE", submission.guardianName,
           submission.guardianEmail, submission.guardianPhone, null, submission.addressLine,
-          "DOCUMENSO_SIGNED", submission.id, createdById,
+          "CONTRACT_SIGNED", submission.id, createdById,
         )
       : null;
     const requestedBillingMode = payload.billingMode;
@@ -566,6 +575,14 @@ export class SchoolEnrollmentsService {
           documents: { select: { id: true, kind: true, name: true, generatedAt: true } },
           deliveries: { select: { id: true, recipientRole: true, status: true, error: true, sentAt: true } },
           envelopes: { select: { envelopeId: true, status: true, signingUrl: true } },
+          signatureRequests: {
+            orderBy: { createdAt: "desc" }, take: 1,
+            select: {
+              id: true, status: true, fields: true, documentHash: true, finalHash: true,
+              expiresAt: true, completedAt: true,
+              signers: { select: { role: true, name: true, status: true, method: true, signedAt: true } },
+            },
+          },
         },
       }),
       this.prisma.schoolScheduleSlot.findMany({ where: { tenantId }, orderBy: [{ weekday: "asc" }, { startTime: "asc" }], take: 500 }),
@@ -684,6 +701,10 @@ export class SchoolEnrollmentsService {
         const enrollment = enrollmentId ? enrollments.find((row) => row.id === enrollmentId) : null;
         return {
           ...item,
+          signatureRequests: item.signatureRequests.map((request) => ({
+            ...request,
+            fields: normalizeSignatureFields(request.fields),
+          })),
           enrollmentId,
           subscriptionId: enrollment?.asaasSubscriptionId ?? null,
           enrollmentStatus: enrollment?.status ?? null,
@@ -696,20 +717,12 @@ export class SchoolEnrollmentsService {
         link: links.some((item) => item.status === "ACTIVE"),
         contractTemplate: templates.some((item) => item.kind === "CONTRACT" && item.configuredAt),
         formTemplate: templates.some((item) => item.kind === "ENROLLMENT_FORM" && item.configuredAt),
-        documenso: this.documenso.isConfigured(),
-        documensoWebhook: Boolean(process.env.DOCUMENSO_WEBHOOK_SECRET?.trim()),
+        signature: true,
         whatsapp: whatsappConfigured,
       },
     };
   }
 
-  async verifyDocumenso(role: string) {
-    this.assertManager(role);
-    if (!this.documenso.isConfigured()) {
-      throw new ServiceUnavailableException("Configure DOCUMENSO_API_URL e DOCUMENSO_API_TOKEN no ambiente da API da Véxora.");
-    }
-    return this.documenso.verifyConnection();
-  }
 
   async saveTemplate(body: Record<string, unknown>, tenantId: string, role: string, userId: string) {
     this.assertManager(role);
@@ -1235,50 +1248,28 @@ export class SchoolEnrollmentsService {
       companyAddress: submitDefaults.companyAddress,
     });
     try {
-      const pdf = await buildPdf(`Contrato de matrícula · ${course?.name || tenant.name}`, stripHtml(renderVariables(template.bodyHtml, values)), this.pdfHeader(tenant.name));
-      const created = await this.documenso.createEnvelope({
-        title: `Matrícula ${studentName} · ${course?.name || tenant.name}`,
-        externalId: submission.id,
-        signerName,
-        signerEmail,
-        file: pdf,
-        filename: "contrato-matricula.pdf",
-        subject: `Assinatura de matrícula · ${tenant.name}`,
-        message: `${signerName}, segue o contrato de matrícula da ${tenant.name} para leitura e assinatura.`,
-      });
-      const distributed = await this.documenso.distribute(created.envelopeId);
-      await this.prisma.$transaction(async (tx: any) => {
-        await tx.schoolEnrollmentSubmission.update({
-          where: { id: submission.id },
-          data: {
-            status: "WAITING_SIGNATURE",
-            envelopeId: created.envelopeId,
-            documentId: created.envelopeId,
-            signingUrl: distributed.signingUrl,
-          },
-        });
-        await tx.schoolEnvelope.create({
-          data: {
-            tenantId: link.tenantId,
-            submissionId: submission.id,
-            envelopeId: created.envelopeId,
-            documentId: created.envelopeId,
-            status: distributed.signingUrl ? "WAITING_SIGNATURE" : "SENT",
-            signingUrl: distributed.signingUrl,
-            raw: { recipients: distributed.recipients },
-          },
-        });
+      const contractBody = stripHtml(renderVariables(template.bodyHtml, values));
+      const created = await this.createSignatureRequest({
+        submission,
+        tenant,
+        title: `Contrato de matrícula · ${course?.name || tenant.name}`,
+        body: contractBody,
+        fields: undefined,
+        contractorName: signerName,
+        contractorEmail: signerEmail,
+        contractedName: link.ownerName || tenant.name,
+        contractedEmail: link.ownerEmail,
+        createdById: link.createdById,
       });
       return {
         submissionId: submission.id,
         status: "WAITING_SIGNATURE",
-        signingUrl: distributed.signingUrl,
+        signatureStatus: created.request.status,
+        signingUrl: created.contractorUrl,
         signed: false,
         generated: false,
         sent: false,
-        message: distributed.signingUrl
-          ? "Contrato preparado para assinatura. A assinatura ainda não foi confirmada."
-          : "Contrato enviado ao Documenso, mas nenhum link de assinatura foi devolvido.",
+        message: "Contrato preparado para assinatura na Véxora. A assinatura ainda não foi confirmada.",
       };
     } catch (error) {
       await this.prisma.schoolEnrollmentSubmission.update({
@@ -1290,6 +1281,274 @@ export class SchoolEnrollmentsService {
       await this.releaseReservationsFor(submission.id);
       throw error;
     }
+  }
+
+  private signatureLink(token: string) {
+    return `${this.publicBase()}/assinar/${token}`;
+  }
+
+  private async createSignatureRequest(input: {
+    submission: any;
+    tenant: { id: string; name: string };
+    title: string;
+    body: string;
+    fields: unknown;
+    contractorName: string;
+    contractorEmail: string | null;
+    contractedName: string;
+    contractedEmail: string | null;
+    createdById: string | null;
+  }) {
+    const fields = normalizeSignatureFields(input.fields);
+    const contractor = newSignerToken();
+    const contracted = newSignerToken();
+    const request = await this.prisma.$transaction(async (tx: any) => {
+      const created = await tx.schoolSignatureRequest.create({
+        data: {
+          tenantId: input.tenant.id,
+          submissionId: input.submission.id,
+          status: "WAITING_CONTRACTOR",
+          title: input.title,
+          body: input.body,
+          documentHash: createHash("sha256").update(input.body).digest("hex"),
+          fields,
+          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+          createdById: input.createdById,
+          signers: {
+            create: [
+              { tenantId: input.tenant.id, role: "CONTRACTOR", name: input.contractorName, email: input.contractorEmail, tokenHash: contractor.tokenHash },
+              { tenantId: input.tenant.id, role: "CONTRACTED", name: input.contractedName, email: input.contractedEmail, tokenHash: contracted.tokenHash },
+            ],
+          },
+        },
+        include: { signers: true },
+      });
+      await tx.schoolEnrollmentSubmission.update({
+        where: { id: input.submission.id },
+        data: { status: "WAITING_SIGNATURE", signingUrl: null },
+      });
+      return created;
+    });
+    return {
+      request,
+      contractorUrl: this.signatureLink(contractor.token),
+      contractedUrl: this.signatureLink(contracted.token),
+    };
+  }
+
+  /** Prepara/atualiza os campos de assinatura no canvas da escola. */
+  async prepareSignature(submissionId: string, tenantId: string, role: string, userId: string, body: Record<string, unknown>) {
+    this.assertManager(role);
+    const submission = await this.prisma.schoolEnrollmentSubmission.findFirst({
+      where: { id: this.uuid(submissionId, "Matrícula") ?? "", tenantId },
+      include: { link: true },
+    });
+    if (!submission) throw new NotFoundException("Matrícula não encontrada nesta escola.");
+    if (submission.signedAt) throw new BadRequestException("Este contrato já foi assinado.");
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId }, select: { id: true, name: true, integrations: true },
+    });
+    if (!tenant) throw new NotFoundException("Escola não encontrada.");
+    const template = await this.prisma.schoolEnrollmentTemplate.findFirst({
+      where: { tenantId, kind: "CONTRACT", configuredAt: { not: null } },
+      orderBy: { updatedAt: "desc" },
+    });
+    if (!template) throw new BadRequestException("Configure o modelo de contrato antes de preparar a assinatura.");
+    const course = submission.courseId
+      ? await this.prisma.schoolCourse.findFirst({ where: { id: submission.courseId, tenantId } })
+      : null;
+    const values = this.submissionValues(submission, tenant, course);
+    const contractBody = stripHtml(renderVariables(template.bodyHtml, values));
+    const title = `Contrato de matrícula · ${course?.name || tenant.name}`;
+    const fields = normalizeSignatureFields(body?.fields);
+    const existing = await this.prisma.schoolSignatureRequest.findFirst({
+      where: { tenantId, submissionId: submission.id, status: { in: ["WAITING_CONTRACTOR", "WAITING_CONTRACTED"] } },
+      orderBy: { createdAt: "desc" },
+      include: { signers: true },
+    });
+    if (existing) {
+      if (existing.signers.some((signer: any) => signer.status === "SIGNED")) {
+        throw new BadRequestException("Já há assinatura registrada; as posições não podem mais mudar.");
+      }
+      const updated = await this.prisma.schoolSignatureRequest.update({
+        where: { id: existing.id },
+        data: {
+          title, body: contractBody, fields: JSON.parse(JSON.stringify(fields)),
+          documentHash: createHash("sha256").update(contractBody).digest("hex"),
+          expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
+        },
+        include: { signers: true },
+      });
+      return {
+        requestId: updated.id, status: updated.status, fields: normalizeSignatureFields(updated.fields),
+        contractorUrl: null, contractedUrl: null,
+        message: "Posições salvas. Gere um novo link de signatário se precisar reenviar.",
+      };
+    }
+    const payload = submission.payload && typeof submission.payload === "object" && !Array.isArray(submission.payload)
+      ? submission.payload as Record<string, unknown> : {};
+    const contractorName = typeof payload.signerName === "string" && payload.signerName
+      ? payload.signerName : submission.guardianName || submission.studentName;
+    const created = await this.createSignatureRequest({
+      submission, tenant, title, body: contractBody, fields,
+      contractorName,
+      contractorEmail: submission.guardianEmail || submission.studentEmail,
+      contractedName: submission.link.ownerName || tenant.name,
+      contractedEmail: submission.link.ownerEmail,
+      createdById: userId,
+    });
+    return {
+      requestId: created.request.id, status: created.request.status, fields: normalizeSignatureFields(created.request.fields),
+      contractorUrl: created.contractorUrl, contractedUrl: created.contractedUrl,
+      message: "Assinatura preparada na Véxora. Envie cada link somente ao respectivo signatário.",
+    };
+  }
+
+  async rotateSignerLink(submissionId: string, signerRole: string, tenantId: string, role: string) {
+    this.assertManager(role);
+    if (!SIGNER_ROLES.includes(signerRole as SignerRole)) throw new BadRequestException("Signatário inválido.");
+    const request = await this.prisma.schoolSignatureRequest.findFirst({
+      where: { tenantId, submissionId: this.uuid(submissionId, "Matrícula") ?? "", status: { in: ["WAITING_CONTRACTOR", "WAITING_CONTRACTED"] } },
+      orderBy: { createdAt: "desc" },
+      include: { signers: true },
+    });
+    if (!request) throw new NotFoundException("Assinatura não encontrada nesta escola.");
+    const signer = request.signers.find((item: any) => item.role === signerRole);
+    if (!signer) throw new NotFoundException("Signatário não encontrado.");
+    if (signer.status === "SIGNED") throw new BadRequestException("Este signatário já assinou.");
+    const fresh = newSignerToken();
+    await this.prisma.schoolSignatureSigner.update({
+      where: { id: signer.id }, data: { tokenHash: fresh.tokenHash },
+    });
+    await this.prisma.schoolSignatureRequest.update({
+      where: { id: request.id },
+      data: { expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000) },
+    });
+    return { role: signerRole, signingUrl: this.signatureLink(fresh.token), message: "Novo link gerado; o anterior deixou de funcionar." };
+  }
+
+  async cancelSignature(submissionId: string, tenantId: string, role: string) {
+    this.assertManager(role);
+    const request = await this.prisma.schoolSignatureRequest.findFirst({
+      where: { tenantId, submissionId: this.uuid(submissionId, "Matrícula") ?? "", status: { in: ["WAITING_CONTRACTOR", "WAITING_CONTRACTED"] } },
+      orderBy: { createdAt: "desc" },
+    });
+    if (!request) throw new NotFoundException("Assinatura ativa não encontrada nesta escola.");
+    await this.prisma.$transaction(async (tx: any) => {
+      await tx.schoolSignatureRequest.update({
+        where: { id: request.id }, data: { status: "CANCELLED", cancelledAt: new Date() },
+      });
+      await tx.schoolEnrollmentSubmission.update({
+        where: { id: submissionId }, data: { status: "PREPARED", signingUrl: null },
+      });
+    });
+    return { status: "CANCELLED", message: "Assinatura cancelada. Os links deixaram de funcionar." };
+  }
+
+  private async signerByToken(token: string) {
+    if (!SIGNER_TOKEN_RE.test(token || "")) throw new NotFoundException("Link de assinatura inválido.");
+    const signer = await this.prisma.schoolSignatureSigner.findUnique({
+      where: { tokenHash: hashSignerToken(token) },
+      include: {
+        request: {
+          include: {
+            signers: { select: { role: true, name: true, status: true, signedAt: true, method: true } },
+            submission: { include: { link: true } },
+          },
+        },
+      },
+    });
+    if (!signer) throw new NotFoundException("Link de assinatura inválido.");
+    return signer;
+  }
+
+  async publicSignature(token: string) {
+    const signer = await this.signerByToken(token);
+    const request = signer.request;
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: request.tenantId }, select: { name: true },
+    });
+    const expired = Boolean(request.expiresAt && request.expiresAt < new Date() && request.status !== "COMPLETED");
+    return {
+      tenantName: tenant?.name || "",
+      title: request.title,
+      body: request.body,
+      fields: normalizeSignatureFields(request.fields),
+      documentHash: request.documentHash,
+      status: expired ? "EXPIRED" : request.status,
+      expiresAt: request.expiresAt,
+      signer: { role: signer.role, name: signer.name, status: signer.status, signedAt: signer.signedAt },
+      signers: request.signers,
+    };
+  }
+
+  async signSignature(token: string, body: Record<string, unknown>, ip: string, userAgent: string) {
+    const signer = await this.signerByToken(token);
+    const request = signer.request;
+    if (request.status === "CANCELLED") throw new BadRequestException("Esta assinatura foi cancelada.");
+    if (request.status === "COMPLETED" || signer.status === "SIGNED") {
+      return { status: request.status, signed: true, message: "Sua assinatura já estava registrada." };
+    }
+    if (request.expiresAt && request.expiresAt < new Date()) {
+      await this.prisma.schoolSignatureRequest.update({ where: { id: request.id }, data: { status: "EXPIRED" } });
+      throw new BadRequestException("Este link de assinatura expirou. Peça um novo link à escola.");
+    }
+    if (body?.consent !== true) throw new BadRequestException("Confirme o consentimento para assinar.");
+    const method = body?.method === "TYPED" ? "TYPED" : body?.method === "DRAWN" ? "DRAWN" : null;
+    if (!method) throw new BadRequestException("Escolha assinar com nome cursivo ou desenhando.");
+    const typedName = typeof body?.typedName === "string" ? body.typedName.trim().slice(0, 160) : "";
+    if (method === "TYPED" && typedName.split(/\s+/).filter(Boolean).length < 2) {
+      throw new BadRequestException("Digite seu nome completo para assinar em fonte cursiva.");
+    }
+    const image = parseSignatureImage(body?.imageDataUrl);
+    const now = new Date();
+    await this.prisma.schoolSignatureSigner.update({
+      where: { id: signer.id },
+      data: {
+        status: "SIGNED", method, typedName: typedName || signer.name,
+        signatureImage: new Uint8Array(image), consentAt: now, signedAt: now,
+        ip: ip.slice(0, 80), userAgent: userAgent.slice(0, 500),
+        audit: JSON.parse(JSON.stringify({ consent: true, method, documentHash: request.documentHash })),
+      },
+    });
+    const signers = await this.prisma.schoolSignatureSigner.findMany({
+      where: { requestId: request.id, tenantId: request.tenantId },
+    });
+    const status = signatureStatus(signers);
+    if (status !== "COMPLETED") {
+      await this.prisma.schoolSignatureRequest.update({ where: { id: request.id }, data: { status } });
+      return {
+        status, signed: true,
+        message: status === "WAITING_CONTRACTED"
+          ? "Assinatura do contratante registrada. Falta a assinatura do contratado."
+          : "Assinatura registrada. Falta a outra parte assinar.",
+      };
+    }
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: request.tenantId }, select: { id: true, name: true, integrations: true },
+    });
+    if (!tenant) throw new NotFoundException("Escola não encontrada.");
+    const finalPdf = await buildSignedPdf({
+      title: request.title,
+      content: request.body,
+      header: this.pdfHeader(tenant.name),
+      fields: normalizeSignatureFields(request.fields),
+      signatures: signers.map((item: any) => ({
+        role: item.role, name: item.typedName || item.name, method: item.method || "DRAWN",
+        signedAt: item.signedAt || now, image: Buffer.from(item.signatureImage),
+        ip: item.ip, userAgent: item.userAgent,
+      })),
+      documentHash: request.documentHash,
+    });
+    await this.prisma.schoolSignatureRequest.update({
+      where: { id: request.id },
+      data: {
+        status: "COMPLETED", completedAt: now, finalPdf: new Uint8Array(finalPdf),
+        finalHash: createHash("sha256").update(finalPdf).digest("hex"),
+      },
+    });
+    const finalized = await this.finalizeSignedSubmission(request.submissionId, finalPdf);
+    return { ...finalized, status: "COMPLETED", signed: true };
   }
 
   /**
@@ -1353,11 +1612,13 @@ export class SchoolEnrollmentsService {
     this.assertManager(role);
     const document = await this.prisma.schoolEnrollmentDocument.findFirst({
       where: { id: this.uuid(documentId, "Documento") ?? "", tenantId },
-      include: { submission: { select: { signedAt: true } } },
+      include: { submission: { select: { signedAt: true, signatureRequests: { where: { status: "COMPLETED" }, orderBy: { completedAt: "desc" }, take: 1, select: { finalPdf: true } } } } },
     });
     if (!document) throw new NotFoundException("Documento não encontrado nesta escola.");
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
-    const bytes = await buildPdf(
+    const finalPdf = document.kind === "CONTRACT"
+      ? document.submission?.signatureRequests?.[0]?.finalPdf : null;
+    const bytes: Buffer = finalPdf ? Buffer.from(finalPdf as Uint8Array<ArrayBuffer>) : await buildPdf(
       document.name,
       stripHtml(document.body),
       this.pdfHeader(tenant?.name || "", Boolean(document.submission?.signedAt)),
@@ -1391,6 +1652,10 @@ export class SchoolEnrollmentsService {
     });
     if (!channel) throw new ServiceUnavailableException("Nenhuma sessão de WhatsApp conectada nesta escola.");
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
+    const signedRequest = await this.prisma.schoolSignatureRequest.findFirst({
+      where: { tenantId, submissionId: submission.id, status: "COMPLETED" },
+      orderBy: { completedAt: "desc" }, select: { finalPdf: true },
+    });
     const chatId = `${phone}@c.us`;
     const welcome = `Olá! Seguem o contrato e a ficha de matrícula de ${submission.studentName}.`;
     const recipientEmail = submission.studentEmail || submission.guardianEmail || null;
@@ -1412,11 +1677,14 @@ export class SchoolEnrollmentsService {
       let error: string | null = null;
       let messageId: string | null = null;
       try {
-        const pdf = await buildPdf(
-          document.name,
-          stripHtml(document.body),
-          this.pdfHeader(tenant?.name || "", Boolean(submission.signedAt)),
-        );
+        const signedFinalPdf = signedRequest?.finalPdf;
+        const pdf = document.kind === "CONTRACT" && signedFinalPdf
+          ? Buffer.from(signedFinalPdf)
+          : await buildPdf(
+            document.name,
+            stripHtml(document.body),
+            this.pdfHeader(tenant?.name || "", Boolean(submission.signedAt)),
+          );
         await this.waha.sendText(channel, chatId, welcome);
         messageId = await this.waha.sendMedia(channel, chatId, "file", {
           mimetype: "application/pdf",
@@ -1448,43 +1716,19 @@ export class SchoolEnrollmentsService {
     };
   }
 
-  private verifyWebhook(secretHeader: unknown) {
-    const expected = process.env.DOCUMENSO_WEBHOOK_SECRET?.trim();
-    if (!expected) throw new ServiceUnavailableException("Webhook do Documenso sem segredo configurado.");
-    if (typeof secretHeader !== "string" || !secretHeader) throw new UnauthorizedException("Webhook não autorizado.");
-    const a = createHmac("sha256", expected).update(expected).digest();
-    const b = createHmac("sha256", expected).update(secretHeader).digest();
-    if (!timingSafeEqual(a, b)) throw new UnauthorizedException("Webhook não autorizado.");
-  }
-
-  async handleWebhook(body: Record<string, unknown>, secretHeader: unknown) {
-    this.verifyWebhook(secretHeader);
-    const event = typeof body?.event === "string" ? body.event : "";
-    if (event !== "DOCUMENT_COMPLETED") return { received: true, ignored: true, event };
-    const payload = body?.payload && typeof body.payload === "object" && !Array.isArray(body.payload)
-      ? body.payload as Record<string, any>
-      : {};
-    const externalId = typeof payload.externalId === "string" ? payload.externalId : "";
-    const envelopeId = typeof payload.id === "string" ? payload.id : "";
-    if (!UUID_RE.test(externalId)) return { received: true, ignored: true, reason: "external_id_missing" };
+  /** Conclusão comum da assinatura própria e do webhook legado do Documenso. */
+  private async finalizeSignedSubmission(submissionId: string, finalPdf: Buffer | null, legacyPayload?: Record<string, unknown>) {
     const submission = await this.prisma.schoolEnrollmentSubmission.findUnique({
-      where: { id: externalId },
+      where: { id: submissionId },
       include: { link: true },
     });
-    if (!submission) return { received: true, ignored: true, reason: "submission_not_found" };
-    if (envelopeId && submission.envelopeId && submission.envelopeId !== envelopeId) {
-      return { received: true, ignored: true, reason: "envelope_mismatch" };
-    }
-    if (["SIGNED_CONFIRMED", "GENERATED", "COMPLETED", "DELIVERY_FAILED"].includes(submission.status)) {
-      return { received: true, duplicate: true, status: submission.status };
-    }
-
+    if (!submission) throw new NotFoundException("Matrícula não encontrada.");
     const tenantId = submission.tenantId;
     const [tenant, templates] = await Promise.all([
       this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true, slug: true, integrations: true } }),
       this.prisma.schoolEnrollmentTemplate.findMany({ where: { tenantId }, orderBy: { updatedAt: "desc" } }),
     ]);
-    if (!tenant) return { received: true, ignored: true, reason: "tenant_not_found" };
+    if (!tenant) throw new NotFoundException("Escola não encontrada.");
 
     const course = submission.courseId ? await this.prisma.schoolCourse.findFirst({ where: { id: submission.courseId, tenantId } }) : null;
     const values = this.submissionValues(submission, tenant, course);
@@ -1498,7 +1742,7 @@ export class SchoolEnrollmentsService {
       if (submission.envelopeId) {
         await tx.schoolEnvelope.updateMany({
           where: { tenantId, envelopeId: submission.envelopeId },
-          data: { status: "COMPLETED", completedAt: new Date(), raw: payload },
+          data: { status: "COMPLETED", completedAt: new Date(), raw: JSON.parse(JSON.stringify(legacyPayload ?? {})) },
         });
       }
       schoolRecords = await this.materializeSignedRecords(tx, submission, tenantId, submission.link.createdById);
@@ -1514,9 +1758,12 @@ export class SchoolEnrollmentsService {
         continue;
       }
       const name = kind === "CONTRACT" ? `Contrato · ${submission.studentName}` : `Ficha de matrícula · ${submission.studentName}`;
-      const buffer = await buildPdf(name, stripHtml(renderVariables(template.bodyHtml, values)), this.pdfHeader(tenant.name));
-      const row = await this.prisma.schoolEnrollmentDocument.create({
-        data: {
+      const buffer = kind === "CONTRACT" && finalPdf
+        ? finalPdf
+        : await buildPdf(name, stripHtml(renderVariables(template.bodyHtml, values)), this.pdfHeader(tenant.name));
+      const row = await this.prisma.schoolEnrollmentDocument.upsert({
+        where: { tenantId_submissionId_kind: { tenantId, submissionId: submission.id, kind } },
+        create: {
           tenantId,
           submissionId: submission.id,
           kind,
@@ -1524,6 +1771,7 @@ export class SchoolEnrollmentsService {
           body: renderVariables(template.bodyHtml, values),
           pdfPath: null,
         },
+        update: { name, body: renderVariables(template.bodyHtml, values), generatedAt: new Date() },
       });
       generated.push(row.id);
       documents.push({ id: row.id, kind, name, buffer });
@@ -1605,7 +1853,6 @@ export class SchoolEnrollmentsService {
       data: { status },
     });
     return {
-      received: true,
       signed: true,
       submissionId: submission.id,
       status,
@@ -1616,5 +1863,40 @@ export class SchoolEnrollmentsService {
       schoolRecords,
       message: sends > 0 ? "Assinatura confirmada e documentos enviados." : "Assinatura confirmada e documentos gerados. Nenhum envio foi confirmado.",
     };
+  }
+
+  private verifyWebhook(secretHeader: unknown) {
+    const expected = process.env.DOCUMENSO_WEBHOOK_SECRET?.trim();
+    if (!expected) throw new ServiceUnavailableException("Webhook do Documenso sem segredo configurado.");
+    if (typeof secretHeader !== "string" || !secretHeader) throw new UnauthorizedException("Webhook não autorizado.");
+    const a = createHmac("sha256", expected).update(expected).digest();
+    const b = createHmac("sha256", expected).update(secretHeader).digest();
+    if (!timingSafeEqual(a, b)) throw new UnauthorizedException("Webhook não autorizado.");
+  }
+
+  async handleWebhook(body: Record<string, unknown>, secretHeader: unknown) {
+    this.verifyWebhook(secretHeader);
+    const event = typeof body?.event === "string" ? body.event : "";
+    if (event !== "DOCUMENT_COMPLETED") return { received: true, ignored: true, event };
+    const payload = body?.payload && typeof body.payload === "object" && !Array.isArray(body.payload)
+      ? body.payload as Record<string, any>
+      : {};
+    const externalId = typeof payload.externalId === "string" ? payload.externalId : "";
+    const envelopeId = typeof payload.id === "string" ? payload.id : "";
+    if (!UUID_RE.test(externalId)) return { received: true, ignored: true, reason: "external_id_missing" };
+    const submission = await this.prisma.schoolEnrollmentSubmission.findUnique({
+      where: { id: externalId },
+      include: { link: true },
+    });
+    if (!submission) return { received: true, ignored: true, reason: "submission_not_found" };
+    if (envelopeId && submission.envelopeId && submission.envelopeId !== envelopeId) {
+      return { received: true, ignored: true, reason: "envelope_mismatch" };
+    }
+    if (["SIGNED_CONFIRMED", "GENERATED", "COMPLETED", "DELIVERY_FAILED"].includes(submission.status)) {
+      return { received: true, duplicate: true, status: submission.status };
+    }
+
+    const finalized = await this.finalizeSignedSubmission(externalId, null, payload);
+    return { received: true, ...finalized };
   }
 }

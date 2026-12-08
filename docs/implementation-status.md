@@ -1,5 +1,9 @@
 # Estado atual da Véxora — 2026-11-24
 
+> Atualização de 2026-12-07 (assinatura própria): a auditoria mostrou que o Documenso só atendia à matrícula escolar, com um único signatário, campo fixo na página 1, stack separada com segredos/certificado/SMTP próprios e sem baixar/armazenar o PDF assinado (o PDF entregue era regenerado do texto). O fluxo novo usa assinatura própria da Véxora: canvas de preparação com campos do contratante e do contratado (arrastar/redimensionar, página e coordenadas normalizadas), link/token por signatário, assinatura por nome completo em fonte cursiva ou desenho com dedo/caneta/mouse, consentimento explícito, estados aguardando contratante/contratado/concluído/expirado/cancelado, PDF final com assinaturas aplicadas, hash do documento e trilha de auditoria (quem, quando, método, IP/user-agent). É assinatura eletrônica simples, sem validade qualificada ICP-Brasil. Envelopes Documenso antigos continuam legíveis e o webhook legado segue aceito; cliente e botão de verificação do Documenso saíram do fluxo. Se a stack Documenso existir em produção, exportar documentos e desligar após confirmar que não há envelope ativo — o código não prova deploy nem uso real.
+>
+
+
 > Atualização de 2026-11-24: varredura visual e de processos, correção do `500` em documentos e do `prompt()` do editor, publicação observada dos sites Rastreabem e Morbeck x Carvalhinho no domínio final. Nenhuma publicação, cobrança ou integração externa foi executada por esta rodada.
 >
 > Atualização de 2026-11-26: painel financeiro por provedor (Asaas, Stripe e InfinitePay) com origem dos dados e limites explícitos. Nenhuma cobrança, estorno, conexão ativa, publicação ou deploy foi executado por esta rodada.

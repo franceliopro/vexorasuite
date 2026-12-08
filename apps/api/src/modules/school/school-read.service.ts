@@ -249,21 +249,17 @@ export class SchoolReadService {
     const enrollmentIds = enrollments.map((item) => item.id);
     const classIds = [...new Set(enrollments.map((item) => item.classId))];
     const [classes, attendances, subjectProgress, grades] = await Promise.all([
-      classIds.length
-        ? this.prisma.schoolClass.findMany({ where: { tenantId, id: { in: classIds } }, take: 100 })
-        : Promise.resolve([]),
+      this.prisma.schoolClass.findMany({ where: { tenantId, id: { in: classIds } }, take: 100 }),
       this.prisma.schoolAttendance.findMany({
         where: { tenantId, personKind: "STUDENT", personId: studentId },
         orderBy: { recordedAt: "desc" },
         take: 1000,
       }),
-      enrollmentIds.length
-        ? this.prisma.schoolSubjectProgress.findMany({
-            where: { tenantId, enrollmentId: { in: enrollmentIds } },
-            orderBy: { updatedAt: "desc" },
-            take: 1000,
-          })
-        : Promise.resolve([]),
+      this.prisma.schoolSubjectProgress.findMany({
+        where: { tenantId, enrollmentId: { in: enrollmentIds } },
+        orderBy: { updatedAt: "desc" },
+        take: 1000,
+      }),
       this.prisma.schoolGrade.findMany({
         where: { tenantId, studentId },
         orderBy: { evaluationDate: "desc" },
@@ -271,23 +267,32 @@ export class SchoolReadService {
       }),
     ]);
     const sessionIds = [...new Set(attendances.map((item) => item.sessionId))];
-    const sessions = sessionIds.length
-      ? await this.prisma.schoolSession.findMany({ where: { tenantId, id: { in: sessionIds } }, take: 1000 })
-      : [];
+    const sessions = await this.prisma.schoolSession.findMany({
+      where: { tenantId, id: { in: sessionIds } },
+      take: 1000,
+    });
     const courseIds = [...new Set([
       ...classes.map((item) => item.courseId),
       ...subjectProgress.map((item) => item.subjectId),
     ])];
-    const courses = courseIds.length
-      ? await this.prisma.schoolCourse.findMany({ where: { tenantId, id: { in: courseIds } }, take: 500 })
-      : [];
+    const courses = await this.prisma.schoolCourse.findMany({
+      where: { tenantId, id: { in: courseIds } },
+      take: 500,
+    });
     const parentIds = [...new Set(courses.map((item) => item.parentId).filter((id): id is string => Boolean(id)))];
-    const parents = parentIds.length
-      ? await this.prisma.schoolCourse.findMany({ where: { tenantId, id: { in: parentIds } }, take: 500 })
-      : [];
-    const courseById = new Map([...courses, ...parents].map((item) => [item.id, item]));
-    const classById = new Map(classes.map((item) => [item.id, item]));
-    const sessionById = new Map(sessions.map((item) => [item.id, item]));
+    const parents = await this.prisma.schoolCourse.findMany({
+      where: { tenantId, id: { in: parentIds } },
+      take: 500,
+    });
+    const courseById = new Map<string, (typeof courses)[number]>(
+      [...courses, ...parents].map((item) => [item.id, item] as const),
+    );
+    const classById = new Map<string, (typeof classes)[number]>(
+      classes.map((item) => [item.id, item] as const),
+    );
+    const sessionById = new Map<string, (typeof sessions)[number]>(
+      sessions.map((item) => [item.id, item] as const),
+    );
     const courseLabel = (courseId?: string | null) => {
       const course = courseId ? courseById.get(courseId) : null;
       if (!course) return null;

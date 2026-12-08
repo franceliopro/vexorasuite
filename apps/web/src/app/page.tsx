@@ -179,7 +179,6 @@ const settingsHintTw="mt-1 block text-xs leading-normal text-slate-600";
 const settingsBackLinkTw="inline-flex items-center gap-2 text-sm font-bold text-blue-700";
 const cardTw="min-w-0 rounded-xl border border-gray-200 bg-zinc-100 p-4 shadow-md";
 const placeholderTw="grid min-w-0 content-start gap-3 rounded-xl border border-gray-200 bg-zinc-100 p-4 shadow-md";
-const placeholderStatusTw="flex items-center gap-2 text-xs text-slate-600";
 const pageHeadingTw="flex flex-wrap items-start justify-between gap-4 bg-transparent hover:bg-transparent";
 const colorPopoverTw="fixed z-[260] grid w-80 gap-3 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-zinc-100 p-3.5 text-slate-950 shadow-lg";
 const colorPopoverHeaderTw="flex items-start justify-between gap-2.5";

@@ -4,6 +4,7 @@ import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 const page = read("../src/app/page.tsx");
+const navigationAccess = read("../src/lib/navigation-access.ts");
 const experience = read("../src/app/school-experience.tsx");
 const ui = read("../src/app/school-ui.tsx");
 const policy = read("../../api/src/auth/module-policy.ts");
@@ -18,7 +19,7 @@ test("a Visão geral do perfil escolar abre o app em vez do painel genérico", (
   assert.match(page, /schoolProfile \? <SchoolExperience\s+userName=\{session\?\.user\?\.name \|\| ""\}\s+schoolName=\{session\?\.tenant\.name \|\| ""\}\s+tab=\{schoolTab\}\s+onTabChange=\{setSchoolTab\}\s+canConfigureAppearance=\{canConfigure\}\s+canOpenInbox=\{inboxVisible\}\s+onOpenAppearance=\{/);
   assert.ok(page.includes('const isOverview = active === "Visão geral";'));
   assert.ok(page.includes('"Matrículas":()=>import("./school-enrollments-workspace")'));
-  assert.match(page, /'Matrículas':'SCHOOL'/);
+  assert.ok(navigationAccess.includes('"Matrículas": { module: "SCHOOL"'));
   assert.ok(policy.includes('if (/^school(?:\\/|$)/.test(p)) return ["SCHOOL"];'));
   assert.ok(policy.includes('if (/^school-enrollments(?:\\/|$)/.test(p)) return ["SCHOOL"];'));
   assert.ok(experience.includes('label: "Alunos"'), "prontuário do aluno ausente da navegação escolar");

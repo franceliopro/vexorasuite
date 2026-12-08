@@ -1504,7 +1504,7 @@ export class SchoolEnrollmentsService {
         status: "SIGNED", method, typedName: typedName || signer.name,
         signatureImage: new Uint8Array(image), consentAt: now, signedAt: now,
         ip: ip.slice(0, 80), userAgent: userAgent.slice(0, 500),
-        audit: { consent: true, method, documentHash: request.documentHash },
+        audit: JSON.parse(JSON.stringify({ consent: true, method, documentHash: request.documentHash })),
       },
     });
     const signers = await this.prisma.schoolSignatureSigner.findMany({
@@ -1614,7 +1614,7 @@ export class SchoolEnrollmentsService {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true } });
     const finalPdf = document.kind === "CONTRACT"
       ? document.submission?.signatureRequests?.[0]?.finalPdf : null;
-    const bytes = finalPdf ? Buffer.from(finalPdf) : await buildPdf(
+    const bytes: Buffer = finalPdf ? Buffer.from(finalPdf as Uint8Array<ArrayBuffer>) : await buildPdf(
       document.name,
       stripHtml(document.body),
       this.pdfHeader(tenant?.name || "", Boolean(document.submission?.signedAt)),
@@ -1673,8 +1673,9 @@ export class SchoolEnrollmentsService {
       let error: string | null = null;
       let messageId: string | null = null;
       try {
-        const pdf = document.kind === "CONTRACT" && signedRequest?.finalPdf
-          ? Buffer.from(signedRequest.finalPdf)
+        const signedFinalPdf = signedRequest?.finalPdf;
+        const pdf = document.kind === "CONTRACT" && signedFinalPdf
+          ? Buffer.from(signedFinalPdf)
           : await buildPdf(
             document.name,
             stripHtml(document.body),

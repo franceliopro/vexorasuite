@@ -587,7 +587,7 @@ export function SchoolEnrollmentsWorkspace() {
                       {submission.deliveries.map((delivery) => `${delivery.recipientRole}: ${delivery.status}${delivery.error ? ` (${delivery.error})` : ""}`).join(" · ")}
                     </p>
                   ) : null}
-                  <SignatureEditor submission={submission} busy={busy}
+                  <SignatureEditor key={`${submission.id}-${submission.signatureRequests?.[0]?.id ?? "new"}-${submission.signatureRequests?.[0]?.status ?? ""}`} submission={submission} busy={busy}
                     onPrepare={(id, fields) => void prepareSignature(id, fields)}
                     onRotate={(id, role) => void rotateSignerLink(id, role)}
                     onCancel={(id) => void cancelSignature(id)} />

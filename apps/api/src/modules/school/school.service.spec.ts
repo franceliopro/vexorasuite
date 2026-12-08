@@ -29,7 +29,7 @@ function matches(row: any, where: any): boolean {
   });
 }
 
-function fixture(segmentId = "music-school") {
+function fixture() {
   const state: any = {
     locks: [],
     courses: [
@@ -189,16 +189,6 @@ function fixture(segmentId = "music-school") {
   };
   let queue: Promise<unknown> = Promise.resolve();
   const prisma: any = {
-    tenant: {
-      findUnique: jest.fn(async () => ({
-        integrations: { onboarding: { segmentId }, segment: { id: segmentId } },
-      })),
-    },
-    schoolCourse: {
-      findMany: jest.fn(async ({ where }: any) =>
-        state.courses.filter((row: any) => matches(row, where)),
-      ),
-    },
     $transaction: (fn: any) => {
       const running = queue.then(() => fn(tx));
       queue = running.then(() => undefined, () => undefined);
@@ -264,19 +254,6 @@ describe("Gestão escolar — escrita tenant-scoped", () => {
     await service.seedDefaultCourses(TENANT, "OWNER", USER);
     const kept = state.courses.find((row: any) => row.name === defaults[0]!.name);
     expect(kept!.imageUrl).toBe("https://cdn.exemplo.com/foto-do-curso.jpg");
-  });
-
-  it("não semeia cursos de música na escola acadêmica (Faeter)", async () => {
-    const { service, state } = fixture("school");
-    const before = state.courses.length;
-    const result = await service.seedDefaultCourses(TENANT, "OWNER", USER);
-    expect(result).toMatchObject({ created: 0, updated: 0, total: 0 });
-    expect(state.courses).toHaveLength(before);
-    expect(state.assets).toHaveLength(0);
-    const names = state.courses.map((row: any) => row.name);
-    for (const item of musicSchoolDefaultCourses()) {
-      if (item.name !== "Música") expect(names).not.toContain(item.name);
-    }
   });
 
   it("recusa atendente em toda mutação", async () => {

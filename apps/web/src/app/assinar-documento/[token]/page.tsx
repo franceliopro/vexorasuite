@@ -117,7 +117,7 @@ export default function SignDocumentPage({ params }: { params: Promise<{ token: 
   const canReview = consent
     && (method === "DRAWN" ? hasDrawing : typedName.trim().split(/\s+/).filter(Boolean).length >= 2);
   return (
-    <main className="mx-auto grid min-h-dvh w-full max-w-3xl gap-4 bg-zinc-100 px-4 py-5 sm:px-6 sm:py-10">
+    <main data-testid="signature-page-scroll" className="mx-auto grid h-dvh w-full max-w-3xl content-start gap-4 overflow-y-auto overscroll-contain bg-zinc-100 px-4 py-5 sm:px-6 sm:py-10">
       <header className="grid gap-2 rounded-2xl border border-neutral-800 bg-neutral-950 p-5 text-white">
         <p className="m-0 flex items-center gap-2 text-sm font-extrabold uppercase tracking-wide"><ShieldCheck size={18} /> Assinatura Véxora</p>
         <h1 className="m-0 text-xl font-extrabold">{data?.title || "Contrato para assinatura"}</h1>
@@ -170,7 +170,7 @@ export default function SignDocumentPage({ params }: { params: Promise<{ token: 
           ) : blocked ? (
             <p className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">{data.message || `Este link ${data.status === "EXPIRED" ? "expirou" : "foi cancelado"}. Peça um novo link à empresa.`}</p>
           ) : (
-            <section className="grid gap-4 rounded-2xl border border-gray-200 bg-white p-5">
+            <section id="assinatura" className="grid scroll-mt-4 gap-4 rounded-2xl border border-gray-200 bg-white p-5">
               <h2 className="m-0 text-base font-extrabold text-slate-950">Assine como {ROLE_LABEL[data.signer.role]}</h2>
               <div className="grid grid-cols-2 gap-2">
                 <button type="button" onClick={() => { setMethod("TYPED"); setReviewing(false); }} className={`flex min-h-12 items-center justify-center gap-2 rounded-xl border px-3 text-sm font-bold ${method === "TYPED" ? "border-blue-600 bg-blue-50 text-blue-700" : "border-gray-200 text-slate-700"}`}><Type size={17} /> Nome cursivo</button>

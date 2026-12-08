@@ -19,7 +19,7 @@ test("sidebar bordered rail has visible focus states", () => {
 });
 
 test("sidebar exposes utility icons with accessible names", () => {
-  for (const label of ["Recolher menu", "Instalar Véxora"]) {
+  for (const label of ["Recolher menu", "Instalar aplicativo"]) {
     assert.ok(page.includes(label), `missing ${label}`);
   }
 });

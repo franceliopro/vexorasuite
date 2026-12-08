@@ -21,7 +21,7 @@ describe("modelos pré-prontos por perfil", () => {
     expect(contract.body).toContain("{{professor_nome}}");
     const form = seeds.find((seed) => seed.kind === "STUDENT_FORM")!;
     expect(form.body).toContain("FICHA DE MATRÍCULA");
-    expect(form.body).toContain("Observações");
+    expect(form.body).toContain("OBSERVAÇÕES");
     expect(documentSeedsForSegment("school").map((seed) => seed.body).join(" ")).not.toContain("MUSICOTERAPIA");
   });
 

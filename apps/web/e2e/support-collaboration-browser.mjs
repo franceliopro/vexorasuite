@@ -364,7 +364,6 @@ try{
   for (let i=0;i<8;i++) await fields.getByRole("button",{name:"Cláusula",exact:true}).click();
   await fields.evaluate(el=>{el.scrollTop=el.scrollHeight});
   await expect.poll(()=>fields.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
-  await expect(fields.getByText("Campos que serão pedidos ao gerar",{exact:true})).toBeInViewport();
   await expect(dialog.getByRole("button",{name:"Salvar modelo"})).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

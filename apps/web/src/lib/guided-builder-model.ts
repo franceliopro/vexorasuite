@@ -110,8 +110,8 @@ export function newGuidedCard(type: GuidedCardType, existingIds: readonly string
       return {
         ...base,
         options: [
-          { id: `${id}-op-1`, label: "", action: { type: "next" } },
-          { id: `${id}-op-2`, label: "", action: { type: "next" } },
+          { id: `${id}-op-1`, label: "Opção 1", action: { type: "next" } },
+          { id: `${id}-op-2`, label: "Opção 2", action: { type: "next" } },
         ],
       };
     case "handoff":

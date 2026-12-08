@@ -5,7 +5,7 @@ import { useModalDialog } from "../lib/use-modal-dialog";
 import { ContractBuilder } from "./contract-builder";
 import type { ContractVariable } from "../lib/contract-blocks";
 import {
-  FileText, Plus, RefreshCw, Printer, Mail, Trash2, Pencil, Sparkles,
+  FileText, Plus, RefreshCw, Printer, Mail, Trash2, Pencil, Sparkles, Link2, Copy, Ban,
 } from "lucide-react";
 
 type Variable = ContractVariable;
@@ -13,6 +13,21 @@ type DocumentPreview = { content: string; missing: Array<{ key: string; label: s
 type Template = { id: string; kind: string; name: string; description: string; variables: Variable[] };
 type Generated = { id: string; name: string; kind: string; contactName?: string | null; sentAt?: string | null; sentTo?: string | null; createdAt: string; content?: string };
 type Contact = { id: string; name: string; phone?: string | null; email?: string | null };
+type FormLink = {
+  id: string; state: string; expiresAt: string; submittedAt?: string | null;
+  answers?: Record<string, string> | null; nextStep?: string | null;
+  contact?: { name: string; phone?: string | null; email?: string | null } | null;
+  generatedDocument?: { id: string; name: string; kind: string } | null;
+};
+const FORM_STATE_LABELS: Record<string, string> = {
+  ACTIVE: "Aguardando o cliente", SUBMITTED: "Recebido", REVOKED: "Cancelado", EXPIRED: "Expirado",
+};
+const CLIENT_KEYS = new Set(["nome_cliente", "cpf_cnpj", "telefone", "email", "endereco", "empresa"]);
+const teamVariables = (template: Template) => template.variables.filter((v) => {
+  if (v.group === "assinaturas") return false;
+  const source = v.source ?? (CLIENT_KEYS.has(v.key) ? "contato" : "manual");
+  return source === "manual" || source === "catalogo";
+});
 
 /* TW utility-first: cores do preset, azul só por tokens blue-*. */
 const rootTw = "grid min-w-0 content-start gap-token";
@@ -82,7 +97,7 @@ const api = async <T,>(path: string, init?: RequestInit): Promise<T> => {
 
 export function DocumentsWorkspace() {
   const [kind, setKind] = useState<string>("QUOTE");
-  const [view, setView] = useState<"templates" | "generate" | "history">("templates");
+  const [view, setView] = useState<"templates" | "generate" | "history" | "form">("templates");
   const [templates, setTemplates] = useState<Template[]>([]);
   const [documents, setDocuments] = useState<Generated[]>([]);
   const [contacts, setContacts] = useState<Contact[]>([]);
@@ -98,6 +113,11 @@ export function DocumentsWorkspace() {
   const [preview, setPreview] = useState<DocumentPreview | null>(null);
   const [emailTo, setEmailTo] = useState("");
   const [conversationTo, setConversationTo] = useState("");
+  const [formLinks, setFormLinks] = useState<FormLink[]>([]);
+  const [formPreset, setFormPreset] = useState<Record<string, string>>({});
+  const [formContactId, setFormContactId] = useState("");
+  const [formDays, setFormDays] = useState("30");
+  const [createdPath, setCreatedPath] = useState("");
 
   useEffect(() => {
     try { const preset = new URLSearchParams(window.location.search).get("conversationId"); if (preset) setConversationTo(preset); } catch {}
@@ -165,6 +185,57 @@ export function DocumentsWorkspace() {
     setGenerated(null);
     setPreview(null);
     setView("generate");
+  }
+
+  async function loadFormLinks(templateId: string) {
+    try {
+      const result = await api<{ links: FormLink[] }>(`documents/templates/${templateId}/form-links`);
+      setFormLinks(result.links);
+    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao carregar os links."); }
+  }
+
+  function startForm(template: Template) {
+    setSelected(template);
+    setFormPreset(Object.fromEntries(teamVariables(template).map((v) => [v.key, ""])));
+    setFormContactId("");
+    setCreatedPath("");
+    setFormLinks([]);
+    setError(""); setNotice("");
+    setView("form");
+    void loadFormLinks(template.id);
+  }
+
+  async function createFormLink() {
+    if (!selected) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api<{ path: string; warning?: string }>(`documents/templates/${selected.id}/form-links`, {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ contactId: formContactId || undefined, presetValues: formPreset, expiresInDays: Number(formDays) }),
+      });
+      setCreatedPath(result.path);
+      setNotice(result.warning ?? "Link criado. Copie e envie ao cliente — ele só aparece agora.");
+      await loadFormLinks(selected.id);
+    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao criar o link."); } finally { setBusy(false); }
+  }
+
+  async function copyFormLink() {
+    const url = window.location.origin + createdPath;
+    try {
+      await navigator.clipboard.writeText(url);
+      setNotice("Link copiado: " + url);
+    } catch { setNotice("Copie o link manualmente: " + url); }
+  }
+
+  async function revokeFormLink(link: FormLink) {
+    if (!selected || !window.confirm("Cancelar este link? O cliente não conseguirá mais enviar por ele.")) return;
+    setBusy(true); setError("");
+    try {
+      await api(`documents/form-links/${link.id}/revoke`, { method: "POST" });
+      setNotice("Link cancelado.");
+      await loadFormLinks(selected.id);
+    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao cancelar o link."); } finally { setBusy(false); }
   }
 
   async function showPreview() {
@@ -252,6 +323,7 @@ export function DocumentsWorkspace() {
                 <FileText size={18} aria-hidden="true" />
                 <span className={templateCopyTw}><strong className={templateNameTw}>{template.name}</strong><small className={templateDescTw}>{template.description || "Modelo personalizado"}</small></span>
                 <span className={templateActionsTw}>
+                  <button type="button" className={iconBtnTw} aria-label="Formulário do cliente" title="Formulário do cliente" onClick={(e) => { e.stopPropagation(); startForm(template); }}><Link2 size={15} /></button>
                   <button type="button" className={iconBtnTw} aria-label="Editar modelo" onClick={(e) => { e.stopPropagation(); setEditing(template); }}><Pencil size={15} /></button>
                   <button type="button" className={iconBtnDangerTw} aria-label="Excluir modelo" onClick={(e) => { e.stopPropagation(); void removeTemplate(template); }}><Trash2 size={15} /></button>
                 </span>
@@ -313,6 +385,66 @@ export function DocumentsWorkspace() {
                 </div>
               </>
             ) : <p className={hintTw}>Preencha os campos e clique em “Ver prévia completa” para conferir o documento inteiro — inclusive dados automáticos da empresa e do contato — antes de gerar.</p>}
+          </div>
+        </div>
+      ) : null}
+
+      {view === "form" && selected ? (
+        <div className={generateTw}>
+          <div className={formTw}>
+            <header className={formHeadTw}><Link2 size={18} aria-hidden="true" /><div className={templateCopyTw}><strong className={templateNameTw}>Formulário do cliente</strong><small className={templateDescTw}>{selected.name}</small></div></header>
+            <div className={detailTw}>
+              <strong>Como fazer</strong>
+              <ol>
+                <li>Confira o modelo e defina abaixo o que é da equipe (valor, objeto, prazo).</li>
+                <li>Clique em “Gerar link do cliente” e copie o link — ele só aparece uma vez.</li>
+                <li>Envie o link ao cliente pelo WhatsApp ou e-mail.</li>
+                <li>O cliente responde, confere o documento completo e envia com consentimento.</li>
+                <li>Acompanhe o status aqui ao lado. Assinatura e pagamento são o passo seguinte, enviados pela equipe.</li>
+              </ol>
+            </div>
+            <label className={labelTw}>Contato já conhecido (opcional)<select className={controlTw} value={formContactId} onChange={(e) => setFormContactId(e.target.value)}><option value="">Sem contato (o cliente se identifica no formulário)</option>{contacts.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? " · " + c.phone : ""}</option>)}</select></label>
+            {teamVariables(selected).map((variable) => (
+              <label key={variable.key} className={labelTw}>{variable.label} (definido pela equipe){variable.required ? <b className={requiredTw}> *</b> : null}
+                {variable.type === "longtext"
+                  ? <textarea className={controlTw} rows={3} maxLength={4000} value={formPreset[variable.key] ?? ""} onChange={(e) => setFormPreset((v) => ({ ...v, [variable.key]: e.target.value }))} />
+                  : <input className={controlTw} type={variable.type === "date" ? "date" : "text"} maxLength={4000} value={formPreset[variable.key] ?? ""} onChange={(e) => setFormPreset((v) => ({ ...v, [variable.key]: e.target.value }))} placeholder={variable.type === "money" ? "Ex.: R$ 1.500,00" : ""} />}
+              </label>
+            ))}
+            <label className={labelTw}>Validade do link<select className={controlTw} value={formDays} onChange={(e) => setFormDays(e.target.value)}><option value="7">7 dias</option><option value="15">15 dias</option><option value="30">30 dias</option><option value="90">90 dias</option></select></label>
+            {createdPath ? (
+              <div className={detailTw}>
+                <strong>Link do cliente (copie agora)</strong>
+                <p className={hintTw}>{typeof window !== "undefined" ? window.location.origin + createdPath : createdPath}</p>
+                <button type="button" className={secondaryTw} onClick={() => void copyFormLink()}><Copy size={15} /> Copiar link</button>
+              </div>
+            ) : null}
+            <div className={actionsTw}>
+              <button type="button" className={secondaryTw} onClick={() => setView("templates")}>Voltar</button>
+              <button type="button" className={primaryTw} disabled={busy} onClick={() => void createFormLink()}>{busy ? "Gerando…" : "Gerar link do cliente"}</button>
+            </div>
+          </div>
+          <div className={historyTw}>
+            <strong className={listHeadTitleTw}>Links deste modelo</strong>
+            {formLinks.length ? formLinks.map((link) => (
+              <div key={link.id} className={historyItemTw}>
+                <span className={templateCopyTw}>
+                  <strong className={templateNameTw}>{FORM_STATE_LABELS[link.state] ?? link.state}</strong>
+                  <small className={historyMetaTw}>
+                    {link.contact ? link.contact.name + " · " : ""}válido até {new Date(link.expiresAt).toLocaleDateString("pt-BR")}
+                    {link.submittedAt ? " · recebido em " + new Date(link.submittedAt).toLocaleDateString("pt-BR") : ""}
+                  </small>
+                  {link.answers && Object.keys(link.answers).length ? (
+                    <small className={historyMetaTw}>Respostas: {Object.entries(link.answers).map(([key, value]) => key + ": " + value).join(" · ")}</small>
+                  ) : null}
+                  {link.nextStep ? <small className={historyMetaTw}>{link.nextStep}</small> : null}
+                </span>
+                {link.generatedDocument ? <a className={textButtonTw} href={`/api/backend/documents/${link.generatedDocument.id}/pdf`} download>PDF</a> : null}
+                {link.state === "ACTIVE" ? (
+                  <button type="button" className={iconBtnDangerTw} aria-label="Cancelar link" title="Cancelar link" disabled={busy} onClick={() => void revokeFormLink(link)}><Ban size={15} /></button>
+                ) : null}
+              </div>
+            )) : <p className={emptyTw}>Nenhum link gerado ainda para este modelo.</p>}
           </div>
         </div>
       ) : null}

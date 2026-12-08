@@ -1,0 +1,338 @@
+/**
+ * Núcleo puro do construtor visual de contratos/documentos.
+ *
+ * O corpo do modelo continua sendo o texto simples de sempre (com
+ * `{{chave}}`), então modelos antigos abrem e geram o mesmo conteúdo.
+ * Aqui só convertemos texto <-> blocos visuais e cuidamos do catálogo
+ * de variáveis em linguagem simples. Nada fala com a rede.
+ */
+
+export type ContractVariableType = "text" | "longtext" | "date" | "money";
+
+export type ContractVariable = {
+  key: string;
+  label: string;
+  type: ContractVariableType;
+  required?: boolean;
+  group?: string;
+  source?: string;
+  /** Variável detectada na importação que ainda precisa de revisão. */
+  unknown?: boolean;
+};
+
+export type ContractBlockKind = "title" | "paragraph" | "section" | "signature";
+
+export type ContractBlock = {
+  id: string;
+  kind: ContractBlockKind;
+  text: string;
+};
+
+export type CatalogEntry = ContractVariable & {
+  group: string;
+  source: string;
+  example: string;
+  /** Preenchida sozinha (empresa/sistema): não vira campo do formulário. */
+  automatic?: boolean;
+};
+
+export const VARIABLE_GROUPS = [
+  { id: "empresa", label: "Empresa / Contratada" },
+  { id: "cliente", label: "Cliente / Contratante" },
+  { id: "objeto", label: "Objeto" },
+  { id: "pagamento", label: "Pagamento" },
+  { id: "datas", label: "Datas e prazos" },
+  { id: "assinaturas", label: "Assinaturas" },
+  { id: "formulario", label: "Campos do formulário" },
+] as const;
+
+export const groupLabel = (group: string | undefined) =>
+  VARIABLE_GROUPS.find((item) => item.id === group)?.label ?? "Campos do formulário";
+
+const SOURCE_LABELS: Record<string, string> = {
+  empresa: "Automático, dos dados da empresa",
+  contato: "Automático, do contato/cliente",
+  catalogo: "Automático, do catálogo",
+  sistema: "Automático, gerado pelo sistema",
+  manual: "Preenchido ao gerar o documento",
+  formulario: "Respondido no formulário do cliente",
+};
+
+export const sourceLabel = (source: string | undefined) =>
+  SOURCE_LABELS[source ?? "manual"] ?? SOURCE_LABELS.manual;
+
+/**
+ * Catálogo em linguagem simples. As chaves são as mesmas que a API já
+ * preenche sozinha (empresa/contato/catálogo/sistema) ou que os modelos
+ * atuais já usam — nenhum campo novo é inventado fora do motor existente.
+ */
+export const VARIABLE_CATALOG: CatalogEntry[] = [
+  { key: "empresa_nome", label: "Nome da empresa (contratada)", type: "text", group: "empresa", source: "empresa", example: "Véxora Agência Digital LTDA", automatic: true },
+  { key: "empresa_cnpj", label: "CNPJ da empresa", type: "text", group: "empresa", source: "empresa", example: "12.345.678/0001-90", automatic: true },
+  { key: "empresa_endereco", label: "Endereço da empresa", type: "longtext", group: "empresa", source: "empresa", example: "Rua Exemplo, 100 · Centro · Cuiabá/MT", automatic: true },
+  { key: "empresa_cidade_uf", label: "Cidade/UF da empresa", type: "text", group: "empresa", source: "empresa", example: "Cuiabá/MT", automatic: true },
+  { key: "empresa_uf", label: "UF da empresa", type: "text", group: "empresa", source: "empresa", example: "MT", automatic: true },
+  { key: "nome_cliente", label: "Nome do cliente (contratante)", type: "text", required: true, group: "cliente", source: "contato", example: "Maria da Silva" },
+  { key: "cpf_cnpj", label: "CPF/CNPJ do cliente", type: "text", group: "cliente", source: "contato", example: "123.456.789-00" },
+  { key: "telefone", label: "Telefone do cliente", type: "text", group: "cliente", source: "contato", example: "(65) 99999-0000" },
+  { key: "email", label: "E-mail do cliente", type: "text", group: "cliente", source: "contato", example: "maria@exemplo.com.br" },
+  { key: "endereco", label: "Endereço do cliente", type: "longtext", group: "cliente", source: "contato", example: "Av. Exemplo, 200, Cuiabá/MT" },
+  { key: "empresa", label: "Empresa do cliente", type: "text", group: "cliente", source: "contato", example: "Silva Comércio ME" },
+  { key: "objetivo", label: "Objeto do contrato", type: "longtext", required: true, group: "objeto", source: "manual", example: "Prestação de serviços de marketing digital" },
+  { key: "escopo", label: "Escopo / entregas", type: "longtext", required: true, group: "objeto", source: "manual", example: "Gestão de redes sociais e campanhas" },
+  { key: "observacoes", label: "Observações", type: "longtext", group: "objeto", source: "manual", example: "Sem observações adicionais" },
+  { key: "valor", label: "Valor", type: "money", required: true, group: "pagamento", source: "manual", example: "R$ 1.500,00" },
+  { key: "forma_pagamento", label: "Forma de pagamento", type: "text", required: true, group: "pagamento", source: "manual", example: "Pix mensal, todo dia 10" },
+  { key: "prazo", label: "Prazo / vigência", type: "text", required: true, group: "datas", source: "manual", example: "12 meses" },
+  { key: "validade", label: "Validade", type: "text", group: "datas", source: "manual", example: "15 dias" },
+  { key: "data", label: "Data de hoje", type: "date", group: "datas", source: "sistema", example: "08/12/2026", automatic: true },
+  { key: "documento", label: "Número do documento", type: "text", group: "datas", source: "sistema", example: "123456", automatic: true },
+  { key: "assinatura_contratante", label: "Assinatura do contratante", type: "text", group: "assinaturas", source: "manual", example: "______________________________" },
+  { key: "assinatura_contratada", label: "Assinatura da contratada", type: "text", group: "assinaturas", source: "manual", example: "______________________________" },
+];
+
+export const catalogEntry = (key: string) =>
+  VARIABLE_CATALOG.find((entry) => entry.key === key.toLowerCase());
+
+export const AUTOMATIC_KEYS = new Set(
+  VARIABLE_CATALOG.filter((entry) => entry.automatic).map((entry) => entry.key),
+);
+
+const KEY_PATTERN = /\{\{([a-z][a-z0-9_]{0,39})\}\}/gi;
+
+export function extractVariableKeys(body: string): string[] {
+  const keys: string[] = [];
+  for (const match of body.matchAll(KEY_PATTERN)) {
+    const key = (match[1] ?? "").toLowerCase();
+    if (!keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
+let blockSequence = 0;
+const nextBlockId = () => `bloco-${++blockSequence}`;
+
+const isShouting = (line: string) => {
+  const letters = line.replace(/[^A-Za-zÀ-ÿ]/g, "");
+  return letters.length >= 3 && letters === letters.toUpperCase();
+};
+
+function classifyBlock(text: string, index: number): ContractBlockKind {
+  const lines = text.split("\n").map((line) => line.trim()).filter(Boolean);
+  const first = lines[0] ?? "";
+  if (/_{4,}/.test(text) && /(contratante|contratada|assinatura|cliente|responsável)/i.test(text)) {
+    return "signature";
+  }
+  if (/^#{1,3}\s/.test(first)) return index === 0 ? "title" : "section";
+  if (/^\d{1,2}[.)]\s+\S/.test(first) && isShouting(first.replace(/^\d{1,2}[.)]\s+/, ""))) return "section";
+  if (lines.length === 1 && isShouting(first)) return index === 0 ? "title" : "section";
+  if (index === 0 && lines.length === 1 && first.length <= 90) return "title";
+  return "paragraph";
+}
+
+/** Texto do modelo -> blocos visuais (parágrafos separados por linha em branco). */
+export function parseBodyToBlocks(body: string): ContractBlock[] {
+  const chunks = body.replace(/\r\n?/g, "\n").split(/\n{2,}/).map((chunk) => chunk.trim()).filter(Boolean);
+  if (!chunks.length) return [{ id: nextBlockId(), kind: "title", text: "" }];
+  return chunks.map((text, index) => ({
+    id: nextBlockId(),
+    kind: classifyBlock(text, index),
+    text: text.replace(/^#{1,3}\s+/, ""),
+  }));
+}
+
+/** Blocos visuais -> texto do modelo (mesmo formato de sempre). */
+export function blocksToBody(blocks: ContractBlock[]): string {
+  return blocks.map((block) => block.text.trim()).filter(Boolean).join("\n\n");
+}
+
+export function moveBlock(blocks: ContractBlock[], from: number, to: number): ContractBlock[] {
+  if (from === to || from < 0 || to < 0 || from >= blocks.length || to >= blocks.length) return blocks;
+  const next = [...blocks];
+  const [moved] = next.splice(from, 1);
+  if (!moved) return blocks;
+  next.splice(to, 0, moved);
+  return next;
+}
+
+export const variableToken = (key: string) => `{{${key}}}`;
+
+export function appendVariable(text: string, key: string): string {
+  const token = variableToken(key);
+  if (!text.trim()) return token;
+  return /\s$/.test(text) ? text + token : `${text} ${token}`;
+}
+
+export function slugifyKey(label: string): string {
+  const slug = label
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "_")
+    .replace(/^_+|_+$/g, "")
+    .replace(/^([0-9])/, "campo_$1")
+    .slice(0, 40)
+    .replace(/_+$/g, "");
+  return slug || "campo";
+}
+
+const humanizeKey = (key: string) => {
+  const words = key.replace(/_/g, " ").trim();
+  return words ? words.charAt(0).toUpperCase() + words.slice(1) : key;
+};
+
+/** Grupo/rótulo/tipo prováveis para uma chave detectada na importação. */
+export function inferVariable(key: string): ContractVariable & { example: string; automatic?: boolean } {
+  const known = catalogEntry(key);
+  if (known) return { ...known };
+  const k = key.toLowerCase();
+  const base = { key: k, label: humanizeKey(k), required: false, example: `[${humanizeKey(k)}]` };
+  if (/assinatura|assinante/.test(k)) return { ...base, type: "text", group: "assinaturas", source: "manual" };
+  if (/empresa|contratada|prestador|cnpj_empresa/.test(k)) return { ...base, type: "text", group: "empresa", source: "manual" };
+  if (/valor|preco|mensalidade|total|investimento/.test(k)) return { ...base, type: "money", group: "pagamento", source: "manual" };
+  if (/pagamento|parcela|vencimento_forma|forma/.test(k)) return { ...base, type: "text", group: "pagamento", source: "manual" };
+  if (/data|validade|vigencia|prazo|inicio|termino|vencimento/.test(k)) {
+    return { ...base, type: /data/.test(k) ? "date" : "text", group: "datas", source: "manual" };
+  }
+  if (/objeto|objetivo|escopo|servico|descricao|observa/.test(k)) {
+    return { ...base, type: "longtext", group: "objeto", source: "manual" };
+  }
+  if (/cliente|contratante|cpf|telefone|email|endereco|responsavel|aluno/.test(k)) {
+    return { ...base, type: /endereco/.test(k) ? "longtext" : "text", group: "cliente", source: "manual" };
+  }
+  return { ...base, type: "text", group: "formulario", source: "formulario", unknown: true };
+}
+
+/**
+ * Mantém corpo e variáveis em sincronia: variável declarada que saiu do
+ * texto é removida; chave nova no texto entra com grupo/rótulo inferidos.
+ * Chaves automáticas (empresa/sistema) não viram campo do formulário.
+ */
+export function syncVariables(body: string, current: ContractVariable[]): ContractVariable[] {
+  const keysInBody = extractVariableKeys(body).filter((key) => !AUTOMATIC_KEYS.has(key));
+  return keysInBody.map((key) => {
+    const existing = current.find((variable) => variable.key.toLowerCase() === key);
+    if (existing) {
+      const inferred = inferVariable(key);
+      return {
+        ...existing,
+        key,
+        group: existing.group ?? inferred.group,
+        source: existing.source ?? inferred.source,
+      };
+    }
+    const inferred = inferVariable(key);
+    const { example: _example, automatic: _automatic, ...variable } = inferred;
+    return variable;
+  });
+}
+
+export function unknownVariableKeys(body: string, current: ContractVariable[]): string[] {
+  const declared = new Set(current.map((variable) => variable.key.toLowerCase()));
+  return extractVariableKeys(body).filter(
+    (key) => !AUTOMATIC_KEYS.has(key) && !declared.has(key) && !catalogEntry(key),
+  );
+}
+
+export function exampleValues(body: string, variables: ContractVariable[]): Record<string, string> {
+  const values: Record<string, string> = {};
+  for (const key of extractVariableKeys(body)) {
+    const inferred = inferVariable(key);
+    if (!inferred.unknown) values[key] = inferred.example;
+  }
+  for (const variable of variables) {
+    if (!values[variable.key] && variable.label) values[variable.key] = `[${variable.label}]`;
+  }
+  return values;
+}
+
+export type PreviewSegment = { text: string; key?: string; missing?: boolean };
+
+/** Segmentos da prévia: valor preenchido ou marcador de faltante. */
+export function previewSegments(
+  body: string,
+  values: Record<string, string>,
+  variables: ContractVariable[],
+): { segments: PreviewSegment[]; missing: string[] } {
+  const segments: PreviewSegment[] = [];
+  const missing: string[] = [];
+  let last = 0;
+  for (const match of body.matchAll(KEY_PATTERN)) {
+    const key = (match[1] ?? "").toLowerCase();
+    const index = match.index ?? 0;
+    if (index > last) segments.push({ text: body.slice(last, index) });
+    const value = values[key]?.trim();
+    if (value) {
+      segments.push({ text: value, key });
+    } else {
+      const label = variables.find((variable) => variable.key === key)?.label ?? inferVariable(key).label;
+      segments.push({ text: `⟦falta: ${label}⟧`, key, missing: true });
+      if (!missing.includes(key)) missing.push(key);
+    }
+    last = index + match[0].length;
+  }
+  if (last < body.length) segments.push({ text: body.slice(last) });
+  return { segments, missing };
+}
+
+/** Prévia em texto puro; variável vazia nunca vaza a chave literal. */
+export function renderPreviewText(body: string, values: Record<string, string>): string {
+  return body.replace(KEY_PATTERN, (_match, key: string) => values[key.toLowerCase()] ?? "");
+}
+
+const decodeEntities = (text: string) =>
+  text
+    .replace(/&nbsp;/gi, " ")
+    .replace(/&amp;/gi, "&")
+    .replace(/&lt;/gi, "<")
+    .replace(/&gt;/gi, ">")
+    .replace(/&quot;/gi, '"')
+    .replace(/&#39;|&apos;/gi, "'");
+
+function htmlToText(html: string): string {
+  return decodeEntities(
+    html
+      .replace(/<(script|style)[\s\S]*?<\/\1>/gi, "")
+      .replace(/<br\s*\/?>/gi, "\n")
+      .replace(/<\/(p|div|li|tr)>/gi, "\n\n")
+      .replace(/<h[1-3][^>]*>/gi, "\n\n# ")
+      .replace(/<\/h[1-3]>/gi, "\n\n")
+      .replace(/<[^>]+>/g, ""),
+  );
+}
+
+/**
+ * Importa texto colado ou arquivo .txt/.md/.html lido no navegador.
+ * Detecta `{{chave}}`, `{chave}` e marcadores `[Rótulo do campo]`,
+ * propondo grupo/rótulo para revisão antes de salvar.
+ */
+export function importTextToTemplate(raw: string, filename = ""): {
+  body: string;
+  blocks: ContractBlock[];
+  variables: ContractVariable[];
+  unknownKeys: string[];
+} {
+  let text = /\.html?$/i.test(filename) || /<\/?(p|div|h[1-3]|br)\b/i.test(raw) ? htmlToText(raw) : raw;
+  text = text.replace(/\r\n?/g, "\n");
+  // {chave} simples vira {{chave}} (sem tocar nas que já são duplas).
+  text = text.replace(/(?<!\{)\{([a-z][a-z0-9_]{1,39})\}(?!\})/gi, "{{$1}}");
+  // [Rótulo do campo] vira variável com chave derivada do rótulo.
+  text = text.replace(/\[([^\]\n]{2,60})\]/g, (_match, label: string) => {
+    const clean = label.trim();
+    if (/^x$/i.test(clean)) return _match;
+    return variableToken(slugifyKey(clean));
+  });
+  const body = text
+    .split("\n")
+    .map((line) => line.replace(/[ \t]+$/g, ""))
+    .join("\n")
+    .replace(/\n{3,}/g, "\n\n")
+    .trim();
+  const variables = syncVariables(body, []);
+  return {
+    body,
+    blocks: parseBodyToBlocks(body),
+    variables,
+    unknownKeys: variables.filter((variable) => variable.unknown).map((variable) => variable.key),
+  };
+}

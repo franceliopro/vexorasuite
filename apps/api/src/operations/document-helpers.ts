@@ -8,6 +8,21 @@ import PDFDocument from "pdfkit";
 
 export const KINDS = new Set(["QUOTE", "CONTRACT", "WORK_ORDER", "RECEIPT"]);
 export const VARIABLE_TYPES = new Set(["text", "longtext", "date", "money"]);
+export const VARIABLE_GROUPS = new Set(["empresa", "cliente", "objeto", "pagamento", "datas", "assinaturas", "formulario"]);
+export const VARIABLE_SOURCES = new Set(["empresa", "contato", "catalogo", "sistema", "manual", "formulario"]);
+/** Chaves preenchidas sozinhas (empresa/sistema): não precisam ser declaradas. */
+export const AUTOMATIC_KEYS = new Set(["empresa_nome", "empresa_cnpj", "empresa_endereco", "empresa_cidade_uf", "empresa_uf", "empresa_mapa", "data", "documento", "protocolo"]);
+export const AUTOMATIC_LABELS: Record<string, { label: string; group: string; source: string }> = {
+  empresa_nome: { label: "Nome da empresa (contratada)", group: "empresa", source: "empresa" },
+  empresa_cnpj: { label: "CNPJ da empresa", group: "empresa", source: "empresa" },
+  empresa_endereco: { label: "Endereço da empresa", group: "empresa", source: "empresa" },
+  empresa_cidade_uf: { label: "Cidade/UF da empresa", group: "empresa", source: "empresa" },
+  empresa_uf: { label: "UF da empresa", group: "empresa", source: "empresa" },
+  empresa_mapa: { label: "Mapa da empresa", group: "empresa", source: "empresa" },
+  data: { label: "Data de hoje", group: "datas", source: "sistema" },
+  documento: { label: "Número do documento", group: "datas", source: "sistema" },
+  protocolo: { label: "Protocolo", group: "datas", source: "sistema" },
+};
 export const KEY_RE = /^[a-z][a-z0-9_]{0,39}$/;
 export const MAX_BODY = 40_000;
 
@@ -54,9 +69,19 @@ export function companyAutofill(integrations: unknown, tenantName: string): Reco
   return out;
 }
 
-export function parseVariables(input: unknown) {
+export type DocumentVariable = {
+  key: string;
+  label: string;
+  type: string;
+  required: boolean;
+  group?: string;
+  source?: string;
+}
+
+export function parseVariables(input: unknown): DocumentVariable[] {
   if (!Array.isArray(input)) throw new BadRequestException("As variáveis devem ser uma lista.");
   if (input.length > 40) throw new BadRequestException("No máximo 40 variáveis por modelo.");
+  const seen = new Set<string>();
   return input.map((raw: any) => {
     const key = typeof raw?.key === "string" ? raw.key.trim().toLowerCase() : "";
     const label = trim(raw?.label, 80);
@@ -67,16 +92,83 @@ export function parseVariables(input: unknown) {
         `Variável inválida: "${String(raw?.key ?? "")}". Use minúsculas, números e underscore (ex.: nome_cliente).`,
       );
     }
+    if (seen.has(key)) throw new BadRequestException(`Variável duplicada: "${key}".`);
+    seen.add(key);
     if (!label) throw new BadRequestException(`A variável "${key}" precisa de um rótulo.`);
-    return { key, label, type, required };
+    // group/source são opcionais e retrocompatíveis: modelo antigo sem
+    // eles continua válido e é devolvido no mesmo formato de antes.
+    const group = typeof raw?.group === "string" && VARIABLE_GROUPS.has(raw.group) ? raw.group : undefined;
+    const source = typeof raw?.source === "string" && VARIABLE_SOURCES.has(raw.source) ? raw.source : undefined;
+    return { key, label, type, required, ...(group ? { group } : {}), ...(source ? { source } : {}) };
   });
 }
 
+export function extractVariableKeys(body: string): string[] {
+  const keys: string[] = [];
+  for (const match of body.matchAll(/\{\{([a-z][a-z0-9_]{0,39})\}\}/gi)) {
+    const key = String(match[1]).toLowerCase();
+    if (!keys.includes(key)) keys.push(key);
+  }
+  return keys;
+}
+
+/**
+ * Corpo e variáveis não podem divergir: chave usada no texto precisa estar
+ * declarada (ou ser automática da empresa/sistema) e variável declarada
+ * precisa aparecer no texto.
+ */
+export function validateTemplateSync(body: string, variables: Array<{ key: string; label?: string }>) {
+  const declared = new Set(variables.map((variable) => variable.key.toLowerCase()));
+  const inBody = extractVariableKeys(body);
+  const undeclared = inBody.filter((key) => !declared.has(key) && !AUTOMATIC_KEYS.has(key));
+  if (undeclared.length) {
+    throw new BadRequestException(
+      `O texto usa variáveis não declaradas: ${undeclared.join(", ")}. Adicione-as aos campos do modelo ou remova-as do texto.`,
+    );
+  }
+  const unused = variables.filter((variable) => !inBody.includes(variable.key.toLowerCase()));
+  if (unused.length) {
+    throw new BadRequestException(
+      `Variáveis declaradas mas não usadas no texto: ${unused.map((variable) => variable.label || variable.key).join(", ")}. Insira-as no texto ou remova-as dos campos.`,
+    );
+  }
+}
+
 export function renderTemplate(body: string, values: Record<string, string>) {
+  // Variável opcional vazia (ou desconhecida) nunca vaza a chave literal
+  // para o documento/PDF: vira texto vazio. Obrigatória faltante é
+  // barrada antes, na geração.
   return body.replace(/\{\{([a-z0-9_]{1,40})\}\}/gi, (_, key: string) => {
-    const value = values[String(key).toLowerCase()];
-    return value === undefined ? `{{${key}}}` : value;
+    return values[String(key).toLowerCase()] ?? "";
   });
+}
+
+/** Prévia sem gravar: texto final, faltantes e origem de cada chave. */
+export function documentPreview(
+  body: string,
+  variables: Array<{ key: string; label?: string; required?: boolean; group?: string; source?: string }>,
+  values: Record<string, string>,
+  origins: Record<string, string> = {},
+) {
+  const byKey = new Map(variables.map((variable) => [variable.key.toLowerCase(), variable]));
+  const missing = missingKeys(body, values).map((key) => ({
+    key,
+    label: byKey.get(key)?.label ?? AUTOMATIC_LABELS[key]?.label ?? key,
+    required: byKey.get(key)?.required === true,
+  }));
+  const sources = extractVariableKeys(body).map((key) => {
+    const variable = byKey.get(key);
+    const automatic = AUTOMATIC_LABELS[key];
+    return {
+      key,
+      label: variable?.label ?? automatic?.label ?? key,
+      group: variable?.group ?? automatic?.group ?? "formulario",
+      source: origins[key] ?? variable?.source ?? automatic?.source ?? "manual",
+      value: values[key] ?? "",
+      filled: Boolean(values[key]?.trim()),
+    };
+  });
+  return { content: renderTemplate(body, values), missing, sources };
 }
 
 export function missingKeys(body: string, values: Record<string, string>) {

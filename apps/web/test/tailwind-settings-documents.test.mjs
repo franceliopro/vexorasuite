@@ -81,15 +81,13 @@ test('custom-fields-settings usa md: em vez de ov-tablet:', () => {
   assert.doesNotMatch(t, /ov-tablet:/);
 });
 
-test('documents-workspace usa lg:/md: e preserva mt-5 nos fieldsets', () => {
+test('documents-workspace usa lg: e o editor visual de contratos', () => {
   const t = files.documents;
   assert.match(t, /lg:grid-cols-docs-generate/);
   assert.match(t, /lg:grid-cols-docs-grid/);
-  assert.match(t, /md:grid-cols-docs-variable/);
   assert.doesNotMatch(t, /ov-tablet:/);
   assert.doesNotMatch(t, /rw-wide:/);
-  assert.match(t, /const variablesTw = "mt-5 /);
-  assert.match(t, /<fieldset className=\{variablesTw\}>/);
+  assert.match(t, /ContractBuilder/);
 });
 
 test('operations-settings usa md: e dark slate', () => {

@@ -2,11 +2,14 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from "react";
 import { createPortal } from "react-dom";
 import { useModalDialog } from "../lib/use-modal-dialog";
+import { ContractBuilder } from "./contract-builder";
+import type { ContractVariable } from "../lib/contract-blocks";
 import {
   FileText, Plus, RefreshCw, Printer, Mail, Trash2, Pencil, Sparkles,
 } from "lucide-react";
 
-type Variable = { key: string; label: string; type: "text" | "longtext" | "date" | "money"; required?: boolean };
+type Variable = ContractVariable;
+type DocumentPreview = { content: string; missing: Array<{ key: string; label: string; required: boolean }>; sources: Array<{ key: string; label: string; group: string; source: string; value: string; filled: boolean }> };
 type Template = { id: string; kind: string; name: string; description: string; variables: Variable[] };
 type Generated = { id: string; name: string; kind: string; contactName?: string | null; sentAt?: string | null; sentTo?: string | null; createdAt: string; content?: string };
 type Contact = { id: string; name: string; phone?: string | null; email?: string | null };
@@ -62,10 +65,6 @@ const editorHeadTw = "flex items-center justify-between gap-2.5 border-b border-
 const editorTitleTw = "m-0";
 const editorScrollTw = "grid min-h-0 min-w-0 content-start gap-4 overflow-auto overscroll-contain bg-surface px-docs-editor-x pb-7 pt-4";
 const editorActionsTw = "flex justify-end gap-2.5 border-t border-line bg-surface px-docs-editor-x pb-docs-safe-bottom pt-3";
-const variablesTw = "mt-5 grid gap-2 rounded-docs-empty border border-line p-3";
-const variablesLegendTw = "px-1.5 text-2xs font-extrabold uppercase tracking-wider text-ink-secondary";
-const variableRowTw = "grid grid-cols-2 items-center gap-1.5 md:grid-cols-docs-variable";
-const requiredToggleTw = "inline-flex items-center gap-1.5 text-2xs font-semibold text-ink-secondary";
 const KINDS = [
   { id: "QUOTE", label: "Orçamentos" },
   { id: "CONTRACT", label: "Contratos" },
@@ -80,7 +79,6 @@ const api = async <T,>(path: string, init?: RequestInit): Promise<T> => {
   return data as T;
 };
 
-const emptyVariable = (): Variable => ({ key: "", label: "", type: "text", required: false });
 
 export function DocumentsWorkspace() {
   const [kind, setKind] = useState<string>("QUOTE");
@@ -97,6 +95,7 @@ export function DocumentsWorkspace() {
   const [values, setValues] = useState<Record<string, string>>({});
   const [contactId, setContactId] = useState("");
   const [generated, setGenerated] = useState<Generated | null>(null);
+  const [preview, setPreview] = useState<DocumentPreview | null>(null);
   const [emailTo, setEmailTo] = useState("");
   const [conversationTo, setConversationTo] = useState("");
 
@@ -164,7 +163,21 @@ export function DocumentsWorkspace() {
     setValues(Object.fromEntries(template.variables.map((v) => [v.key, ""])));
     setContactId("");
     setGenerated(null);
+    setPreview(null);
     setView("generate");
+  }
+
+  async function showPreview() {
+    if (!selected) return;
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api<{ preview: DocumentPreview }>("documents/preview", {
+        method: "POST",
+        headers: { "content-type": "application/json" },
+        body: JSON.stringify({ templateId: selected.id, values, contactId: contactId || undefined }),
+      });
+      setPreview(result.preview);
+    } catch (e) { setError(e instanceof Error ? e.message : "Falha ao montar a prévia."); } finally { setBusy(false); }
   }
 
   async function generate() {
@@ -256,17 +269,18 @@ export function DocumentsWorkspace() {
         <div className={generateTw}>
           <div className={formTw}>
             <header className={formHeadTw}><FileText size={18} aria-hidden="true" /><div className={templateCopyTw}><strong className={templateNameTw}>{selected.name}</strong><small className={templateDescTw}>{selected.description}</small></div></header>
-            <label className={labelTw}>Contato (opcional)<select className={controlTw} value={contactId} onChange={(e) => setContactId(e.target.value)}><option value="">Sem contato (preencher manualmente)</option>{contacts.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? " · " + c.phone : ""}</option>)}</select></label>
+            <label className={labelTw}>Contato (opcional)<select className={controlTw} value={contactId} onChange={(e) => { setContactId(e.target.value); setPreview(null); }}><option value="">Sem contato (preencher manualmente)</option>{contacts.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? " · " + c.phone : ""}</option>)}</select></label>
             {selected.variables.map((variable) => (
               <label key={variable.key} className={labelTw}>{variable.label}{variable.required ? <b className={requiredTw}> *</b> : null}
                 {variable.type === "longtext"
-                  ? <textarea className={controlTw} rows={3} maxLength={4000} value={values[variable.key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [variable.key]: e.target.value }))} />
-                  : <input className={controlTw} type={variable.type === "date" ? "date" : "text"} maxLength={4000} value={values[variable.key] ?? ""} onChange={(e) => setValues((v) => ({ ...v, [variable.key]: e.target.value }))} placeholder={variable.type === "money" ? "Ex.: R$ 1.500,00" : ""} />}
+                  ? <textarea className={controlTw} rows={3} maxLength={4000} value={values[variable.key] ?? ""} onChange={(e) => { setValues((v) => ({ ...v, [variable.key]: e.target.value })); setPreview(null); }} />
+                  : <input className={controlTw} type={variable.type === "date" ? "date" : "text"} maxLength={4000} value={values[variable.key] ?? ""} onChange={(e) => { setValues((v) => ({ ...v, [variable.key]: e.target.value })); setPreview(null); }} placeholder={variable.type === "money" ? "Ex.: R$ 1.500,00" : ""} />}
               </label>
             ))}
             <div className={actionsTw}>
               <button type="button" className={secondaryTw} onClick={() => setView("templates")}>Voltar</button>
-              <button type="button" className={primaryTw} disabled={busy} onClick={() => void generate()}>{busy ? "Gerando…" : "Gerar documento"}</button>
+              <button type="button" className={preview ? secondaryTw : primaryTw} disabled={busy} onClick={() => void showPreview()}>{busy ? "Montando…" : "Ver prévia completa"}</button>
+              <button type="button" className={primaryTw} disabled={busy || !preview} title={preview ? "" : "Veja a prévia completa antes de gerar"} onClick={() => void generate()}>{busy ? "Gerando…" : "Gerar documento"}</button>
             </div>
           </div>
           <div className={previewTw}>
@@ -286,7 +300,19 @@ export function DocumentsWorkspace() {
                   <button type="button" className={secondaryTw} disabled={busy} onClick={() => void sendWhatsapp()}><Mail size={15} /> Enviar</button>
                 </div>
               </>
-            ) : <p className={hintTw}>O documento gerado aparece aqui. Preencha os campos e clique em “Gerar documento”.</p>}
+            ) : preview ? (
+              <>
+                {preview.missing.length ? <p role="alert" className={errorTw}>Faltando preencher: {preview.missing.map((item) => item.label + (item.required ? " (obrigatório)" : "")).join(", ")}. Campo opcional vazio não aparece no documento.</p> : null}
+                <pre className={documentTw}>{preview.content}</pre>
+                <div className={detailTw}>
+                  <strong>De onde veio cada dado</strong>
+                  <ul>
+                    {preview.sources.map((item) => <li key={item.key}>{item.label}: {item.filled ? item.value : "não preenchido"} <small>({item.source === "empresa" ? "automático da empresa" : item.source === "contato" ? "automático do contato" : item.source === "catalogo" ? "automático do catálogo" : item.source === "sistema" ? "gerado pelo sistema" : "preenchido manualmente"})</small></li>)}
+                  </ul>
+                  <p className={hintTw}>Confira a prévia e clique em “Gerar documento” para gravar.</p>
+                </div>
+              </>
+            ) : <p className={hintTw}>Preencha os campos e clique em “Ver prévia completa” para conferir o documento inteiro — inclusive dados automáticos da empresa e do contato — antes de gerar.</p>}
           </div>
         </div>
       ) : null}
@@ -312,9 +338,10 @@ export function DocumentsWorkspace() {
 function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; template: Template | null; onClose: () => void; onSaved: () => void }) {
   const [name, setName] = useState(template?.name ?? "");
   const [description, setDescription] = useState(template?.description ?? "");
-  const [variables, setVariables] = useState<Variable[]>(template?.variables?.length ? template.variables : [emptyVariable()]);
+  const [variables, setVariables] = useState<Variable[]>(template?.variables ?? []);
   const [body, setBody] = useState("");
   const [loadingBody, setLoadingBody] = useState(template !== null);
+  const [reviewPending, setReviewPending] = useState(false);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -327,8 +354,7 @@ function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; te
       .then((res) => {
         if (!live) return;
         setBody(typeof res.template.body === "string" ? res.template.body : "");
-        const fetched = Array.isArray(res.template.variables) ? res.template.variables : [];
-        setVariables(fetched.length ? fetched : [emptyVariable()]);
+        setVariables(Array.isArray(res.template.variables) ? res.template.variables : []);
       })
       .catch((e) => {
         if (live) setError(e instanceof Error ? e.message : "Não foi possível abrir o modelo.");
@@ -345,15 +371,11 @@ function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; te
     event.preventDefault();
     setBusy(true); setError("");
     try {
-      if (!body.trim()) throw new Error("Escreva o conteúdo do modelo.");
-      const cleanVars = variables.filter((v) => v.label.trim());
-      const seen = new Set<string>();
-      for (const variable of cleanVars) {
-        const key = variable.key.trim().toLowerCase();
-        if (!/^[a-z][a-z0-9_]{0,39}$/.test(key)) throw new Error(`Variável "${variable.label}" precisa de uma chave válida (minúsculas, números, _ — ex.: nome_cliente).`);
-        if (seen.has(key)) throw new Error(`Variável duplicada: ${key}`);
-        seen.add(key);
-      }
+      if (reviewPending) throw new Error("Confira os campos importados e confirme a revisão antes de salvar.");
+      if (!body.trim()) throw new Error("Monte o conteúdo do modelo nos blocos.");
+      const cleanVars = variables
+        .filter((v) => v.label.trim())
+        .map(({ unknown: _unknown, ...variable }) => variable);
       await api(`documents/templates${template ? "/" + template.id : ""}`, {
         method: template ? "PUT" : "POST",
         headers: { "content-type": "application/json" },
@@ -371,29 +393,19 @@ function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; te
         <div className={editorScrollTw} role="region" aria-label="Campos do modelo" tabIndex={0}>
         {error ? <p role="alert" className={errorTw}>{error}</p> : null}
         {loadingBody && <p role="status">Carregando modelo…</p>}
-        <label className={labelTw}>Nome<input className={editorControlTw} required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Orçamento de manutenção" /></label>
+        <label className={labelTw}>Nome<input className={editorControlTw} required value={name} onChange={(e) => setName(e.target.value)} placeholder="Ex.: Contrato de prestação de serviços" /></label>
         <label className={labelTw}>Descrição<textarea className={editorControlTw} rows={2} maxLength={240} value={description} onChange={(e) => setDescription(e.target.value)} /></label>
-        <fieldset className={variablesTw}>
-          <legend className={variablesLegendTw}>{"Variáveis (use {{chave}} no texto)"}</legend>
-          {variables.map((variable, index) => (
-            <div key={index} className={variableRowTw}>
-              <input className={editorControlTw} value={variable.label} onChange={(e) => setVariables((v) => v.map((item, i) => (i === index ? { ...item, label: e.target.value } : item)))} placeholder="Rótulo (ex.: Valor)" aria-label="Rótulo da variável" />
-              <input className={editorControlTw} value={variable.key} onChange={(e) => setVariables((v) => v.map((item, i) => (i === index ? { ...item, key: e.target.value } : item)))} placeholder="chave_ex: valor" aria-label="Chave da variável" />
-              <select className={editorControlTw} value={variable.type} onChange={(e) => setVariables((v) => v.map((item, i) => (i === index ? { ...item, type: e.target.value as Variable["type"] } : item)))} aria-label="Tipo">
-                <option value="text">Texto</option>
-                <option value="longtext">Texto longo</option>
-                <option value="date">Data</option>
-                <option value="money">Dinheiro</option>
-              </select>
-              <label className={requiredToggleTw}><input type="checkbox" checked={variable.required === true} onChange={(e) => setVariables((v) => v.map((item, i) => (i === index ? { ...item, required: e.target.checked } : item)))} /> Obrigatória</label>
-              <button type="button" className={iconBtnTw} aria-label="Remover variável" onClick={() => setVariables((v) => v.filter((_, i) => i !== index))}><Trash2 size={14} /></button>
-            </div>
-          ))}
-          <button type="button" className={secondaryTw} onClick={() => setVariables((v) => [...v, emptyVariable()])}><Plus size={14} /> Adicionar variável</button>
-        </fieldset>
-        <label className={labelTw}>Conteúdo do modelo<textarea className={editorControlTw} required rows={10} value={body} onChange={(e) => setBody(e.target.value)} spellCheck={false} placeholder={"CONTRATO DE PRESTAÇÃO DE SERVIÇOS\n\nContratante: {{nome_cliente}}\nObjeto: {{objetivo}}\nValor: {{valor}}"} /></label>
+        {!loadingBody ? (
+          <ContractBuilder
+            key={template?.id ?? "new"}
+            initialBody={body}
+            initialVariables={variables}
+            onChange={(nextBody, nextVariables) => { setBody(nextBody); setVariables(nextVariables); }}
+            onReviewPendingChange={setReviewPending}
+          />
+        ) : null}
         </div>
-        <div className={actionsTw}><button type="button" className={secondaryTw} onClick={onClose} disabled={busy}>Cancelar</button><button type="submit" className={primaryTw} disabled={busy || loadingBody}>{busy ? "Salvando…" : "Salvar modelo"}</button></div>
+        <div className={actionsTw}><button type="button" className={secondaryTw} onClick={onClose} disabled={busy}>Cancelar</button><button type="submit" className={primaryTw} disabled={busy || loadingBody || reviewPending} title={reviewPending ? "Confirme a revisão da importação antes de salvar" : ""}>{busy ? "Salvando…" : "Salvar modelo"}</button></div>
       </form>
       </div>
     </div>,

@@ -40,6 +40,8 @@ import {
   companyAutofill,
   companyHeader,
   buildPdf,
+  validateTemplateSync,
+  documentPreview,
 } from "./document-helpers";
 
 @Controller("documents")
@@ -162,6 +164,7 @@ export class DocumentsController {
     const description = trim(input?.description, 240);
     const variables = parseVariables(input?.variables ?? []);
     const body = this.cleanBody(input?.body);
+    validateTemplateSync(body, variables);
     const template = await this.prisma.documentTemplate.create({
       data: { tenantId: req.user.tenantId, kind, name, description, variables, body },
       select: { id: true, kind: true, name: true, description: true, variables: true },
@@ -182,7 +185,7 @@ export class DocumentsController {
   @Put("templates/:id")
   async updateTemplate(@Req() req: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body() input: any) {
     this.adminOnly(req);
-    const existing = await this.prisma.documentTemplate.findFirst({ where: { id, tenantId: req.user.tenantId }, select: { id: true } });
+    const existing = await this.prisma.documentTemplate.findFirst({ where: { id, tenantId: req.user.tenantId }, select: { id: true, body: true, variables: true } });
     if (!existing) throw new NotFoundException("Modelo não encontrado.");
     const data: any = {};
     if (input?.kind !== undefined) {
@@ -197,6 +200,10 @@ export class DocumentsController {
     if (input?.description !== undefined) data.description = trim(input.description, 240);
     if (input?.variables !== undefined) data.variables = parseVariables(input.variables);
     if (input?.body !== undefined) data.body = this.cleanBody(input.body);
+    if (data.body !== undefined || data.variables !== undefined) {
+      const nextVariables = data.variables ?? (Array.isArray(existing.variables) ? existing.variables : []);
+      validateTemplateSync(data.body ?? existing.body, nextVariables);
+    }
     const template = await this.prisma.documentTemplate.update({ where: { id }, data, select: { id: true, kind: true, name: true, description: true, variables: true } });
     return { template };
   }
@@ -295,8 +302,8 @@ export class DocumentsController {
     return { documents };
   }
 
-  @Post("generate")
-  async generate(@Req() req: AuthenticatedRequest, @Body() input: any) {
+  /** Monta valores (contato/empresa/catálogo/manual) sem gravar nada. */
+  private async prepareDocument(req: AuthenticatedRequest, input: any) {
     const templateId = typeof input?.templateId === "string" ? input.templateId : "";
     const template = await this.resolveTemplate(req.user.tenantId, templateId, input?.kind);
     const contactId = typeof input?.contactId === "string" ? input.contactId : "";
@@ -305,22 +312,41 @@ export class DocumentsController {
       contact = await this.prisma.contact.findFirst({ where: { id: contactId, tenantId: req.user.tenantId }, select: { id: true, name: true, phone: true, email: true, metadata: true } });
       if (!contact) throw new NotFoundException("Contato não encontrado nesta empresa.");
     }
-    const variables = Array.isArray(template.variables) ? (template.variables as Array<{ key: string; required?: boolean; label?: string }>) : [];
+    const variables = Array.isArray(template.variables) ? (template.variables as Array<{ key: string; required?: boolean; label?: string; group?: string; source?: string }>) : [];
     const manual = object(input?.values);
     const tenantInfo = await this.prisma.tenant.findUnique({ where: { id: req.user.tenantId }, select: { name: true, integrations: true } });
-    const merged: Record<string, string> = { ...contactAutofill(contact), ...companyAutofill(tenantInfo?.integrations, tenantInfo?.name || "") };
+    const merged: Record<string, string> = {};
+    const origins: Record<string, string> = {};
+    const apply = (values: Record<string, string>, source: string) => {
+      for (const [key, value] of Object.entries(values)) {
+        if (value) { merged[key] = value; origins[key] = source; }
+      }
+    };
+    apply(contactAutofill(contact), "contato");
+    apply(companyAutofill(tenantInfo?.integrations, tenantInfo?.name || ""), "empresa");
     for (const key of Object.keys(manual)) {
       const value = trim(manual[key], 4000);
-      if (value) merged[key.toLowerCase()] = value;
+      if (value) { merged[key.toLowerCase()] = value; origins[key.toLowerCase()] = "manual"; }
     }
     const catalog = await this.catalogValues(req.user.tenantId, input, template.kind);
-    if (catalog) {
-      for (const [key, value] of Object.entries(catalog.values)) merged[key] = value;
-    }
+    if (catalog) apply(catalog.values, "catalogo");
     const today = new Date().toLocaleDateString("pt-BR");
-    if (!merged.data) merged.data = today;
-    if (!merged.documento && !merged.protocolo) merged.documento = String(Math.floor(Math.random() * 900000) + 100000);
-    if (contact?.name && !merged.nome_cliente) merged.nome_cliente = String(contact.name);
+    if (!merged.data) { merged.data = today; origins.data = "sistema"; }
+    if (!merged.documento && !merged.protocolo) { merged.documento = String(Math.floor(Math.random() * 900000) + 100000); origins.documento = "sistema"; }
+    if (contact?.name && !merged.nome_cliente) { merged.nome_cliente = String(contact.name); origins.nome_cliente = "contato"; }
+    return { template, contact, variables, merged, origins, catalog };
+  }
+
+  /** Prévia completa sem gravar: texto, faltantes e origem de cada dado. */
+  @Post("preview")
+  async preview(@Req() req: AuthenticatedRequest, @Body() input: any) {
+    const { template, variables, merged, origins } = await this.prepareDocument(req, input);
+    return { preview: documentPreview(template.body, variables, merged, origins) };
+  }
+
+  @Post("generate")
+  async generate(@Req() req: AuthenticatedRequest, @Body() input: any) {
+    const { template, contact, variables, merged, catalog } = await this.prepareDocument(req, input);
     const missing = missingKeys(template.body, merged);
     if (missing.length) {
       const required = variables.filter((v) => v.required && missing.includes(v.key));

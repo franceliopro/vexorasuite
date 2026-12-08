@@ -4,6 +4,7 @@ import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const docs = read("src/app/documents-workspace.tsx");
+const builder = read("src/app/contract-builder.tsx");
 const config = read("tailwind.config.ts");
 
 /** Só usos em className entram na varredura; dados, hooks e aria ficam de fora. */
@@ -46,7 +47,6 @@ test("a fatia usa só utilities do preset, sem remendos", () => {
     "m-0 max-h-docs-document overflow-auto whitespace-pre-wrap rounded-docs-card border border-line bg-surface p-docs-pad font-ui text-docs-document text-ink",
     "fixed inset-0 z-docs-editor bg-surface",
     "grid h-full w-full grid-rows-docs-editor bg-surface",
-    "grid grid-cols-2 items-center gap-1.5 md:grid-cols-docs-variable",
     "bg-blue-600 px-brand-pad text-body font-bold text-blue-50",
   ]) {
     assert.ok(docs.includes(utility), `falta a utility ${utility}`);
@@ -54,6 +54,10 @@ test("a fatia usa só utilities do preset, sem remendos", () => {
 });
 
 test("os contratos de acessibilidade de Documentos permanecem intactos", () => {
+  // Editor visual: rótulo/grupo/tipo/remover vivem no builder, sem digitar chave.
+  for (const contrato of ["Rótulo de", "Grupo de", "Tipo de", "Remover campo", "Mover bloco para cima", "Como fazer"]) {
+    assert.ok(builder.includes(contrato), `contrato do builder ausente: ${contrato}`);
+  }
   for (const contrato of [
     'role="alert"',
     'role="status"',
@@ -72,10 +76,6 @@ test("os contratos de acessibilidade de Documentos permanecem intactos", () => {
     'id="docs-template-title"',
     'role="region"',
     'aria-label="Campos do modelo"',
-    'aria-label="Rótulo da variável"',
-    'aria-label="Chave da variável"',
-    'aria-label="Tipo"',
-    'aria-label="Remover variável"',
     'aria-hidden="true"',
     "tabIndex={0}",
   ]) {

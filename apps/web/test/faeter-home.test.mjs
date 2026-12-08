@@ -4,6 +4,7 @@ import test from "node:test";
 
 const home = readFileSync(new URL("../src/app/school-faeter-home.tsx", import.meta.url), "utf8");
 const experience = readFileSync(new URL("../src/app/school-experience.tsx", import.meta.url), "utf8");
+const glyphs = readFileSync(new URL("../src/app/faeter-glyphs.tsx", import.meta.url), "utf8");
 
 test("home Faeter mostra operação acadêmica real, sem cópia da Fermata", () => {
   for (const label of [
@@ -39,4 +40,13 @@ test("Matrículas/Aulas da Fermata não vazam para a Faeter", () => {
   assert.match(experience, /tab === "enrollments" && !academic \? <SchoolEnrollmentsWorkspace/);
   assert.match(experience, /tab === "history" && !academic/);
   assert.match(experience, /\(tab === "lesson" \|\| tab === "history" \|\| tab === "enrollments"\) && academic/);
+});
+
+test("Faeter tem família de glifos própria, sem quadradinho de fundo", () => {
+  for (const name of ["home", "cohorts", "students", "finance", "subjects", "exams", "certificate"]) {
+    assert.match(glyphs, new RegExp(`${name}: \{`));
+  }
+  assert.match(home, /FaeterGlyph/);
+  assert.doesNotMatch(home, /lucide-react|rounded-2xl border/);
+  assert.match(experience, /FaeterGlyph name=\{item\.glyph/);
 });

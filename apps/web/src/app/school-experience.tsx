@@ -24,6 +24,7 @@ import { SchoolStudentRecord } from "./school-student-record";
 import { SchoolHomeWorkspace } from "./school-home-workspace";
 import { SchoolCohortWorkspace } from "./school-cohort-workspace";
 import { FaeterHome } from "./school-faeter-home";
+import { FaeterGlyph, type FaeterGlyphName } from "./faeter-glyphs";
 import {
   ActionTile,
   BarChart,
@@ -417,12 +418,12 @@ export function SchoolExperience({
   // Escola acadêmica (acadêmica): poucos destinos claros — turmas/chamada,
   // alunos e mensalidades. Aula/Aulas/Matrículas separados só existem na
   // escola de aulas particulares (música).
-  const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string }> = academic
+  const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string; glyph?: FaeterGlyphName; glyphColor?: string; glyphAccent?: string }> = academic
     ? [
-        { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
-        { id: "lesson", label: "Turmas", icon: BookOpen, tone: "bg-amber-100 text-amber-600" },
-        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-100 text-rose-600" },
-        { id: "finance", label: "Mensalidades", icon: Wallet, tone: "bg-violet-100 text-violet-600" },
+        { id: "home", label: "Início", icon: LayoutDashboard, tone: "", glyph: "home", glyphColor: "#123B7A", glyphAccent: "#E86A17" },
+        { id: "lesson", label: "Turmas", icon: BookOpen, tone: "", glyph: "cohorts", glyphColor: "#0F766E", glyphAccent: "#E8A317" },
+        { id: "students", label: "Alunos", icon: UsersRound, tone: "", glyph: "students", glyphColor: "#BE3455", glyphAccent: "#123B7A" },
+        { id: "finance", label: "Mensalidades", icon: Wallet, tone: "", glyph: "finance", glyphColor: "#B45309", glyphAccent: "#E86A17" },
       ]
     : [
         { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
@@ -433,7 +434,25 @@ export function SchoolExperience({
         { id: "enrollments", label: "Matrículas", icon: Link2, tone: "bg-sky-100 text-sky-600" },
       ];
 
-  const navTiles = (
+  const navTiles = academic ? (
+    // Faeter: destinos abertos, glifo solto e fio debaixo do ativo —
+    // sem grade de cards com fundo, que é a cara da Fermata.
+    <nav className="hidden grid-cols-4 border-y-2 border-[#123B7A]/15 dark:border-white/15 lg:grid" aria-label="Navegação principal">
+      {navigation.map((item) => (
+        <button
+          key={item.id}
+          type="button"
+          className={`grid place-items-center gap-1 px-2 py-4 text-center transition-colors hover:bg-[#123B7A]/[0.04] dark:hover:bg-white/[0.04] ${tab === item.id ? "shadow-[inset_0_-4px_0_#E86A17]" : ""}`}
+          onClick={() => { onTabChange(item.id); setSheet(null); }}
+          aria-current={tab === item.id ? "page" : undefined}
+          data-testid={`school-nav-tile-${item.id}`}
+        >
+          <FaeterGlyph name={item.glyph || "home"} size={44} color={item.glyphColor || "#123B7A"} accentColor={item.glyphAccent} />
+          <span className={`font-serif text-lg font-bold ${tab === item.id ? "text-[#123B7A] dark:text-blue-200" : "text-slate-700 dark:text-slate-300"}`}>{item.label}</span>
+        </button>
+      ))}
+    </nav>
+  ) : (
     <nav className={schoolTw.navTiles} aria-label="Navegação principal">
       {navigation.map((item) => {
         const Icon = item.icon;
@@ -464,10 +483,10 @@ export function SchoolExperience({
 
       {tab === "home" ? (
         <>
-          <div className={schoolTw.hero}>
+          <div className={academic ? "flex items-start justify-between gap-4 pb-1" : schoolTw.hero}>
             <div>
-              <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">{schoolName || "Sua escola"}</p>
-              <h2 className={schoolTw.heroTitle}>Olá, {shortName(userName || "professor")}.</h2>
+              <p className={`text-xs font-extrabold uppercase tracking-widest ${academic ? "text-[#E86A17]" : "text-amber-600"}`}>{schoolName || "Sua escola"}</p>
+              <h2 className={academic ? "m-0 font-serif text-3xl font-bold tracking-tight text-[#123B7A] dark:text-blue-100" : schoolTw.heroTitle}>Olá, {shortName(userName || "professor")}.</h2>
               <p className={schoolTw.heroCopy}>{academic ? "Secretaria acadêmica · cursos, matrículas, agenda e mensalidades" : "Aulas, presença e mensalidades"}</p>
             </div>
             <div className="flex items-center gap-2">

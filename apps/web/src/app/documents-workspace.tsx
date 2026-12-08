@@ -82,6 +82,12 @@ const editorHeadTw = "flex items-center justify-between gap-2.5 border-b border-
 const editorTitleTw = "m-0";
 const editorScrollTw = "grid min-h-0 min-w-0 content-start gap-4 overflow-auto overscroll-contain bg-surface px-docs-editor-x pb-7 pt-4";
 const editorActionsTw = "flex justify-end gap-2.5 border-t border-line bg-surface px-docs-editor-x pb-docs-safe-bottom pt-3";
+const catalogBoxTw = "grid gap-2 rounded-docs-card border border-line p-3";
+const catalogLegendTw = "px-1 text-small font-bold text-ink-secondary";
+const catalogItemTw = "flex flex-wrap items-center gap-2 text-body text-ink";
+const catalogNameTw = "min-w-0 flex-1";
+const catalogQtyTw = "w-20";
+const fieldErrorTw = "text-docs-hint font-bold text-red-600";
 const KINDS = [
   { id: "STUDENT_FORM", label: "Ficha do Aluno" },
   { id: "CLIENT_FORM", label: "Ficha de Clientes" },
@@ -400,15 +406,15 @@ export function DocumentsWorkspace() {
             }}><option value="">Sem contato (preencher manualmente)</option>{contacts.map((c) => <option key={c.id} value={c.id}>{c.name}{c.phone ? " · " + c.phone : ""}</option>)}</select>
             <small className={hintTw}>Ao escolher, os dados existentes preenchem os campos — confira e corrija sem duplicar a pessoa.</small></label>
             {catalogItems.length && selected.variables.some((variable) => variable.source === "catalogo") ? (
-              <fieldset className="grid gap-2 rounded-docs-card border border-line p-3">
-                <legend className="px-1 text-small font-bold text-ink-secondary">Itens do catálogo (preço real)</legend>
+              <fieldset className={catalogBoxTw}>
+                <legend className={catalogLegendTw}>Itens do catálogo (preço real)</legend>
                 {catalogItems.map((item) => (
-                  <label key={item.id} className="flex flex-wrap items-center gap-2 text-body text-ink">
+                  <label key={item.id} className={catalogItemTw}>
                     <input type="checkbox" checked={(catalogSelection[item.id] ?? 0) > 0}
                       onChange={(e) => { setCatalogSelection((current) => ({ ...current, [item.id]: e.target.checked ? 1 : 0 })); setPreview(null); }} />
-                    <span className="min-w-0 flex-1">{item.name} · {(item.priceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: item.currency || "BRL" })}/{item.unit}</span>
+                    <span className={catalogNameTw}>{item.name} · {(item.priceCents / 100).toLocaleString("pt-BR", { style: "currency", currency: item.currency || "BRL" })}/{item.unit}</span>
                     {(catalogSelection[item.id] ?? 0) > 0 ? (
-                      <input type="number" min={1} max={1000} aria-label={`Quantidade de ${item.name}`} className={`${controlTw} w-20`}
+                      <input type="number" min={1} max={1000} aria-label={`Quantidade de ${item.name}`} className={`${controlTw} ${catalogQtyTw}`}
                         value={catalogSelection[item.id]} onChange={(e) => { setCatalogSelection((current) => ({ ...current, [item.id]: Math.max(1, Number(e.target.value) || 1) })); setPreview(null); }} />
                     ) : null}
                   </label>
@@ -422,7 +428,7 @@ export function DocumentsWorkspace() {
                   ? <textarea className={controlTw} rows={3} maxLength={4000} value={values[variable.key] ?? ""} onChange={(e) => { setValues((v) => ({ ...v, [variable.key]: e.target.value })); setPreview(null); }} />
                   : <input className={controlTw} type={variable.type === "date" ? "date" : "text"} maxLength={4000} value={values[variable.key] ?? ""} onChange={(e) => { setValues((v) => ({ ...v, [variable.key]: e.target.value })); setPreview(null); }} onBlur={(e) => setValues((v) => ({ ...v, [variable.key]: formatField(variable.key, e.target.value) }))} placeholder={variable.type === "money" ? "Ex.: R$ 1.500,00" : ""} />}
                 {autofilled[variable.key] ? <small className={hintTw}>Preenchido {autofilled[variable.key]} — pode corrigir.</small> : null}
-                {fieldError(variable.key, values[variable.key] ?? "") ? <small role="alert" className="text-docs-hint font-bold text-red-600">{fieldError(variable.key, values[variable.key] ?? "")}</small> : null}
+                {fieldError(variable.key, values[variable.key] ?? "") ? <small role="alert" className={fieldErrorTw}>{fieldError(variable.key, values[variable.key] ?? "")}</small> : null}
               </label>
             ))}
             <div className={actionsTw}>

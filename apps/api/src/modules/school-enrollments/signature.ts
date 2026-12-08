@@ -128,21 +128,27 @@ export async function buildSignedPdf(input: {
       doc.text(paragraph.replace(/\n/g, " "), { lineGap: 3.5, paragraphGap: 4 });
     }
 
-    const range = doc.bufferedPageRange();
+    const bufferedDoc = doc as typeof doc & {
+      bufferedPageRange: () => { start: number; count: number };
+      switchToPage: (page: number) => void;
+      page: { width: number; height: number };
+      image: (src: Buffer, x: number, y: number, options: { fit: [number, number]; align: string; valign: string }) => unknown;
+    };
+    const range = bufferedDoc.bufferedPageRange();
     const pageCount = range.count;
     for (const signature of input.signatures) {
       const field = input.fields.find((item) => item.role === signature.role)
         ?? DEFAULT_SIGNATURE_FIELDS.find((item) => item.role === signature.role)!;
       const pageIndex = Math.min(pageCount, Math.max(1, field.page)) - 1;
-      doc.switchToPage(range.start + pageIndex);
-      const pageWidth = doc.page.width;
-      const pageHeight = doc.page.height;
+      bufferedDoc.switchToPage(range.start + pageIndex);
+      const pageWidth = bufferedDoc.page.width;
+      const pageHeight = bufferedDoc.page.height;
       const x = field.x * pageWidth;
       const y = field.y * pageHeight;
       const width = field.width * pageWidth;
       const height = field.height * pageHeight;
       try {
-        doc.image(signature.image, x, y, { fit: [width, height], align: "left", valign: "bottom" });
+        bufferedDoc.image(signature.image, x, y, { fit: [width, height], align: "left", valign: "bottom" });
       } catch {
         doc.fillColor("#16243a").font("Times-Italic").fontSize(16)
           .text(signature.name, x, y + height - 20, { width, lineBreak: false });

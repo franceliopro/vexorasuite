@@ -372,9 +372,9 @@ export function SchoolExperience({
     } finally { setBusy(false); }
   };
 
-  // Escola acadêmica (Faeter): poucos destinos claros — turmas/chamada,
+  // Escola acadêmica (acadêmica): poucos destinos claros — turmas/chamada,
   // alunos e mensalidades. Aula/Aulas/Matrículas separados só existem na
-  // escola de aulas particulares (Fermata).
+  // escola de aulas particulares (música).
   const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string }> = academic
     ? [
         { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },

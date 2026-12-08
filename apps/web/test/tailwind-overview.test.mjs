@@ -12,13 +12,12 @@ const theme = read("src/app/theme.css");
 const styles = read("src/app/overview.css");
 const layout = read("src/app/layout.tsx");
 const overview = read("src/app/overview-intelligence.tsx");
-const widgets = read("src/app/dashboard-widgets.tsx");
 const onboarding = read("src/app/onboarding-checklist.tsx");
 const welcome = read("src/app/dashboard-welcome.tsx");
 const page = read("src/app/page.tsx");
 const visualRegression = read("e2e/inbox-visual-regression.mjs");
 const supportCollaboration = read("e2e/support-collaboration-browser.mjs");
-const components = `${overview}\n${widgets}\n${onboarding}`;
+const components = `${overview}\n${onboarding}`;
 
 /** Remove comentários e hooks estáveis antes de procurar classes legadas. */
 const semComentarios = (source) => source
@@ -41,7 +40,6 @@ test("a Visão geral carrega o CSS isolado depois do tema e do legado", () => {
 
 test("não existe nenhuma classe ov-* nos componentes da Visão geral", () => {
   assert.deepEqual(classesLegadas(overview), []);
-  assert.deepEqual(classesLegadas(widgets), []);
   assert.deepEqual(classesLegadas(onboarding), []);
   assert.deepEqual(classesLegadas(page), []);
   assert.doesNotMatch(components, /\bvx-[a-z0-9-]+/);
@@ -148,8 +146,7 @@ test("o layout da Visão geral usa larguras cheias e colunas equilibradas", () =
   assert.equal(colunasIrma.length, 4, "as quatro seções devem dividir a grade 50/50");
   assert.doesNotMatch(overview, /col-span-2 grid content-start gap-4 rounded-xl/);
 
-  // Widgets em colunas proporcionais (3/4/5) e uma coluna no mobile; onboarding em 2 passos.
-  assert.match(widgets, /<section className="grid grid-cols-12 gap-4 bg-transparent max-md:grid-cols-1"/);
+  // Onboarding em 2 passos.
   assert.match(onboarding, /<ol className="grid grid-cols-1 gap-2\.5 sm:grid-cols-2">/);
 
   // Nenhuma das grades antigas que causavam 4+2 ou colunas estreitas.
@@ -165,7 +162,7 @@ test("a Visão geral usa apenas a paleta documentada mapeada no preset", () => {
   const aliases = /\b(?:bg|text|border|from|to|via|stroke|fill)-(?:surface(?:-\d+)?|ink(?:-secondary|-muted)?|line(?:-strong|-soft|-footer|-hover)?|brand(?:-soft|-ink|-strong|-contrast)?|danger|accent|focus|selection|overlay(?:-soft)?|topbar|hover|sidebar(?:-on|-line|-muted|-text|-thumb)?|success(?:-soft)?|warning(?:-soft)?)\b/;
   // Os alias semânticos são permitidos no cartão dos Primeiros passos, que segue
   // o padrão .card/.tool-box com tokens de superfície, borda e texto.
-  assert.doesNotMatch(`${overview}\n${widgets}`, aliases);
+  assert.doesNotMatch(overview, aliases);
   for (const token of ["rounded-lg border border-line bg-surface", "bg-surface-2", "text-ink", "p-3.5", "dark:bg-slate-800", "dark:bg-sky-400/15 dark:text-sky-400"]) {
     assert.ok(onboarding.includes(token), `o cartão dos Primeiros passos perdeu ${token}`);
   }
@@ -217,10 +214,9 @@ test("as seções da Visão geral são planas e os blocos de boas-vindas ficam l
     assert.ok(source.includes("dark:border-slate-800 dark:bg-slate-900"), `a seção ${label} não tem borda de card no dark`);
   }
 
-  // As grades de widgets e de inteligência são transparentes: quem pinta fundo
-  // é o card filho, nunca a grade intermediária.
+  // A grade de inteligência é transparente: quem pinta fundo é o card filho,
+  // nunca a grade intermediária.
   for (const [source, label, classes] of [
-    [widgets, 'aria-label="Seu dia agora"', "grid grid-cols-12 gap-4 bg-transparent max-md:grid-cols-1"],
     [overview, 'aria-label="Inteligência da operação"', "grid grid-cols-2 gap-5 bg-transparent ov-laptop:grid-cols-1"],
   ]) {
     assert.ok(source.includes(label), `a seção ${label} perdeu o rótulo`);
@@ -240,26 +236,12 @@ test("as seções da Visão geral são planas e os blocos de boas-vindas ficam l
   assert.doesNotMatch(onboarding, /dark:bg-slate-800 dark:text-blue-300/);
 });
 
-test("o relógio mantém o fundo claro em todos os temas", () => {
-  const clock = widgets.match(/function ClockWidget\(\)[\s\S]*?\n\}/)?.[0] ?? "";
-  assert.ok(clock.includes('aria-label="Relógio e data de hoje"'));
-  assert.ok(clock.includes("bg-linear-to-br from-blue-50 to-blue-100"));
-  assert.ok(clock.includes("text-blue-700"));
-  assert.doesNotMatch(clock, /indigo-|dark:from-slate-900|dark:to-slate-900|dark:text-blue-200|dark:text-slate-300/);
-  assert.ok(clock.includes("border-gray-200"), "a borda usa a linha do tema");
-});
-
-test("linhas divisórias fecham cabeçalhos, gráficos e calendário da Visão geral", () => {
+test("linhas divisórias fecham cabeçalhos e gráficos da Visão geral", () => {
   assert.ok(overview.includes("border-b border-gray-200"), "Inteligência perdeu a linha do cabeçalho no claro");
   assert.ok(overview.includes("dark:border-slate-800"), "Inteligência perdeu a linha no dark");
-  assert.ok(widgets.includes("border-b border-purple-200"), "widgets perdeu a linha do cabeçalho no claro");
-  assert.ok(widgets.includes("dark:border-slate-700"), "widgets perdeu a linha no dark");
   assert.ok(overview.includes("grid min-w-0 gap-3 border-b border-gray-200 pb-3 dark:border-slate-800"));
   assert.ok(overview.includes("grid min-w-0 content-start gap-1.5 border-b border-gray-200 pb-3 dark:border-slate-800"));
   assert.ok(overview.includes("border-b border-gray-200 pb-2.5 last:border-b-0 dark:border-slate-800"));
-  assert.ok(widgets.includes("border-b border-purple-200 pb-1"));
-  assert.ok(widgets.includes("border-b border-purple-100"));
-  assert.ok(widgets.includes("border-t border-purple-200 pt-2.5"));
 });
 
 test("nenhuma classe da Visão geral termina em -card nem herda .content-card", () => {

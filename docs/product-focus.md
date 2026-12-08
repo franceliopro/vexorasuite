@@ -1,5 +1,17 @@
 # Escopo operacional aprovado — Véxora
 
+## Decisão de 2026-12-08 — Véxora inspirada no GoHighLevel, sem pontas soltas
+
+As demandas mais recentes vencem divergências anteriores deste documento, sem perder o que já foi concluído (limpeza de Payload/Directus/Tauri/sites do núcleo, assinatura própria de contratos, fatia acadêmica da Faeter, financeiro por empresa). A Véxora não copia o GoHighLevel inteiro: extrai o que faz a operação funcionar ponta a ponta — captar → responder → qualificar → agendar → lembrar → follow-up → contratar/pagar → atender → medir.
+
+Peças distintas, sem virar uma tela de IA confusa: **Pergunte a IA** (copiloto interno do usuário), **Agentes de IA/chatbot** (conversam com leads/clientes, qualificam e agendam), **AI Studio** (cria páginas, formulários e experiências de captação/agendamento) e **Assistente pessoal + copilot de conversa** preservados. O modelo Muse entra só como provedor opcional via Meta Model API, ao lado de OpenRouter, OpenAI, Gemini e Claude, com chave configurada e seleção explícita; o agente pessoal do proprietário não é embutido no produto. A camada de ações/API pronta para conector/MCP é o caminho para um agente externo autorizado agir com escopos, aprovação de ações críticas e auditoria — sem prometer catálogo oficial antes de existir caminho confirmado.
+
+Modelo único: empresa com perfil e módulos contratados; pessoa/lead único por telefone, e-mail e IDs de canal, com origem/UTM/campanha/consentimento, responsável, etapa e próxima ação; conversa, oportunidade/caso, agendamento, tarefa, lembrete, automação, agente, contrato/pagamento e linha do tempo única ligados ao mesmo registro. Nenhum botão termina em beco: toda ação relevante atualiza o objeto, registra na linha do tempo, define a próxima ação ou encerra explicitamente o fluxo. Menus por perfil contratado: Rastreabem, Fermata, Faeter e Véxora agência não veem a mesma coisa; módulo não contratado some do menu e é negado na rota; empresa legada sem entitlements materializados não é travada antes de materializar seus módulos reais.
+
+Removido nesta decisão: Widgets decorativos (relógio/clima/calendário) e artefatos acessórios confirmados. Agenda só para reunião de lead, atendimento de cliente ou compromisso da equipe, com responsável e vínculo real; Tarefas só como ação executável com responsável, prazo e conclusão; Lembretes só ligados a agendamento, tarefa, cobrança, contrato ou compromisso real. Automações começam por receitas prontas e configuráveis, não por builder genérico. Preservados: Zernio oficial, financeiro por empresa (Asaas, InfinitePay no modelo de link mensal gerado pela Véxora, Stripe oculto), SearXNG até teste real de resultados, e nenhum dado/tabela de produção é apagado sem fatia própria.
+
+Ordem de implantação: Fatia 0 fundação sem pontas soltas (tabela única de rotas/menus/permissões/perfis, remoção de Widgets/artefatos, dedupe e linha do tempo do lead); Fatia 1 captação e atendimento; Fatia 2 agenda, tarefas, lembretes e follow-up; Fatia 3 chatbot e agentes de IA; Fatia 4 Pergunte a IA; Fatia 5 AI Studio de captação; Fatia 6 camada Muse/conector; Fatia 7 agência, campanhas e tráfego.
+
 ## Decisão de 2026-12-07 — perfis reais e remoção do desnecessário
 
 A Véxora passa a operar com núcleo comum pequeno e perfil por empresa. Cada cliente vê somente o que contratou; módulo fora do perfil não aparece no menu e é bloqueado por permissão/entitlement. Referência de produto: um GoHighLevel mais simplificado e amigável, sem inventar janelas, campos ou funções.

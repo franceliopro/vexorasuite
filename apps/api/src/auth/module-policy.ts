@@ -82,7 +82,7 @@ export function routeModules(path: string, method: string): string[] {
       : ["SETTINGS", "MARKETING", "CRM"];
   if (/^contacts\/profile-config/.test(p))
     return ["INBOX", "CRM", "SETTINGS", "MARKETING"];
-  if(/^contacts\/[^/]+\/(profile|history)$/.test(p))return ['INBOX','CRM'];
+  if(/^contacts\/[^/]+\/(profile|history|timeline)$/.test(p))return ['INBOX','CRM'];
   if (/^contacts(?:\/|$)|^crm(?:\/|$)|^reports(?:\/|$)/.test(p)) return ["CRM"];
   // Fichas e contratos também são capacidade da escola, sem conceder o módulo CRM.
   if (/^documents(?:\/|$)/.test(p)) return ["CRM", "SCHOOL"];

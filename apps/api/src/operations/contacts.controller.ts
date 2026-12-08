@@ -14,6 +14,7 @@ import { assignedConversationScope } from "./conversation-visibility";
 import { accessiblePipeline, contactPipelineAccess } from "./crm-pipelines.controller";
 import { bindContactIdentity } from "./contact-identity";
 import { nextCardPosition, parseCardPosition, placeCrmCard } from "./crm-card-position";
+import { applyLeadAttribution, buildLeadTimeline, leadIdentityKeys, nextLeadAction, normalizeEmail, normalizePhoneDigits } from "./lead-foundation";
 
 const CRM_STAGES = ["new", "qualification", "proposal"] as const;
 type CrmStage = (typeof CRM_STAGES)[number];
@@ -327,6 +328,61 @@ export class ContactsController {
     }));
   }
 
+  @Get(":id/timeline")
+  async timeline(@Req() request: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string) {
+    await contactPipelineAccess(this.prisma, request, id);
+    const contact = await this.prisma.contact.findFirst({
+      where: { id, tenantId: request.user.tenantId },
+      select: { id: true, source: true, metadata: true },
+    });
+    if (!contact) throw new BadRequestException("Contato não encontrado nesta empresa.");
+    const [audit, conversations, tasks, payments] = await Promise.all([
+      this.prisma.auditLog.findMany({
+        where: { tenantId: request.user.tenantId, entityId: id, entityType: { in: ["contact", "Contact"] } },
+        select: { id: true, action: true, createdAt: true, details: true },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+      this.prisma.conversation.findMany({
+        where: { tenantId: request.user.tenantId, contactId: id },
+        select: { id: true, status: true, channel: true, createdAt: true, assignee: { select: { name: true } } },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+      this.prisma.workTask.findMany({
+        where: { tenantId: request.user.tenantId, contactId: id },
+        select: { id: true, title: true, status: true, dueAt: true, createdAt: true, assigneeId: true },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+      this.prisma.payment.findMany({
+        where: { tenantId: request.user.tenantId, contactId: id },
+        select: { id: true, status: true, createdAt: true },
+        orderBy: { createdAt: "desc" },
+        take: 100,
+      }),
+    ]);
+    const metadata = contact.metadata && typeof contact.metadata === "object" && !Array.isArray(contact.metadata)
+      ? contact.metadata as Prisma.JsonObject
+      : {};
+    const owner = conversations.find((conversation) => conversation.assignee?.name)?.assignee?.name || null;
+    return {
+      contactId: contact.id,
+      source: contact.source,
+      leadOrigin: metadata.leadOrigin ?? null,
+      attribution: metadata.attribution ?? null,
+      consent: metadata.consent ?? null,
+      owner,
+      nextAction: nextLeadAction(tasks),
+      events: buildLeadTimeline({
+        audit,
+        conversations: conversations.map((conversation) => ({ ...conversation, assigneeName: conversation.assignee?.name || null })),
+        tasks,
+        payments,
+      }),
+    };
+  }
+
   @Post(":id/identities/rebind")
   async rebindIdentity(
     @Req() request: AuthenticatedRequest,
@@ -588,8 +644,78 @@ export class ContactsController {
   @Post()
   async create(@Req() request: AuthenticatedRequest, @Query("pipelineId") pipelineId: string | undefined, @Body() input: CreateContactDto) {
     if (pipelineId) await accessiblePipeline(this.prisma, request, pipelineId);
-    const phone = input.phone?.replace(/\D/g, "") || null;
-    const contact = await this.prisma.$transaction(async tx => {
+    const phone = normalizePhoneDigits(input.phone);
+    const email = normalizeEmail(input.email);
+    const externalId = input.externalId?.trim() || null;
+    const source = input.source?.trim() || null;
+    const identityKeys = leadIdentityKeys({ phone, email, externalId });
+    const result = await this.prisma.$transaction(async tx => {
+      // Serializa criações concorrentes da mesma pessoa nesta empresa.
+      for (const key of identityKeys) {
+        await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtextextended(${request.user.tenantId + ":lead:" + key}, 0))`;
+      }
+      const or: Prisma.ContactWhereInput[] = [
+        ...(externalId ? [{ externalId }] : []),
+        ...(phone ? [{ phone: { in: [phone, "+" + phone] } }] : []),
+        ...(email ? [{ email: { equals: email, mode: "insensitive" as const } }] : []),
+      ];
+      const candidates = or.length
+        ? await tx.contact.findMany({ where: { tenantId: request.user.tenantId, OR: or }, take: 10 })
+        : [];
+      const identityContactIds = phone || externalId
+        ? (await tx.contactIdentity.findMany({
+            where: {
+              tenantId: request.user.tenantId,
+              revokedAt: null,
+              OR: [
+                ...(externalId ? [{ externalId }] : []),
+                ...(phone ? [{ phone: { in: [phone, "+" + phone] } }] : []),
+              ],
+            },
+            select: { contactId: true },
+            take: 10,
+          })).map((row) => row.contactId)
+        : [];
+      const knownIds = new Set(candidates.map((candidate) => candidate.id));
+      const extraIds = [...new Set(identityContactIds)].filter((contactId) => !knownIds.has(contactId));
+      if (extraIds.length) {
+        candidates.push(...await tx.contact.findMany({
+          where: { tenantId: request.user.tenantId, id: { in: extraIds } },
+          take: 10,
+        }));
+      }
+      if (candidates.length > 1) {
+        throw new BadRequestException("Telefone, e-mail ou identificador apontam para contatos diferentes nesta empresa. A mesclagem precisa ser confirmada separadamente.");
+      }
+      const existing = candidates[0];
+      if (existing) {
+        const metadata = applyLeadAttribution(existing.metadata, {
+          attribution: input.attribution ?? null,
+          consent: input.consent ?? null,
+          source,
+        });
+        const updated = await tx.contact.update({
+          where: { id: existing.id },
+          data: {
+            ...(existing.phone || !phone ? {} : { phone }),
+            ...(existing.email || !email ? {} : { email }),
+            ...(existing.source || !source ? {} : { source }),
+            ...(existing.externalId || !externalId ? {} : { externalId }),
+            metadata: metadata as Prisma.InputJsonObject,
+          },
+        });
+        await tx.auditLog.create({
+          data: {
+            tenantId: request.user.tenantId,
+            userId: request.user.sub,
+            action: "contact.deduplicated",
+            entityType: "contact",
+            entityId: updated.id,
+            details: { matchedKeys: identityKeys },
+          },
+        });
+        return { contact: updated, deduplicated: true };
+      }
       const crmPosition = await nextCardPosition(tx, {
         tenantId: request.user.tenantId,
         pipelineId: pipelineId ?? null,
@@ -602,9 +728,14 @@ export class ContactsController {
           crmPosition,
           name: input.name.trim(),
           phone,
-          email: input.email?.trim().toLowerCase() || null,
-          source: input.source?.trim() || null,
-          externalId: input.externalId?.trim() || null,
+          email,
+          source,
+          externalId,
+          metadata: applyLeadAttribution({}, {
+            attribution: input.attribution ?? null,
+            consent: input.consent ?? null,
+            source,
+          }) as Prisma.InputJsonObject,
         },
       });
       await tx.auditLog.create({
@@ -617,14 +748,13 @@ export class ContactsController {
           details: { pipelineId: pipelineId || null, source: created.source || null, hasPhone: Boolean(phone), hasEmail: Boolean(created.email) },
         },
       });
-      return created;
+      return { contact: created, deduplicated: false };
     });
-    this.events.publish(request.user.tenantId, "contact.created", {
-      id: contact.id,
-      name: contact.name,
-      phone: contact.phone,
+    this.events.publish(request.user.tenantId, result.deduplicated ? "contact.updated" : "contact.created", {
+      id: result.contact.id,
+      name: result.contact.name,
+      phone: result.contact.phone,
     });
-    return contact;
+    return { ...result.contact, deduplicated: result.deduplicated };
   }
 }
-

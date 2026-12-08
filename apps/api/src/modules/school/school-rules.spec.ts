@@ -11,6 +11,7 @@ import {
   isUuid,
   isoDate,
   optionalInteger,
+  subjectProgressSummary,
   text,
   youtubeEmbed,
 } from "./school-rules";
@@ -48,6 +49,13 @@ describe("Gestão escolar — regras determinísticas", () => {
     ]);
     expect(stats.students).toMatchObject({ sessions: 3, present: 1, absences: 2, percentage: 33 });
     expect(stats.teachers).toMatchObject({ sessions: 2, present: 2, absences: 0, percentage: 100 });
+  });
+
+  it("resume matérias pendentes e cumpridas do prontuário", () => {
+    expect(subjectProgressSummary([
+      { status: "PENDING" }, { status: "PENDING" }, { status: "COMPLETED" },
+    ])).toEqual({ pending: 2, completed: 1, total: 3 });
+    expect(subjectProgressSummary([])).toEqual({ pending: 0, completed: 0, total: 0 });
   });
 
   it("valida entradas sem aceitar valores ambíguos", () => {

@@ -64,3 +64,15 @@ duplicidade auditável, sem sobrescrever a baixa. Depende em produção de:
 empresa com provedor contratado InfinitePay, InfiniteTag/API Key configuradas
 na integração, matrícula ativa com mensalidade e próximo vencimento,
 telefone do aluno/responsável, sessão WhatsApp conectada e agendador ativo.
+
+## Faeter — prontuário acadêmico (2026-12-07)
+
+A escola ganha prontuário do aluno reaproveitando presença/faltas, cursos/
+matérias, notas e matrícula existentes: matérias podem ser marcadas como
+pendentes (falta cumprir/repor, inclusive para quem entra meses depois do
+início) ou cumpridas, com resumo claro do que falta. Evasão/desistência muda
+a matrícula para `DROPPED_OUT` com data, motivo e autor, preservando
+histórico e financeiro; cobrança mensal só roda para matrícula ativa e a
+reativação mantém o registro da evasão anterior. Próximas fatias Faeter, fora
+desta: aulas do YouTube atrás de login do aluno, provas com nota em tempo
+real e PDF com gráficos via WhatsApp, e PDF padronizado de aprovação EJA.

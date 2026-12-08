@@ -44,6 +44,7 @@ function fixture() {
     rooms: [{ id: ROOM, tenantId: TENANT, name: "Sala 1", capacity: 20, active: true }],
     classes: [{ id: CLASS, tenantId: TENANT, courseId: SUBJECT, teacherId: TEACHER, roomId: ROOM, name: "Piano I", weekday: 3, startTime: "18:00", durationMinutes: 60, active: true }],
     enrollments: [],
+    subjectProgress: [],
     sessions: [],
     attendances: [],
     lessonPlans: [],
@@ -93,6 +94,24 @@ function fixture() {
         const row = { id: ENROLL, ...data };
         state.enrollments.push(row);
         return row;
+      }),
+      update: jest.fn(async ({ where, data }: any) => {
+        const row = state.enrollments.find((item: any) => item.id === where.id);
+        if (row) Object.assign(row, data);
+        return row ?? null;
+      }),
+    },
+    schoolSubjectProgress: {
+      findFirst: jest.fn(async ({ where }: any) => state.subjectProgress.find((row: any) => matches(row, where)) ?? null),
+      create: jest.fn(async ({ data }: any) => {
+        const row = { id: NEW_PLAN, ...data };
+        state.subjectProgress.push(row);
+        return row;
+      }),
+      update: jest.fn(async ({ where, data }: any) => {
+        const row = state.subjectProgress.find((item: any) => item.id === where.id);
+        if (row) Object.assign(row, data);
+        return row ?? null;
       }),
     },
     schoolSession: {
@@ -374,6 +393,68 @@ describe("Gestão escolar — escrita tenant-scoped", () => {
     await expect(service.recordAttendance({ sessionId: SESSION, personKind: "TEACHER", personId: OTHER_TEACHER, status: "PRESENT" }, TENANT, "OWNER", USER)).rejects.toThrow("não leciona");
     await expect(service.recordAttendance({ sessionId: SESSION, personKind: "STUDENT", personId: STUDENT, status: "PRESENT" }, OTHER, "OWNER", USER)).rejects.toThrow(/Registro não encontrado.*Aula/);
     expect(tx.$queryRaw.mock.calls.length).toBeGreaterThanOrEqual(3);
+  });
+});
+
+
+describe("Gestão escolar — prontuário, pendências e evasão", () => {
+  it("marca matéria pendente e depois cumprida sem duplicar", async () => {
+    const { service, state } = fixture();
+    await service.createRecord(enrollmentBody(), TENANT, "OWNER", USER);
+    const pending = await service.setSubjectProgress(
+      ENROLL,
+      { subjectId: SUBJECT, status: "PENDING", note: "Entrou depois do início" },
+      TENANT, "OWNER", USER,
+    );
+    expect(pending).toMatchObject({ tenantId: TENANT, enrollmentId: ENROLL, subjectId: SUBJECT, status: "PENDING", completedAt: null });
+    const completed = await service.setSubjectProgress(
+      ENROLL,
+      { subjectId: SUBJECT, status: "COMPLETED" },
+      TENANT, "OWNER", USER,
+    );
+    expect(completed!.status).toBe("COMPLETED");
+    expect(completed!.completedAt).toBeInstanceOf(Date);
+    expect(state.subjectProgress).toHaveLength(1);
+    await expect(service.setSubjectProgress(
+      ENROLL, { subjectId: SUBJECT, status: "PENDING" }, OTHER, "OWNER", USER,
+    )).rejects.toThrow(/Registro não encontrado.*Matrícula/);
+    await expect(service.setSubjectProgress(
+      ENROLL, { subjectId: SUBJECT, status: "PENDING" }, TENANT, "AGENT", USER,
+    )).rejects.toThrow(/responsáveis/);
+  });
+
+  it("recusa matéria de outro curso", async () => {
+    const { service, state } = fixture();
+    await service.createRecord(enrollmentBody(), TENANT, "OWNER", USER);
+    const otherSubject = "12121212-1212-4212-8212-121212121212";
+    state.courses.push({ id: otherSubject, tenantId: TENANT, kind: "SUBJECT", name: "Outra", parentId: NEW_COURSE, active: true });
+    await expect(service.setSubjectProgress(
+      ENROLL, { subjectId: otherSubject, status: "PENDING" }, TENANT, "OWNER", USER,
+    )).rejects.toThrow(/não pertence ao curso/);
+    expect(state.subjectProgress).toHaveLength(0);
+  });
+
+  it("registra evasão preservando matrícula/financeiro e permite reativar", async () => {
+    const { service, state } = fixture();
+    await service.createRecord(enrollmentBody(), TENANT, "OWNER", USER);
+    const dropped = await service.recordDropout(
+      ENROLL, { reason: "Mudança de cidade", dropoutAt: "2026-12-07" }, TENANT, "OWNER", USER,
+    );
+    expect(dropped).toMatchObject({
+      id: ENROLL,
+      status: "DROPPED_OUT",
+      dropoutReason: "Mudança de cidade",
+      dropoutRecordedById: USER,
+      tuitionAmountCents: 9900,
+      contractTotalCents: 99000,
+    });
+    expect(state.enrollments).toHaveLength(1);
+    const again = await service.recordDropout(ENROLL, { reason: "Outro" }, TENANT, "OWNER", USER);
+    expect(again!.dropoutReason).toBe("Mudança de cidade");
+    const reactivated = await service.reactivateEnrollment(ENROLL, TENANT, "OWNER");
+    expect(reactivated).toMatchObject({ status: "ACTIVE", dropoutReason: "Mudança de cidade" });
+    await expect(service.reactivateEnrollment(ENROLL, TENANT, "OWNER")).rejects.toThrow(/Só matrícula evadida/);
+    await expect(service.recordDropout(ENROLL, {}, OTHER, "OWNER", USER)).rejects.toThrow(/Registro não encontrado.*Matrícula/);
   });
 });
 

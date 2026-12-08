@@ -1,4 +1,4 @@
-import { Injectable, Logger } from "@nestjs/common";
+import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { paymentProviderOf } from "../../auth/entitlements";
 import {
@@ -8,6 +8,7 @@ import {
   balanceOf,
   paymentReminderOccurrences,
   penaltyForBreach,
+  subjectProgressSummary,
   teacherReminderAt,
 } from "./school-rules";
 import { defaultCoverFileName, isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
@@ -51,6 +52,7 @@ export class SchoolReadService {
       billingPolicies,
       paymentReceipts,
       tuitionCharges,
+      subjectProgress,
       tenantRow,
     ] = await Promise.all([
       this.safe("Cursos", () => this.prisma.schoolCourse.findMany({ where: { tenantId }, orderBy: { name: "asc" }, take: 500 }), [], warnings),
@@ -68,6 +70,7 @@ export class SchoolReadService {
       this.safe("Política de cobrança", () => this.prisma.schoolBillingPolicy.findMany({ where: { tenantId }, take: 5 }), [], warnings),
       this.safe("Recebimentos", () => this.prisma.schoolPaymentReceipt.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 500 }), [], warnings),
       this.safe("Mensalidades", () => this.prisma.schoolTuitionCharge.findMany({ where: { tenantId }, orderBy: { dueDate: "desc" }, take: 500 }), [], warnings),
+      this.safe("Matérias do prontuário", () => this.prisma.schoolSubjectProgress.findMany({ where: { tenantId }, orderBy: { updatedAt: "desc" }, take: 1000 }), [], warnings),
       this.safe("Empresa", () => this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { entitlements: true } }), null, warnings),
     ]);
 
@@ -220,9 +223,123 @@ export class SchoolReadService {
       paymentProvider: paymentProviderOf(tenantRow?.entitlements),
       paymentReceipts: paymentReceipts.filter((receipt) => !receipt.voidedAt),
       tuitionCharges,
+      subjectProgress,
       balances,
       stats: attendanceStats(attendances as AttendanceLike[]),
       warnings: warnings.filter((warning) => !warning.startsWith("Resumos indisponível nesta instalação.")),
+    };
+  }
+
+
+  /**
+   * Prontuário consolidado do aluno no tenant da sessão: matrículas (inclusive
+   * evadidas), presença/faltas com matéria/curso, matérias pendentes/cumpridas
+   * e notas. Nada é inferido de outro tenant.
+   */
+  async studentRecord(tenantId: string, studentId: string) {
+    const student = await this.prisma.schoolPerson.findFirst({
+      where: { id: studentId, tenantId, kind: "STUDENT" },
+    });
+    if (!student) throw new NotFoundException("Registro não encontrado nesta empresa: Aluno.");
+    const enrollments = await this.prisma.schoolEnrollment.findMany({
+      where: { tenantId, studentId },
+      orderBy: { createdAt: "desc" },
+      take: 100,
+    });
+    const enrollmentIds = enrollments.map((item) => item.id);
+    const classIds = [...new Set(enrollments.map((item) => item.classId))];
+    const [classes, attendances, subjectProgress, grades] = await Promise.all([
+      this.prisma.schoolClass.findMany({ where: { tenantId, id: { in: classIds } }, take: 100 }),
+      this.prisma.schoolAttendance.findMany({
+        where: { tenantId, personKind: "STUDENT", personId: studentId },
+        orderBy: { recordedAt: "desc" },
+        take: 1000,
+      }),
+      this.prisma.schoolSubjectProgress.findMany({
+        where: { tenantId, enrollmentId: { in: enrollmentIds } },
+        orderBy: { updatedAt: "desc" },
+        take: 1000,
+      }),
+      this.prisma.schoolGrade.findMany({
+        where: { tenantId, studentId },
+        orderBy: { evaluationDate: "desc" },
+        take: 500,
+      }),
+    ]);
+    const sessionIds = [...new Set(attendances.map((item) => item.sessionId))];
+    const sessions = await this.prisma.schoolSession.findMany({
+      where: { tenantId, id: { in: sessionIds } },
+      take: 1000,
+    });
+    const courseIds = [...new Set([
+      ...classes.map((item) => item.courseId),
+      ...subjectProgress.map((item) => item.subjectId),
+    ])];
+    const courses = await this.prisma.schoolCourse.findMany({
+      where: { tenantId, id: { in: courseIds } },
+      take: 500,
+    });
+    const parentIds = [...new Set(courses.map((item) => item.parentId).filter((id): id is string => Boolean(id)))];
+    const parents = await this.prisma.schoolCourse.findMany({
+      where: { tenantId, id: { in: parentIds } },
+      take: 500,
+    });
+    const courseById = new Map<string, (typeof courses)[number]>(
+      [...courses, ...parents].map((item) => [item.id, item] as const),
+    );
+    const classById = new Map<string, (typeof classes)[number]>(
+      classes.map((item) => [item.id, item] as const),
+    );
+    const sessionById = new Map<string, (typeof sessions)[number]>(
+      sessions.map((item) => [item.id, item] as const),
+    );
+    const courseLabel = (courseId?: string | null) => {
+      const course = courseId ? courseById.get(courseId) : null;
+      if (!course) return null;
+      const parent = course.parentId ? courseById.get(course.parentId) : null;
+      return parent ? `${parent.name} · ${course.name}` : course.name;
+    };
+    const attendanceHistory = attendances.map((record) => {
+      const session = sessionById.get(record.sessionId);
+      const schoolClass = session ? classById.get(session.classId) : null;
+      return {
+        ...record,
+        sessionDate: session?.sessionDate ?? null,
+        classId: session?.classId ?? null,
+        courseId: schoolClass?.courseId ?? null,
+        courseName: courseLabel(schoolClass?.courseId),
+      };
+    });
+    const present = attendanceHistory.filter((item) => item.status === "PRESENT" || item.status === "MAKEUP").length;
+    const absences = attendanceHistory.filter((item) => item.status === "ABSENT" || item.status === "JUSTIFIED").length;
+    return {
+      student,
+      enrollments: enrollments.map((enrollment) => {
+        const schoolClass = classById.get(enrollment.classId);
+        const progress = subjectProgress
+          .filter((item) => item.enrollmentId === enrollment.id)
+          .map((item) => ({ ...item, subjectName: courseById.get(item.subjectId)?.name ?? null }));
+        return {
+          ...enrollment,
+          className: schoolClass?.name ?? null,
+          courseId: schoolClass?.courseId ?? null,
+          courseName: courseLabel(schoolClass?.courseId),
+          teacherId: schoolClass?.teacherId ?? null,
+          subjectProgress: progress,
+          subjectSummary: subjectProgressSummary(progress),
+        };
+      }),
+      attendance: {
+        present,
+        absences,
+        percentage: present + absences ? Math.round((present / (present + absences)) * 100) : 0,
+        history: attendanceHistory,
+      },
+      subjectSummary: subjectProgressSummary(subjectProgress),
+      grades: grades.map((grade) => ({
+        ...grade,
+        courseName: courseLabel(classById.get(grade.classId)?.courseId),
+      })),
     };
   }
 

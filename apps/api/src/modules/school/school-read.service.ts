@@ -190,7 +190,7 @@ export class SchoolReadService {
     // Catálogo padrão é só da escola de música (Fermata). Escola acadêmica
     // (Faeter) cadastra os próprios cursos: nenhum curso de música é
     // sugerido nem semeado nela.
-    const segmentId = segmentIdFromIntegrations((tenantRow as { integrations?: unknown } | null)?.integrations);
+    const segmentId = segmentIdFromIntegrations(tenantRow?.integrations);
     const defaults = segmentId === "music-school" ? musicSchoolDefaultCourses() : [];
     const order = new Map<string, number>(defaults.map((course, index) => [course.name, index]));
     const orderedCourses = [...courses].sort((left, right) => {
@@ -353,7 +353,7 @@ export class SchoolReadService {
    * O dono da escola cadastra os cursos que realmente oferece; esta lista é apenas sugestão inicial.
    * Escola acadêmica (Faeter) recebe lista vazia: catálogo próprio, sem cursos de música.
    */
-  async defaultCourses(tenantId: string) {
+  async defaultCourses(tenantId: string): Promise<ReturnType<typeof musicSchoolDefaultCourses>> {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
       select: { integrations: true },

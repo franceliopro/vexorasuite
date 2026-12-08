@@ -1101,7 +1101,7 @@ export class SchoolService {
    * cursos padrão mesmo quando o valor gravado é outro.
    * Nenhuma ação externa é executada.
    */
-  async seedDefaultCourses(tenantId: string, role: string, userId: string, options: { forceCovers?: boolean } = {}) {
+  async seedDefaultCourses(tenantId: string, role: string, userId: string, options: { forceCovers?: boolean } = {}): Promise<{ created: number; updated: number; total: number; courses: any[] }> {
     if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem gerenciar a escola.");
     // Catálogo padrão é exclusivo da escola de música (Fermata). Escola
     // acadêmica (Faeter) ou segmento desconhecido: nada é criado nem

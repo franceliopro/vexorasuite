@@ -150,6 +150,7 @@ export function moveBlock(blocks: ContractBlock[], from: number, to: number): Co
   if (from === to || from < 0 || to < 0 || from >= blocks.length || to >= blocks.length) return blocks;
   const next = [...blocks];
   const [moved] = next.splice(from, 1);
+  if (!moved) return blocks;
   next.splice(to, 0, moved);
   return next;
 }

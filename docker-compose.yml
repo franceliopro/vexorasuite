@@ -338,13 +338,6 @@ services:
       retries: 10
 
 
-  # Institutional site for the company (static HTML). Built from the repo so the
-  # content ships inside the image instead of depending on a bind mount.
-  institucional:
-    build: ./sites/institucional
-    restart: unless-stopped
-    expose:
-      - "80"
 
   waha:
     image: ${WAHA_IMAGE:-devlikeapro/waha:gows}

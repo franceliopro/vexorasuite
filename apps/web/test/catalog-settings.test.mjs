@@ -21,7 +21,7 @@ test("a gestão do catálogo respeita OWNER e ADMIN", () => {
   assert.match(component, /canManage: boolean/);
   assert.match(component, /if \(!canManage\) return/);
   assert.match(component, /Somente OWNER e ADMIN podem alterar o catálogo/);
-  assert.match(home, /<CatalogSettings canManage=\{canManage\} initialItemId=\{catalogEditId\} backLabel=\{catalogBackLabel\} onBack=\{closeCatalog\} \/>/);
+  assert.match(home, /<CatalogSettings canManage=\{canManage\} initialItemId=\{catalogEditId\} backLabel=\{catalogBackLabel\} onBack=\{closeCatalog\} paymentProvider=\{effectivePaymentProvider\} \/>/);
   assert.match(home, /const canManage = \["OWNER", "ADMIN"\]/);
 });
 

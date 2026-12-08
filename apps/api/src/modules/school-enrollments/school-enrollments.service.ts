@@ -1369,7 +1369,7 @@ export class SchoolEnrollmentsService {
       const updated = await this.prisma.schoolSignatureRequest.update({
         where: { id: existing.id },
         data: {
-          title, body: contractBody, fields,
+          title, body: contractBody, fields: JSON.parse(JSON.stringify(fields)),
           documentHash: createHash("sha256").update(contractBody).digest("hex"),
           expiresAt: new Date(Date.now() + 30 * 24 * 60 * 60 * 1000),
         },
@@ -1502,7 +1502,7 @@ export class SchoolEnrollmentsService {
       where: { id: signer.id },
       data: {
         status: "SIGNED", method, typedName: typedName || signer.name,
-        signatureImage: image, consentAt: now, signedAt: now,
+        signatureImage: new Uint8Array(image), consentAt: now, signedAt: now,
         ip: ip.slice(0, 80), userAgent: userAgent.slice(0, 500),
         audit: { consent: true, method, documentHash: request.documentHash },
       },
@@ -1539,7 +1539,7 @@ export class SchoolEnrollmentsService {
     await this.prisma.schoolSignatureRequest.update({
       where: { id: request.id },
       data: {
-        status: "COMPLETED", completedAt: now, finalPdf,
+        status: "COMPLETED", completedAt: now, finalPdf: new Uint8Array(finalPdf),
         finalHash: createHash("sha256").update(finalPdf).digest("hex"),
       },
     });
@@ -1737,7 +1737,7 @@ export class SchoolEnrollmentsService {
       if (submission.envelopeId) {
         await tx.schoolEnvelope.updateMany({
           where: { tenantId, envelopeId: submission.envelopeId },
-          data: { status: "COMPLETED", completedAt: new Date(), raw: legacyPayload ?? {} },
+          data: { status: "COMPLETED", completedAt: new Date(), raw: JSON.parse(JSON.stringify(legacyPayload ?? {})) },
         });
       }
       schoolRecords = await this.materializeSignedRecords(tx, submission, tenantId, submission.link.createdById);

@@ -1,5 +1,5 @@
 import {BusinessTemplatesController} from './business-templates.controller';
-import {SEGMENTS,isSchoolSegment,modulesForSegment,profileForSegment,segmentAgentPrompt,segmentIdFromIntegrations,templateFlow,vocabularyForSegment} from './business-templates';
+import {SEGMENTS,isSchoolSegment,modulesForSegment,profileForSegment,segmentAgentPrompt,resolveSegmentProfile,segmentIdFromIntegrations,templateFlow,vocabularyForSegment} from './business-templates';
 import {validateRuntimeFlow} from '../ai/flow-runtime';
 describe('department presets',()=>{
  const req:any={user:{tenantId:'a',role:'OWNER',sub:'owner'}};
@@ -83,7 +83,8 @@ describe('department presets',()=>{
   expect(profile.vocabulary).not.toHaveProperty('instrumento');
   expect(vocabularyForSegment('school').disciplina).toBe('disciplina');
   const labels=profile.navigation.flatMap(group=>group.items.map(item=>item.label));
-  for(const label of ['Visão geral','Cadastros','Alunos','Cursos','Matrículas','Agenda de aulas','Secretaria','Mensalidades','InfinitePay','Chatbot da escola'])expect(labels).toContain(label);
+  for(const label of ['Visão geral','Alunos','Cursos','Secretaria','Mensalidades','InfinitePay','Chatbot da escola'])expect(labels).toContain(label);
+    for(const label of ['Cadastros','Matrículas','Agenda de aulas','Automações e lembretes','Conexões','Inadimplência','Equipe e acessos'])expect(labels).not.toContain(label);
   expect(labels).not.toContain('CRM');
   const targets=profile.navigation.flatMap(group=>group.items.map(item=>item.target));
   expect(targets).toContain('InfinitePay');
@@ -105,6 +106,13 @@ describe('department presets',()=>{
   expect(segmentIdFromIntegrations({onboarding:{segmentId:'school'}})).toBe('school');
   expect(segmentIdFromIntegrations({segment:{id:'music-school'}})).toBe('music-school');
   expect(segmentIdFromIntegrations(null)).toBe('');
+  // Empresa existente sem segmento salvo/desconhecido, mas com SCHOOL
+  // contratado: perfil acadêmico, sem excluir/recriar a empresa.
+  expect(resolveSegmentProfile(null,['SCHOOL','FINANCE'])?.id).toBe('school');
+  expect(resolveSegmentProfile({onboarding:{segmentId:'education'}},['SCHOOL'])?.overview).toBe('SCHOOL');
+  expect(resolveSegmentProfile({segment:{id:'music-school'}},['SCHOOL'])?.id).toBe('music-school');
+  expect(resolveSegmentProfile({onboarding:{segmentId:'vehicle-tracking'}},['INBOX'])?.overview).toBe('GENERIC');
+  expect(resolveSegmentProfile(null,['INBOX','CRM'])).toBeNull();
  });
  it.each(SEGMENTS.map(s=>[s.id]))('generates an executable draft for %s after channel selection',(id)=>{
  const flow=templateFlow(id);flow.channelIds=['channel'];

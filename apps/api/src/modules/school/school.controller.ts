@@ -48,6 +48,26 @@ export class SchoolController {
     return this.service.updateRecord(body, req.user.tenantId, req.user.role, req.user.sub);
   }
 
+  /** Turma presencial (Faeter): vários alunos, início e professor titular. */
+  @Post("cohorts")
+  createCohort(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.service.createCohort(body ?? {}, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
+  @Post("cohorts/:id/enrollments")
+  enrollCohortStudent(
+    @Req() req: AuthenticatedRequest, @Param("id") id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.service.enrollCohortStudent(id, body ?? {}, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
+  /** Aula da turma: matéria numerada, substituto da aula e chamada coletiva. */
+  @Post("cohort-lessons")
+  recordCohortLesson(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.service.recordCohortLesson(body ?? {}, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
   @Post("attendances")
   recordAttendance(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
     return this.service.recordAttendance(body, req.user.tenantId, req.user.role, req.user.sub);

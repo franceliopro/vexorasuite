@@ -95,29 +95,26 @@ const ACADEMIC_SCHOOL_PROFILE_OVERRIDES: Partial<SegmentProfile> = {
   departments: ['Secretaria', 'Coordenação', 'Docente', 'Tesouraria', 'Direção'],
   flows: ['Matrícula', 'Aula', 'Presença', 'Mensalidade', 'Lembrete', 'Baixa', 'Atendimento'],
   aiUses: [],
+  // Poucos destinos claros: turmas/chamada vivem na Visão geral, matrícula
+  // acontece dentro da turma/aluno e inadimplência é o próprio Financeiro.
+  // "Mais elaborada" é a operação (turmas, matérias, EJA, cursos soltos),
+  // não mais menus que a escola de música.
   navigation: [
     { section: 'ACADÊMICO', items: [
       { label: 'Visão geral', target: 'Visão geral', icon: 'layout-dashboard' },
-      { label: 'Cadastros', target: 'Cadastros', icon: 'folder' },
       { label: 'Alunos', target: 'Alunos', icon: 'users' },
       { label: 'Cursos', target: 'Cursos', icon: 'graduation-cap' },
-      { label: 'Matrículas', target: 'Matrículas', icon: 'file-text' },
-      { label: 'Agenda de aulas', target: 'Calendários', icon: 'calendar' },
     ] },
     { section: 'ATENDIMENTO', items: [
       { label: 'Secretaria', target: 'Atendimento', icon: 'messages' },
       { label: 'Chatbot da escola', target: 'Chatbots', icon: 'sparkles' },
-      { label: 'Automações e lembretes', target: 'Workflows', icon: 'workflow' },
-      { label: 'Conexões', target: 'Conexões', icon: 'share' },
     ] },
     { section: 'FINANCEIRO', items: [
       { label: 'Mensalidades', target: 'Financeiro', icon: 'wallet' },
       { label: 'InfinitePay', target: 'InfinitePay', icon: 'sparkles' },
       { label: 'Asaas', target: 'Asaas', icon: 'wallet' },
-      { label: 'Inadimplência', target: 'Financeiro', icon: 'chart' },
     ] },
     { section: 'SISTEMA', items: [
-      { label: 'Equipe e acessos', target: 'Atendentes', icon: 'users' },
       { label: 'Regras da escola', target: 'Configurações', icon: 'settings' },
     ] },
   ],
@@ -141,6 +138,22 @@ export function profileForSegment(id:string):SegmentProfile {
   if (id === 'music-school') return {...base, ...SCHOOL_PROFILE_OVERRIDES, id, name: base.name, vocabulary: base.vocabulary, modules: base.modules};
   if (id === 'school') return {...base, ...ACADEMIC_SCHOOL_PROFILE_OVERRIDES, id, name: base.name, vocabulary: base.vocabulary, modules: base.modules};
   return base;
+}
+/**
+ * Perfil da empresa já existente. Se o segmento salvo estiver ausente ou
+ * for um id desconhecido (empresa criada antes do perfil acadêmico, ou
+ * integrations sobrescrito), mas o módulo SCHOOL estiver contratado nos
+ * entitlements, a empresa é uma escola: resolve o perfil acadêmico em vez
+ * de cair na home genérica. SCHOOL nunca entra no snapshot padrão, então
+ * sua presença é contratação explícita. Segmento conhecido sempre vence
+ * (Fermata music-school e Rastreabem vehicle-tracking intactos).
+ */
+export function resolveSegmentProfile(integrations:unknown, allowedModules:unknown):SegmentProfile|null {
+  const segmentId=segmentIdFromIntegrations(integrations);
+  if (SEGMENTS.some(item=>item.id===segmentId)) return profileForSegment(segmentId);
+  const modules=Array.isArray(allowedModules)?allowedModules:[];
+  if (modules.includes('SCHOOL')) return profileForSegment('school');
+  return segmentId?profileForSegment(segmentId):null;
 }
 export function segmentAgentPrompt(id:string, department?:keyof typeof DEPARTMENT_PRESETS):string {
  const segment=SEGMENTS.find(item=>item.id===id);

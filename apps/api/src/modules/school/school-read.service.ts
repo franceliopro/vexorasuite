@@ -1,6 +1,6 @@
 import { Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
-import { paymentProviderOf } from "../../auth/entitlements";
+import { paymentProviderForSegment } from "../../auth/entitlements";
 import {
   DEFAULT_BILLING_POLICY,
   attendanceStats,
@@ -225,7 +225,10 @@ export class SchoolReadService {
       notices,
       materials,
       billingPolicy: policy,
-      paymentProvider: paymentProviderOf(tenantRow?.entitlements),
+      paymentProvider: paymentProviderForSegment(
+        tenantRow?.entitlements,
+        segmentId || ((tenantRow?.entitlements as { modules?: unknown } | null)?.modules as string[] | undefined)?.includes("SCHOOL") ? segmentId || "school" : segmentId,
+      ),
       segmentId,
       paymentReceipts: paymentReceipts.filter((receipt) => !receipt.voidedAt),
       tuitionCharges,

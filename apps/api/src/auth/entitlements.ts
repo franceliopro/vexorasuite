@@ -144,6 +144,19 @@ export function paymentProviderOf(raw: unknown): PaymentProvider {
     : {};
   return canonicalPaymentProvider(source.paymentProvider) || "ASAAS";
 }
+/**
+ * Escola acadêmica (Faeter) cobra por InfinitePay: empresa existente criada
+ * sem provedor explícito nos entitlements não pode cair no padrão Asaas.
+ * Escolha explícita sempre vence; os demais segmentos mantêm o padrão.
+ */
+export function paymentProviderForSegment(raw: unknown, segmentId?: string | null): PaymentProvider {
+  const source = raw && typeof raw === "object" && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : {};
+  const explicit = canonicalPaymentProvider(source.paymentProvider);
+  if (explicit) return explicit;
+  return segmentId === "school" ? "INFINITEPAY" : "ASAAS";
+}
 /** Só altera a plataforma de pagamento escolhida, preservando todos os outros entitlements. */
 export function withPaymentProvider(raw: unknown, provider: unknown): Record<string, unknown> {
   const canonical = canonicalPaymentProvider(provider);

@@ -11,7 +11,7 @@ import { ResetPasswordDto } from "./dto/reset-password.dto";
 import { LoginDto } from "./dto/login.dto";
 import { RegisterDto } from "./dto/register.dto";
 import { PrismaService } from "../prisma/prisma.service";
-import { paymentProviderOf } from "./entitlements";
+import { paymentProviderForSegment } from "./entitlements";
 
 @Controller("auth")
 export class AuthController {
@@ -134,6 +134,6 @@ export class AuthController {
     const membership=await this.prisma.membership.findFirst({where:{tenantId:request.user.tenantId,userId:request.user.sub},select:{knownBy:true}});
     const integrations=(tenant as any)?.integrations as Record<string,any>|undefined;
     const tenantView=tenant?{id:tenant.id,name:tenant.name,slug:tenant.slug,kind:tenant.kind,planId:tenant.planId,entitlements:tenant.entitlements,plan:tenant.plan}:null;
-    return { user:user?{...user,fullName:user.name,knownBy:membership?.knownBy||"",name:membership?.knownBy?.trim()||user.name}:user, tenant:tenantView, role: request.user.role, allowedModules:request.user.allowedModules||[], departmentIds:request.user.departmentIds||[], paymentProvider:paymentProviderOf(tenant?.entitlements), segmentProfile:resolveSegmentProfile(integrations,request.user.allowedModules||[]) };
+    return { user:user?{...user,fullName:user.name,knownBy:membership?.knownBy||"",name:membership?.knownBy?.trim()||user.name}:user, tenant:tenantView, role: request.user.role, allowedModules:request.user.allowedModules||[], departmentIds:request.user.departmentIds||[], paymentProvider:paymentProviderForSegment(tenant?.entitlements, resolveSegmentProfile(integrations,request.user.allowedModules||[])?.id), segmentProfile:resolveSegmentProfile(integrations,request.user.allowedModules||[]) };
   }
 }

@@ -490,7 +490,7 @@ export function SchoolExperience({
 
       {tab !== "home" ? navTiles : null}
 
-      {tab === "lesson" && academic ? (
+      {(tab === "lesson" || tab === "history" || tab === "enrollments") && academic ? (
         <SchoolCohortWorkspace
           courses={courses}
           people={people}
@@ -608,7 +608,7 @@ export function SchoolExperience({
         </div>
       ) : null}
 
-      {tab === "history" ? (
+      {tab === "history" && !academic ? (
         <>
           <div className={schoolTw.hero}>
             <div>
@@ -738,7 +738,7 @@ export function SchoolExperience({
         />
       ) : null}
 
-      {tab === "enrollments" ? <SchoolEnrollmentsWorkspace /> : null}
+      {tab === "enrollments" && !academic ? <SchoolEnrollmentsWorkspace /> : null}
 
       {sheet === "course" && selectedCourse ? (
         <SchoolSheet

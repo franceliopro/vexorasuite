@@ -34,3 +34,9 @@ test("Faeter usa home própria e poucos destinos; Fermata mantém a dela", () =>
   const academicPart = academicNav.slice(0, academicNav.indexOf(": [", academicNav.indexOf("Mensalidades")));
   assert.doesNotMatch(academicPart, /label: "Aulas"|label: "Matrículas"|label: "Aula"/);
 });
+
+test("Matrículas/Aulas da Fermata não vazam para a Faeter", () => {
+  assert.match(experience, /tab === "enrollments" && !academic \? <SchoolEnrollmentsWorkspace/);
+  assert.match(experience, /tab === "history" && !academic/);
+  assert.match(experience, /\(tab === "lesson" \|\| tab === "history" \|\| tab === "enrollments"\) && academic/);
+});

@@ -95,7 +95,6 @@ const shortName = (value: string) => value.trim().split(/\s+/)[0] || value;
 export function SchoolExperience({
   userName = "",
   schoolName = "",
-  segmentId = "",
   tab,
   onTabChange,
   canConfigureAppearance = false,
@@ -107,8 +106,6 @@ export function SchoolExperience({
 }: {
   userName?: string;
   schoolName?: string;
-  /** Segmento da empresa: "school" é a escola acadêmica; "music-school", aulas particulares. */
-  segmentId?: string;
   tab: SchoolTab;
   onTabChange: (tab: SchoolTab) => void;
   canConfigureAppearance?: boolean;
@@ -119,7 +116,6 @@ export function SchoolExperience({
   onNavigate?: (target: string) => void;
 }) {
 
-  const academic = segmentId === "school";
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -409,7 +405,6 @@ export function SchoolExperience({
             <div>
               <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">{schoolName || "Sua escola"}</p>
               <h2 className={schoolTw.heroTitle}>Olá, {shortName(userName || "professor")}.</h2>
-              <p className={schoolTw.heroCopy}>{academic ? "Secretaria acadêmica · cursos, matrículas, agenda e mensalidades" : "Aulas, presença e mensalidades"}</p>
             </div>
             <div className="flex items-center gap-2">
               {canConfigureAppearance && onOpenAppearance ? (
@@ -450,7 +445,7 @@ export function SchoolExperience({
 
           <div className={schoolTw.section}>
             <div className="flex flex-wrap gap-2">
-              <QuickAction icon={<ClipboardCheck size={20} />} label="Cadastros" hint={academic ? "Alunos, professores e cursos da instituição" : "Alunos e cursos em janelas próprias"} onClick={() => onNavigate?.("Cadastros")} testId="school-quick-registry" />
+              <QuickAction icon={<ClipboardCheck size={20} />} label="Cadastros" hint="Alunos e cursos em janelas próprias" onClick={() => onNavigate?.("Cadastros")} testId="school-quick-registry" />
               <QuickAction icon={<BookOpen size={20} />} label="Nova aula" hint="Aluno, curso, conteúdo e presença" onClick={() => onTabChange("lesson")} testId="school-quick-lesson" />
               <QuickAction icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => onTabChange("history")} testId="school-quick-history" />
               <QuickAction icon={<UsersRound size={20} />} label="Alunos" hint="Prontuário, pendências e evasão" onClick={() => onTabChange("students")} testId="school-quick-students" />
@@ -507,7 +502,7 @@ export function SchoolExperience({
 
               <div className="grid gap-3">
                 <label className={schoolTw.label}>Título da aula
-                  <input className={schoolTw.input} required maxLength={120} placeholder={academic ? "Ex.: Introdução ao tema da aula" : "Ex.: Ritmo e afinação — escala maior"} value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
+                  <input className={schoolTw.input} required maxLength={120} placeholder="Ex.: Ritmo e afinação — escala maior" value={form.title} onChange={(event) => setForm({ ...form, title: event.target.value })} />
                 </label>
                 <label className={schoolTw.label}>Conteúdo da aula
                   <textarea className={schoolTw.textarea} required rows={5} placeholder="O que foi estudado, exercícios, próximos passos…" value={form.content} onChange={(event) => setForm({ ...form, content: event.target.value })} />
@@ -712,7 +707,7 @@ export function SchoolExperience({
             <div className="grid h-40 place-items-center overflow-hidden rounded-xl border border-gray-100 bg-gradient-to-br from-amber-100 via-blue-50 to-slate-100">
               {selectedCourse.imageUrl ? (
                 <img src={selectedCourse.imageUrl} alt={`Foto do curso ${selectedCourse.name}`} className="size-full object-cover" />
-              ) : academic ? <GraduationCap size={44} aria-hidden="true" className="text-amber-600" /> : <Music2 size={44} aria-hidden="true" className="text-amber-600" />}
+              ) : <Music2 size={44} aria-hidden="true" className="text-amber-600" />}
             </div>
             <p className="m-0 text-sm leading-relaxed text-slate-600">{selectedCourse.summary || "Este curso ainda não possui detalhes cadastrados."}</p>
             {selectedCourse.whatWillBeTaught ? (

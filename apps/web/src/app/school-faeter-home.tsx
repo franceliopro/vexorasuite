@@ -1,5 +1,8 @@
 "use client";
 
+import { Award, BookOpen, ClipboardCheck, Flame, GraduationCap, ScrollText, UsersRound, Wallet } from "lucide-react";
+import { profileIdentity } from "../lib/profile-identity";
+
 /**
  * Home própria da escola acadêmica (Faeter): operação real de turmas,
  * chamada coletiva, matérias, desistentes e mensalidades. Sem widgets
@@ -68,17 +71,32 @@ export function FaeterHome({
   const providerLabel = data?.paymentProvider === "INFINITEPAY" ? "InfinitePay" : data?.paymentProvider === "ASAAS" ? "Asaas" : "provedor contratado";
   const nameOf = (id?: string | null) => people.find((person) => person.id === id)?.name || "—";
 
-  const indicators: Array<{ label: string; value: number; hint: string; onClick: () => void }> = [
-    { label: "Alunos ativos", value: activeStudents, hint: "Matrículas ativas nas turmas", onClick: onOpenStudents },
-    { label: "Turmas", value: cohorts.length, hint: "Presencial, online, EJA e cursos soltos", onClick: onOpenCohorts },
-    { label: "Matérias pendentes", value: pendingSubjects, hint: "Para concluir ou repor no prontuário", onClick: onOpenStudents },
-    { label: "Provas registradas", value: exams, hint: "Avaliações lançadas dos alunos", onClick: onOpenStudents },
-    { label: "Desistentes", value: dropouts, hint: "Fila de recuperação (winback)", onClick: onOpenStudents },
-    { label: "Mensalidades em atraso", value: overdueCharges, hint: `Cobranças vencidas via ${providerLabel}`, onClick: onOpenFinance },
+  const identity = profileIdentity("school");
+  const indicators: Array<{ label: string; value: number; hint: string; icon: typeof UsersRound; onClick: () => void }> = [
+    { label: "Alunos ativos", value: activeStudents, hint: "Matrículas ativas nas turmas", icon: UsersRound, onClick: onOpenStudents },
+    { label: "Turmas", value: cohorts.length, hint: "Presencial, online, EJA e cursos soltos", icon: GraduationCap, onClick: onOpenCohorts },
+    { label: "Matérias pendentes", value: pendingSubjects, hint: "Para concluir ou repor no prontuário", icon: BookOpen, onClick: onOpenStudents },
+    { label: "Provas registradas", value: exams, hint: "Avaliações lançadas dos alunos", icon: ClipboardCheck, onClick: onOpenStudents },
+    { label: "Desistentes", value: dropouts, hint: "Fila de recuperação (winback)", icon: ScrollText, onClick: onOpenStudents },
+    { label: "Mensalidades em atraso", value: overdueCharges, hint: `Cobranças vencidas via ${providerLabel}`, icon: Wallet, onClick: onOpenFinance },
   ];
 
   return (
     <div className="grid gap-3" data-testid="faeter-home">
+      <div
+        className="flex items-center gap-3 rounded-2xl px-4 py-3 text-white shadow-token-sm"
+        style={{ background: `linear-gradient(120deg, ${identity.primary} 0%, ${identity.primary} 62%, ${identity.accent} 140%)` }}
+        aria-hidden="true"
+      >
+        <span className="grid size-11 place-items-center rounded-xl bg-white/15">
+          <Flame size={24} strokeWidth={2.2} />
+        </span>
+        <span className="grid">
+          <strong className="text-sm font-extrabold tracking-wide">Faculdade · EJA · Cursos soltos</strong>
+          <span className="text-xs text-white/85">Turmas, matérias, provas e certificados</span>
+        </span>
+        <Award size={22} className="ml-auto text-white/85" />
+      </div>
       <section className={cardTw} aria-label="Turmas da instituição">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="m-0 text-base font-extrabold text-slate-950 dark:text-white">Turmas e chamada</h3>
@@ -122,7 +140,9 @@ export function FaeterHome({
             onClick={item.onClick}
             className="grid content-start gap-1 rounded-2xl border border-gray-200 bg-white p-4 text-left shadow-token-sm transition-colors hover:border-blue-600 dark:border-slate-700 dark:bg-slate-800"
           >
-            <span className="text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">{item.label}</span>
+            <span className="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-wide text-slate-500 dark:text-slate-400">
+              <item.icon size={16} aria-hidden="true" style={{ color: identity.primary }} /> {item.label}
+            </span>
             <strong className="text-2xl font-extrabold text-slate-950 dark:text-white">{item.value}</strong>
             <span className={metaTw}>{item.hint}</span>
           </button>

@@ -252,6 +252,13 @@ const MOBILE_NAV_STATE_TW:Record<string,string>={
 function mobileNavClass(isOverview:boolean){return isOverview?MOBILE_NAV_STATE_TW.dock:MOBILE_NAV_STATE_TW.actions;}
 
 /** Atalhos do segmento escolar no dock mobile. O estado da aba vive na home para o dock e a experiência escolar compartilharem a mesma fonte. */
+/** Dock mobile da escola acadêmica: poucos destinos, sem Aula/Aulas/Matrículas da escola de música. */
+const ACADEMIC_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typeof iconMap }> = [
+  { id: "home", label: "Início", icon: "layout-dashboard" },
+  { id: "lesson", label: "Turmas", icon: "book-open" },
+  { id: "students", label: "Alunos", icon: "users" },
+  { id: "finance", label: "Mensalidades", icon: "wallet" },
+];
 const SCHOOL_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typeof iconMap }> = [
   { id: "home", label: "Início", icon: "layout-dashboard" },
   { id: "lesson", label: "Aula", icon: "book-open" },
@@ -852,7 +859,7 @@ export default function HomePage() {
           </>
         ) : schoolProfile ? (
           <>
-            {SCHOOL_DOCK_ITEMS.map((item) => (
+            {(segmentProfile?.id === "school" ? ACADEMIC_DOCK_ITEMS : SCHOOL_DOCK_ITEMS).map((item) => (
               <button
                 key={item.id}
                 type="button"

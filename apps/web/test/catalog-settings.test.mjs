@@ -246,7 +246,7 @@ test("a publicação por plataforma é explícita, tenant-scoped e não inventa 
     'body: JSON.stringify({ provider, confirm: true })',
     'body: JSON.stringify({ provider: importProvider, externalId: candidate.externalId, confirm: true })',
     'Nenhuma cobrança, pedido ou envio será executado.',
-    'Descrição pública, imagem pública, link público, SKU, unidade e categoria continuam sendo preenchidos na Véxora.',
+    'Descrição pública, imagem pública, link público, SKU, unidade e categoria continuam sendo preenchidos nesta empresa.',
   ]) {
     assert.ok(component.includes(marker), `perdeu ${marker}`);
   }

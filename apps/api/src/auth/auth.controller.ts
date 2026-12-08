@@ -1,5 +1,5 @@
 import {ForbiddenException} from '@nestjs/common';
-import {SEGMENTS,profileForSegment} from '../operations/business-templates';
+import {SEGMENTS,resolveSegmentProfile} from '../operations/business-templates';
 import { Body, Controller, Get, Param, Patch, Post, Req, Res, UseGuards } from "@nestjs/common";
 import type { Response } from "express";
 import { AuthGuard } from "./auth.guard";
@@ -134,7 +134,6 @@ export class AuthController {
     const membership=await this.prisma.membership.findFirst({where:{tenantId:request.user.tenantId,userId:request.user.sub},select:{knownBy:true}});
     const integrations=(tenant as any)?.integrations as Record<string,any>|undefined;
     const tenantView=tenant?{id:tenant.id,name:tenant.name,slug:tenant.slug,kind:tenant.kind,planId:tenant.planId,entitlements:tenant.entitlements,plan:tenant.plan}:null;
-    const segmentId=typeof integrations?.onboarding?.segmentId==='string'?integrations.onboarding.segmentId:typeof integrations?.segment?.id==='string'?integrations.segment.id:'';
-    return { user:user?{...user,fullName:user.name,knownBy:membership?.knownBy||"",name:membership?.knownBy?.trim()||user.name}:user, tenant:tenantView, role: request.user.role, allowedModules:request.user.allowedModules||[], departmentIds:request.user.departmentIds||[], paymentProvider:paymentProviderOf(tenant?.entitlements), segmentProfile:segmentId?profileForSegment(segmentId):null };
+    return { user:user?{...user,fullName:user.name,knownBy:membership?.knownBy||"",name:membership?.knownBy?.trim()||user.name}:user, tenant:tenantView, role: request.user.role, allowedModules:request.user.allowedModules||[], departmentIds:request.user.departmentIds||[], paymentProvider:paymentProviderOf(tenant?.entitlements), segmentProfile:resolveSegmentProfile(integrations,request.user.allowedModules||[]) };
   }
 }

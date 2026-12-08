@@ -142,6 +142,22 @@ export function profileForSegment(id:string):SegmentProfile {
   if (id === 'school') return {...base, ...ACADEMIC_SCHOOL_PROFILE_OVERRIDES, id, name: base.name, vocabulary: base.vocabulary, modules: base.modules};
   return base;
 }
+/**
+ * Perfil da empresa já existente. Se o segmento salvo estiver ausente ou
+ * for um id desconhecido (empresa criada antes do perfil acadêmico, ou
+ * integrations sobrescrito), mas o módulo SCHOOL estiver contratado nos
+ * entitlements, a empresa é uma escola: resolve o perfil acadêmico em vez
+ * de cair na home genérica. SCHOOL nunca entra no snapshot padrão, então
+ * sua presença é contratação explícita. Segmento conhecido sempre vence
+ * (Fermata music-school e Rastreabem vehicle-tracking intactos).
+ */
+export function resolveSegmentProfile(integrations:unknown, allowedModules:unknown):SegmentProfile|null {
+  const segmentId=segmentIdFromIntegrations(integrations);
+  if (SEGMENTS.some(item=>item.id===segmentId)) return profileForSegment(segmentId);
+  const modules=Array.isArray(allowedModules)?allowedModules:[];
+  if (modules.includes('SCHOOL')) return profileForSegment('school');
+  return segmentId?profileForSegment(segmentId):null;
+}
 export function segmentAgentPrompt(id:string, department?:keyof typeof DEPARTMENT_PRESETS):string {
  const segment=SEGMENTS.find(item=>item.id===id);
  if(!segment)return '';

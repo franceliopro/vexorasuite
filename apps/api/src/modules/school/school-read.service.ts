@@ -12,6 +12,7 @@ import {
   teacherReminderAt,
 } from "./school-rules";
 import { defaultCoverFileName, isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
+import { segmentIdFromIntegrations } from "../../operations/business-templates";
 
 /** Leituras da gestão escolar: toda consulta começa pelo tenant da sessão. */
 @Injectable()
@@ -71,7 +72,7 @@ export class SchoolReadService {
       this.safe("Recebimentos", () => this.prisma.schoolPaymentReceipt.findMany({ where: { tenantId }, orderBy: { createdAt: "desc" }, take: 500 }), [], warnings),
       this.safe("Mensalidades", () => this.prisma.schoolTuitionCharge.findMany({ where: { tenantId }, orderBy: { dueDate: "desc" }, take: 500 }), [], warnings),
       this.safe("Matérias do prontuário", () => this.prisma.schoolSubjectProgress.findMany({ where: { tenantId }, orderBy: { updatedAt: "desc" }, take: 1000 }), [], warnings),
-      this.safe("Empresa", () => this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { entitlements: true } }), null, warnings),
+      this.safe("Empresa", () => this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { entitlements: true, integrations: true } }), null, warnings),
     ]);
 
     const storedPolicy = billingPolicies[0] ?? null;
@@ -186,7 +187,11 @@ export class SchoolReadService {
       };
     });
 
-    const defaults = musicSchoolDefaultCourses();
+    // Catálogo padrão é só da escola de música (Fermata). Escola acadêmica
+    // (Faeter) cadastra os próprios cursos: nenhum curso de música é
+    // sugerido nem semeado nela.
+    const segmentId = segmentIdFromIntegrations(tenantRow?.integrations);
+    const defaults = segmentId === "music-school" ? musicSchoolDefaultCourses() : [];
     const order = new Map<string, number>(defaults.map((course, index) => [course.name, index]));
     const orderedCourses = [...courses].sort((left, right) => {
       const a = order.get(left.name) ?? Number.MAX_SAFE_INTEGER;
@@ -221,6 +226,7 @@ export class SchoolReadService {
       materials,
       billingPolicy: policy,
       paymentProvider: paymentProviderOf(tenantRow?.entitlements),
+      segmentId,
       paymentReceipts: paymentReceipts.filter((receipt) => !receipt.voidedAt),
       tuitionCharges,
       subjectProgress,
@@ -343,10 +349,17 @@ export class SchoolReadService {
     };
   }
 
-  /** Cursos padrão de referência para o segmento Escola de Música e Instrumentos.
+  /** Cursos padrão de referência apenas para o segmento Escola de Música e Instrumentos.
    * O dono da escola cadastra os cursos que realmente oferece; esta lista é apenas sugestão inicial.
+   * Escola acadêmica (Faeter) recebe lista vazia: catálogo próprio, sem cursos de música.
    */
-  defaultCourses() {
-    return musicSchoolDefaultCourses();
+  async defaultCourses(tenantId: string): Promise<ReturnType<typeof musicSchoolDefaultCourses>> {
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { integrations: true },
+    });
+    return segmentIdFromIntegrations(tenant?.integrations) === "music-school"
+      ? musicSchoolDefaultCourses()
+      : [];
   }
 }

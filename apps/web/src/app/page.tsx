@@ -778,6 +778,7 @@ export default function HomePage() {
               onOpenInbox={() => setActive("Atendimento")}
               onOpenTeam={() => { preloadWorkspace("Atendentes"); setActive("Atendentes"); setMenuOpen(false); }}
               onNavigate={(target) => { preloadWorkspace(target); setActive(target); setMenuOpen(false); }}
+              segmentId={segmentProfile?.id || ""}
             /> : (
               <>
                 {overviewError&&!overview&&<p role="status">{overviewError}</p>}

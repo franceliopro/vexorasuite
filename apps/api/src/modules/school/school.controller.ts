@@ -28,7 +28,7 @@ export class SchoolController {
 
   @Get("default-courses")
   defaultCourses(@Req() req: AuthenticatedRequest) {
-    return this.read.defaultCourses();
+    return this.read.defaultCourses(req.user.tenantId);
   }
 
   @Post("seed-default-courses")

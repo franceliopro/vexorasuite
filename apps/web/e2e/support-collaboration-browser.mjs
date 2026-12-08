@@ -360,10 +360,11 @@ try{
    return {x:Math.round(frame.x),y:Math.round(frame.y),width:Math.round(frame.width),height:Math.round(frame.height)};
   }).toEqual({x:0,y:0,width,height:700});
   const fields=dialog.getByRole("region",{name:"Campos do modelo"});
-  for (let i=0;i<8;i++) await fields.getByRole("button",{name:"Adicionar variável"}).click();
+  await expect(fields.getByText("Como fazer",{exact:true})).toBeVisible();
+  for (let i=0;i<8;i++) await fields.getByRole("button",{name:"Cláusula",exact:true}).click();
   await fields.evaluate(el=>{el.scrollTop=el.scrollHeight});
   await expect.poll(()=>fields.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
-  await expect(fields.getByRole("textbox",{name:"Conteúdo do modelo"})).toBeInViewport();
+  await expect(fields.getByText("Campos que serão pedidos ao gerar",{exact:true})).toBeInViewport();
   await expect(dialog.getByRole("button",{name:"Salvar modelo"})).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

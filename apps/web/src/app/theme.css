@@ -562,3 +562,7 @@ dialog::backdrop {
 [hidden] {
   @apply hidden;
 }
+
+.object-contain {
+    object-fit: cover;
+}

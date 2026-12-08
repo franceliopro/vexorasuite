@@ -5,13 +5,14 @@ import fs from "node:fs";
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const home = read("src/app/page.tsx");
 const platform = read("src/app/platform-admin-workspace.tsx");
+const navigationAccess = read("src/lib/navigation-access.ts");
 
 test("Planos e preços fica fora do menu do cliente por padrão", () => {
-  assert.ok(home.includes("'Planos e preços':'PLANS'"));
+  assert.ok(navigationAccess.includes('"Planos e preços": { module: "PLANS"'));
   assert.ok(home.includes('const plansMenuVisible = session?.tenant.kind !== "PLATFORM" && (session?.allowedModules || []).includes("PLANS")'));
   assert.ok(home.includes('(target !== "Planos e preços" || plansMenuVisible)'));
   assert.ok(home.includes("plansMenuVisible && canManage ? <ClientPlansWorkspace"));
-  assert.ok(!home.includes("'Planos e preços':'SETTINGS'"));
+  assert.ok(!navigationAccess.includes('"Planos e preços": { module: "SETTINGS"'));
 });
 
 test("a administração pode liberar Planos e preços para um ou vários clientes", () => {

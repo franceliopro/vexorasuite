@@ -7,7 +7,6 @@ import { MentionNotifications } from "./mention-notifications";
 import { PwaControls, disableDeviceNotifications } from "./pwa-controls";
 import { ReminderCenter } from "./reminder-center";
 import { AlarmCenter } from "./alarm-center";
-import { DashboardWidgets } from "./dashboard-widgets";
 import { OnboardingChecklist } from "./onboarding-checklist";
 import { DashboardWelcome } from "./dashboard-welcome";
 const DocumentsWorkspace=dynamic(()=>import("./documents-workspace").then(module=>module.DocumentsWorkspace),{loading:()=> <p role="status">Carregando módulo.</p>});
@@ -16,6 +15,7 @@ const WorkflowsWorkspace=dynamic(()=>import("./workflows-workspace").then(m=>m.W
 import { applyBrandAll, sanitizeHex, wcagRatio, HYBRID_SIDEBAR_DEFAULTS } from "../lib/brand-theme";
 import { TailwindColorPicker, TailwindPalettePreview } from "./tailwind-color-picker";
 import { applyThemeColor } from "../lib/theme-color";
+import { NAVIGATION_GROUPS, canOpenRoute, canSeeRoute, knownRouteTargets, providerForRoute, providerVisible as routeProviderVisible } from "../lib/navigation-access";
 const CreativeLibraryWorkspace=dynamic(()=>import("./creative-library-workspace").then(module=>module.CreativeLibraryWorkspace),{loading:()=> <p role="status">Carregando módulo…</p>});
 const ClientPlansWorkspace=dynamic(()=>import("./client-plans-workspace").then(module=>module.ClientPlansWorkspace),{loading:()=> <p role="status">Carregando módulo…</p>});
 const ReportsWorkspace=dynamic(()=>import("./reports-workspace").then(module=>module.ReportsWorkspace),{loading:()=> <p role="status">Carregando módulo…</p>});
@@ -179,9 +179,6 @@ const settingsHintTw="mt-1 block text-xs leading-normal text-slate-600";
 const settingsBackLinkTw="inline-flex items-center gap-2 text-sm font-bold text-blue-700";
 const cardTw="min-w-0 rounded-xl border border-gray-200 bg-zinc-100 p-4 shadow-md";
 const placeholderTw="grid min-w-0 content-start gap-3 rounded-xl border border-gray-200 bg-zinc-100 p-4 shadow-md";
-const placeholderIconTw="grid size-20 place-items-center rounded-2xl bg-blue-50 text-blue-700";
-const eyebrowTw="inline-flex items-center gap-2 text-xs font-extrabold uppercase tracking-widest text-blue-700";
-const placeholderStatusTw="flex items-center gap-2 text-xs text-slate-600";
 const pageHeadingTw="flex flex-wrap items-start justify-between gap-4 bg-transparent hover:bg-transparent";
 const colorPopoverTw="fixed z-[260] grid w-80 gap-3 overflow-y-auto overscroll-contain rounded-xl border border-gray-200 bg-zinc-100 p-3.5 text-slate-950 shadow-lg";
 const colorPopoverHeaderTw="flex items-start justify-between gap-2.5";
@@ -277,15 +274,17 @@ const navigationForProfile = (items: SegmentNavigationItem[]): NavigationItem[] 
     children: item.children?.map((child) => ({ label: child.label, target: targetOf(child), icon: navigationIcon(child.icon) })),
   };
 });
-const navigation: { section: string; items: NavigationItem[] }[] = [
-  { section: "OPERAÇÃO", items: [{ label: "Visão geral", icon: "layout-dashboard" }, { label: "Atendimento", icon: "messages" }, { label: "CRM", icon: "users" }, { label: "Calendários", icon: "calendar" }, { label: "Cadastros", icon: "graduation-cap" }, { label: "Tarefas", icon: "tasks" }, { label: "Relatórios", icon: "chart" }] },
-  { section: "RESULTADOS", items: [
-    { label: "Automação", icon: "workflow", children: [{ label: "Chatbots", icon: "sparkles" }, { label: "Workflows", icon: "workflow" }, { label: "Agentes de IA", icon: "sparkles" }] },
-    { label: "Financeiro", icon: "wallet", children: [{ label: "Asaas", icon: "wallet" }, { label: "InfinitePay", icon: "sparkles" }, { label: "Stripe", icon: "globe" }] },
-    { label: "Documentos", icon: "file-text" },
-  ] },
-  { section: "ADMINISTRAÇÃO", items: [{ label: "Atendentes", icon: "users" }, { label: "Conexões", icon: "share" }, { label: "Catálogo", icon: "package" }, { label: "Curso", icon: "graduation-cap" }, { label: "Planos e preços", icon: "sparkles" }, { label: "Configurações", icon: "settings" }, { label: "Véxora Studio", icon: "layout-dashboard", external: true, url: "https://studio.vexorasuite.com.br" }] },
-];
+const navigation: { section: string; items: NavigationItem[] }[] = NAVIGATION_GROUPS.map((group) => ({
+  section: group.section,
+  items: group.items.map((item) => ({
+    label: item.label,
+    target: item.target,
+    icon: navigationIcon(item.icon),
+    external: item.external,
+    url: item.url,
+    children: item.children?.map((child) => ({ label: child.label, target: child.target, icon: navigationIcon(child.icon) })),
+  })),
+}));
 
 /**
  * Abre um app externo (Studio, Tráfego Pago) em uma JANELA própria (não aba).
@@ -329,8 +328,7 @@ export default function HomePage() {
   // Asaas e Faeter InfinitePay sem o menu forçar Asaas/esconder o contratado.
   const effectivePaymentProvider = selectedPaymentProvider;
   const paymentProviderLabel = effectivePaymentProvider === "STRIPE" ? "Stripe" : effectivePaymentProvider === "INFINITEPAY" ? "InfinitePay" : "Asaas";
-  const providerForLabel: Record<string, string> = { Asaas: "ASAAS", Stripe: "STRIPE", InfinitePay: "INFINITEPAY" };
-  const providerVisible = (label: string) => !providerForLabel[label] || providerForLabel[label] === effectivePaymentProvider;
+  const providerVisible = (label: string) => routeProviderVisible(label, effectivePaymentProvider);
   const activeNavigation = schoolProfile && segmentProfile && segmentProfile.navigation.length
     ? segmentProfile.navigation.map((group) => ({ section: group.section, items: navigationForProfile(group.items) }))
     : navigation;
@@ -382,7 +380,7 @@ export default function HomePage() {
   const [workflowTab, setWorkflowTab] = useState("Campanhas de mensagens");
   const [navigationReady, setNavigationReady] = useState(false);
   useEffect(() => {
-    const validModules = new Set(["Atendentes","Conexões","Canais e integrações","Relatórios","Clientes","Planos e preços","Biblioteca de referências","Referências criativas","Google Drive",...activeNavigation.flatMap((group) => group.items.flatMap((item) => [targetOf(item), ...(item.children || []).map((child) => targetOf(child))]))]);
+    const validModules = new Set(knownRouteTargets());
     const params = new URLSearchParams(window.location.search);
     const requested = params.get("module");
     if (["Gestão", "Financeiro", "asaas", "ASAAS"].includes(requested || "")) setActive(paymentProviderLabel);
@@ -562,18 +560,8 @@ export default function HomePage() {
     window.addEventListener("keydown", handleShortcut);
     return () => window.removeEventListener("keydown", handleShortcut);
   }, []);
-  const moduleForLabel:Record<string,string>={'Visão geral':'INBOX','Atendentes':'SETTINGS','Atendimento':'INBOX','CRM':'CRM','Calendários':'CALENDAR','Agenda':'CALENDAR','Cadastros':'SCHOOL','Alunos':'SCHOOL','Cursos':'SCHOOL','Matrículas':'SCHOOL','Tarefas':'TASKS','Automação':'AUTOMATION','Chatbots':'AUTOMATION','Workflows':'AUTOMATION','Agentes de IA':'AUTOMATION','Relatórios':'INBOX','Clientes':'SETTINGS','Canais e integrações':'CHANNELS','E-mails':'EMAIL','Biblioteca de referências':'SETTINGS','Referências criativas':'SETTINGS','Google Drive':'SETTINGS','Planos e preços':'PLANS','Financeiro':'FINANCE','Asaas':'FINANCE','Stripe':'FINANCE','InfinitePay':'FINANCE','Documentos':'CRM','Conexões':'CHANNELS','Catálogo':'SETTINGS','Véxora Studio':'MARKETING','Configurações':'SETTINGS'};
-  const moduleVisible=(label:string)=>{
-    if(label==="Visão geral")return true;
-    const required=moduleForLabel[label];
-    if(!required)return true;
-    // SCHOOL e PLANS são capacidades da empresa: nem mesmo um admin da plataforma
-    // deve vê-las ao navegar como um cliente que não as contratou.
-    if(required==="SCHOOL")return session?.tenant.kind!=="PLATFORM"&&(session?.allowedModules||[]).includes("SCHOOL");
-    if(required==="PLANS")return session?.tenant.kind!=="PLATFORM"&&(session?.allowedModules||[]).includes("PLANS");
-    if(session?.user.isPlatformAdmin===true)return true;
-    return (session?.allowedModules||[]).includes(required);
-  };
+  const accessContext = { allowedModules: session?.allowedModules, isPlatformAdmin: session?.user.isPlatformAdmin === true, tenantKind: session?.tenant.kind, paymentProvider: effectivePaymentProvider };
+  const moduleVisible=(label:string)=>canSeeRoute(label, accessContext);
   const inboxVisible = moduleVisible("Atendimento") && providerVisible("Atendimento");
   const platformPanel=session?.tenant.kind==="PLATFORM"&&session?.user.isPlatformAdmin===true;
   // Planos e preços é capacidade da plataforma: cliente só vê quando a Véxora libera o módulo PLANS.
@@ -625,7 +613,7 @@ export default function HomePage() {
               {visibleItems.map((item) => {
                 const target = targetOf(item);
                 const expanded = expandedModules.includes(target);
-                const visibleChildren=(item.children||[]).filter(child=>moduleVisible(targetOf(child))&&providerVisible(targetOf(child))&&(!providerForLabel[targetOf(child)]||canManage));
+                const visibleChildren=(item.children||[]).filter(child=>moduleVisible(targetOf(child))&&providerVisible(targetOf(child))&&(!providerForRoute(targetOf(child))||canManage));
                 const childActive = visibleChildren.some((child) => targetOf(child) === active);
                 const familyActive = (target === "Automação" && workspaceTabKey(active) === "automation") || (target === "Conexões" && workspaceTabKey(active) === "connections");
                 if (item.external && item.url) {
@@ -768,7 +756,6 @@ export default function HomePage() {
               {inboxVisible ? <button className={primaryButton} onClick={() => setActive("Atendimento")}><Plus size={16} aria-hidden="true" /> Abrir atendimento</button> : null}
             </div>
           </section> : null}
-          {isOverview && !schoolProfile ? <DashboardWidgets /> : null}
           {isOverview && !schoolProfile && session?.tenant.slug === "rastreabem" ? <section className={cardTw} aria-label="Site externo da Rastreabem">
             <h2 className="text-body-lg font-bold text-slate-950">Site da Rastreabem</h2>
             <p className="text-sm text-slate-600">Acesso ao site externo da empresa. A Véxora não hospedou nem publicou esta página.</p>
@@ -779,7 +766,7 @@ export default function HomePage() {
             <DashboardWelcome onNavigate={(target) => { preloadWorkspace(target); setActive(target); setMenuOpen(false); }} />
           </div> : null}
 
-          {!moduleVisible(active)||!providerVisible(active)?<section className={cardTw}><h2>Acesso não permitido</h2><p>Este módulo não está habilitado para sua empresa.</p><button type="button" className={secondaryButton} onClick={() => setActive("Visão geral")}>Ir para Visão geral</button></section>:isOverview ? (
+          {!canOpenRoute(active, accessContext)?<section className={cardTw}><h2>Acesso não permitido</h2><p>Este módulo não está habilitado para sua empresa.</p><button type="button" className={secondaryButton} onClick={() => setActive("Visão geral")}>Ir para Visão geral</button></section>:isOverview ? (
             schoolProfile ? <SchoolExperience
               userName={session?.user?.name || ""}
               schoolName={session?.tenant.name || ""}
@@ -846,13 +833,7 @@ export default function HomePage() {
                 : <SettingsCatalog onNavigate={(target) => { preloadWorkspace(target); setActive(target); }} onAdvanced={() => setSettingsAdvanced(true)} onCompanies={() => window.dispatchEvent(new Event("vexora:open-companies"))} onCatalog={() => { setCatalogReturnTo("settings"); setCatalogEditId(""); setActive("Catálogo"); }} />
             ) : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela configuração da empresa podem acessar este ambiente.</p></section>
           ) : (
-            <section className={placeholderTw}>
-              <span className={placeholderIconTw}><Icon name={activeNavigation.flatMap((group) => group.items).find((item) => targetOf(item) === active)?.icon ?? "messages"} size={25} /></span>
-              <p className={eyebrowTw}>MÓDULO DA PLATAFORMA</p><h2>{active}</h2>
-              <p>O espaço de trabalho de <strong>{active}</strong> será conectado aos serviços operacionais na próxima etapa. Nenhuma ação ou dado da Véxora antiga é alterado por esta versão.</p>
-              <div className={placeholderStatusTw}><span /> Interface em preparação</div>
-              <button className={secondaryButton} onClick={() => setActive("Visão geral")}>← Voltar à visão geral</button>
-            </section>
+            <section className={cardTw}><h2>Acesso não permitido</h2><p>Este módulo não está habilitado para sua empresa.</p><button type="button" className={secondaryButton} onClick={() => setActive("Visão geral")}>Ir para Visão geral</button></section>
           )}
           {active !== "Atendimento" ? <footer className="page-footer"><span>© 2026 Véxora Suite</span><span>Uma plataforma. Vários módulos.</span></footer> : null}
         </div>

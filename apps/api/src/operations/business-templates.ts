@@ -57,13 +57,14 @@ const SCHOOL_PROFILE_OVERRIDES: Partial<SegmentProfile> = {
       { label: 'Visão geral', target: 'Visão geral', icon: 'layout-dashboard' },
       { label: 'Cadastros', target: 'Cadastros', icon: 'folder' },
       { label: 'Alunos', target: 'Alunos', icon: 'users' },
-      { label: 'Cursos', target: 'Cursos', icon: 'graduation-cap' },      { label: 'Matrículas', target: 'Matrículas', icon: 'file-text' },
+      { label: 'Cursos', target: 'Cursos', icon: 'graduation-cap' },
+      { label: 'Matrículas', target: 'Matrículas', icon: 'file-text' },
       { label: 'Agenda de aulas', target: 'Calendários', icon: 'calendar' },
     ] },
     { section: 'FINANCEIRO', items: [
       { label: 'Mensalidades', target: 'Financeiro', icon: 'wallet' },
       { label: 'Inadimplência', target: 'Financeiro', icon: 'chart' },
-      { label: 'Lembretes', target: 'Automação', icon: 'workflow' },
+      { label: 'Lembretes', target: 'Workflows', icon: 'workflow' },
     ] },
     { section: 'SISTEMA', items: [
       { label: 'Chatbot da escola', target: 'Chatbots', icon: 'sparkles' },

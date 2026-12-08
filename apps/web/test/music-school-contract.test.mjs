@@ -4,18 +4,19 @@ import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 const page = read("../src/app/page.tsx");
+const navigationAccess = read("../src/lib/navigation-access.ts");
 const workspace = read("../src/app/music-school-workspace.tsx");
 const policy = read("../../api/src/auth/module-policy.ts");
 const service = read("../../api/src/modules/music-school/music-school.service.ts");
 
 test("Cadastros é a navegação escolar canônica, preserva SCHOOL e redireciona o endereço antigo", () => {
-  assert.match(page, /\{ label: "Cadastros", icon: "graduation-cap" \}/);
+  assert.match(navigationAccess, /\{ label: "Cadastros", icon: "graduation-cap" \}/);
   assert.doesNotMatch(page, /"Gestão escolar":\(\)=>import\("\.\/school-workspace"\)/);
   assert.match(page, /requested === "Gestão escolar"\) setActive\("Cadastros"\)/);
-  assert.match(page, /'Cadastros':'SCHOOL'/);
+  assert.ok(navigationAccess.includes('"Cadastros": { module: "SCHOOL"'));
   assert.doesNotMatch(page, /active === "Gestão escolar" \?/);
   assert.ok(
-    page.includes('if(required==="SCHOOL")return session?.tenant.kind!=="PLATFORM"&&(session?.allowedModules||[]).includes("SCHOOL")'),
+    navigationAccess.includes('EXPLICIT_CAPABILITIES = new Set(["SCHOOL", "PLANS"])') && navigationAccess.includes('context.tenantKind !== "PLATFORM" && allowed.includes(access.module)'),
     "a home deve negar SCHOOL à PLATFORM e a quem não o possui",
   );
   assert.ok(policy.includes('/^music-school(?:\\/|$)/'), "a política legada deve mapear music-school para SCHOOL");

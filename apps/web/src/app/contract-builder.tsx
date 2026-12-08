@@ -158,6 +158,16 @@ export function ContractBuilder({
 
   return (
     <div className="grid gap-4">
+      <section className={panelTw} aria-label="Como fazer, passo a passo">
+        <h3 className={titleTw}>Como fazer</h3>
+        <ol className="m-0 grid list-decimal gap-1 pl-5 text-xs leading-normal text-slate-700">
+          <li><strong>Importe ou crie:</strong> envie um arquivo .txt/.md/.html, cole o texto ou monte os blocos abaixo.</li>
+          <li><strong>Insira os dados:</strong> toque em um bloco e depois em um dado (cliente, empresa, valor…) — não precisa digitar código.</li>
+          <li><strong>Confira a prévia:</strong> veja o documento completo ao lado; o que faltar aparece destacado.</li>
+          <li><strong>Salve e gere:</strong> salve o modelo, abra ele na lista, preencha, veja a prévia completa e só então gere.</li>
+        </ol>
+      </section>
+
       <section className={panelTw} aria-label="Importar modelo existente">
         <h3 className={titleTw}>Importar um modelo que você já tem</h3>
         <p className={hintTw}>

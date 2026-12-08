@@ -69,7 +69,7 @@ export function companyAutofill(integrations: unknown, tenantName: string): Reco
   return out;
 }
 
-export interface DocumentVariable {
+export type DocumentVariable = {
   key: string;
   label: string;
   type: string;

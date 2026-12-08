@@ -53,6 +53,7 @@ const IDENTITIES: Record<string, ProfileIdentity> = {
 };
 
 export function profileIdentity(segmentId?: string | null, tenantKind?: string | null): ProfileIdentity {
-  if (tenantKind === "PLATFORM") return IDENTITIES.platform;
-  return IDENTITIES[segmentId || ""] || IDENTITIES.platform;
+  const fallback = IDENTITIES.platform as ProfileIdentity;
+  if (tenantKind === "PLATFORM") return fallback;
+  return IDENTITIES[segmentId || ""] ?? fallback;
 }

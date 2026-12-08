@@ -259,8 +259,8 @@ export class InfinitePayFinanceService {
       const normalized = String(method || "").toUpperCase();
       if (normalized === "CASH") return "Espécie";
       if (normalized.includes("PIX")) return "Pix";
-      if (normalized.includes("CREDIT") || normalized.includes("CARD")) return "Cartão";
       if (normalized.includes("DEBIT")) return "Débito";
+      if (normalized.includes("CREDIT") || normalized.includes("CARD")) return "Cartão";
       return "Método não informado";
     };
     const schoolSeries = buckets.map((bucket) => ({
@@ -357,6 +357,7 @@ export class InfinitePayFinanceService {
         notGenerated: pendingCharges.filter((charge) => !charge.checkoutUrl).length,
         duplicatePayments: validCharges.filter((charge) => charge.duplicatePaymentAt).length,
       },
+      monthly: schoolSeries,
       series: schoolSeries,
       byCourse: groupReceived((charge) => contextOf(charge.enrollmentId).courseName),
       byCohort: groupReceived((charge) => contextOf(charge.enrollmentId).cohortName),

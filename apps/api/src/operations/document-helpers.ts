@@ -272,7 +272,7 @@ function parseFaeterForm(content: string): { course: string; fields: Record<stri
   return { course, fields };
 }
 
-function drawFaeterEnrollmentPdf(doc: any, name: string, content: string, header?: CompanyPdfHeader | null, options?: { headerConfig?: DocumentHeaderConfig | null; values?: Record<string, string> }) {
+function drawFaeterEnrollmentPdf(doc: any, _name: string, content: string, header?: CompanyPdfHeader | null, options?: { headerConfig?: DocumentHeaderConfig | null; values?: Record<string, string> }) {
   const parsed = parseFaeterForm(content)!;
   const values = options?.values ?? {};
   const headerConfig = options?.headerConfig?.enabled ? options.headerConfig : null;

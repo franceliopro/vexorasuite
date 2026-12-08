@@ -436,7 +436,7 @@ function GuidedCardEditor(props: CardEditorProps) {
                 set({
                   options: [
                     ...(card.options ?? []),
-                    { id: `${card.id}-op-${Date.now()}`, label: "", action: { type: "next" } },
+                    { id: `${card.id}-op-${(card.options ?? []).length + 1}-${props.allIds.length}`, label: "", action: { type: "next" } },
                   ],
                 })
               }

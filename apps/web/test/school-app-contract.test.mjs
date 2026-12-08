@@ -21,9 +21,14 @@ test("a Visão geral do perfil escolar abre o app em vez do painel genérico", (
   assert.match(page, /'Matrículas':'SCHOOL'/);
   assert.ok(policy.includes('if (/^school(?:\\/|$)/.test(p)) return ["SCHOOL"];'));
   assert.ok(policy.includes('if (/^school-enrollments(?:\\/|$)/.test(p)) return ["SCHOOL"];'));
+  assert.ok(experience.includes('label: "Alunos"'), "prontuário do aluno ausente da navegação escolar");
+  assert.ok(page.includes('{ id: "students", label: "Alunos", icon: "users" }'), "dock mobile sem Alunos");
+  assert.ok(service.includes("setSubjectProgress"), "matéria pendente/cumprida ausente");
+  assert.ok(service.includes("DROPPED_OUT"), "evasão ausente");
+  assert.ok(readService.includes("studentRecord"), "prontuário consolidado ausente");
 });
 
-test("a Visão geral escolar concentra saudação, ações por ícone e cinco blocos grandes no desktop", () => {
+test("a Visão geral escolar concentra saudação, ações por ícone e seis blocos grandes no desktop", () => {
   assert.ok(!page.includes('schoolProfile ? "Visão geral da escola"'), "o título Visão geral da escola ainda existe");
   assert.match(page, /isOverview && !schoolProfile \? <section className=\{pageHeadingTw\}/);
   assert.match(page, /canConfigureAppearance=\{canConfigure\}/);
@@ -46,12 +51,12 @@ test("a Visão geral escolar concentra saudação, ações por ícone e cinco bl
   assert.match(experience, /<MessageSquare size=\{18\} aria-hidden="true" \/>/);
 
   assert.match(experience, /<nav className=\{schoolTw\.navTiles\} aria-label="Navegação principal">/);
-  for (const label of ["Início", "Aula", "Aulas", "Financeiro", "Matrículas"]) {
+  for (const label of ["Início", "Aula", "Aulas", "Alunos", "Financeiro", "Matrículas"]) {
     assert.ok(experience.includes(`label: "${label}"`), `destino ausente: ${label}`);
   }
   assert.match(experience, /data-testid=\{`school-nav-tile-\$\{item\.id\}`\}/);
 
-  assert.match(ui, /navTiles: "[^"]*hidden grid-cols-5 gap-3 lg:grid"/);
+  assert.match(ui, /navTiles: "[^"]*hidden grid-cols-6 gap-3 lg:grid"/);
   assert.match(ui, /navTile: "[^"]*min-h-36[^"]*p-2[^"]*"/);
   assert.match(ui, /navTileActive: "[^"]*min-h-36[^"]*p-2[^"]*"/);
   assert.doesNotMatch(ui, /nav: "[^"]*lg:hidden/, "o dock duplicado ainda existe no design system escolar");
@@ -87,7 +92,7 @@ test("o app é mobile first com botões grandes, cores e uma janela por vez", ()
   assert.match(experience, /const \[sheet, setSheet\]/);
   assert.match(experience, /onTabChange\(item\.id\); setSheet\(null\)/);
   assert.match(experience, /aria-current=\{tab === item\.id \? "page" : undefined\}/);
-  assert.match(ui, /navTiles: "hidden grid-cols-5/);
+  assert.match(ui, /navTiles: "hidden grid-cols-6/);
   assert.ok(page.includes("SCHOOL_DOCK_ITEMS.map"), "o dock mobile não renderiza os atalhos da escola");
   assert.ok(!page.includes("schoolProfile ? null"), "o dock mobile ainda some para o perfil escolar");
   assert.match(page, /className=\{isOverview && schoolTab === item\.id \? "active" : ""\}/);

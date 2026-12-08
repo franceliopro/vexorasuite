@@ -20,6 +20,7 @@ import {
   Wallet,
 } from "lucide-react";
 import { SchoolEnrollmentsWorkspace } from "./school-enrollments-workspace";
+import { SchoolStudentRecord } from "./school-student-record";
 import { SchoolHomeWorkspace } from "./school-home-workspace";
 import {
   ActionTile,
@@ -33,12 +34,12 @@ import {
   type Course,
 } from "./school-ui";
 
-export type SchoolTab = "home" | "lesson" | "history" | "finance" | "enrollments";
+export type SchoolTab = "home" | "lesson" | "history" | "students" | "finance" | "enrollments";
 type Sheet = "course" | "payment" | null;
 
-type Person = { id: string; kind: "STUDENT" | "TEACHER"; name: string; active: boolean };
+type Person = { id: string; kind: "STUDENT" | "TEACHER"; name: string; active: boolean; email?: string | null; phone?: string | null };
 type ClassRow = { id: string; courseId: string; teacherId: string; name: string; weekday: number; startTime: string; durationMinutes: number; active: boolean };
-type Enrollment = { id: string; classId: string; studentId: string; contractedSessions: number; purchasedSessions: number; status: string };
+type Enrollment = { id: string; classId: string; studentId: string; contractedSessions: number; purchasedSessions: number; status: string; dropoutAt?: string | null; dropoutReason?: string | null };
 type SessionRow = { id: string; classId: string; sessionDate: string; status: string; summaryHtml?: string | null };
 type Attendance = { id: string; sessionId: string; personId: string; personKind: string; status: string; note: string | null };
 type LessonPlan = { id: string; classId: string; title: string; contentHtml?: string | null; version: number; createdAt: string | null };
@@ -58,6 +59,7 @@ type Balance = {
 type Snapshot = {
   courses: Course[]; defaultCourses?: Course[]; people: Person[]; classes: ClassRow[]; enrollments: Enrollment[];
   sessions: SessionRow[]; attendances: Attendance[]; lessonPlans: LessonPlan[]; balances: Balance[];
+  subjectProgress?: Array<{ id: string; enrollmentId: string; subjectId: string; status: string }>;
   paymentProvider?: string; warnings?: string[];
 };
 type SeedResult = { created: number; total: number };
@@ -363,6 +365,7 @@ export function SchoolExperience({
     { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
     { id: "lesson", label: "Aula", icon: BookOpen, tone: "bg-amber-100 text-amber-600" },
     { id: "history", label: "Aulas", icon: CalendarDays, tone: "bg-emerald-100 text-emerald-600" },
+    { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-100 text-rose-600" },
     { id: "finance", label: "Financeiro", icon: Wallet, tone: "bg-violet-100 text-violet-600" },
     { id: "enrollments", label: "Matrículas", icon: Link2, tone: "bg-sky-100 text-sky-600" },
   ];
@@ -445,6 +448,7 @@ export function SchoolExperience({
               <QuickAction icon={<ClipboardCheck size={20} />} label="Cadastros" hint="Alunos e cursos em janelas próprias" onClick={() => onNavigate?.("Cadastros")} testId="school-quick-registry" />
               <QuickAction icon={<BookOpen size={20} />} label="Nova aula" hint="Aluno, curso, conteúdo e presença" onClick={() => onTabChange("lesson")} testId="school-quick-lesson" />
               <QuickAction icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => onTabChange("history")} testId="school-quick-history" />
+              <QuickAction icon={<UsersRound size={20} />} label="Alunos" hint="Prontuário, pendências e evasão" onClick={() => onTabChange("students")} testId="school-quick-students" />
               <QuickAction icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => onTabChange("finance")} testId="school-quick-finance" />
             </div>
           </div>
@@ -677,6 +681,16 @@ export function SchoolExperience({
             )}
           </div>
         </>
+      ) : null}
+
+      {tab === "students" ? (
+        <SchoolStudentRecord
+          people={people}
+          courses={courses}
+          classes={classes}
+          enrollments={enrollments}
+          onChanged={() => load(false)}
+        />
       ) : null}
 
       {tab === "enrollments" ? <SchoolEnrollmentsWorkspace /> : null}

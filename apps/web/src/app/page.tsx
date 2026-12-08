@@ -259,6 +259,7 @@ const SCHOOL_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typeo
   { id: "home", label: "Início", icon: "layout-dashboard" },
   { id: "lesson", label: "Aula", icon: "book-open" },
   { id: "history", label: "Aulas", icon: "calendar" },
+  { id: "students", label: "Alunos", icon: "users" },
   { id: "finance", label: "Financeiro", icon: "wallet" },
   { id: "enrollments", label: "Matrículas", icon: "link" },
 ];

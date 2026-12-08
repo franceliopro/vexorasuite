@@ -351,8 +351,8 @@ const publicWidgetCodeTw = "block overflow-x-auto whitespace-nowrap rounded-toke
 /* Biblioteca de fluxos salvos: utilities TW com tokens do preset. */
 const flowLibraryTw = "grid min-w-0 gap-3 rounded-token-lg border border-line bg-surface-2 p-pad shadow-none";
 const flowLibraryHeadingTw = "flex flex-wrap items-center justify-between gap-3";
-const flowLibraryGridTw = "grid gap-3";
-const flowLibraryCardTw = "flex min-w-0 flex-wrap items-center justify-between gap-3 rounded-token-lg border border-line bg-surface-2 p-pad shadow-none";
+const flowLibraryGridTw = "grid gap-3 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5";
+const flowLibraryCardTw = "grid min-w-0 content-start gap-2 rounded-token-lg border border-line bg-surface-2 p-3 shadow-none";
 const flowLibraryActionsTw = "flex flex-wrap items-center gap-2";
 const flowLibraryEmptyTw = "grid gap-1 text-body text-ink-secondary";
 const flowScopeTw = "grid min-w-0 gap-2 rounded-token-lg border border-line bg-surface-2 p-pad shadow-none";

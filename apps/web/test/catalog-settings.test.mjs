@@ -5,6 +5,7 @@ import fs from "node:fs";
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const component = read("src/app/catalog-settings.tsx");
 const home = read("src/app/page.tsx");
+const navigationAccess = read("src/lib/navigation-access.ts");
 const settings = read("src/app/settings-catalog.tsx");
 const picker = read("src/app/catalog-image-picker.tsx");
 const finance = read("src/app/finance-workspace.tsx");
@@ -25,8 +26,8 @@ test("a gestão do catálogo respeita OWNER e ADMIN", () => {
 });
 
 test("o Catálogo é um processo próprio na navegação", () => {
-  assert.ok(home.includes('{ label: "Catálogo", icon: "package" }'));
-  assert.ok(home.includes("'Catálogo':'SETTINGS'"));
+  assert.ok(navigationAccess.includes('{ label: "Catálogo", icon: "package" }'));
+  assert.ok(navigationAccess.includes('"Catálogo": { module: "SETTINGS"'));
   assert.ok(home.includes('"Catálogo":()=>import("./catalog-settings")'));
   assert.match(home, /active === "Catálogo" \?/);
   assert.match(home, /setActive\("Catálogo"\)/);

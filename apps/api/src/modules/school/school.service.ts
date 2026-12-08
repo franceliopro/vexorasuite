@@ -41,6 +41,7 @@ import {
   youtubeEmbed,
 } from "./school-rules";
 import { COURSE_COVER_FOLDER, defaultCoverFileName, isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
+import { segmentIdFromIntegrations } from "../../operations/business-templates";
 
 const YOUTUBE_IN_HTML = /https:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{6,20}/g;
 
@@ -1102,6 +1103,21 @@ export class SchoolService {
    */
   async seedDefaultCourses(tenantId: string, role: string, userId: string, options: { forceCovers?: boolean } = {}) {
     if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem gerenciar a escola.");
+    // Catálogo padrão é exclusivo da escola de música (Fermata). Escola
+    // acadêmica (Faeter) ou segmento desconhecido: nada é criado nem
+    // alterado — os cursos são cadastrados pela própria escola.
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { integrations: true },
+    });
+    if (segmentIdFromIntegrations(tenant?.integrations) !== "music-school") {
+      const courses = await this.prisma.schoolCourse.findMany({
+        where: { tenantId, kind: "COURSE" },
+        orderBy: { name: "asc" },
+        take: 100,
+      });
+      return { created: 0, updated: 0, total: 0, courses };
+    }
     const defaults = musicSchoolDefaultCourses();
     return this.prisma.$transaction(async (tx: any) => {
       await this.lockTenant(tx, tenantId);

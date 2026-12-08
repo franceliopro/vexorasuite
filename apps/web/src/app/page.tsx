@@ -770,6 +770,7 @@ export default function HomePage() {
             schoolProfile ? <SchoolExperience
               userName={session?.user?.name || ""}
               schoolName={session?.tenant.name || ""}
+              segmentId={segmentProfile?.id || ""}
               tab={schoolTab}
               onTabChange={setSchoolTab}
               canConfigureAppearance={canConfigure}

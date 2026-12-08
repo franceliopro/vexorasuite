@@ -1,5 +1,5 @@
 import {BusinessTemplatesController} from './business-templates.controller';
-import {SEGMENTS,modulesForSegment,profileForSegment,segmentAgentPrompt,templateFlow} from './business-templates';
+import {SEGMENTS,isSchoolSegment,modulesForSegment,profileForSegment,segmentAgentPrompt,segmentIdFromIntegrations,templateFlow,vocabularyForSegment} from './business-templates';
 import {validateRuntimeFlow} from '../ai/flow-runtime';
 describe('department presets',()=>{
  const req:any={user:{tenantId:'a',role:'OWNER',sub:'owner'}};
@@ -45,7 +45,7 @@ describe('department presets',()=>{
   expect(tracking).toContain('Rastreamento veicular');
   expect(tracking).toContain('Suporte');
   expect(tracking).toContain('Use somente preços');
-  expect(segmentAgentPrompt('school','SALES')).toContain('Escola');
+  expect(segmentAgentPrompt('school')).toContain('secretaria acadêmica');
  });
  it('falls back safely for a saved segment that was removed',()=>{
   const profile=profileForSegment('restaurant');
@@ -71,6 +71,40 @@ describe('department presets',()=>{
   const flow=templateFlow('music-school');
   expect(flow.steps.some(step=>step.action==='human.handoff')).toBe(false);
   expect(segmentAgentPrompt('music-school')).toContain('não há equipe de atendimento humano');
+ });
+ it('uses an academic school profile for school (Faeter), distinct from music-school (Fermata)',()=>{
+  const modules=modulesForSegment('school');
+  expect(modules).toEqual(expect.arrayContaining(['SCHOOL','INBOX','CALENDAR','FINANCE','AUTOMATION','CHANNELS','SETTINGS']));
+  expect(modules).not.toEqual(expect.arrayContaining(['CRM','MARKETING','SITES','TASKS','PLANS']));
+  const profile=profileForSegment('school');
+  expect(profile.overview).toBe('SCHOOL');
+  expect(profile.id).toBe('school');
+  expect(profile.vocabulary.secretaria).toBe('secretaria acadêmica');
+  expect(profile.vocabulary).not.toHaveProperty('instrumento');
+  expect(vocabularyForSegment('school').disciplina).toBe('disciplina');
+  const labels=profile.navigation.flatMap(group=>group.items.map(item=>item.label));
+  for(const label of ['Visão geral','Cadastros','Alunos','Cursos','Matrículas','Agenda de aulas','Secretaria','Mensalidades','InfinitePay','Chatbot da escola'])expect(labels).toContain(label);
+  expect(labels).not.toContain('CRM');
+  const targets=profile.navigation.flatMap(group=>group.items.map(item=>item.target));
+  expect(targets).toContain('InfinitePay');
+  expect(targets).toContain('Asaas');
+  const flow=templateFlow('school');
+  expect(flow.name).toBe('Secretaria acadêmica');
+  expect(flow.steps.some(step=>step.action==='human.handoff')).toBe(true);
+  expect(JSON.stringify(flow)).not.toMatch(/instrumento|Violão|música/i);
+  const prompt=segmentAgentPrompt('school');
+  expect(prompt).toContain('faculdade, EJA e cursos livres');
+  expect(prompt).not.toContain('escola de música');
+  // Fermata intacta e Rastreabem genérico, sem perfil escolar.
+  expect(profileForSegment('music-school').navigation.some(group=>group.section==='ESCOLA')).toBe(true);
+  expect(profileForSegment('vehicle-tracking').overview).toBe('GENERIC');
+  expect(modulesForSegment('vehicle-tracking')).toEqual([]);
+  expect(isSchoolSegment('school')).toBe(true);
+  expect(isSchoolSegment('music-school')).toBe(true);
+  expect(isSchoolSegment('vehicle-tracking')).toBe(false);
+  expect(segmentIdFromIntegrations({onboarding:{segmentId:'school'}})).toBe('school');
+  expect(segmentIdFromIntegrations({segment:{id:'music-school'}})).toBe('music-school');
+  expect(segmentIdFromIntegrations(null)).toBe('');
  });
  it.each(SEGMENTS.map(s=>[s.id]))('generates an executable draft for %s after channel selection',(id)=>{
  const flow=templateFlow(id);flow.channelIds=['channel'];

@@ -68,6 +68,10 @@ export function entitlementsFromPlanLimits(limits: Record<string, unknown> | nul
 /**
  * Módulos contratados por segmento entram no snapshot da empresa no ato do provisionamento.
  * Sem plano e sem módulos extras, a empresa permanece no modo legado (sem restrição materializada).
+ * Segmento com módulos próprios (escolas) sem plano materializa SOMENTE os
+ * módulos contratados do segmento — nada de CRM/Marketing/Sites herdados do
+ * pacote genérico. Com plano, os módulos do plano são preservados e os do
+ * segmento entram por cima, pois ambos foram contratados.
  */
 export function entitlementsForSegment(
   limits: Record<string, unknown> | null | undefined,
@@ -76,12 +80,20 @@ export function entitlementsForSegment(
   const extras = modulesForSegment(segmentId);
   const hasPlanSnapshot = !!limits && typeof limits === "object" && Array.isArray((limits as Record<string, unknown>).modules);
   if (!extras.length && !hasPlanSnapshot) return null;
-  const base = hasPlanSnapshot
-    ? { ...(limits as Record<string, unknown>) }
-    : { ...FULL_ENTITLEMENTS };
-  const current = Array.isArray(base.modules)
-    ? base.modules.filter((m): m is string => typeof m === "string")
-    : [...FULL_ENTITLEMENTS.modules];
+  if (!hasPlanSnapshot) {
+    const modules = [...new Set([...extras, "SETTINGS"])];
+    return {
+      ...FULL_ENTITLEMENTS,
+      modules,
+      finance: modules.includes("FINANCE"),
+      crm: modules.includes("CRM"),
+      marketingPublishing: false,
+      dynamicSites: false,
+      sites: 0,
+    };
+  }
+  const base = { ...(limits as Record<string, unknown>) };
+  const current = (base.modules as unknown[]).filter((m): m is string => typeof m === "string");
   return { ...base, modules: [...new Set([...current, "SETTINGS", ...extras])] };
 }
 /** Converte o snapshot salvo na empresa de volta para exibição/admin. */

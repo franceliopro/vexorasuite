@@ -169,7 +169,7 @@ describe("webhook InfinitePay da mensalidade", () => {
       id: "charge-1", tenantId: TENANT, enrollmentId: ENROLLMENT, periodKey: "2026-12",
       amountCents: 15000, dueDate: new Date("2026-12-10T00:00:00.000Z"),
       status: "PENDING", orderNsu: "school-tuition-charge-1", checkoutUrl: "https://x",
-      paidMethod: null, duplicatePaymentAt: null,
+      paidMethod: null as string | null, duplicatePaymentAt: null as Date | null,
     };
     base.state.charges.push(charge);
     const infinitepay = new InfinitePayService(base.prisma);

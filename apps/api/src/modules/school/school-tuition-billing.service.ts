@@ -16,7 +16,7 @@ import { DEFAULT_BILLING_POLICY, isManager, isoDate, utcDate } from "./school-ru
  */
 
 export function addMonthsClamped(dateIso: string, months: number): string {
-  const [year, month, day] = dateIso.split("-").map(Number);
+  const [year = 1970, month = 1, day = 1] = dateIso.split("-").map(Number);
   const target = new Date(Date.UTC(year, month - 1 + months, 1));
   const lastDay = new Date(Date.UTC(target.getUTCFullYear(), target.getUTCMonth() + 1, 0)).getUTCDate();
   target.setUTCDate(Math.min(day, lastDay));
@@ -115,7 +115,7 @@ export class SchoolTuitionBillingService {
    * Entrega o link pelo WhatsApp existente (WAHA). Sem canal, sem telefone ou
    * sem link, registra a falha na cobrança — nunca finge envio.
    */
-  async deliverCharge(tenantId: string, charge: any, stage: string) {
+  async deliverCharge(tenantId: string, charge: any, stage: string): Promise<{ sent: boolean; error?: string; messageId?: string }> {
     const fail = async (error: string) => {
       await this.prisma.schoolTuitionCharge.update({
         where: { id: charge.id },
@@ -205,6 +205,7 @@ export class SchoolTuitionBillingService {
       summary.tenants += 1;
       const policyRow = await this.prisma.schoolBillingPolicy.findFirst({ where: { tenantId: tenant.id } });
       const policy = { ...DEFAULT_BILLING_POLICY, ...(policyRow ?? {}) };
+      const daysBefore = Number(policy.paymentReminderDaysBefore ?? DEFAULT_BILLING_POLICY.paymentReminderDaysBefore);
       const enrollments = await this.prisma.schoolEnrollment.findMany({
         where: {
           tenantId: tenant.id, status: "ACTIVE", tuitionCycle: "MONTHLY",
@@ -216,8 +217,8 @@ export class SchoolTuitionBillingService {
         let dueIso = enrollment.tuitionNextDueDate!.toISOString().slice(0, 10);
         // Alcança competências atrasadas sem gerar além da janela de lembrete.
         for (let guard = 0; guard < 24; guard += 1) {
-          const stage = reminderStageFor(dueIso, todayIso, policy.paymentReminderDaysBefore);
-          const withinWindow = utcDate(dueIso).getTime() <= utcDate(todayIso).getTime() + policy.paymentReminderDaysBefore * 86400000;
+          const stage = reminderStageFor(dueIso, todayIso, daysBefore);
+          const withinWindow = utcDate(dueIso).getTime() <= utcDate(todayIso).getTime() + daysBefore * 86400000;
           if (!withinWindow) break;
           const { charge, created } = await this.ensureCharge(tenant.id, enrollment, dueIso);
           if (created) summary.generated += 1;
@@ -230,7 +231,7 @@ export class SchoolTuitionBillingService {
             enrollment.tuitionNextDueDate = utcDate(nextDue);
           }
           if (charge.status !== "PENDING") { summary.skippedPaid += 1; dueIso = nextDue; continue; }
-          const chargeStage = reminderStageFor(dueIso, todayIso, policy.paymentReminderDaysBefore)
+          const chargeStage = reminderStageFor(dueIso, todayIso, daysBefore)
             ?? (utcDate(dueIso) < utcDate(todayIso) ? `OVERDUE:${todayIso}` : null);
           const shouldRemind = chargeStage && charge.lastReminderStage !== chargeStage
             && (chargeStage !== "DUE_DATE" || policy.remindOnDueDate)
@@ -250,7 +251,7 @@ export class SchoolTuitionBillingService {
       });
       for (const charge of open) {
         const dueIso = new Date(charge.dueDate).toISOString().slice(0, 10);
-        const stage = reminderStageFor(dueIso, todayIso, policy.paymentReminderDaysBefore);
+        const stage = reminderStageFor(dueIso, todayIso, daysBefore);
         if (!stage || charge.lastReminderStage === stage) continue;
         if (stage === "DUE_DATE" && !policy.remindOnDueDate) continue;
         if (stage.startsWith("OVERDUE") && !policy.remindDailyWhenOverdue) continue;

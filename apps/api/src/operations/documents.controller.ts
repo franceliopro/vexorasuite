@@ -234,7 +234,7 @@ export class DocumentsController {
         continue;
       }
       const template = await this.prisma.documentTemplate.create({
-        data: { tenantId: req.user.tenantId, ...seed },
+        data: { tenantId: req.user.tenantId, ...seed } as any,
         select: { id: true, kind: true, name: true },
       });
       created.push({ ...template, skipped: false });

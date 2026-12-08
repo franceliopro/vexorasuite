@@ -252,7 +252,6 @@ export function ContractBuilder({
             <div className="grid content-start gap-2">
               <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-500">1ª coluna · Logotipo</strong>
               {header.logoDataUrl ? (
-                // eslint-disable-next-line @next/next/no-img-element
                 <img src={header.logoDataUrl} alt="Logotipo do cabeçalho" style={{ width: header.logoWidth }} className="max-w-full" />
               ) : <p className={hintTw}>Sem logotipo: aparece o nome da empresa.</p>}
               <input ref={logoRef} type="file" accept="image/png,image/jpeg" className="hidden" aria-label="Imagem do logotipo"
@@ -377,8 +376,7 @@ export function ContractBuilder({
                   style={{ gridTemplateColumns: header.columns === 1 ? "1fr" : header.columns === 2 ? "2fr 3fr" : "3fr 4.5fr 2.5fr" }}>
                   <div>
                     {header.logoDataUrl ? (
-                      // eslint-disable-next-line @next/next/no-img-element
-                      <img src={header.logoDataUrl} alt="" style={{ width: header.logoWidth }} className="max-w-full" />
+                            <img src={header.logoDataUrl} alt="" style={{ width: header.logoWidth }} className="max-w-full" />
                     ) : <strong className="text-blue-950">{examples.empresa_nome || "Empresa"}</strong>}
                   </div>
                   {header.columns >= 2 ? <p className="m-0 whitespace-pre-wrap text-xs text-slate-800">{renderPreviewText(header.companyText, examples)}</p> : null}

@@ -29,9 +29,18 @@ pedido do proprietário. Detalhes em `docs/sites-stack-hibrido.md` e
 Nenhuma instância Payload foi configurada até 24/11/2026; este é o desenho
 pretendido, não uma implantação confirmada.
 
-### Documenso (decisão de 25/11/2026)
+### Documenso (decisão de 25/11/2026, supersedida em 07/12/2026)
 
-A assinatura eletrônica usa **Documenso Community (AGPL-3.0)** em projeto Dokploy
+> A assinatura de contratos de matrícula passou a ser a **assinatura própria da Véxora**
+> (canvas com posições do contratante e do contratado, nome cursivo ou desenho,
+> token por signatário, PDF final com hash e trilha de auditoria; assinatura
+> eletrônica simples, sem certificado ICP-Brasil). Nenhum fluxo novo depende do
+> Documenso. A stack abaixo fica apenas como legado para exportar/concluir
+> envelopes antigos, se existirem em produção: não implantar para uso novo e
+> desligar/exportar após confirmar que não há envelope ativo. O webhook legado
+> continua aceito com segredo. O texto seguinte é histórico.
+
+A assinatura eletrônica usava **Documenso Community (AGPL-3.0)** em projeto Dokploy
 separado, com banco, volume, domínio e segredos próprios. A imagem oficial é usada
 sem fork e sem modificação. O Compose fica em `infra/documenso/compose.yml` e as
 instruções em `infra/documenso/DOKPLOY.md`.

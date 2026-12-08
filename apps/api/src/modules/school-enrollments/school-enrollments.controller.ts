@@ -15,11 +15,6 @@ export class SchoolEnrollmentsController {
     return this.service.overview(req.user.tenantId, req.user.sub);
   }
 
-  @Get("documenso/verify")
-  verifyDocumenso(@Req() req: AuthenticatedRequest) {
-    return this.service.verifyDocumenso(req.user.role);
-  }
-
   @Post("templates")
   saveTemplate(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
     return this.service.saveTemplate(body, req.user.tenantId, req.user.role, req.user.sub);
@@ -70,6 +65,21 @@ export class SchoolEnrollmentsController {
     return this.service.releaseScheduleReservation(id, req.user.tenantId, req.user.role);
   }
 
+  @Post("submissions/:id/signature/prepare")
+  prepareSignature(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body() body: Record<string, unknown>) {
+    return this.service.prepareSignature(id, req.user.tenantId, req.user.role, req.user.sub, body);
+  }
+
+  @Post("submissions/:id/signature/signers/:role/link")
+  rotateSignerLink(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Param("role") role: string) {
+    return this.service.rotateSignerLink(id, role, req.user.tenantId, req.user.role);
+  }
+
+  @Post("submissions/:id/signature/cancel")
+  cancelSignature(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.service.cancelSignature(id, req.user.tenantId, req.user.role);
+  }
+
   @Post("submissions/:id/documents")
   generateDocuments(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
     return this.service.generateDocuments(id, req.user.tenantId, req.user.role);
@@ -115,6 +125,20 @@ export class SchoolEnrollmentsController {
     return this.service.submit(token, body, ip);
   }
 
+  @Public()
+  @Get("public/signature/:token")
+  publicSignature(@Param("token") token: string) {
+    return this.service.publicSignature(token);
+  }
+
+  @Public()
+  @Post("public/signature/:token/sign")
+  signSignature(@Param("token") token: string, @Body() body: Record<string, unknown>, @Req() req: AuthenticatedRequest, @Headers("user-agent") userAgent: string | undefined) {
+    const ip = req.ip || req.socket?.remoteAddress || "unknown";
+    return this.service.signSignature(token, body, ip, userAgent || "");
+  }
+
+  // Legado: envelopes Documenso antigos ainda podem concluir por webhook.
   @Public()
   @Post("webhook/documenso")
   webhook(

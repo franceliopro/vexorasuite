@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState, type FormEvent } from "react";
+import { useCallback, useEffect, useRef, useState, type FormEvent, type PointerEvent as ReactPointerEvent } from "react";
 import { AlertTriangle, CalendarDays, CheckCircle2, ChevronDown, ClipboardCopy, FileText, Link2, RefreshCw, Send, ShieldCheck, Trash2, Wallet } from "lucide-react";
 import { schoolTw, StateBadge, dateLabel } from "./school-ui";
 
@@ -28,16 +28,135 @@ type Reservation = {
   status: string; createdAt: string;
 };
 type Delivery = { id: string; recipientRole: string; status: string; error: string | null; sentAt: string | null };
+type SignatureField = { role: "CONTRACTOR" | "CONTRACTED"; page: number; x: number; y: number; width: number; height: number };
+type SignatureRequest = {
+  id: string; status: string; fields: SignatureField[]; documentHash: string; finalHash: string | null;
+  expiresAt: string | null; completedAt: string | null;
+  signers: Array<{ role: string; name: string; status: string; method: string | null; signedAt: string | null }>;
+};
 type Submission = {
   id: string; studentName: string; status: string; createdAt: string; signedAt: string | null;
   signingUrl: string | null; documents: Array<{ id: string; kind: string; name: string; generatedAt?: string }>;
   deliveries: Delivery[]; envelopes: Array<{ envelopeId: string; status: string }>;
+  signatureRequests?: SignatureRequest[];
   enrollmentId: string | null; subscriptionId: string | null; enrollmentStatus: string | null;
 };
+const DEFAULT_FIELDS: SignatureField[] = [
+  { role: "CONTRACTOR", page: 1, x: 0.08, y: 0.84, width: 0.38, height: 0.07 },
+  { role: "CONTRACTED", page: 1, x: 0.54, y: 0.84, width: 0.38, height: 0.07 },
+];
+const SIGNATURE_STATUS_LABEL: Record<string, string> = {
+  WAITING_CONTRACTOR: "Aguardando contratante",
+  WAITING_CONTRACTED: "Aguardando contratado",
+  COMPLETED: "Assinatura concluída",
+  EXPIRED: "Assinatura expirada",
+  CANCELLED: "Assinatura cancelada",
+};
+
+function SignatureEditor({ submission, busy, onPrepare, onRotate, onCancel }: {
+  submission: Submission; busy: boolean;
+  onPrepare: (id: string, fields: SignatureField[]) => void;
+  onRotate: (id: string, role: string) => void;
+  onCancel: (id: string) => void;
+}) {
+  const request = submission.signatureRequests?.[0];
+  const [fields, setFields] = useState<SignatureField[]>(() =>
+    DEFAULT_FIELDS.map((base) => request?.fields?.find((field) => field.role === base.role) ?? base));
+  const pageRef = useRef<HTMLDivElement | null>(null);
+  const dragRef = useRef<{ role: string; mode: "move" | "resize"; startX: number; startY: number; origin: SignatureField } | null>(null);
+  const locked = Boolean(request?.signers.some((signer) => signer.status === "SIGNED")) || request?.status === "COMPLETED";
+  const active = request && ["WAITING_CONTRACTOR", "WAITING_CONTRACTED"].includes(request.status);
+
+  const begin = (event: ReactPointerEvent, field: SignatureField, mode: "move" | "resize") => {
+    if (locked) return;
+    event.preventDefault();
+    (event.currentTarget as HTMLElement).setPointerCapture(event.pointerId);
+    dragRef.current = { role: field.role, mode, startX: event.clientX, startY: event.clientY, origin: { ...field } };
+  };
+  const move = (event: ReactPointerEvent) => {
+    const drag = dragRef.current; const page = pageRef.current;
+    if (!drag || !page) return;
+    const rect = page.getBoundingClientRect();
+    const dx = (event.clientX - drag.startX) / rect.width;
+    const dy = (event.clientY - drag.startY) / rect.height;
+    setFields((current) => current.map((field) => {
+      if (field.role !== drag.role) return field;
+      if (drag.mode === "resize") {
+        const width = Math.min(0.9, Math.max(0.12, drag.origin.width + dx));
+        const height = Math.min(0.3, Math.max(0.03, drag.origin.height + dy));
+        return { ...field, width: Math.min(width, 1 - field.x), height: Math.min(height, 1 - field.y) };
+      }
+      return {
+        ...field,
+        x: Math.min(1 - field.width, Math.max(0, drag.origin.x + dx)),
+        y: Math.min(1 - field.height, Math.max(0, drag.origin.y + dy)),
+      };
+    }));
+  };
+  return (
+    <details className="grid gap-3 rounded-xl border border-gray-200 bg-zinc-50 p-3" data-testid={`signature-editor-${submission.id}`}>
+      <summary className="cursor-pointer text-sm font-extrabold text-slate-950">
+        Assinatura do contrato{request ? ` · ${SIGNATURE_STATUS_LABEL[request.status] || request.status}` : " · não preparada"}
+      </summary>
+      {request ? (
+        <p className={schoolTw.note}>
+          {request.signers.map((signer) => `${signer.role === "CONTRACTOR" ? "Contratante" : "Contratado"} (${signer.name}): ${signer.status === "SIGNED" ? "assinado" : "aguardando"}`).join(" · ")}
+          {request.finalHash ? ` · hash final ${request.finalHash.slice(0, 16)}…` : ""}
+        </p>
+      ) : null}
+      <p className={schoolTw.note}>Arraste cada caixa sobre a página do contrato e redimensione pelo canto inferior direito. As posições são salvas em coordenadas normalizadas da página.</p>
+      <div ref={pageRef} className="relative mx-auto aspect-[210/297] w-full max-w-sm touch-none overflow-hidden rounded-lg border border-gray-300 bg-white shadow-token-sm"
+        onPointerMove={move} onPointerUp={() => { dragRef.current = null; }} onPointerCancel={() => { dragRef.current = null; }}>
+        <div className="absolute inset-x-6 top-6 grid gap-2" aria-hidden="true">
+          {[92, 100, 84, 96, 70, 100, 88, 60].map((width, index) => (
+            <span key={index} className="h-1.5 rounded bg-gray-200" style={{ width: `${width}%` }} />
+          ))}
+        </div>
+        {fields.map((field) => (
+          <div key={field.role} data-testid={`signature-field-${field.role.toLowerCase()}`}
+            className={`absolute grid place-items-center rounded border-2 text-[11px] font-extrabold ${field.role === "CONTRACTOR" ? "border-blue-600 bg-blue-100/80 text-blue-800" : "border-emerald-600 bg-emerald-100/80 text-emerald-800"} ${locked ? "" : "cursor-move"}`}
+            style={{ left: `${field.x * 100}%`, top: `${field.y * 100}%`, width: `${field.width * 100}%`, height: `${field.height * 100}%` }}
+            onPointerDown={(event) => begin(event, field, "move")}>
+            {field.role === "CONTRACTOR" ? "Contratante" : "Contratado"} · pág. {field.page}
+            {!locked ? (
+              <span aria-hidden="true" className="absolute -bottom-1 -right-1 size-4 cursor-nwse-resize rounded-full border-2 border-white bg-slate-700"
+                onPointerDown={(event) => { event.stopPropagation(); begin(event, field, "resize"); }} />
+            ) : null}
+          </div>
+        ))}
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        {fields.map((field) => (
+          <label key={field.role} className={schoolTw.label}>
+            Página · {field.role === "CONTRACTOR" ? "contratante" : "contratado"}
+            <input className={schoolTw.input} type="number" min={1} max={200} disabled={locked} value={field.page}
+              onChange={(event) => setFields((current) => current.map((item) => item.role === field.role
+                ? { ...item, page: Math.min(200, Math.max(1, Number(event.target.value) || 1)) } : item))} />
+          </label>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-2">
+        {!locked ? (
+          <button type="button" className={schoolTw.button} disabled={busy} onClick={() => onPrepare(submission.id, fields)}>
+            <ShieldCheck size={15} aria-hidden="true" /> {request ? "Salvar posições" : "Preparar assinatura"}
+          </button>
+        ) : null}
+        {active ? (
+          <>
+            <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => onRotate(submission.id, "CONTRACTOR")}>Novo link do contratante</button>
+            <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => onRotate(submission.id, "CONTRACTED")}>Novo link do contratado</button>
+            <button type="button" className={schoolTw.buttonSoft} disabled={busy} onClick={() => { if (confirm("Cancelar esta assinatura? Os links deixam de funcionar.")) onCancel(submission.id); }}>Cancelar assinatura</button>
+          </>
+        ) : null}
+      </div>
+      <p className={schoolTw.note}>Assinatura eletrônica simples com trilha de auditoria (nome cursivo ou desenho). Não é assinatura qualificada ICP-Brasil.</p>
+    </details>
+  );
+}
 type Overview = {
   courses: Course[]; teachers: Teacher[]; links: LinkRow[]; submissions: Submission[];
   schedule: { slots: GridSlot[]; reservations: Reservation[] };
-  readiness: { course: boolean; teacher: boolean; schedule: boolean; link: boolean; contractTemplate: boolean; formTemplate: boolean; documenso: boolean; documensoWebhook: boolean; whatsapp: boolean };
+  readiness: { course: boolean; teacher: boolean; schedule: boolean; link: boolean; contractTemplate: boolean; formTemplate: boolean; signature: boolean; whatsapp: boolean };
 };
 
 async function api<T>(path: string, init?: RequestInit): Promise<T> {
@@ -74,8 +193,6 @@ export function SchoolEnrollmentsWorkspace() {
   const [linkForm, setLinkForm] = useState({ ...emptyLink });
   const [linkSlotSelection, setLinkSlotSelection] = useState<string[] | null>(null);
   const [slotForm, setSlotForm] = useState({ ...emptySlot });
-  const [documensoCheck, setDocumensoCheck] = useState("");
-  const [documensoBusy, setDocumensoBusy] = useState(false);
 
   const load = useCallback(async () => {
     try {
@@ -146,17 +263,48 @@ export function SchoolEnrollmentsWorkspace() {
     }
   };
 
-  const verifyDocumenso = async () => {
-    setDocumensoBusy(true);
-    setDocumensoCheck("");
+  const prepareSignature = async (submissionId: string, fields: SignatureField[]) => {
+    setBusy(true); setError(""); setNotice("");
     try {
-      const result = await api<{ message: string }>("school-enrollments/documenso/verify");
-      setDocumensoCheck(result.message);
-    } catch (checkError) {
-      setDocumensoCheck(checkError instanceof Error ? checkError.message : "Não foi possível validar a conexão com o Documenso.");
-    } finally {
-      setDocumensoBusy(false);
-    }
+      const result = await api<{ message: string; contractorUrl: string | null; contractedUrl: string | null }>(
+        `school-enrollments/submissions/${submissionId}/signature/prepare`,
+        { method: "POST", body: JSON.stringify({ fields }) },
+      );
+      setNotice(result.message);
+      if (result.contractorUrl) await copy(result.contractorUrl);
+      await load();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Não foi possível preparar a assinatura.");
+    } finally { setBusy(false); }
+  };
+
+  const rotateSignerLink = async (submissionId: string, role: string) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api<{ signingUrl: string; message: string }>(
+        `school-enrollments/submissions/${submissionId}/signature/signers/${role}/link`,
+        { method: "POST", body: "{}" },
+      );
+      await copy(result.signingUrl);
+      setNotice(`${result.message} Link copiado para enviar somente a este signatário.`);
+      await load();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Não foi possível gerar o link do signatário.");
+    } finally { setBusy(false); }
+  };
+
+  const cancelSignature = async (submissionId: string) => {
+    setBusy(true); setError(""); setNotice("");
+    try {
+      const result = await api<{ message: string }>(
+        `school-enrollments/submissions/${submissionId}/signature/cancel`,
+        { method: "POST", body: "{}" },
+      );
+      setNotice(result.message);
+      await load();
+    } catch (actionError) {
+      setError(actionError instanceof Error ? actionError.message : "Não foi possível cancelar a assinatura.");
+    } finally { setBusy(false); }
   };
 
   const createSubscription = async (enrollmentId: string) => {
@@ -206,10 +354,7 @@ export function SchoolEnrollmentsWorkspace() {
       {error ? <p role="status" className="rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600">{error}</p> : null}
       {notice ? <p role="status" className="rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-600">{notice}</p> : null}
       <div className="flex flex-wrap items-center gap-2 rounded-xl border border-gray-200 bg-white p-3 shadow-token-sm">
-        <button type="button" className={schoolTw.buttonSoft} onClick={() => void verifyDocumenso()} disabled={documensoBusy}>
-          <ShieldCheck size={16} aria-hidden="true" /> {documensoBusy ? "Verificando Documenso…" : "Testar conexão Documenso"}
-        </button>
-        {documensoCheck ? <p role="status" className={schoolTw.note}>{documensoCheck}</p> : <p className={schoolTw.note}>Valide a assinatura eletrônica antes de enviar links de matrícula.</p>}
+        <p className={schoolTw.note}><ShieldCheck size={14} aria-hidden="true" /> Assinatura própria da Véxora: posicione contratante e contratado no canvas de cada matrícula; cada signatário recebe link próprio e assina com nome cursivo ou desenhando.</p>
       </div>
 
       <div className={schoolTw.grid}>
@@ -442,6 +587,10 @@ export function SchoolEnrollmentsWorkspace() {
                       {submission.deliveries.map((delivery) => `${delivery.recipientRole}: ${delivery.status}${delivery.error ? ` (${delivery.error})` : ""}`).join(" · ")}
                     </p>
                   ) : null}
+                  <SignatureEditor submission={submission} busy={busy}
+                    onPrepare={(id, fields) => void prepareSignature(id, fields)}
+                    onRotate={(id, role) => void rotateSignerLink(id, role)}
+                    onCancel={(id) => void cancelSignature(id)} />
                   {!signed ? (
                     <p className={schoolTw.note}><AlertTriangle size={13} aria-hidden="true" /> Contrato ainda não assinado. A assinatura no Asaas fica bloqueada até a confirmação.</p>
                   ) : null}
@@ -469,9 +618,9 @@ export function SchoolEnrollmentsWorkspace() {
         )}
       </div>
 
-      {!readiness?.documenso ? <p className={schoolTw.note}><AlertTriangle size={14} aria-hidden="true" /> Sem Documenso configurado, o formulário registra a submissão como PREPARED e não afirma que o contrato foi enviado.</p> : null}
+      {!readiness?.contractTemplate ? <p className={schoolTw.note}><AlertTriangle size={14} aria-hidden="true" /> Sem modelo de contrato configurado, o formulário registra a submissão como PREPARED e não afirma que o contrato foi enviado para assinatura.</p> : null}
       {!readiness?.whatsapp ? <p className={schoolTw.note}><AlertTriangle size={14} aria-hidden="true" /> Sem WhatsApp conectado, os documentos ficam gerados e as entregas PREPARED — nenhum envio é reivindicado.</p> : null}
-      {readiness?.documenso && readiness?.whatsapp ? <p className={schoolTw.note}><CheckCircle2 size={14} aria-hidden="true" /> Integrações configuradas. Ainda assim, somente uma resposta confirmada do provedor marca envio como concluído.</p> : null}
+      {readiness?.signature && readiness?.whatsapp ? <p className={schoolTw.note}><CheckCircle2 size={14} aria-hidden="true" /> Assinatura Véxora e WhatsApp prontos. Ainda assim, somente uma resposta confirmada do provedor marca envio como concluído.</p> : null}
     </section>
   );
 }

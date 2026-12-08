@@ -5,7 +5,8 @@ import fs from "node:fs";
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 const service = read("../../api/src/modules/school-enrollments/school-enrollments.service.ts");
 const rules = read("../../api/src/modules/school-enrollments/enrollment-rules.ts");
-const client = read("../../api/src/modules/school-enrollments/documenso.client.ts");
+const signature = read("../../api/src/modules/school-enrollments/signature.ts");
+const signPage = read("../src/app/assinar/[token]/page.tsx");
 const controller = read("../../api/src/modules/school-enrollments/school-enrollments.controller.ts");
 const module = read("../../api/src/modules/school-enrollments/school-enrollments.module.ts");
 const appModule = read("../../api/src/app.module.ts");
@@ -19,7 +20,7 @@ const statusDoc = read("../../../docs/implementation-status.md");
 test("o módulo de matrículas é tenant-scoped e registrado na API", () => {
   assert.ok(appModule.includes("SchoolEnrollmentsModule"));
   assert.match(module, /imports: \[AuthModule, JwtModule\.register\(\{\}\), PrismaModule, OperationsModule\]/);
-  assert.match(module, /providers: \[SchoolEnrollmentsService, DocumensoClient\]/);
+  assert.match(module, /providers: \[SchoolEnrollmentsService\]/);
   assert.match(controller, /@Controller\("school-enrollments"\)/);
   assert.match(controller, /@UseGuards\(AuthGuard\)/);
   assert.ok(policy.includes('if (/^school-enrollments(?:\\/|$)/.test(p)) return ["SCHOOL"];'));
@@ -123,21 +124,34 @@ test("a tela não afirma integração com Drive; os endpoints antigos não finge
   assert.ok(rules.includes("nome_aluno:"), "variável nome_aluno ausente");
 });
 
-test("o cliente Documenso usa a API V2 sem fingir configuração ou assinatura", () => {
-  assert.match(client, /DOCUMENSO_API_URL/);
-  assert.match(client, /DOCUMENSO_API_TOKEN/);
-  assert.match(client, /ServiceUnavailableException\("Documenso ainda não está configurado/);
-  assert.ok(client.includes('authorization: `api_${token.replace(/^api_/, "")}`'));
-  assert.match(client, /form\.append\("payload"/);
-  assert.match(client, /form\.append\("files"/);
-  assert.match(client, /\/api\/v2\/envelope\/create/);
-  assert.match(client, /\/api\/v2\/envelope\/distribute/);
-  assert.ok(client.includes("/^https:\\/\\//"), "signingUrl exige HTTPS");
-  assert.match(service, /externalId: submission\.id/);
+test("a assinatura é própria da Véxora, com canvas dos dois signatários e webhook Documenso só legado", () => {
+  assert.doesNotMatch(service, /DocumensoClient|DOCUMENSO_API_URL|DOCUMENSO_API_TOKEN/);
+  assert.match(signature, /SIGNER_ROLES = \["CONTRACTOR", "CONTRACTED"\]/);
+  assert.match(signature, /normalizeSignatureFields/);
+  assert.match(signature, /WAITING_CONTRACTOR/);
+  assert.match(signature, /WAITING_CONTRACTED/);
+  assert.match(signature, /Trilha de auditoria da assinatura/);
+  assert.match(signature, /Não é assinatura qualificada ICP-Brasil/);
+  assert.match(service, /createSignatureRequest/);
+  assert.match(service, /prepareSignature/);
+  assert.match(service, /rotateSignerLink/);
+  assert.match(service, /consent !== true/);
+  assert.match(service, /hashSignerToken\(token\)/);
+  assert.match(service, /finalPdf/);
+  assert.match(controller, /public\/signature\/:token\/sign/);
+  assert.match(controller, /submissions\/:id\/signature\/prepare/);
+  // Legado: envelope antigo ainda conclui pelo webhook autenticado.
   assert.match(service, /DOCUMENT_COMPLETED/);
   assert.match(service, /timingSafeEqual/);
   assert.match(controller, /@Headers\("x-documenso-secret"\)/);
   assert.match(service, /UUID_RE\.test\(externalId\)/);
+  assert.match(workspace, /signature-field-/);
+  assert.match(workspace, /Arraste cada caixa/);
+  assert.doesNotMatch(workspace, /Documenso/);
+  assert.doesNotMatch(publicForm, /Documenso/);
+  assert.match(signPage, /Segoe Script/);
+  assert.match(signPage, /signature-canvas/);
+  assert.match(signPage, /consent/);
 });
 
 test("documentos só são gerados após assinatura confirmada e entregas exigem ID do provedor", () => {

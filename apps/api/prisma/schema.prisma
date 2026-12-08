@@ -143,6 +143,7 @@ model Tenant {
   schoolCourses        SchoolCourse[]
   schoolPeople         SchoolPerson[]
   schoolTuitionCharges SchoolTuitionCharge[]
+  schoolSubjectProgress SchoolSubjectProgress[]
   schoolRooms          SchoolRoom[]
   schoolClasses        SchoolClass[]
   schoolEnrollments    SchoolEnrollment[]
@@ -1637,12 +1638,17 @@ model SchoolEnrollment {
   overdueInstallments Int       @default(0) @map("overdue_installments")
   cancellationStatus  String    @default("NONE") @map("cancellation_status")
   penaltyCents        Int       @default(0) @map("penalty_cents")
+  /// Evasão/desistência: status DROPPED_OUT preserva matrícula, histórico e financeiro.
+  dropoutAt           DateTime? @map("dropout_at")
+  dropoutReason       String?   @map("dropout_reason") @db.Text
+  dropoutRecordedById String?   @map("dropout_recorded_by_id") @db.Uuid
   createdById         String    @map("created_by_id") @db.Uuid
   createdAt           DateTime  @default(now()) @map("created_at")
   updatedAt           DateTime  @updatedAt @map("updated_at")
   tenant              Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   billingPerson       SchoolPerson? @relation("EnrollmentBillingPerson", fields: [billingPersonId], references: [id], onDelete: SetNull)
   tuitionCharges      SchoolTuitionCharge[]
+  subjectProgress     SchoolSubjectProgress[]
 
   @@unique([tenantId, classId, studentId])
   @@unique([tenantId, asaasSubscriptionId])
@@ -1650,6 +1656,29 @@ model SchoolEnrollment {
   @@index([tenantId, tuitionStatus])
   @@index([tenantId, billingPersonId])
   @@map("school_enrollments")
+}
+
+/// Progresso do aluno em cada matéria do curso. PENDING marca matéria que
+/// falta cumprir/repor (ex.: entrada meses depois do início); COMPLETED marca
+/// matéria estudada/cumprida. Único por matrícula/matéria, tenant-scoped.
+model SchoolSubjectProgress {
+  id           String    @id @default(uuid()) @db.Uuid
+  tenantId     String    @map("tenant_id") @db.Uuid
+  enrollmentId String    @map("enrollment_id") @db.Uuid
+  subjectId    String    @map("subject_id") @db.Uuid
+  status       String    @default("PENDING")
+  note         String?   @db.Text
+  completedAt  DateTime? @map("completed_at")
+  recordedById String    @map("recorded_by_id") @db.Uuid
+  createdAt    DateTime  @default(now()) @map("created_at")
+  updatedAt    DateTime  @updatedAt @map("updated_at")
+  tenant       Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  enrollment   SchoolEnrollment @relation(fields: [enrollmentId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, enrollmentId, subjectId])
+  @@index([tenantId, enrollmentId, status])
+  @@index([tenantId, subjectId])
+  @@map("school_subject_progress")
 }
 
 model SchoolSession {

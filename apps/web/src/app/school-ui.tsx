@@ -30,7 +30,7 @@ export const schoolTw = {
   /** Botões de ação do card de saudação: apenas ícone, com rótulo acessível. */
   iconButton: "grid size-11 flex-none place-items-center rounded-xl border border-gray-200 bg-white text-slate-700 shadow-token-sm transition-control duration-control ease-token hover:border-amber-600 hover:text-amber-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
   /** Os cinco destinos principais sobem para o topo no desktop, em blocos grandes. */
-  navTiles: "hidden grid-cols-5 gap-3 lg:grid",
+  navTiles: "hidden grid-cols-6 gap-3 lg:grid",
   navTile: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-gray-200 bg-white p-2 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token dark:border-slate-700 dark:bg-slate-800",
   navTileActive: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-amber-600 bg-amber-50 p-2 text-center shadow-token transition-control duration-control ease-token",
   navTileIcon: "grid size-14 place-items-center rounded-xl sm:size-16",

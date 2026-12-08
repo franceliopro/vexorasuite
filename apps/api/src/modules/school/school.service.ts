@@ -18,6 +18,7 @@ import {
   RECORD_KINDS,
   RELATIONSHIPS,
   SESSION_STATUSES,
+  SUBJECT_PROGRESS_STATUSES,
   TUITION_CYCLES,
   balanceOf,
   billingPeriodKey,
@@ -796,6 +797,115 @@ export class SchoolService {
         }
 
         throw new Error("Edição não suportada para este tipo de registro.");
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
+  }
+
+
+  /**
+   * Marca matéria pendente/cumprida de uma matrícula. Serve para aluno que
+   * entra depois do início: o que falta cumprir fica PENDING até a reposição.
+   * A matéria precisa pertencer ao curso da matrícula (ou ser a própria
+   * matéria do plano), sempre no mesmo tenant.
+   */
+  async setSubjectProgress(
+    enrollmentId: string,
+    body: Record<string, unknown>,
+    tenantId: string,
+    role: string,
+    userId: string,
+  ) {
+    if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem gerenciar o prontuário.");
+    try {
+      const enrollmentKey = this.optionalUuid(enrollmentId, "Matrícula");
+      const subjectId = this.optionalUuid(body?.subjectId, "Matéria");
+      if (!enrollmentKey || !subjectId) throw new Error("Informe matrícula e matéria.");
+      const status = inList(body?.status, SUBJECT_PROGRESS_STATUSES, "Situação da matéria");
+      const note = optionalText(body?.note, 500, "Observação");
+      return await this.prisma.$transaction(async (tx: any) => {
+        await this.lockTenant(tx, tenantId);
+        const enrollment = await this.find(tx, "schoolEnrollment", { id: enrollmentKey, tenantId }, "Matrícula");
+        const schoolClass = await this.find(tx, "schoolClass", { id: enrollment.classId, tenantId }, "Plano do aluno");
+        const subject = await this.find(tx, "schoolCourse", { id: subjectId, tenantId, kind: "SUBJECT" }, "Matéria");
+        const belongs = subject.id === schoolClass.courseId || subject.parentId === schoolClass.courseId;
+        if (!belongs) throw new Error("Esta matéria não pertence ao curso desta matrícula.");
+        const existing = await tx.schoolSubjectProgress.findFirst({
+          where: { tenantId, enrollmentId: enrollment.id, subjectId: subject.id },
+        });
+        const data = {
+          status,
+          note,
+          completedAt: status === "COMPLETED" ? (existing?.completedAt ?? new Date()) : null,
+          recordedById: userId,
+        };
+        const row = existing
+          ? await tx.schoolSubjectProgress.update({ where: { id: existing.id }, data })
+          : await tx.schoolSubjectProgress.create({
+              data: { tenantId, enrollmentId: enrollment.id, subjectId: subject.id, ...data },
+            });
+        return { ...row, subjectName: subject.name, studentId: enrollment.studentId };
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
+  }
+
+  /**
+   * Evasão/desistência: muda só o status da matrícula para DROPPED_OUT e
+   * registra data, motivo e autor. Histórico, presença, matérias e financeiro
+   * permanecem; cobrança mensal só roda para matrícula ACTIVE.
+   */
+  async recordDropout(
+    enrollmentId: string,
+    body: Record<string, unknown>,
+    tenantId: string,
+    role: string,
+    userId: string,
+  ) {
+    if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem registrar evasão.");
+    try {
+      const enrollmentKey = this.optionalUuid(enrollmentId, "Matrícula");
+      if (!enrollmentKey) throw new Error("Informe a matrícula.");
+      const reason = optionalText(body?.reason, 500, "Motivo da evasão");
+      const dropoutDate = isoDate(body?.dropoutAt);
+      if (body?.dropoutAt !== undefined && body.dropoutAt !== "" && !dropoutDate) {
+        throw new Error("Informe a data da evasão no formato AAAA-MM-DD.");
+      }
+      return await this.prisma.$transaction(async (tx: any) => {
+        await this.lockTenant(tx, tenantId);
+        const enrollment = await this.find(tx, "schoolEnrollment", { id: enrollmentKey, tenantId }, "Matrícula");
+        if (enrollment.status === "DROPPED_OUT") return enrollment;
+        return tx.schoolEnrollment.update({
+          where: { id: enrollment.id },
+          data: {
+            status: "DROPPED_OUT",
+            dropoutAt: dropoutDate ? utcDate(dropoutDate) : new Date(),
+            dropoutReason: reason,
+            dropoutRecordedById: userId,
+          },
+        });
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
+  }
+
+  /** Reativa matrícula evadida sem apagar o registro da evasão anterior. */
+  async reactivateEnrollment(enrollmentId: string, tenantId: string, role: string) {
+    if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem reativar matrícula.");
+    try {
+      const enrollmentKey = this.optionalUuid(enrollmentId, "Matrícula");
+      if (!enrollmentKey) throw new Error("Informe a matrícula.");
+      return await this.prisma.$transaction(async (tx: any) => {
+        await this.lockTenant(tx, tenantId);
+        const enrollment = await this.find(tx, "schoolEnrollment", { id: enrollmentKey, tenantId }, "Matrícula");
+        if (enrollment.status !== "DROPPED_OUT") throw new Error("Só matrícula evadida pode ser reativada por esta ação.");
+        return tx.schoolEnrollment.update({
+          where: { id: enrollment.id },
+          data: { status: "ACTIVE" },
+        });
       });
     } catch (error) {
       this.rethrow(error);

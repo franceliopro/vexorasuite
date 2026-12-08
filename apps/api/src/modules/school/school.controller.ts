@@ -53,6 +53,37 @@ export class SchoolController {
     return this.service.recordAttendance(body, req.user.tenantId, req.user.role, req.user.sub);
   }
 
+  /** Prontuário do aluno: presença/faltas, matérias e matrículas. */
+  @Get("students/:id/record")
+  studentRecord(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.read.studentRecord(req.user.tenantId, id);
+  }
+
+  /** Matéria pendente/cumprida da matrícula (reposição de quem entrou depois). */
+  @Post("enrollments/:id/subject-progress")
+  setSubjectProgress(
+    @Req() req: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.service.setSubjectProgress(id, body ?? {}, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
+  /** Evasão/desistência sem apagar histórico nem financeiro. */
+  @Post("enrollments/:id/dropout")
+  recordDropout(
+    @Req() req: AuthenticatedRequest,
+    @Param("id") id: string,
+    @Body() body: Record<string, unknown>,
+  ) {
+    return this.service.recordDropout(id, body ?? {}, req.user.tenantId, req.user.role, req.user.sub);
+  }
+
+  @Post("enrollments/:id/reactivate")
+  reactivateEnrollment(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    return this.service.reactivateEnrollment(id, req.user.tenantId, req.user.role);
+  }
+
   /** Mensalidade InfinitePay: gera a cobrança do vencimento e envia o link. */
   @Post("enrollments/:id/tuition-charge")
   generateTuitionCharge(@Req() req: AuthenticatedRequest, @Param("id") id: string) {

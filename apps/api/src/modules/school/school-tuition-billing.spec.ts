@@ -192,7 +192,7 @@ describe("webhook InfinitePay da mensalidade", () => {
     const result: any = await infinitepay.settleWebhook(TENANT, body);
     expect(result.duplicate).toBe(false);
     expect(charge.status).toBe("PAID");
-    expect(charge.paidMethod).toBe("INFINITEPAY");
+    expect(charge.paidMethod).toBe("PIX");
     expect(state.receipts[0]).toMatchObject({ source: "PROVIDER_CONFIRMED", externalReference: "tx-1" });
   });
 

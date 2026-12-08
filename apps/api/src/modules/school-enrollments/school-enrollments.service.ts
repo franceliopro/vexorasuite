@@ -1548,7 +1548,7 @@ export class SchoolEnrollmentsService {
       },
     });
     const finalized = await this.finalizeSignedSubmission(request.submissionId, finalPdf);
-    return { status: "COMPLETED", signed: true, ...finalized };
+    return { ...finalized, status: "COMPLETED", signed: true };
   }
 
   /**

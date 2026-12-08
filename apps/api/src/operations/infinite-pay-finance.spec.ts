@@ -81,7 +81,7 @@ describe("InfinitePayFinanceService — painel local e parcial", () => {
       receivedThisMonthCents: 50000,
       receivableCents: 25000,
       overdueCents: 25000,
-      forecast30Cents: 70000,
+      forecast30Cents: 50000,
       overdueCount: 1,
       conversionRate: 66.7,
     });
@@ -95,7 +95,9 @@ describe("InfinitePayFinanceService — painel local e parcial", () => {
       { label: "Espécie", amountCents: 20000, count: 1 },
     ]));
     expect(result.school.overdueStudents[0]).toMatchObject({ studentName: "Ana", cohortName: "Turma 03/2025" });
-    expect(result.school.upcoming.map((item: any) => item.dueDate)).toEqual(["2026-12-10", "2026-12-15", "2026-12-20"]);
+    // Sem dupla contagem: a cobrança de dezembro do Bruno já existe (10/12);
+    // só a matrícula da Ana, ainda sem cobrança da competência, entra prevista.
+    expect(result.school.upcoming.map((item: any) => item.dueDate)).toEqual(["2026-12-10", "2026-12-20"]);
     expect(prisma.schoolTuitionCharge.findMany.mock.calls[0][0].where.tenantId).toBe("tenant-a");
   });
 

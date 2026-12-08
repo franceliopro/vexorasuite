@@ -42,7 +42,10 @@ import {
   buildPdf,
   validateTemplateSync,
   documentPreview,
+  parseDocumentHeader,
 } from "./document-helpers";
+import { documentSeedsForSegment } from "./document-seeds";
+import { segmentIdFromIntegrations } from "./business-templates";
 
 @Controller("documents")
 @UseGuards(AuthGuard)
@@ -166,8 +169,8 @@ export class DocumentsController {
     const body = this.cleanBody(input?.body);
     validateTemplateSync(body, variables);
     const template = await this.prisma.documentTemplate.create({
-      data: { tenantId: req.user.tenantId, kind, name, description, variables, body },
-      select: { id: true, kind: true, name: true, description: true, variables: true },
+      data: { tenantId: req.user.tenantId, kind, name, description, variables, body, header: (parseDocumentHeader(input?.header) ?? undefined) as any },
+      select: { id: true, kind: true, name: true, description: true, variables: true, header: true },
     });
     return { template };
   }
@@ -176,7 +179,7 @@ export class DocumentsController {
   async templateDetail(@Req() req: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string) {
     const template = await this.prisma.documentTemplate.findFirst({
       where: { id, tenantId: req.user.tenantId },
-      select: { id: true, kind: true, name: true, description: true, variables: true, body: true, createdAt: true, updatedAt: true },
+      select: { id: true, kind: true, name: true, description: true, variables: true, body: true, header: true, createdAt: true, updatedAt: true },
     });
     if (!template) throw new NotFoundException("Modelo não encontrado.");
     return { template };
@@ -200,11 +203,12 @@ export class DocumentsController {
     if (input?.description !== undefined) data.description = trim(input.description, 240);
     if (input?.variables !== undefined) data.variables = parseVariables(input.variables);
     if (input?.body !== undefined) data.body = this.cleanBody(input.body);
+    if (input?.header !== undefined) data.header = parseDocumentHeader(input.header);
     if (data.body !== undefined || data.variables !== undefined) {
       const nextVariables = data.variables ?? (Array.isArray(existing.variables) ? existing.variables : []);
       validateTemplateSync(data.body ?? existing.body, nextVariables);
     }
-    const template = await this.prisma.documentTemplate.update({ where: { id }, data, select: { id: true, kind: true, name: true, description: true, variables: true } });
+    const template = await this.prisma.documentTemplate.update({ where: { id }, data, select: { id: true, kind: true, name: true, description: true, variables: true, header: true } });
     return { template };
   }
 
@@ -220,58 +224,8 @@ export class DocumentsController {
   @Post("templates/seed")
   async seedTemplates(@Req() req: AuthenticatedRequest) {
     this.adminOnly(req);
-    const seeds: Array<{ kind: string; name: string; description: string; variables: any[]; body: string }> = [
-      {
-        kind: "QUOTE",
-        name: "Orçamento de prestação de serviços",
-        description: "Modelo inicial: proposta comercial completa com validade e condições.",
-        variables: [
-          { key: "nome_cliente", label: "Nome do cliente", type: "text", required: true },
-          { key: "telefone", label: "Telefone", type: "text", required: false },
-          { key: "email", label: "E-mail", type: "text", required: false },
-          { key: "empresa", label: "Empresa", type: "text", required: false },
-          { key: "cpf_cnpj", label: "CPF/CNPJ", type: "text", required: false },
-          { key: "objetivo", label: "Objetivo", type: "longtext", required: true },
-          { key: "escopo", label: "Escopo dos serviços", type: "longtext", required: true },
-          { key: "prazo", label: "Prazo de execução", type: "text", required: true },
-          { key: "valor", label: "Valor", type: "money", required: true },
-          { key: "forma_pagamento", label: "Forma de pagamento", type: "text", required: true },
-          { key: "validade", label: "Validade da proposta", type: "text", required: false },
-        ],
-        body: "ORÇAMENTO N.º {{documento}}\n\nProposta para {{nome_cliente}}\n\nTelefone: {{telefone}}\nE-mail: {{email}}\nCPF/CNPJ: {{cpf_cnpj}}\n\nOBJETIVO\n{{objetivo}}\n\nESCOPO DOS SERVIÇOS\n{{escopo}}\n\nPRAZO DE EXECUÇÃO\n{{prazo}}\n\nINVESTIMENTO\n{{valor}}\nForma de pagamento: {{forma_pagamento}}\n\nValidade desta proposta: {{validade}}\n\nEste orçamento segue a política comercial da empresa. Após a confirmação, a equipe entra em contato para agendar a execução.",
-      },
-      {
-        kind: "CONTRACT",
-        name: "Contrato de prestação de serviços",
-        description: "Modelo inicial de contrato simples com cláusulas essenciais.",
-        variables: [
-          { key: "nome_cliente", label: "Nome do cliente", type: "text", required: true },
-          { key: "cpf_cnpj", label: "CPF/CNPJ", type: "text", required: true },
-          { key: "endereco", label: "Endereço", type: "longtext", required: false },
-          { key: "objetivo", label: "Objeto do contrato", type: "longtext", required: true },
-          { key: "escopo", label: "Escopo/entregas", type: "longtext", required: true },
-          { key: "valor", label: "Valor", type: "money", required: true },
-          { key: "forma_pagamento", label: "Forma de pagamento", type: "text", required: true },
-          { key: "prazo", label: "Vigência", type: "text", required: true },
-        ],
-        body: "CONTRATO DE PRESTAÇÃO DE SERVIÇOS\n\nCONTRATANTE: {{nome_cliente}}, CPF/CNPJ {{cpf_cnpj}}, com sede/residência em {{endereco}}.\n\nCONTRATADA: empresa prestadora dos serviços.\n\n1. OBJETO\n{{objetivo}}\n\n2. ESCOPO E ENTREGAS\n{{escopo}}\n\n3. VIGÊNCIA\nEste contrato vigora pelo prazo de {{prazo}}, a partir da assinatura.\n\n4. VALOR E PAGAMENTO\nO valor acordado é de {{valor}}, pago da seguinte forma: {{forma_pagamento}}.\n\n5. OBRIGAÇÕES DAS PARTES\nA CONTRATADA executa os serviços com diligência e emite os relatórios combinados. A CONTRATANTE fornece as informações e acessos necessários.\n\n6. RESCISÃO\nQualquer das partes pode rescindir mediante aviso prévio de 15 dias, quitadas as obrigações proporcionais.\n\nLocal de assinatura e data: ____, ____ de ________________ de 20____.\n\nCONTRATANTE: ______________________________\n\nCONTRATADA: ______________________________",
-      },
-      {
-        kind: "WORK_ORDER",
-        name: "Ordem de serviço",
-        description: "Modelo inicial de OS para execução em campo ou na empresa.",
-        variables: [
-          { key: "nome_cliente", label: "Nome do cliente", type: "text", required: true },
-          { key: "telefone", label: "Telefone", type: "text", required: false },
-          { key: "endereco", label: "Endereço de execução", type: "longtext", required: false },
-          { key: "objetivo", label: "Problema/OS número", type: "text", required: true },
-          { key: "escopo", label: "Serviços a executar", type: "longtext", required: true },
-          { key: "prazo", label: "Data/hora agendada", type: "text", required: true },
-          { key: "observacoes", label: "Observações", type: "longtext", required: false },
-        ],
-        body: "ORDEM DE SERVIÇO N.º {{documento}}\n\nCliente: {{nome_cliente}}\nTelefone: {{telefone}}\nLocal: {{endereco}}\n\nPROBLEMA / SOLICITAÇÃO\n{{objetivo}}\n\nSERVIÇOS A EXECUTAR\n{{escopo}}\n\nAGENDAMENTO\n{{prazo}}\n\nOBSERVAÇÕES\n{{observacoes}}\n\nA equipe executará o serviço conforme descrição acima. Ao final, o responsável assina o aceite.\n\nCliente: ________________________\n\nResponsável: ________________________",
-      },
-    ];
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: req.user.tenantId }, select: { integrations: true } });
+    const seeds = documentSeedsForSegment(segmentIdFromIntegrations(tenant?.integrations));
     const created: any[] = [];
     for (const seed of seeds) {
       const exists = await this.prisma.documentTemplate.findFirst({ where: { tenantId: req.user.tenantId, kind: seed.kind, name: seed.name }, select: { id: true } });
@@ -280,7 +234,7 @@ export class DocumentsController {
         continue;
       }
       const template = await this.prisma.documentTemplate.create({
-        data: { tenantId: req.user.tenantId, ...seed },
+        data: { tenantId: req.user.tenantId, ...seed } as any,
         select: { id: true, kind: true, name: true },
       });
       created.push({ ...template, skipped: false });
@@ -353,7 +307,7 @@ export class DocumentsController {
       if (required.length) throw new BadRequestException("Preencha: " + required.map((v) => v.label || v.key).join(", "));
     }
     const content = renderTemplate(template.body, merged);
-    const documentValues: Record<string, any> = catalog ? { ...merged, catalogItems: catalog.snapshot } : { ...merged };
+    const documentValues: Record<string, any> = { ...merged, ...(catalog ? { catalogItems: catalog.snapshot } : {}), ...((template as any).header ? { __header: (template as any).header } : {}) };
     const document = await this.prisma.generatedDocument.create({
       data: {
         tenantId: req.user.tenantId,
@@ -384,10 +338,10 @@ export class DocumentsController {
   async pdf(@Req() req: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Res() res: Response) {
     const document = await this.prisma.generatedDocument.findFirst({
       where: { id, tenantId: req.user.tenantId },
-      select: { name: true, content: true },
+      select: { name: true, content: true, values: true },
     });
     if (!document) throw new NotFoundException("Documento não encontrado.");
-    const pdf = await buildPdf(document.name, document.content, await this.companyHeaderFor(req.user.tenantId));
+    const pdf = await buildPdf(document.name, document.content, await this.companyHeaderFor(req.user.tenantId), { headerConfig: parseDocumentHeader((document.values as any)?.__header), values: (document.values as any) ?? {} });
     res.setHeader("content-type", "application/pdf");
     res.setHeader("content-disposition", `attachment; filename="${document.name.replace(/[^a-z0-9-_]+/gi, "_").slice(0, 80)}.pdf"`);
     res.send(pdf);
@@ -416,7 +370,7 @@ export class DocumentsController {
     const externalId = conversation.contact.externalId ?? "";
     const chatId = externalId.includes("@") ? externalId : conversation.contact.phone ? `${conversation.contact.phone.replace(/\D/g, "")}@c.us` : null;
     if (!chatId) throw new BadRequestException("O contato não possui um identificador WhatsApp válido.");
-    const pdf = await buildPdf(document.name, document.content, await this.companyHeaderFor(req.user.tenantId));
+    const pdf = await buildPdf(document.name, document.content, await this.companyHeaderFor(req.user.tenantId), { headerConfig: parseDocumentHeader((document.values as any)?.__header), values: (document.values as any) ?? {} });
     const base64 = pdf.toString("base64");
     const filename = document.name.replace(/[^a-z0-9-_]+/gi, "_").slice(0, 80) + ".pdf";
     const member = await this.prisma.membership.findFirst({ where: { tenantId: req.user.tenantId, userId: req.user.sub }, select: { knownBy: true } });
@@ -463,7 +417,7 @@ export class DocumentsController {
     if (!this.mail.configured) {
       throw new BadRequestException("O envio por e-mail está indisponível nesta instalação. Use o botão Baixar PDF e envie manualmente.");
     }
-    const pdf = await buildPdf(document.name, document.content, await this.companyHeaderFor(req.user.tenantId));
+    const pdf = await buildPdf(document.name, document.content, await this.companyHeaderFor(req.user.tenantId), { headerConfig: parseDocumentHeader((document.values as any)?.__header), values: (document.values as any) ?? {} });
     const result = await this.mail.send({
       to,
       subject: document.name,

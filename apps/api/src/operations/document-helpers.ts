@@ -6,7 +6,7 @@ import PDFDocument from "pdfkit";
  * e pelo MCP (create_document). Nada aqui fala com o mundo — só monta e persiste.
  */
 
-export const KINDS = new Set(["QUOTE", "CONTRACT", "WORK_ORDER", "RECEIPT"]);
+export const KINDS = new Set(["QUOTE", "CONTRACT", "WORK_ORDER", "RECEIPT", "STUDENT_FORM", "CLIENT_FORM", "COURSE_CATALOG", "PRODUCT_CATALOG"]);
 export const VARIABLE_TYPES = new Set(["text", "longtext", "date", "money"]);
 export const VARIABLE_GROUPS = new Set(["empresa", "cliente", "objeto", "pagamento", "datas", "assinaturas", "formulario"]);
 export const VARIABLE_SOURCES = new Set(["empresa", "contato", "catalogo", "sistema", "manual", "formulario"]);
@@ -37,6 +37,38 @@ export interface CompanyPdfHeader {
   title: string;
   subtitle?: string;
   line?: string;
+}
+
+/** Bloco de cabeçalho do modelo: colunas configuráveis acima do documento. */
+export interface DocumentHeaderConfig {
+  enabled: boolean;
+  columns: 1 | 2 | 3;
+  logoDataUrl: string;
+  logoWidth: number;
+  companyText: string;
+  numberLabel: string;
+  showNumber: boolean;
+}
+
+export function parseDocumentHeader(input: unknown): DocumentHeaderConfig | null {
+  if (!input || typeof input !== "object" || Array.isArray(input)) return null;
+  const raw = input as Record<string, unknown>;
+  const logo = typeof raw.logoDataUrl === "string" ? raw.logoDataUrl.trim() : "";
+  if (logo && !/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logo)) {
+    throw new BadRequestException("Logotipo deve ser imagem PNG ou JPEG enviada pelo construtor.");
+  }
+  if (logo.length > 400_000) throw new BadRequestException("Logotipo muito grande. Use uma imagem menor.");
+  const columns = raw.columns === 1 || raw.columns === 2 ? raw.columns : 3;
+  const width = Number(raw.logoWidth);
+  return {
+    enabled: raw.enabled !== false,
+    columns: columns as 1 | 2 | 3,
+    logoDataUrl: logo,
+    logoWidth: Number.isFinite(width) ? Math.min(220, Math.max(40, Math.round(width))) : 120,
+    companyText: trim(raw.companyText, 600),
+    numberLabel: trim(raw.numberLabel, 40),
+    showNumber: raw.showNumber === true,
+  };
 }
 
 export function companyHeader(integrations: unknown, tenantName: string): CompanyPdfHeader | null {
@@ -197,18 +229,64 @@ export function contactAutofill(contact: any): Record<string, string> {
   const address =
     trim(asaas.address, 240) || trim(meta.endereco, 240) || trim(meta.address, 240) || trim(asaas.addressLine1, 240);
   if (address) out.endereco = address;
+  // Campos de ficha já capturados no cadastro (formulário/matrícula)
+  // autopreenchem documentos sem redigitação.
+  for (const key of ["data_nascimento","sexo","naturalidade","nacionalidade","nome_mae","nome_pai","estado_civil","rg","orgao_expedidor","cep","numero_apto","bairro","cidade","uf","ministerio","quem_indicou","responsavel","cpf_responsavel","telefone_responsavel","curso","modalidade"]) {
+    const value = trim(meta[key], 240);
+    if (value) out[key] = value;
+  }
   return out;
 }
 
-export async function buildPdf(name: string, content: string, header?: CompanyPdfHeader | null): Promise<Buffer> {
+export async function buildPdf(name: string, content: string, header?: CompanyPdfHeader | null, options?: { headerConfig?: DocumentHeaderConfig | null; values?: Record<string, string> }): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const doc = new PDFDocument({ size: "A4", margins: { top: 56, bottom: 56, left: 52, right: 52 }, info: { Title: name } });
     const chunks: Buffer[] = [];
     doc.on("data", (chunk: Buffer) => chunks.push(chunk));
     doc.on("end", () => resolve(Buffer.concat(chunks)));
     doc.on("error", reject);
-    // Cabeçalho da empresa (quando configurado) — substitui a marca Véxora
-    if (header?.title) {
+    const headerConfig = options?.headerConfig?.enabled ? options.headerConfig : null;
+    if (headerConfig) {
+      // Bloco de cabeçalho do modelo, acima de todos os outros blocos:
+      // 1ª coluna logotipo, 2ª dados da empresa, 3ª número do documento.
+      const left = 52; const totalWidth = 491; const top = doc.y;
+      const widths = headerConfig.columns === 1 ? [totalWidth]
+        : headerConfig.columns === 2 ? [totalWidth * 0.4, totalWidth * 0.6]
+        : [totalWidth * 0.3, totalWidth * 0.45, totalWidth * 0.25];
+      let x = left; let bottom = top;
+      const column = (index: number, draw: (cx: number, cw: number) => number) => {
+        if (index >= widths.length) return;
+        const height = draw(x, widths[index]! - 10);
+        bottom = Math.max(bottom, top + height);
+        x += widths[index]!;
+      };
+      column(0, (cx, cw) => {
+        if (headerConfig.logoDataUrl) {
+          try {
+            const buffer = Buffer.from(headerConfig.logoDataUrl.split(",")[1] ?? "", "base64");
+            const width = Math.min(headerConfig.logoWidth, cw);
+            doc.image(buffer, cx, top, { width });
+            return width * 0.6;
+          } catch { /* logotipo inválido não quebra o documento */ }
+        }
+        doc.fillColor("#123a7a").fontSize(13).text(header?.title || name, cx, top, { width: cw });
+        return 30;
+      });
+      if (headerConfig.columns >= 2) column(1, (cx, cw) => {
+        const text = renderTemplate(headerConfig.companyText || header?.title || "", options?.values ?? {});
+        doc.fillColor("#16243a").fontSize(10).text(text, cx, top, { width: cw, lineGap: 2 });
+        return Math.max(30, doc.y - top);
+      });
+      if (headerConfig.columns >= 3 && headerConfig.showNumber) column(2, (cx, cw) => {
+        doc.fillColor("#5a6b86").fontSize(9).text(headerConfig.numberLabel || "Documento n.º", cx, top, { width: cw, align: "right" });
+        doc.fillColor("#16243a").fontSize(13).text(options?.values?.documento || "", cx, doc.y, { width: cw, align: "right" });
+        return Math.max(30, doc.y - top);
+      });
+      doc.y = bottom + 8;
+      doc.strokeColor("#204f9c").lineWidth(1.1).moveTo(left, doc.y).lineTo(left + totalWidth, doc.y).stroke();
+      doc.moveDown(0.6);
+    } else if (header?.title) {
+      // Cabeçalho da empresa (quando configurado) — substitui a marca Véxora
       doc.fillColor("#204f9c").fontSize(13).text(header.title, { align: "left" });
       if (header.subtitle) {
         doc.fontSize(8).fillColor("#5a6b86").text(header.subtitle);
@@ -231,6 +309,17 @@ export async function buildPdf(name: string, content: string, header?: CompanyPd
     }
     doc.fillColor("#1f2a44").fontSize(11);
     for (const paragraph of content.split(/\n{2,}/)) {
+      const flat = paragraph.replace(/\n/g, " ").trim();
+      if (/^CURSO:/i.test(flat)) {
+        // Nome do curso em destaque (azul institucional + acento laranja
+        // do logotipo), logo abaixo do cabeçalho e acima do título da ficha.
+        doc.fillColor("#123a7a").fontSize(17).text(flat.replace(/^CURSO:\s*/i, ""), { align: "center" });
+        const lineY = doc.y + 4;
+        doc.strokeColor("#f59e0b").lineWidth(2.4).moveTo(227, lineY).lineTo(368, lineY).stroke();
+        doc.y = lineY + 10;
+        doc.fillColor("#1f2a44").fontSize(11);
+        continue;
+      }
       doc.text(paragraph.replace(/\n/g, " "), { lineGap: 3.5, paragraphGap: 4 });
     }
     doc.moveDown(1);

@@ -1145,6 +1145,7 @@ model DocumentTemplate {
   description String   @default("")
   variables   Json     @default("[]")
   body        String
+  header      Json?
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)

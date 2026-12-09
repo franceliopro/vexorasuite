@@ -758,7 +758,7 @@ export default function HomePage() {
 
         {currentWorkspaceTab && currentWorkspaceTab !== "automation" ? <nav className="persistent-module-tabs" aria-label="Seção atual">{workspaceTabs[currentWorkspaceTab!]!.map((tab) => <button key={tab.target} type="button" className={moduleTabClass(active === tab.target)} onClick={() => { preloadWorkspace(tab.target); setActive(tab.target); setExpandedModules([]); }}>{tab.label}</button>)}</nav> : null}
         <div className={pageContentClass(active === "Atendimento")}><WorkspaceAlerts admin={session?.role==='OWNER'||session?.role==='ADMIN'}/>
-          {segmentProfile?.id === "school" ? <FaeterHero companyName={session?.tenant.name || ""} compact={active === "Atendimento"} /> : null}
+          {session ? <FaeterHero key={session.tenant.id} companyName={session.tenant.name || ""} compact={active === "Atendimento"} forceVisible={segmentProfile?.id === "school" || schoolProfile} /> : null}
           {isOverview && !schoolProfile ? <section className={pageHeadingTw}>
             <div className="bg-transparent"><h1>{greeting+", "+((session?.user?.name||"").trim().split(/\s+/)[0]||"você")+"!"}</h1></div>
             <div className="flex flex-wrap items-center gap-2">

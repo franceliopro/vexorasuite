@@ -1,7 +1,7 @@
 /**
  * Identidade visual por perfil de empresa: entrar em cada empresa deve
- * parecer outro sistema — cores, símbolo e vocabulário próprios, sobre o
- * mesmo núcleo. A marca personalizada da empresa (logo/cores salvas)
+ * estilo global Véxora; só dados, módulos, vocabulário funcional e cor
+ * controlada da paleta oficial mudam por empresa. A marca personalizada da empresa (logo/cores salvas)
  * continua vencendo estes padrões.
  */
 export type ProfileIdentity = {
@@ -26,27 +26,27 @@ const IDENTITIES: Record<string, ProfileIdentity> = {
   // Escola de música: identidade musical quente, aula individual.
   "music-school": {
     id: "music-school",
-    primary: "#7A2E4D",
-    accent: "#D9A441",
-    soft: "#FAF0E6",
+    primary: "#111827",
+    accent: "#111827",
+    soft: "#F4F4F5",
     symbol: "music",
     tagline: "Aulas, presença e mensalidades",
   },
   // Rastreamento veicular: atendimento e localização.
   "vehicle-tracking": {
     id: "vehicle-tracking",
-    primary: "#0F766E",
-    accent: "#F59E0B",
-    soft: "#E6F4F1",
+    primary: "#1D4ED8",
+    accent: "#EA580C",
+    soft: "#EFF6FF",
     symbol: "radar",
     tagline: "Atendimento, veículos e financeiro",
   },
   // Agência/matriz: Studio, Traffic e sites.
   platform: {
     id: "platform",
-    primary: "#4F46E5",
-    accent: "#E86A17",
-    soft: "#EEF0FE",
+    primary: "#2563EB",
+    accent: "#2563EB",
+    soft: "#EFF6FF",
     symbol: "agency",
     tagline: "Agência · sites, social media e tráfego",
   },

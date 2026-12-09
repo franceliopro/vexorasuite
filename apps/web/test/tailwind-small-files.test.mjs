@@ -173,8 +173,8 @@ test("os arquivos mantêm as utilities Tailwind reconhecidas", () => {
       "grid-cols-1 gap-3 xl:grid-cols-2", "grid-cols-3", "sm:grid-cols-2",
       "lg:grid-cols-4", "rounded-2xl", "bg-zinc-100", "bg-zinc-200",
       "text-slate-950", "text-slate-600", "bg-blue-50", "text-blue-800",
-      "to-blue-700", "text-blue-700", "border-red-600", "bg-red-100", "border-amber-600",
-      "bg-amber-100", "text-amber-600",
+      "to-blue-700", "text-blue-700", "border-red-600", "bg-red-100", "border-orange-600",
+      "bg-orange-100", "text-orange-600",
     ],
   };
 

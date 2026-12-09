@@ -2,9 +2,6 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  CalendarDays,
-  Clock3,
-  CloudSun,
   FileText,
   Image as ImageIcon,
   MessageCircle,
@@ -46,7 +43,7 @@ const summaryHintTw = "m-0 text-xs font-normal text-slate-500 dark:text-slate-40
 const rowTw = "grid min-w-0 gap-1 rounded-xl border border-gray-100 bg-zinc-100 px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800";
 const metaTw = "m-0 text-xs leading-relaxed text-slate-600 dark:text-slate-400";
 const linkTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-blue-700 transition-colors hover:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-400 dark:hover:border-blue-300";
-const tinyButtonTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-amber-600 hover:text-amber-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-amber-400 dark:hover:text-amber-400";
+const tinyButtonTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-orange-600 hover:text-orange-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-orange-400 dark:hover:text-orange-400";
 const fieldTw = "grid gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400";
 const inputTw = "min-h-11 w-full rounded-xl border border-gray-200 bg-zinc-100 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500";
 
@@ -87,7 +84,6 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
   const [whatsappQr, setWhatsappQr] = useState("");
   const [whatsappStatus, setWhatsappStatus] = useState("");
   const [whatsappError, setWhatsappError] = useState("");
-  const [now, setNow] = useState(() => new Date());
 
   const load = useCallback(async () => {
     setError("");
@@ -120,7 +116,6 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
     window.addEventListener("vexora:brand-updated", sync);
     return () => window.removeEventListener("vexora:brand-updated", sync);
   }, []);
-  useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, []);
 
   const people = snapshot?.people ?? [];
   const courses = snapshot?.courses ?? [];
@@ -182,14 +177,6 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
     }
   };
 
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const startWeekday = (monthStart.getDay() + 6) % 7;
-  const calendarDays = Array.from({ length: startWeekday + monthEnd.getDate() }, (_, index) => {
-    const day = index - startWeekday + 1;
-    return day > 0 ? day : null;
-  });
-
   const connectWhatsapp = async () => {
     setBusy(true);
     setWhatsappError("");
@@ -239,29 +226,6 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
       {error ? <p role="alert" className="rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600">{error}</p> : null}
       {notice ? <p role="status" className="rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-600">{notice}</p> : null}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="school-home-widgets">
-        <article className={sectionTw}>
-          <strong className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-950"><Clock3 size={18} aria-hidden="true" className="text-blue-600" /> Data e hora</strong>
-          <p className="m-0 text-2xl font-extrabold text-slate-950">{now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</p>
-          <p className={metaTw}>{now.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</p>
-        </article>
-        <article className={sectionTw}>
-          <strong className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-950"><CloudSun size={18} aria-hidden="true" className="text-amber-500" /> Clima</strong>
-          <p className="m-0 text-sm font-semibold text-slate-700">Previsão local não conectada.</p>
-          <p className={metaTw}>Configure uma fonte de clima quando houver provedor/credencial autorizado para esta empresa. Nenhum dado externo é consultado automaticamente aqui.</p>
-        </article>
-        <article className={sectionTw} data-testid="school-home-calendar-widget">
-          <strong className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-950"><CalendarDays size={18} aria-hidden="true" className="text-emerald-600" /> Calendário</strong>
-          <p className="m-0 text-xs font-bold uppercase tracking-wide text-slate-500">{now.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</p>
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px]">
-            {["S", "T", "Q", "Q", "S", "S", "D"].map((label, i) => <span key={`${label}-${i}`} className="font-bold text-slate-400">{label}</span>)}
-            {calendarDays.map((day, index) => (
-              <span key={`${day ?? "e"}-${index}`} className={day === now.getDate() ? "rounded-md bg-blue-600 py-1 font-bold text-white" : "py-1 text-slate-600"}>{day ?? ""}</span>
-            ))}
-          </div>
-        </article>
-      </div>
-
       <details className={sectionTw}>
         <summary className={summaryTw}>
           <span className="inline-flex items-center gap-2"><FileText size={18} aria-hidden="true" className="text-violet-600" /> Planos individuais</span>
@@ -283,7 +247,7 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
 
       <details className={sectionTw}>
         <summary className={summaryTw}>
-          <span className="inline-flex items-center gap-2"><FileText size={18} aria-hidden="true" className="text-amber-600" /> Fichas, contratos e modelos</span>
+          <span className="inline-flex items-center gap-2"><FileText size={18} aria-hidden="true" className="text-orange-600" /> Fichas, contratos e modelos</span>
           <small className={summaryHintTw}>PDFs gerados nesta empresa · nenhum envio é presumido</small>
         </summary>
         <div className="flex flex-wrap gap-2">

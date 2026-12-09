@@ -168,7 +168,7 @@ test("constantes e variantes resolvem para literais completos", () => {
   }
   assert.ok(reports.includes('className={tabTw + (selected ? " " + tabActive : " text-slate-600")}'), "a cor inativa não pode sobrescrever o texto branco da aba ativa");
   assert.ok(overview.includes('if (tone === "mint") return "bg-blue-100 text-blue-800 dark:bg-blue-400/15 dark:text-blue-300";'));
-  assert.ok(overview.includes('if (tone === "amber") return "bg-amber-100 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300";'));
+  assert.ok(overview.includes('if (tone === "orange") return "bg-orange-100 text-orange-600 dark:bg-orange-400/15 dark:text-orange-300";'));
   assert.ok(overview.includes('return "bg-red-100 text-red-600 dark:bg-red-400/15 dark:text-red-300";'));
 });
 

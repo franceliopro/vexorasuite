@@ -76,7 +76,7 @@ const agentCardClass = (selected: boolean) => `${agentCardTw} ${agentCardStateTw
 const agentToneTw = [
   "bg-blue-50 text-blue-800",
   "bg-emerald-100 text-emerald-600",
-  "bg-amber-100 text-amber-600",
+  "bg-orange-100 text-orange-600",
   "bg-red-100 text-red-600",
   "bg-sky-100 text-sky-600",
   "bg-violet-100 text-violet-600",

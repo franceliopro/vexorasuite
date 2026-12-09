@@ -551,7 +551,7 @@ export function SchoolRegistryWorkspace({
 
       <div className={schoolTw.hero}>
         <div className="grid min-w-0 gap-1">
-          <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">{schoolName || "Sua escola"}</p>
+          <p className="text-xs font-extrabold uppercase tracking-widest text-orange-600">{schoolName || "Sua escola"}</p>
           <h2 className={schoolTw.heroTitle}>{title}</h2>
           <p className={schoolTw.heroCopy}>{subtitle}</p>
         </div>

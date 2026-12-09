@@ -136,7 +136,7 @@ export default function SignContractPage({ params }: { params: Promise<{ token: 
               <p className="m-0 text-sm text-slate-600">{data.status === "COMPLETED" ? "As duas partes assinaram e o PDF final foi gerado." : "Falta a outra parte assinar."}</p>
             </section>
           ) : blocked ? (
-            <p className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">Este link {data.status === "EXPIRED" ? "expirou" : "foi cancelado"}. Peça um novo link à escola.</p>
+            <p className="rounded-xl border border-orange-100 bg-orange-50 px-4 py-3 text-sm font-semibold text-orange-800">Este link {data.status === "EXPIRED" ? "expirou" : "foi cancelado"}. Peça um novo link à escola.</p>
           ) : (
             <section id="assinatura" className="grid scroll-mt-4 gap-4 rounded-2xl border border-gray-200 bg-white p-5">
               <h2 className="m-0 text-base font-extrabold text-slate-950">Assine</h2>

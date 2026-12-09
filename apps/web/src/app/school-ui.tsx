@@ -31,12 +31,12 @@ export const schoolTw = {
   iconButton: "grid size-11 flex-none place-items-center rounded-xl border border-gray-200 bg-white text-slate-700 shadow-token-sm transition-control duration-control ease-token hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
   /** Os cinco destinos principais sobem para o topo no desktop, em blocos grandes. */
   navTiles: "hidden grid-cols-6 gap-3 lg:grid",
-  navTile: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-gray-200 bg-white p-2 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-token dark:border-slate-700 dark:bg-slate-800",
-  navTileActive: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-blue-400 bg-blue-100 p-2 text-center shadow-token transition-control duration-control ease-token",
+  navTile: "grid min-h-36 place-items-center gap-2 rounded-2xl border p-2 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:shadow-token",
+  navTileActive: "grid min-h-36 place-items-center gap-2 rounded-2xl border-2 p-2 text-center shadow-token ring-2 ring-slate-950/10 transition-control duration-control ease-token",
   navTileIcon: "grid size-14 place-items-center rounded-xl sm:size-16",
   navTileLabel: "text-lg font-extrabold text-slate-950 dark:text-white",
   metricGrid: "grid grid-cols-2 gap-3 lg:grid-cols-4",
-  metric: "grid min-w-0 gap-1 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm dark:border-slate-700 dark:bg-slate-800",
+  metric: "grid min-w-0 gap-1 rounded-2xl border p-4 shadow-token-sm",
   metricIcon: "grid size-11 place-items-center rounded-xl bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400",
   metricLabel: "text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400",
   metricValue: "text-3xl font-extrabold leading-none text-slate-950 dark:text-white",
@@ -114,18 +114,18 @@ export const dateLabel = (value?: string | null) => {
 
 export function MetricTile({ icon, label, value, hint, testId, tone = "blue" }: {
   icon: ReactNode; label: string; value: ReactNode; hint: string; testId?: string;
-  tone?: "blue" | "green" | "amber" | "red";
+  tone?: "blue" | "green" | "orange" | "red";
 }) {
   const tones = {
     blue: "bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
     green: "bg-emerald-200 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
-    amber: "bg-orange-200 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
+    orange: "bg-orange-200 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
     red: "bg-red-200 text-red-700 dark:bg-red-900/40 dark:text-red-300",
   } as const;
   const cardTones = {
     blue: "border-blue-300 bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40",
     green: "border-emerald-300 bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40",
-    amber: "border-orange-300 bg-orange-100 dark:border-orange-800 dark:bg-orange-950/40",
+    orange: "border-orange-300 bg-orange-100 dark:border-orange-800 dark:bg-orange-950/40",
     red: "border-red-300 bg-red-100 dark:border-red-800 dark:bg-red-950/40",
   } as const;
   return (

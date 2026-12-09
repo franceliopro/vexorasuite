@@ -9,8 +9,8 @@ const surfaces=["surface-page","surface-1","surface-2","surface-3","surface-hove
 test("Night: texto >=4.5 em todas as superfícies",()=>{for(const t of["text-primary","text-secondary","text-muted"])for(const s of surfaces)assert.ok(cr(tok(night,t),tok(night,s))>=4.5,`${t}/${s}`)});
 test("Night: três níveis de texto distintos",()=>{const a=new Set(["text-primary","text-secondary","text-muted"].map(t=>tok(night,t)));assert.equal(a.size,3)});
 test("Night: borda de controle >=3:1 sobre surface-2",()=>assert.ok(cr(tok(night,"border-strong"),tok(night,"surface-2"))>=3));
-test("Acentos: texto do acento >=4.5 nas superfícies do Night",()=>{for(const a of["blue","violet","magenta","cyan","amber","green"])for(const s of surfaces)assert.ok(cr(tok(root,`accent-${a}-text`),tok(night,s))>=4.5,`${a}/${s}`)});
-test("Acentos: texto do selo >=4.5 sobre o acento",()=>{for(const a of["blue","violet","magenta","cyan","amber","green"])assert.ok(cr(tok(root,`on-accent-${a}`),tok(root,`accent-${a}`))>=4.5,a)});
-test("Acentos: borda/selo >=3:1 sobre surface-1 (não-texto)",()=>{for(const a of["blue","violet","magenta","cyan","amber","green"])assert.ok(cr(tok(root,`accent-${a}`),tok(night,"surface-1"))>=3,a)});
+test("Acentos: texto do acento >=4.5 nas superfícies do Night",()=>{for(const a of["blue","violet","magenta","cyan","orange","green"])for(const s of surfaces)assert.ok(cr(tok(root,`accent-${a}-text`),tok(night,s))>=4.5,`${a}/${s}`)});
+test("Acentos: texto do selo >=4.5 sobre o acento",()=>{for(const a of["blue","violet","magenta","cyan","orange","green"])assert.ok(cr(tok(root,`on-accent-${a}`),tok(root,`accent-${a}`))>=4.5,a)});
+test("Acentos: borda/selo >=3:1 sobre surface-1 (não-texto)",()=>{for(const a of["blue","violet","magenta","cyan","orange","green"])assert.ok(cr(tok(root,`accent-${a}`),tok(night,"surface-1"))>=3,a)});
 test("Sidebar unificada em dark+hybrid",()=>assert.match(css,/:root\[data-theme="dark"\], :root\[data-theme="hybrid"\] \{\s*--sidebar:/));
 test("Cartão de acento: borda 3px e reduced-motion",()=>{assert.match(css,/border-left: 3px solid var\(--accent\)/);assert.match(css,/prefers-reduced-motion: reduce\) \{ \.vx-accent-card/)});

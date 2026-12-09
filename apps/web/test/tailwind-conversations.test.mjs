@@ -97,7 +97,7 @@ test("a Conversa usa só utilities do preset, sem remendos", () => {
   }
   for (const token of [
     '"ib-coral": "#F0645E"',
-    '"ib-amber": "#F2A93B"',
+    '"ib-orange": "#F2A93B"',
     '"ib-read": "#25D366"',
     '"ib-avatar": "linear-gradient',
     '"ib-time": ["10.5px"',
@@ -387,9 +387,9 @@ test("o contexto interno da conversa mantém ícone e selo com contraste", () =>
   const noteStart = workspace.indexOf('message.direction === "INTERNAL"');
   const noteEnd = workspace.indexOf(' : <div data-testid="message-line"', noteStart);
   const note = workspace.slice(noteStart, noteEnd);
-  assert.ok(workspace.includes('border border-dashed border-amber-400 bg-amber-200 p-3 text-amber-950 shadow'));
-  assert.ok(workspace.includes('rounded bg-amber-400 text-amber-950'));
-  assert.ok(workspace.includes('rounded-full bg-amber-400 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-widest text-amber-950'));
+  assert.ok(workspace.includes('border border-dashed border-orange-400 bg-orange-200 p-3 text-orange-950 shadow'));
+  assert.ok(workspace.includes('rounded bg-orange-400 text-orange-950'));
+  assert.ok(workspace.includes('rounded-full bg-orange-400 px-1.5 py-0.5 text-xs font-extrabold uppercase tracking-widest text-orange-950'));
   assert.ok(workspace.includes('const isHandoffContext = message.metadata?.kind === "handoff_context" || message.senderName === "Contexto do atendimento"'));
   assert.ok(note.includes('internalTone.card'), "o bloco interno usa o tom por tipo");
   assert.ok(workspace.includes('border border-dashed border-blue-600 bg-blue-50 p-3 shadow'), "notas privadas seguem azuis");
@@ -400,8 +400,8 @@ test("o contexto interno da conversa mantém ícone e selo com contraste", () =>
 test("a bolha OUTBOUND usa a primary, clareia meta/horário e pinta os ticks de WhatsApp", () => {
   assert.ok(workspace.includes('data-testid="message-line" data-direction={message.direction} className={message.direction === "OUTBOUND" ? "flex justify-end" : "flex justify-start"}'));
   assert.ok(workspace.includes('className={"max-w-2xl break-words rounded-xl border p-2.5 font-sans text-sm shadow " + (message.direction === "OUTBOUND" ? "border-blue-600 bg-blue-600 text-white" : "border-gray-200 bg-zinc-100 text-slate-950")}'));
-  assert.ok(workspace.includes('const statusTw={failed:"text-red-600",read:"text-ib-read",delivered:"text-blue-700",queued:"text-amber-600",sent:"text-slate-600"}'), "os ticks lidos saem do verde padrão");
-  assert.ok(workspace.includes('const brandStatusTw={failed:"text-red-200",read:"text-ib-read",delivered:"text-blue-100",queued:"text-amber-200",sent:"text-blue-100"}'));
+  assert.ok(workspace.includes('const statusTw={failed:"text-red-600",read:"text-ib-read",delivered:"text-blue-700",queued:"text-orange-600",sent:"text-slate-600"}'), "os ticks lidos saem do verde padrão");
+  assert.ok(workspace.includes('const brandStatusTw={failed:"text-red-200",read:"text-ib-read",delivered:"text-blue-100",queued:"text-orange-200",sent:"text-blue-100"}'));
   assert.ok(workspace.includes('<small className="text-white/75">{message.metadata.departmentName}</small>'), "o departamento fica mais claro");
   assert.ok(workspace.includes('<span className="text-white/75">{new Date(message.occurredAt).toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</span>'), "o horário fica mais claro");
   assert.ok(workspace.includes('<MessageStatus message={message} onBrand />'));

@@ -126,7 +126,7 @@ export default function SchoolEnrollmentPage({ params }: { params: Promise<{ tok
     <main className="mx-auto grid min-h-dvh w-full max-w-3xl gap-4 bg-zinc-100 px-4 py-5 sm:px-6 sm:py-10">
       <header className="grid gap-3 rounded-2xl border border-neutral-800 bg-neutral-950 p-4 text-white shadow-token-sm sm:p-5">
         <div className="flex min-w-0 items-center gap-3">
-          {data?.brand?.logoUrl ? <img src={data.brand.logoUrl} alt={`Logo ${data.brand.schoolName || data.tenantName}`} className="h-12 w-12 flex-none rounded-xl border border-neutral-700 bg-neutral-900 p-1 object-contain" /> : <span className="grid size-12 flex-none place-items-center rounded-xl border border-neutral-700 bg-neutral-900 text-amber-300" aria-hidden="true"><GraduationCap size={22} /></span>}
+          {data?.brand?.logoUrl ? <img src={data.brand.logoUrl} alt={`Logo ${data.brand.schoolName || data.tenantName}`} className="h-12 w-12 flex-none rounded-xl border border-neutral-700 bg-neutral-900 p-1 object-contain" /> : <span className="grid size-12 flex-none place-items-center rounded-xl border border-neutral-700 bg-neutral-900 text-orange-300" aria-hidden="true"><GraduationCap size={22} /></span>}
           <div className="grid min-w-0">
             <p className="m-0 break-words text-sm font-extrabold uppercase tracking-wide text-white">{data?.brand?.schoolName || data?.tenantName || "Fermata Music"} · Matrícula</p>
             <p className="m-0 text-xs leading-relaxed text-neutral-300">Formulário seguro enviado por {data?.ownerName || "sua escola"}</p>
@@ -165,10 +165,10 @@ export default function SchoolEnrollmentPage({ params }: { params: Promise<{ tok
       {data && !result ? (
         <form className="grid gap-4" onSubmit={(event) => void submit(event)} data-testid="public-enrollment-form">
           <section className={`${schoolTw.card} sm:p-5`}>
-            <div className="grid aspect-video w-full place-items-center overflow-hidden rounded-xl border border-gray-100 bg-gradient-to-br from-amber-100 via-blue-50 to-slate-100">
+            <div className="grid aspect-video w-full place-items-center overflow-hidden rounded-xl border border-gray-100 bg-gradient-to-br from-orange-100 via-blue-50 to-slate-100">
               {data.course?.imageUrl ? (
                 <img src={data.course.imageUrl} alt={`Foto do curso ${data.course.name}`} className="size-full object-cover" />
-              ) : <Music2 size={44} aria-hidden="true" className="text-amber-600" />}
+              ) : <Music2 size={44} aria-hidden="true" className="text-orange-600" />}
             </div>
             <div className="grid gap-1">
               <h1 className="m-0 text-2xl font-extrabold tracking-tight text-slate-950">{data.course?.name || "Matrícula escolar"}</h1>

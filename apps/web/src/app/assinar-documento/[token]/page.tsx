@@ -168,7 +168,7 @@ export default function SignDocumentPage({ params }: { params: Promise<{ token: 
               <p className="m-0 text-sm text-slate-600">{data.status === "COMPLETED" ? "As duas partes assinaram e o PDF final foi gerado com hash e trilha de auditoria." : "Falta a outra parte assinar pelo link dela. Pagamento, se houver, é um passo separado."}</p>
             </section>
           ) : blocked ? (
-            <p className="rounded-xl border border-amber-100 bg-amber-50 px-4 py-3 text-sm font-semibold text-amber-800">{data.message || `Este link ${data.status === "EXPIRED" ? "expirou" : "foi cancelado"}. Peça um novo link à empresa.`}</p>
+            <p className="rounded-xl border border-orange-100 bg-orange-50 px-4 py-3 text-sm font-semibold text-orange-800">{data.message || `Este link ${data.status === "EXPIRED" ? "expirou" : "foi cancelado"}. Peça um novo link à empresa.`}</p>
           ) : (
             <section id="assinatura" className="grid scroll-mt-4 gap-4 rounded-2xl border border-gray-200 bg-white p-5">
               <h2 className="m-0 text-base font-extrabold text-slate-950">Assine como {ROLE_LABEL[data.signer.role]}</h2>

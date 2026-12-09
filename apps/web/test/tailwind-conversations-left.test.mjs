@@ -146,7 +146,7 @@ test("a lista e o track usam utilities Tailwind padrão", () => {
     "ring-1 ring-inset ring-blue-100",
     "bg-blue-700",
     "bg-red-600",
-    "bg-amber-600",
+    "bg-orange-600",
   ]) {
     assert.ok(listRaw.includes(util), `conversation-list sem "${util}"`);
   }
@@ -184,7 +184,7 @@ test("constantes e mapas de estado resolvem para literais completas", () => {
     'const conversationRowSelectedTw = "border-l-blue-600 bg-blue-50 ring-1 ring-inset ring-blue-100 dark:bg-slate-800 dark:ring-slate-700"',
     'const conversationRowIdleTw = "border-l-transparent"',
     'overdue: "bg-red-600"',
-    'idle: "bg-amber-600"',
+    'idle: "bg-orange-600"',
     'read: "text-emerald-600 dark:text-emerald-400"',
     'sent: "text-slate-600 dark:text-slate-300"',
   ];

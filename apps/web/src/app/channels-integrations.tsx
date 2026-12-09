@@ -55,7 +55,7 @@ const googleGridTw="grid grid-cols-channels-google gap-3";
 const googleCardTw="grid content-start gap-2.5 rounded-channels-card border border-gray-200 bg-zinc-100 p-3.5 shadow-token transition-transform hover:-translate-y-0.5 hover:shadow-token-lg";
 const connectedListTw="grid gap-2";
 const googleAccountTw="flex items-center justify-between gap-2.5 rounded-channels-account border border-gray-200 bg-zinc-100 px-3 py-2.5 text-small";
-const renewableWarningTw="mt-0.5 block text-2xs font-semibold leading-relaxed text-amber-600";
+const renewableWarningTw="mt-0.5 block text-2xs font-semibold leading-relaxed text-orange-600";
 const googleAccountActionsTw="flex flex-wrap justify-end gap-2";
 const editorTw="grid gap-3";
 const helpTw="overflow-hidden rounded-channels-help border border-blue-600 bg-blue-50";
@@ -65,7 +65,7 @@ const attachFieldsetTw="ml-0 mr-0 mt-5 mb-1 grid gap-2 rounded-channels-help bor
 const attachLegendTw="px-1 text-2xs font-bold uppercase tracking-wider text-slate-600";
 const attachGridTw="grid grid-cols-channels-attach gap-2";
 const attachToggleTw="flex min-h-control cursor-pointer select-none items-center gap-2 rounded-channels-attach border border-gray-200 bg-zinc-100 px-2.5 text-channels-field font-semibold text-slate-950";
-const attachWarningTw="mt-0.5 rounded-channels-attach border border-amber-600 bg-amber-100 px-2.5 py-2 text-channels-meta leading-relaxed text-amber-600";
+const attachWarningTw="mt-0.5 rounded-channels-attach border border-orange-600 bg-orange-100 px-2.5 py-2 text-channels-meta leading-relaxed text-orange-600";
 const qrTw="grid place-items-center rounded-token-sm bg-channels-qr p-4";
 
 type Diagnostic = { configured: boolean; publicUrlConfigured: boolean; webhookSecretConfigured?:boolean; teamWebhookUrl?:string|null; authenticated: boolean; profileConfigured?:boolean; providerStatus?:number; providerCode?:string; providerReason?:string; dashboardUrl?:string; accountCount: number; accounts: {accountId:string;platform:string;username?:string;name?:string;status?:string;profileName?:string}[]; checkedAt: string; message?: string; diagnosticStage?: string; tenantKind?: "PLATFORM"|"COMPANY" };

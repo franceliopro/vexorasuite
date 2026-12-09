@@ -63,7 +63,7 @@ test("a home mantém as utilities e os marcadores funcionais", () => {
     "bg-blue-600", "text-blue-950", "hover:bg-blue-700", "disabled:cursor-not-allowed",
     "min-h-10", "text-sm", "text-slate-950", "text-slate-600", "text-sm font-bold",
     "text-xs", "bg-blue-50", "rounded-2xl",
-    "shadow-lg", "z-[260]", "border-amber-600", "bg-amber-100", "text-amber-600",
+    "shadow-lg", "z-[260]", "border-orange-600", "bg-orange-100", "text-orange-600",
     "border-blue-700", "bg-transparent", "text-blue-700", "text-red-600",
     "mobile-bottom-nav", "mobile-bottom-nav--overview",
   ]) assert.ok(classes.includes(utility), `falta a utility ${utility}`);

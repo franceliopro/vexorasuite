@@ -162,7 +162,7 @@ export function SchoolStudentRecord({
           <div className={schoolTw.metricGrid}>
             <MetricTile icon={<ClipboardCheck size={20} />} label="Presenças" value={record.attendance.present} hint={`${record.attendance.percentage}% de presença`} testId="record-present" tone="green" />
             <MetricTile icon={<AlertTriangle size={20} />} label="Faltas" value={record.attendance.absences} hint="Inclui faltas justificadas" testId="record-absences" tone="red" />
-            <MetricTile icon={<BookOpen size={20} />} label="Matérias pendentes" value={record.subjectSummary.pending} hint="Falta cumprir/repor" testId="record-pending-subjects" tone="amber" />
+            <MetricTile icon={<BookOpen size={20} />} label="Matérias pendentes" value={record.subjectSummary.pending} hint="Falta cumprir/repor" testId="record-pending-subjects" tone="orange" />
             <MetricTile icon={<GraduationCap size={20} />} label="Matérias cumpridas" value={record.subjectSummary.completed} hint="Estudadas/concluídas" testId="record-completed-subjects" tone="blue" />
           </div>
 

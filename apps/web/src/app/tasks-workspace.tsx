@@ -15,7 +15,7 @@ const secondaryButton="inline-flex min-h-control items-center justify-center gap
 const iconButton="inline-grid h-control w-control flex-none place-items-center rounded-token-sm border border-gray-200 bg-zinc-100 transition-colors hover:bg-zinc-200 disabled:cursor-not-allowed disabled:opacity-50";
 const fieldLabel="grid gap-1.5 text-2xs font-extrabold uppercase tracking-wide text-slate-600";
 const fieldControl="min-h-10 w-full rounded-token-sm border border-gray-300 bg-zinc-50 px-2.5 py-2 text-body normal-case tracking-normal text-slate-950";
-const priorityTone={LOW:"bg-zinc-300 text-slate-600",NORMAL:"bg-blue-50 text-blue-800",HIGH:"bg-amber-100 text-amber-700",URGENT:"bg-red-100 text-red-600"} as const;
+const priorityTone={LOW:"bg-zinc-300 text-slate-600",NORMAL:"bg-blue-50 text-blue-800",HIGH:"bg-orange-100 text-orange-700",URGENT:"bg-red-100 text-red-600"} as const;
 const workspaceTabsTw="inline-flex max-w-full gap-1 overflow-x-auto rounded-full border border-gray-200 bg-zinc-200 p-1";
 const workspaceTabTw="min-h-9 shrink-0 rounded-full px-4 text-small font-bold transition-colors";
 const workspaceTabClass=(active:boolean)=>workspaceTabTw+" "+(active?"bg-blue-600 text-blue-900 shadow-token-sm":"text-slate-600 hover:bg-zinc-300");
@@ -40,7 +40,7 @@ function overdueTag(t:Task){
   const due=t.dueAt?new Date(t.dueAt):null;
   if(!due||t.status==="DONE")return null;
   if(due.getTime()<Date.now())return <span className="inline-flex min-h-5 flex-none items-center rounded-full border border-red-600/40 bg-red-100 px-2.5 text-2xs font-extrabold uppercase tracking-wide text-red-600">Atrasada</span>;
-  if(due.toDateString()===new Date().toDateString())return <span className="inline-flex min-h-5 flex-none items-center rounded-full border border-amber-600/45 bg-amber-100 px-2.5 text-2xs font-extrabold uppercase tracking-wide text-amber-700">Vence hoje</span>;
+  if(due.toDateString()===new Date().toDateString())return <span className="inline-flex min-h-5 flex-none items-center rounded-full border border-orange-600/45 bg-orange-100 px-2.5 text-2xs font-extrabold uppercase tracking-wide text-orange-700">Vence hoje</span>;
   return null;
 }
 const MINUTE_PRESETS=[5,15,30,60,120,1440];

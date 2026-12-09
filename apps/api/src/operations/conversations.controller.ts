@@ -626,18 +626,19 @@ export class ConversationsController {
   @Patch(":id/automation")
   async updateAutomation(@Req() request: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body() body: { enabled?: unknown }, @Query("view") view = "new") {
     if (typeof body?.enabled !== "boolean") throw new BadRequestException("enabled deve ser booleano.");
+    const enabled = body.enabled;
     await this.assertCanAccess(request, id, view);
     const tenantId = request.user.tenantId;
     const conversation = await this.prisma.conversation.findFirst({ where: { id, tenantId }, select: { id: true, status: true, handlingMode: true } });
     if (!conversation) throw new NotFoundException("Conversa não encontrada nesta empresa.");
-    if (body.enabled && (conversation.status === "CLOSED" || conversation.status === "RESOLVED")) throw new BadRequestException("Reabra a conversa antes de ligar o chatbot.");
+    if (enabled && (conversation.status === "CLOSED" || conversation.status === "RESOLVED")) throw new BadRequestException("Reabra a conversa antes de ligar o chatbot.");
     const updated = await this.prisma.$transaction(async tx => {
       const next = await tx.conversation.update({
         where: { id },
-        data: body.enabled ? { handlingMode: "BOT", departmentId: null, assigneeId: null } : { handlingMode: "HUMAN", assigneeId: null, status: "OPEN" },
+        data: enabled ? { handlingMode: "BOT", departmentId: null, assigneeId: null } : { handlingMode: "HUMAN", assigneeId: null, status: "OPEN" },
         select: { id: true, handlingMode: true, departmentId: true, assigneeId: true, status: true },
       });
-      await tx.auditLog.create({ data: { tenantId, userId: request.user.sub, action: "conversation.automation.updated", entityType: "conversation", entityId: id, details: { enabled: body.enabled, from: conversation.handlingMode ?? "HUMAN", to: next.handlingMode } } });
+      await tx.auditLog.create({ data: { tenantId, userId: request.user.sub, action: "conversation.automation.updated", entityType: "conversation", entityId: id, details: { enabled, from: conversation.handlingMode ?? "HUMAN", to: next.handlingMode } } });
       return next;
     });
     this.events.publish(tenantId, "conversation.updated", { id, handlingMode: updated.handlingMode, departmentId: updated.departmentId, assigneeId: null, status: updated.status });

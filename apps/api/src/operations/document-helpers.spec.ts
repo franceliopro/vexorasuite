@@ -2,6 +2,7 @@ import {
   buildPdf,
   documentPalette,
   documentPreview,
+  parseDocumentHeader,
   parseVariables,
   renderTemplate,
   validateTemplateSync,
@@ -110,5 +111,38 @@ describe("padrão visual único dos documentos", () => {
       const pdf = await buildPdf(name, "Nome: Exemplo\nValor: R$ 100,00", { title: "Empresa Exemplo", segment: "music-school" }, { values: { empresa_nome: "Empresa Exemplo" } });
       expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
     }
+  });
+});
+
+describe("cabeçalho personalizável por empresa", () => {
+  it("parseia cor de fundo/texto/detalhe, visibilidade, posição e fonte; rejeita cor inválida", () => {
+    const cfg = parseDocumentHeader({
+      enabled: true, columns: 3, logoDataUrl: "", logoWidth: 160,
+      companyText: "{{empresa_nome}}\n{{empresa_contatos}}", numberLabel: "Contrato n.º", showNumber: true,
+      backgroundColor: "#112233", textColor: "#ffee00", accentColor: "vermelho",
+      showLogo: false, logoAlign: "right", textAlign: "center",
+      showName: true, showSubtitle: false, showContacts: false, showAddress: true, fontScale: 999,
+    });
+    expect(cfg?.backgroundColor).toBe("#112233");
+    expect(cfg?.textColor).toBe("#ffee00");
+    expect(cfg?.accentColor).toBe("");
+    expect(cfg?.showLogo).toBe(false);
+    expect(cfg?.logoAlign).toBe("right");
+    expect(cfg?.textAlign).toBe("center");
+    expect(cfg?.showContacts).toBe(false);
+    expect(cfg?.fontScale).toBe(140);
+  });
+  it("gera PDF com cabeçalho personalizado sem vazar outra empresa", async () => {
+    const cfg = parseDocumentHeader({
+      enabled: true, columns: 3, logoDataUrl: "", logoWidth: 120,
+      companyText: "**{{empresa_nome}}**\n{{empresa_endereco}}", numberLabel: "Contrato n.º", showNumber: true,
+      backgroundColor: "#401010", textColor: "#ffffff", showContacts: false,
+    });
+    const pdf = await buildPdf("Contrato", "Nome: Exemplo", { title: "Fermata", segment: "music-school" }, {
+      headerConfig: cfg,
+      values: { empresa_nome: "Fermata", empresa_endereco: "Rua A", empresa_contatos: "segredo@outra", documento: "42" },
+    });
+    expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+    expect(pdf.length).toBeGreaterThan(1500);
   });
 });

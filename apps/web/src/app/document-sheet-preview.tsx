@@ -43,10 +43,36 @@ function Line({ line }: { line: string }) {
   return <div className="doc-text" style={style}><Rich text={rest} /></div>;
 }
 
-export function DocumentSheetPreview({ content, title, companyValues = {}, logoDataUrl = "", institutionName = "" }: {
-  content: string; title?: string; companyValues?: Record<string, string>; logoDataUrl?: string; institutionName?: string;
+export type SheetHeaderConfig = {
+  enabled?: boolean; logoDataUrl?: string; logoWidth?: number; companyText?: string;
+  numberLabel?: string; showNumber?: boolean; backgroundColor?: string; textColor?: string;
+  accentColor?: string; showLogo?: boolean; logoAlign?: string; textAlign?: string;
+  showName?: boolean; showSubtitle?: boolean; showContacts?: boolean; showAddress?: boolean; fontScale?: number;
+};
+export function DocumentSheetPreview({ content, title, companyValues = {}, logoDataUrl = "", institutionName = "", header }: {
+  content: string; title?: string; companyValues?: Record<string, string>; logoDataUrl?: string; institutionName?: string; header?: SheetHeaderConfig | null;
 }) {
-  const palette = paletteForSegment(companyValues.empresa_segmento);
+  const basePalette = paletteForSegment(companyValues.empresa_segmento);
+  const palette = {
+    ...basePalette,
+    from: header?.backgroundColor || basePalette.from,
+    to: header?.backgroundColor || basePalette.to,
+    accent: header?.accentColor || basePalette.accent,
+  };
+  const headFg = header?.textColor || "#ffffff";
+  const headAlign = (header?.textAlign === "center" || header?.textAlign === "right" ? header.textAlign : "left") as "left" | "center" | "right";
+  const logoAlign = header?.logoAlign === "center" || header?.logoAlign === "right" ? header.logoAlign : "left";
+  const fontScale = Math.min(140, Math.max(80, header?.fontScale ?? 100)) / 100;
+  const hiddenKeys = [
+    ...(header?.showName === false ? ["empresa_nome"] : []),
+    ...(header?.showSubtitle === false ? ["empresa_subtitulo"] : []),
+    ...(header?.showContacts === false ? ["empresa_contatos", "empresa_telefone", "empresa_celular", "empresa_email", "empresa_social", "empresa_site"] : []),
+    ...(header?.showAddress === false ? ["empresa_endereco"] : []),
+  ];
+  const companyLines = header?.companyText
+    ? header.companyText.split(/\n/).filter((line) => !hiddenKeys.some((k) => line.includes(`{{${k}}}`)))
+        .map((line) => line.replace(/\{\{(\w+)\}\}/g, (_, k) => companyValues[k] ?? "")).map((l) => l.trim()).filter(Boolean)
+    : [];
   const paragraphs = content.split(/\n{2,}/).map((p) => p.split(/\n/).map((l) => l.trim()).filter(Boolean)).filter((p) => p.length);
   const first = paragraphs[0]?.join(" ") ?? "";
   const bannerTitle = title || (first.length <= 90 ? first : "Documento");
@@ -82,18 +108,33 @@ export function DocumentSheetPreview({ content, title, companyValues = {}, logoD
 @media(max-width:720px){.doc-grid{grid-template-columns:1fr}.doc-head,.doc-banner,.doc-body{padding-left:18px;padding-right:18px}}
 @media print{.doc-sheet{box-shadow:none;border-color:#cbd5e1;border-radius:12px}.doc-field,.doc-sign{background:#fff;break-inside:avoid}}
 `}</style>
-      <header className="doc-head">
-        <div className="doc-brand"><div className="doc-brand-left">
-          <div className="doc-logo">{logoDataUrl ? <img src={logoDataUrl} alt="" /> : "LOGO"}</div>
-          <div>
-            <div className="doc-inst">{companyValues.empresa_nome || institutionName}</div>
-            {(companyValues.empresa_endereco || companyValues.empresa_subtitulo) && <div className="doc-sub">{companyValues.empresa_endereco || companyValues.empresa_subtitulo}</div>}
+      {header?.enabled === false ? null : (
+      <header className="doc-head" style={{ color: headFg }}>
+        <div className="doc-brand" style={{ justifyContent: logoAlign === "center" ? "center" : logoAlign === "right" ? "flex-end" : "flex-start" }}>
+          <div className="doc-brand-left" style={{ flexDirection: logoAlign === "right" ? "row-reverse" : "row", textAlign: headAlign }}>
+          {header?.showLogo === false ? null : (
+            <div className="doc-logo" style={{ width: Math.min(96, Math.max(36, (header?.logoWidth ?? 120) / 2)), height: Math.min(96, Math.max(36, (header?.logoWidth ?? 120) / 2)) }}>
+              {(header?.logoDataUrl || logoDataUrl) ? <img src={header?.logoDataUrl || logoDataUrl} alt="" /> : "LOGO"}
+            </div>
+          )}
+          <div style={{ textAlign: headAlign }}>
+            {companyLines.length ? companyLines.slice(0, 4).map((line, i) => (
+              <div key={i} className={i === 0 ? "doc-inst" : "doc-sub"} style={{ color: headFg, fontSize: `${(i === 0 ? 1.25 : 0.8) * fontScale}rem`, textTransform: i === 0 ? "none" : undefined }}><Rich text={line} /></div>
+            )) : (<>
+              {header?.showName === false ? null : <div className="doc-inst" style={{ color: headFg, fontSize: `${1.25 * fontScale}rem` }}>{companyValues.empresa_nome || institutionName}</div>}
+              {(header?.showAddress === false ? companyValues.empresa_subtitulo : companyValues.empresa_endereco || companyValues.empresa_subtitulo) && header?.showSubtitle !== false
+                ? <div className="doc-sub" style={{ color: headFg }}>{header?.showAddress === false ? companyValues.empresa_subtitulo : companyValues.empresa_endereco || companyValues.empresa_subtitulo}</div> : null}
+            </>)}
           </div>
-        </div></div>
-        {contacts.length > 0
-          ? <div className="doc-contacts">{contacts.map(([label, value]) => <span key={label}>{label}: {value}</span>)}</div>
-          : companyValues.empresa_contatos ? <div className="doc-contacts"><span>{companyValues.empresa_contatos}</span></div> : null}
+          </div>
+          {header?.showNumber && (header.numberLabel || companyValues.documento)
+            ? <div style={{ fontWeight: 700, fontSize: `${0.85 * fontScale}rem` }}>{header.numberLabel} {companyValues.documento ?? ""}</div> : null}
+        </div>
+        {companyLines.length || header?.showContacts === false ? null : contacts.length > 0
+          ? <div className="doc-contacts" style={{ color: headFg }}>{contacts.map(([label, value]) => <span key={label}>{label}: {value}</span>)}</div>
+          : companyValues.empresa_contatos ? <div className="doc-contacts" style={{ color: headFg }}><span>{companyValues.empresa_contatos}</span></div> : null}
       </header>
+      )}
       <div className="doc-banner"><div className="doc-banner-title">{bannerTitle}</div></div>
       <div className="doc-body">
         {body.map((lines, index) => {

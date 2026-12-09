@@ -29,6 +29,19 @@ export type DocumentHeader = {
   companyText: string;
   numberLabel: string;
   showNumber: boolean;
+  /** Cores do cabeçalho; vazio = paleta da empresa vigente. */
+  backgroundColor?: string;
+  textColor?: string;
+  accentColor?: string;
+  showLogo?: boolean;
+  logoAlign?: "left" | "center" | "right";
+  textAlign?: "left" | "center" | "right";
+  showName?: boolean;
+  showSubtitle?: boolean;
+  showContacts?: boolean;
+  showAddress?: boolean;
+  /** Escala da fonte do cabeçalho em % (80–140). */
+  fontScale?: number;
 };
 
 export const DEFAULT_DOCUMENT_HEADER: DocumentHeader = {
@@ -39,6 +52,17 @@ export const DEFAULT_DOCUMENT_HEADER: DocumentHeader = {
   companyText: "{{empresa_nome}}\n{{empresa_subtitulo}}\n{{empresa_contatos}}\n{{empresa_endereco}}",
   numberLabel: "Documento n.º",
   showNumber: true,
+  backgroundColor: "",
+  textColor: "",
+  accentColor: "",
+  showLogo: true,
+  logoAlign: "left",
+  textAlign: "left",
+  showName: true,
+  showSubtitle: true,
+  showContacts: true,
+  showAddress: true,
+  fontScale: 100,
 };
 
 export type ContractBlockKind = "title" | "paragraph" | "section" | "signature";

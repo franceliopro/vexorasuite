@@ -13,6 +13,17 @@ export type DocumentHeaderConfig = {
   companyText: string;
   numberLabel: string;
   showNumber: boolean;
+  backgroundColor?: string;
+  textColor?: string;
+  accentColor?: string;
+  showLogo?: boolean;
+  logoAlign?: "left" | "center" | "right";
+  textAlign?: "left" | "center" | "right";
+  showName?: boolean;
+  showSubtitle?: boolean;
+  showContacts?: boolean;
+  showAddress?: boolean;
+  fontScale?: number;
 };
 
 export type DocumentSeed = {

@@ -47,7 +47,7 @@ const cardHeadTw = "flex min-w-0 items-center gap-3";
 const avatarTw = "grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-linear-to-br from-blue-50 to-blue-100 font-display text-body font-extrabold text-blue-950 shadow-token-sm";
 const cardIdTw = "grid min-w-0 gap-0.5";
 const roleChipTw = "inline-flex w-max items-center gap-1 rounded-full border px-2.5 py-1 text-2xs font-extrabold uppercase tracking-wider";
-const roleChipStateTw: Record<string, string> = { owner: "border-amber-600 bg-amber-50 text-amber-800", admin: "border-blue-600 bg-blue-50 text-blue-700", manager: "border-cyan-600 bg-cyan-50 text-cyan-800", agent: "border-line-strong bg-surface-2 text-ink-secondary", inactive: "border-red-600 bg-red-50 text-red-700" };
+const roleChipStateTw: Record<string, string> = { owner: "border-orange-600 bg-orange-50 text-orange-800", admin: "border-blue-600 bg-blue-50 text-blue-700", manager: "border-cyan-600 bg-cyan-50 text-cyan-800", agent: "border-line-strong bg-surface-2 text-ink-secondary", inactive: "border-red-600 bg-red-50 text-red-700" };
 const roleChipClass = (role: string, inactive: boolean) => `${roleChipTw} ${inactive ? roleChipStateTw.inactive : roleChipStateTw[String(role).toLowerCase()] || roleChipStateTw.agent}`;
 const deptChipsTw = "flex flex-wrap gap-1.5";
 const deptChipTw = "rounded-lg border border-line bg-surface-2 px-2.5 py-1 text-2xs font-semibold text-ink";
@@ -176,7 +176,7 @@ export function TeamWorkspace({platformAdmin=false,canManageAdmin}:{platformAdmi
   async function claimSameAccount(){
   if(!claimEmail) return;
   setBusy(true);
-  try { const r = await fetch("/api/backend/team/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: claimEmail, knownBy: form.knownBy }) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.message || "Não foi possível ativar a conta."); setNotice("Conta ativada. Senha temporária: " + (d.temporaryPassword || "") + ". Anote para o primeiro acesso."); setClaimEmail(null); setForm({ ...form, name: "", email: "", knownBy: "", departmentIds: [], modules: [], deniedModules: [] }); await load(); window.dispatchEvent(new Event("vexora:team-updated")); } catch (e) { setNotice(e instanceof Error ? e.message : "Não foi possível ativar a conta."); } finally { setBusy(false); }
+  try { const r = await fetch("/api/backend/team/claim", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify({ email: claimEmail, knownBy: form.knownBy, role: form.role, modules: form.modules, deniedModules: form.deniedModules, departmentIds: form.departmentIds }) }); const d = await r.json().catch(() => ({})); if (!r.ok) throw Error(d.message || "Não foi possível ativar a conta."); setNotice(d.temporaryPassword ? "Conta ativada nesta empresa. Senha temporária: " + d.temporaryPassword + ". Anote para o primeiro acesso." : "Conta vinculada a esta empresa com o papel escolhido. Ela entra com o mesmo login e a mesma senha."); setClaimEmail(null); setForm({ ...form, name: "", email: "", knownBy: "", departmentIds: [], modules: [], deniedModules: [] }); await load(); window.dispatchEvent(new Event("vexora:team-updated")); } catch (e) { setNotice(e instanceof Error ? e.message : "Não foi possível ativar a conta."); } finally { setBusy(false); }
 }
 
   return (
@@ -225,10 +225,10 @@ export function TeamWorkspace({platformAdmin=false,canManageAdmin}:{platformAdmi
           {notice && <p role="status">{notice}</p>}
           {claimEmail ? (
   <div role="alert" className={claimBoxTw}>
-    <p>A conta <strong>{claimEmail}</strong> existe no sistema, mas está desativada ou não vinculada a esta empresa. Deseja ativar com uma senha temporária para ela entrar?</p>
+    <p>A conta <strong>{claimEmail}</strong> já existe. Vincular a esta empresa com o papel, permissões e setores escolhidos no formulário? O papel dela nas outras empresas não muda e, se a conta estiver ativa, ela usa o mesmo login e a mesma senha.</p>
     <div className={claimActionsTw}>
       <button type="button" className={secondaryTw} onClick={() => setClaimEmail(null)}>Cancelar</button>
-      <button type="button" className={primaryTw} onClick={() => void claimSameAccount()}>Ativar a conta com senha temporária</button>
+      <button type="button" className={primaryTw} onClick={() => void claimSameAccount()}>Vincular conta a esta empresa</button>
     </div>
   </div>
 ) : null}
@@ -257,7 +257,7 @@ export function TeamWorkspace({platformAdmin=false,canManageAdmin}:{platformAdmi
                       setEditRole(form.role);
                     }
                   }
-                  const createdNotice = !editingId ? temporaryPasswordNotice("Atendente cadastrado.", d) : "";
+                  const createdNotice = !editingId ? (d.linkedExisting && !d.temporaryPassword ? "Conta vinculada a esta empresa com o papel escolhido. Ela entra com o mesmo login e a mesma senha." : temporaryPasswordNotice(d.linkedExisting ? "Conta vinculada a esta empresa." : "Atendente cadastrado.", d)) : "";
                   const memberId = editingId || d.id;
                   if (memberId) {
                     for (const assignment of agendaAssignments.filter(item => item.userId === memberId)) {
@@ -462,7 +462,7 @@ export function TeamWorkspace({platformAdmin=false,canManageAdmin}:{platformAdmi
               />
               </div>
               <footer className={formFooterTw}>
-                <small>{!editingId ? "O atendente receberá uma senha temporária por e-mail. A troca é obrigatória no primeiro acesso." : "Nome e e-mail podem ser alterados; o histórico da pessoa é preservado."}</small>
+                <small>{!editingId ? "Conta nova recebe senha temporária. Se o e-mail já tiver conta ativa em outra empresa, ela é vinculada aqui com o papel escolhido, sem trocar a senha." : "Papel, permissões e setores valem só nesta empresa; o histórico da pessoa é preservado."}</small>
                 <div className={formActionsTw}>
                   <button type="button" className={secondaryTw} onClick={() => setEditing(false)}>Cancelar</button>
                   <button className={primaryTw} disabled={busy}>{editingId?"Salvar alterações":"Cadastrar atendente"}</button>
@@ -499,12 +499,12 @@ export function TeamWorkspace({platformAdmin=false,canManageAdmin}:{platformAdmi
                 </div>
 <label className={knownByTw}><span>Conhecido por</span><input key={r.id+":"+(r.knownBy||"")} defaultValue={r.knownBy||""} maxLength={80} placeholder={r.fullName||r.name} className={knownByInputTw} onBlur={async e=>{const knownBy=e.target.value.trim();if(knownBy===(r.knownBy||""))return;try{const response=await fetch("/api/backend/team/"+r.id+"/identity",{method:"PATCH",headers:{"content-type":"application/json"},body:JSON.stringify({knownBy})});const data=await response.json();if(!response.ok)throw Error(data.message||"Não foi possível salvar o nome.");await load();window.dispatchEvent(new Event("vexora:team-updated"));setNotice("Nome de atendimento atualizado.");}catch(error){setNotice(error instanceof Error?error.message:"Falha ao salvar.");}}}/></label>
 <div className={cardActionsTw}>{r.isActive === false ? (<>
-              <button className={secondaryTw} disabled={busy} onClick={async()=>{setBusy(true);try{const response=await fetch("/api/backend/team/"+r.id+"/reactivate",{method:"PATCH"});const data=await response.json();if(!response.ok)throw Error(data.message||"Não foi possível reativar.");setNotice("Atendente reativado. Senha temporária: "+(data.temporaryPassword||"")+". Troca obrigatória no próximo acesso.");await load();window.dispatchEvent(new Event("vexora:team-updated"));}catch(error){setNotice(error instanceof Error?error.message:"Não foi possível reativar.")}finally{setBusy(false)}}}>Reativar</button>
+              <button className={secondaryTw} disabled={busy} onClick={async()=>{setBusy(true);try{const response=await fetch("/api/backend/team/"+r.id+"/reactivate",{method:"PATCH"});const data=await response.json();if(!response.ok)throw Error(data.message||"Não foi possível reativar.");setNotice(data.temporaryPassword ? "Atendente reativado nesta empresa. Senha temporária: "+data.temporaryPassword+". Troca obrigatória no próximo acesso." : "Atendente reativado nesta empresa com o mesmo login e a mesma senha.");await load();window.dispatchEvent(new Event("vexora:team-updated"));}catch(error){setNotice(error instanceof Error?error.message:"Não foi possível reativar.")}finally{setBusy(false)}}}>Reativar</button>
               <button className={`${textButtonTw} ${dangerTextTw}`} disabled={busy} onClick={async()=>{if(!window.confirm("Excluir definitivamente "+r.name+" da empresa? O e-mail fica liberado e o vínculo é desfeito; quando possível, o histórico é preservado. Esta ação não pode ser desfeita."))return;setBusy(true);try{const response=await fetch("/api/backend/team/"+r.id+"/permanent",{method:"DELETE"});const data=await response.json();if(!response.ok)throw Error(data.message||"Não foi possível excluir definitivamente.");setNotice(data.emailFreed?"Atendente excluído definitivamente: e-mail liberado para novo cadastro.":"Vínculo do atendente removido desta empresa.");await load();window.dispatchEvent(new Event("vexora:team-updated"));}catch(error){setNotice(error instanceof Error?error.message:"Não foi possível excluir definitivamente.")}finally{setBusy(false)}}}>Excluir definitivamente</button>
               </>) : (<>
               {r.canEditAccess&&<button className={secondaryTw} onClick={() => void startEdit(r)}>Editar atendente</button>}
               {(r.canResetPassword ?? platformAdmin)&&<button className={textButtonTw} disabled={busy} onClick={async()=>{setBusy(true);try{const response=await fetch('/api/backend/team/'+r.id+'/reset-password',{method:'POST'});const data=await response.json();if(!response.ok)throw Error(data.message||'Não foi possível redefinir.');setNotice(temporaryPasswordNotice("Senha redefinida para " + r.name + ".", data));await load().catch(() => undefined);}catch(error){setNotice(error instanceof Error?error.message:'Não foi possível redefinir.')}finally{setBusy(false)}}}>Redefinir senha</button>}
-              {r.id!==undefined&&r.isActive&&r.id!==undefined&&<button className={`${textButtonTw} ${dangerTextTw}`} disabled={busy} onClick={async()=>{if(!window.confirm("Desativar "+r.name+"? O histórico de conversas será preservado."))return;setBusy(true);try{const response=await fetch("/api/backend/team/"+r.id,{method:"DELETE"});const data=await response.json();if(!response.ok)throw Error(data.message||"Não foi possível desativar.");setNotice("Usuário desativado. O histórico foi preservado.");await load();}catch(error){setNotice(error instanceof Error?error.message:"Não foi possível desativar.")}finally{setBusy(false)}}}>Desativar</button>}
+              {r.id!==undefined&&r.isActive&&r.id!==undefined&&<button className={`${textButtonTw} ${dangerTextTw}`} disabled={busy} onClick={async()=>{if(!window.confirm("Desativar "+r.name+" nesta empresa? O acesso dela às outras empresas não muda e o histórico de conversas será preservado."))return;setBusy(true);try{const response=await fetch("/api/backend/team/"+r.id,{method:"DELETE"});const data=await response.json();if(!response.ok)throw Error(data.message||"Não foi possível desativar.");setNotice("Usuário desativado nesta empresa. O histórico foi preservado.");await load();}catch(error){setNotice(error instanceof Error?error.message:"Não foi possível desativar.")}finally{setBusy(false)}}}>Desativar</button>}
                             </>)}
               </div>
               </article>

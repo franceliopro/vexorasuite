@@ -19,8 +19,17 @@ export const MODULES = [
   "SETTINGS",
   "SCHOOL",
   "PLANS",
+  "REPORTS",
+  "CATALOG",
 ] as const;
 export type ModuleKey = (typeof MODULES)[number];
+/**
+ * Sentinela de negação para rota autenticada sem mapeamento explícito.
+ * Não é um módulo contratável: nenhum entitlement/permissão a contém, então o
+ * AuthGuard nega a rota em vez de herdá-la para quem tem SETTINGS. Rotas novas
+ * precisam declarar seu módulo em routeModules() antes de ficarem acessíveis.
+ */
+export const UNKNOWN_ROUTE_MODULE = "__UNKNOWN_ROUTE__";
 export const administrative = (role: string) =>
   role === "OWNER" || role === "ADMIN";
 export function moduleSelection(value: unknown): ModuleKey[] {
@@ -54,10 +63,13 @@ export function routeModules(path: string, method: string): string[] {
     .split("?")[0]!;
   // Submissão pública de formulário de site publicado: o visitante não tem sessão.
   // O service valida publicação, bloco, honeypot e limite de taxa antes de gravar.
-  if (/^public\/(?:flows|sites)(?:\/|$)/.test(p)) return [];
+  if (/^public\/(?:flows|sites|design-approvals|site-assets)(?:\/|$)/.test(p)) return [];
+  if (/^api\/public\/reviews(?:\/|$)/.test(p)) return [];
+  if (/^health(?:\/|$)/.test(p)) return [];
   // Matrícula escolar pública: o token do link é a única credencial do visitante e
-  // o webhook é autenticado pelo segredo do Documenso. Nenhuma sessão é necessária.
+  // a assinatura usa token por signatário e o webhook legado é autenticado por segredo. Nenhuma sessão é necessária.
   if (/^school-enrollments\/(?:public(?:\/|$)|webhook(?:\/|$))/.test(p)) return [];
+  if (/^school-teacher\/presentation-public(?:\/|$)/.test(p)) return [];
   // Vitrine pública: o token substitui a sessão e limita o escopo ao catálogo do tenant.
   if (/^public\/storefront(?:\/|$)/.test(p)) return [];
   if (/^(auth\/|profile(?:\/|$))/.test(p)) return [];
@@ -73,8 +85,10 @@ export function routeModules(path: string, method: string): string[] {
       : ["SETTINGS", "MARKETING", "CRM"];
   if (/^contacts\/profile-config/.test(p))
     return ["INBOX", "CRM", "SETTINGS", "MARKETING"];
-  if(/^contacts\/[^/]+\/(profile|history)$/.test(p))return ['INBOX','CRM'];
-  if (/^contacts(?:\/|$)|^crm(?:\/|$)|^reports(?:\/|$)/.test(p)) return ["CRM"];
+  if(/^contacts\/[^/]+\/(profile|history|timeline)$/.test(p))return ['INBOX','CRM'];
+  if (/^reports(?:\/|$)/.test(p)) return ["REPORTS"];
+  if (/^catalog(?:\/|$)|^catalog-images(?:\/|$)/.test(p)) return ["CATALOG", "CRM", "SCHOOL"];
+  if (/^contacts(?:\/|$)|^crm(?:\/|$)/.test(p)) return ["CRM"];
   // Fichas e contratos também são capacidade da escola, sem conceder o módulo CRM.
   if (/^documents(?:\/|$)/.test(p)) return ["CRM", "SCHOOL"];
   if (/^track(?:\/|$)/.test(p)) return ["INBOX"];
@@ -99,9 +113,17 @@ export function routeModules(path: string, method: string): string[] {
   if (/^school(?:\/|$)/.test(p)) return ["SCHOOL"];
   // Cadastro escolar dedicado: alunos e cursos próprios do tenant, sem contatos genéricos.
   if (/^school-registry(?:\/|$)/.test(p)) return ["SCHOOL"];
+  // Painel do professor/provas (acadêmica): sem mapeamento caía em UNKNOWN e
+  // negava até a Faeter; o segmento é travado no segment-policy.
+  if (/^school-teacher(?:\/|$)/.test(p)) return ["SCHOOL"];
   // Configuração de links/modelos de matrícula também exige SCHOOL e é tenant-scoped.
   if (/^school-enrollments(?:\/|$)/.test(p)) return ["SCHOOL"];
+  // Painel do professor e prova do aluno: mesmo módulo SCHOOL. Só o controle
+  // público da apresentação (pareamento por código) fica anônimo, acima.
+  if (/^school-(?:teacher|library)(?:\/|$)/.test(p)) return ["SCHOOL"];
   if (/^calendar|^google-calendar/.test(p)) return ["CALENDAR"];
+  // Agenda local (Appointment) usa o mesmo módulo da agenda Google.
+  if (/^appointments(?:\/|$)/.test(p)) return ["CALENDAR"];
   if (/^tasks(?:\/|$)/.test(p)) return ["TASKS"];
   // Geração de imagem por bloco já existia sob MARKETING antes do módulo SITES; manter a
   // alternativa evita quebrar empresas que já usam esse endpoint.
@@ -122,7 +144,13 @@ export function routeModules(path: string, method: string): string[] {
   if (/^chatbot|^workflows|^assistant/.test(p)) return ["AUTOMATION"];
   if (/^integrations|^communications/.test(p)) return ["CHANNELS"];
   if (/^push/.test(p)) return ["INBOX"];
-  return ["SETTINGS"];
+  // Prefixos legados conhecidos que historicamente caíam no catch-all SETTINGS.
+  // Listados explicitamente para preservar o acesso atual sem reabrir o catch-all:
+  // rota nova fora desta lista é negada até declarar o módulo correto.
+  if (/^(?:admin|business-templates|department-resources|inbound|mailboxes|notification-preferences|notification-settings|notifications|operations\/demo|presence|public-api\/tokens|reminders|storefront|supervision|telephony|webhooks)(?:\/|$)/.test(p)) return ["SETTINGS"];
+  if (/^api\/(?:creatives|instagram|traffic)(?:\/|$)/.test(p)) return ["MARKETING"];
+  if (/^api\/reviews(?:\/|$)/.test(p)) return ["SETTINGS"];
+  return [UNKNOWN_ROUTE_MODULE];
 }
 
 /** Pattern grants follow current memberships; dropping a department revokes its inherited grants. */

@@ -57,74 +57,9 @@ export class TeamController {
         "Somente administradores podem cadastrar atendentes.",
       );
   }
-  @Post("claim") async claim(@Req() req: AuthenticatedRequest, @Body() input: any) {
-    this.admin(req);
-    const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
-    if (!/^[-\w.+]+@[\w.-]+\.[a-z]{2,}$/i.test(email)) throw new BadRequestException("Informe o e-mail.");
-    const knownBy = knownByValue(input.knownBy || "");
-    const temporaryPassword = generateTemporaryPassword();
-    const passwordHash = await hash(temporaryPassword, 12);
-    const result = await this.prisma.$transaction(async (tx) => {
-      const user = await tx.user.findUnique({ where: { email }, select: { id: true, name: true, isActive: true, isPlatformAdmin: true } });
-      if (!user) throw new BadRequestException("Não existe conta com este e-mail.");
-      if (user.isActive) throw new ForbiddenException("Esta conta está ativa em outra empresa da Véxora. Peça ao administrador da plataforma para transferir a conta para esta empresa.");
-      await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
-      await assertTenantScopedUserMutation(tx, req.user, user.id);
-      const existing = await tx.membership.findFirst({ where: { tenantId: req.user.tenantId, userId: user.id }, select: { id: true } });
-      if (existing) throw new BadRequestException("Esta conta já está vinculada a esta empresa. Use o botão Reativar na lista.");
-      await tx.user.update({ where: { id: user.id }, data: { isActive: true, mustChangePassword: true, passwordHash } });
-      await tx.membership.create({ data: { tenantId: req.user.tenantId, userId: user.id, role: "AGENT", modules: [], deniedModules: [], knownBy } });
-      return { temporaryPassword, name: user.name, email };
-    });
-    return { ok: true, temporaryPassword: result.temporaryPassword, name: result.name, email: result.email };
-  }
-
-  @Get() async list(@Req() req: AuthenticatedRequest) {
-    this.admin(req);
-    const rows = await this.prisma.membership.findMany({
-      where: { tenantId: req.user.tenantId },
-      select: {
-        knownBy: true,
-        role: true,
-        modules: true,
-        deniedModules:true,
-        user: { select: { id: true, name: true, email: true, avatarUrl:true, isActive: true,mustChangePassword:true,isPlatformAdmin:true } },
-      },
-      orderBy: { user: { name: "asc" } },
-    });
-    const members = await this.prisma.departmentMember.findMany({
-      where: { tenantId: req.user.tenantId },
-      select: { departmentId: true, userId: true,department:{select:{modules:true,isActive:true}} },
-    });
-    const tenant=await this.prisma.tenant.findUniqueOrThrow({where:{id:req.user.tenantId},select:{integrations:true,kind:true,entitlements:true}});
-    const allowed = allowedModulesOf(tenant.kind, tenant.entitlements);
-    return rows.map((r) => ({
-      ...r.user,
-      fullName:r.user.name,knownBy:r.knownBy,name:attendantName({name:r.user.name,knownBy:r.knownBy}),
-      role: r.role,
-      modules: effectiveModules(r.role,r.modules,members.filter(m=>m.userId===r.user.id).map(m=>m.department),patternModules(tenant.integrations,r.user.id,members.filter(m=>m.userId===r.user.id).map(m=>m.departmentId)),r.deniedModules),
-      effectiveAccessModules: r.user.isActive ? effectiveModules(
-        r.role, r.modules, members.filter(m => m.userId === r.user.id).map(m => m.department),
-        patternModules(tenant.integrations, r.user.id, members.filter(m => m.userId === r.user.id && m.department.isActive).map(m => m.departmentId)),
-        r.deniedModules,
-      ).filter(module => allowed.includes(module)) : [],
-      canResetPassword: req.user.isPlatformAdmin === true || !r.user.isPlatformAdmin,
-      deniedModules:r.deniedModules,
-      canEditAccess:req.user.isPlatformAdmin===true||req.user.role==="OWNER"||r.role==="AGENT",
-      departmentIds: members
-        .filter((m) => m.userId === r.user.id)
-        .map((m) => m.departmentId),
-      transferScope: readTransferScopeFromIntegrations(tenant.integrations, r.user.id),
-    }));
-  }
-  @Post() async create(@Req() req: AuthenticatedRequest, @Body() input: any) {
-    this.admin(req);
-    const knownBy=knownByValue(input.knownBy);
-    const name = typeof input.name === "string" ? input.name.trim() : "";
-    const email =
-      typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
-    const password=generateTemporaryPassword();
-    const requestedRole = typeof input.role === "string" ? input.role.trim().toUpperCase() : "";
+  /** Papel é da membership nesta empresa; nunca altera o papel em outra empresa. */
+  private resolveRole(req: AuthenticatedRequest, requested: unknown) {
+    const requestedRole = typeof requested === "string" ? requested.trim().toUpperCase() : "";
     if (requestedRole && !["OWNER", "ADMIN", "AGENT"].includes(requestedRole))
       throw new BadRequestException("Escolha Atendente, Administrador ou Proprietário.");
     const platformElevated = req.user.isPlatformAdmin === true;
@@ -140,6 +75,153 @@ export class TeamController {
           ? "Como proprietário, você só pode cadastrar Atendentes ou Administradores."
           : "Somente a administração da Véxora cadastra proprietários.",
       );
+    return role;
+  }
+  private moduleGrant(req: AuthenticatedRequest, input: any) {
+    let modules: string[], deniedModules: string[];
+    try {
+      modules = moduleSelection(input.modules || []);
+      deniedModules = moduleSelection(input.deniedModules || []);
+    } catch {
+      throw new BadRequestException("Módulos inválidos.");
+    }
+    if (!req.user.isPlatformAdmin) {
+      const allowed = req.user.allowedModules || [];
+      if (modules.some((m) => !allowed.includes(m)))
+        throw new ForbiddenException("Você não pode conceder módulos que não possui.");
+      deniedModules = [...new Set([...deniedModules, ...MODULES.filter((m) => !allowed.includes(m))])];
+    }
+    return { modules, deniedModules };
+  }
+  private departmentIds(input: any) {
+    const ids = Array.isArray(input.departmentIds)
+      ? ([...new Set(input.departmentIds)] as string[])
+      : [];
+    if (ids.length > 50 || ids.some((id) => typeof id !== "string" || !isUUID(id)))
+      throw new BadRequestException("Selecione os setores válidos.");
+    return ids;
+  }
+  /**
+   * Vincula uma identidade existente a ESTA empresa com papel/permissões/setores próprios.
+   * Conta ativa em outra empresa mantém login e senha; nada muda na outra empresa.
+   * Só conta globalmente desativada recebe senha temporária nova.
+   */
+  private async linkExistingUser(tx: any, req: AuthenticatedRequest, user: any, grant: { role: string; modules: string[]; deniedModules: string[]; knownBy: string; departmentIds: string[] }) {
+    if (user.isPlatformAdmin && !req.user.isPlatformAdmin)
+      throw new ForbiddenException("A administração Véxora não pode ser vinculada por uma empresa.");
+    const departments = await tx.department.count({
+      where: { id: { in: grant.departmentIds }, tenantId: req.user.tenantId, isActive: true },
+    });
+    if (departments !== grant.departmentIds.length)
+      throw new BadRequestException("Um setor não está ativo nesta empresa.");
+    const existing = await tx.membership.findFirst({
+      where: { tenantId: req.user.tenantId, userId: user.id },
+      select: { id: true, isActive: true, knownBy: true },
+    });
+    if (existing?.isActive)
+      throw new BadRequestException("Esta conta já está vinculada a esta empresa. Edite o atendente na lista para mudar papel, permissões ou setores.");
+    const data = {
+      isActive: true,
+      role: grant.role,
+      modules: grant.modules,
+      deniedModules: grant.deniedModules,
+      knownBy: grant.knownBy || existing?.knownBy || "",
+    };
+    if (existing) await tx.membership.update({ where: { id: existing.id }, data });
+    else await tx.membership.create({ data: { tenantId: req.user.tenantId, userId: user.id, ...data } });
+    await tx.departmentMember.deleteMany({ where: { tenantId: req.user.tenantId, userId: user.id } });
+    if (grant.departmentIds.length)
+      await tx.departmentMember.createMany({
+        data: grant.departmentIds.map((departmentId) => ({ tenantId: req.user.tenantId, departmentId, userId: user.id })),
+      });
+    let temporaryPassword: string | undefined;
+    if (!user.isActive) {
+      temporaryPassword = generateTemporaryPassword();
+      await tx.user.update({
+        where: { id: user.id },
+        data: { isActive: true, mustChangePassword: true, passwordHash: await hash(temporaryPassword, 12), authVersion: { increment: 1 } },
+      });
+    }
+    await tx.auditLog.create({
+      data: {
+        tenantId: req.user.tenantId,
+        userId: req.user.sub,
+        action: existing ? "team.member.reactivated" : "team.member.linked",
+        entityType: "user",
+        entityId: user.id,
+        details: { role: grant.role, departmentIds: grant.departmentIds },
+      },
+    });
+    return { id: user.id, name: user.name, email: user.email, role: grant.role, linkedExisting: true, temporaryPassword, mustChangePassword: !user.isActive || user.mustChangePassword === true };
+  }
+  @Post("claim") async claim(@Req() req: AuthenticatedRequest, @Body() input: any) {
+    this.admin(req);
+    const email = typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+    if (!/^[-\w.+]+@[\w.-]+\.[a-z]{2,}$/i.test(email)) throw new BadRequestException("Informe o e-mail.");
+    const grant = {
+      role: this.resolveRole(req, input.role),
+      ...this.moduleGrant(req, input),
+      knownBy: knownByValue(input.knownBy || ""),
+      departmentIds: this.departmentIds(input),
+    };
+    const result = await this.prisma.$transaction(async (tx) => {
+      const user = await tx.user.findUnique({ where: { email }, select: { id: true, name: true, email: true, isActive: true, isPlatformAdmin: true, mustChangePassword: true } });
+      if (!user) throw new BadRequestException("Não existe conta com este e-mail.");
+      await tx.$queryRaw`SELECT id FROM users WHERE id = ${user.id}::uuid FOR UPDATE`;
+      return this.linkExistingUser(tx, req, user, grant);
+    });
+    this.events.publish(req.user.tenantId, "team.updated", { id: result.id });
+    return { ok: true, ...result };
+  }
+
+  @Get() async list(@Req() req: AuthenticatedRequest) {
+    this.admin(req);
+    const rows = await this.prisma.membership.findMany({
+      where: { tenantId: req.user.tenantId },
+      select: {
+        knownBy: true,
+        role: true,
+        isActive: true,
+        modules: true,
+        deniedModules:true,
+        user: { select: { id: true, name: true, email: true, avatarUrl:true, isActive: true,mustChangePassword:true,isPlatformAdmin:true } },
+      },
+      orderBy: { user: { name: "asc" } },
+    });
+    const members = await this.prisma.departmentMember.findMany({
+      where: { tenantId: req.user.tenantId },
+      select: { departmentId: true, userId: true,department:{select:{modules:true,isActive:true}} },
+    });
+    const tenant=await this.prisma.tenant.findUniqueOrThrow({where:{id:req.user.tenantId},select:{integrations:true,kind:true,entitlements:true}});
+    const allowed = allowedModulesOf(tenant.kind, tenant.entitlements);
+    return rows.map((r) => ({
+      ...r.user,
+      isActive: r.isActive && r.user.isActive,
+      membershipActive: r.isActive,
+      fullName:r.user.name,knownBy:r.knownBy,name:attendantName({name:r.user.name,knownBy:r.knownBy}),
+      role: r.role,
+      modules: effectiveModules(r.role,r.modules,members.filter(m=>m.userId===r.user.id).map(m=>m.department),patternModules(tenant.integrations,r.user.id,members.filter(m=>m.userId===r.user.id).map(m=>m.departmentId)),r.deniedModules),
+      effectiveAccessModules: r.isActive && r.user.isActive ? effectiveModules(
+        r.role, r.modules, members.filter(m => m.userId === r.user.id).map(m => m.department),
+        patternModules(tenant.integrations, r.user.id, members.filter(m => m.userId === r.user.id && m.department.isActive).map(m => m.departmentId)),
+        r.deniedModules,
+      ).filter(module => allowed.includes(module)) : [],
+      canResetPassword: req.user.isPlatformAdmin === true || !r.user.isPlatformAdmin,
+      deniedModules:r.deniedModules,
+      canEditAccess:req.user.isPlatformAdmin===true||req.user.role==="OWNER"||r.role==="AGENT",
+      departmentIds: members
+        .filter((m) => m.userId === r.user.id)
+        .map((m) => m.departmentId),
+      transferScope: readTransferScopeFromIntegrations(tenant.integrations, r.user.id),
+    }));
+  }
+  @Post() async create(@Req() req: AuthenticatedRequest, @Body() input: any) {
+    this.admin(req);
+    const knownBy = knownByValue(input.knownBy);
+    const name = typeof input.name === "string" ? input.name.trim() : "";
+    const email =
+      typeof input.email === "string" ? input.email.trim().toLowerCase() : "";
+    const role = this.resolveRole(req, input.role);
     if (
       name.length < 2 ||
       name.length > 160 ||
@@ -149,34 +231,18 @@ export class TeamController {
       throw new BadRequestException(
         "Informe nome e e-mail válidos.",
       );
-    const ids = Array.isArray(input.departmentIds)
-      ? ([...new Set(input.departmentIds)] as string[])
-      : [];
-    if (
-      ids.length > 50 ||
-      ids.some((id) => typeof id !== "string" || !isUUID(id))
-    )
-      throw new BadRequestException("Selecione os setores válidos.");
-    if (
-      await this.prisma.user.findUnique({
-        where: { email },
-        select: { id: true },
-      })
-    )
-      throw new BadRequestException(
-        "Este e-mail já possui uma conta. Se ela foi desativada, use o botão Reativar na lista de atendentes para habilitá-la com uma nova senha temporária.",
-      );
-    let modules: string[],deniedModules:string[];
+    const ids = this.departmentIds(input);
+    const { modules, deniedModules } = this.moduleGrant(req, input);
     try {
-      modules = moduleSelection(input.modules || []);
-      deniedModules=moduleSelection(input.deniedModules||[]);
-    } catch {
-      throw new BadRequestException("Módulos inválidos.");
-    }
-    if(!req.user.isPlatformAdmin){const allowed=req.user.allowedModules||[];if(modules.some(m=>!allowed.includes(m)))throw new ForbiddenException("Você não pode conceder módulos que não possui.");deniedModules=[...new Set([...deniedModules,...MODULES.filter(m=>!allowed.includes(m))])];}
-    const passwordHash = await hash(password, 12);
-    try {
-      const user = await this.prisma.$transaction(async (tx) => {
+      const result = await this.prisma.$transaction(async (tx) => {
+        const existing = await tx.user.findUnique({
+          where: { email },
+          select: { id: true, name: true, email: true, isActive: true, isPlatformAdmin: true, mustChangePassword: true },
+        });
+        if (existing) {
+          await tx.$queryRaw`SELECT id FROM users WHERE id = ${existing.id}::uuid FOR UPDATE`;
+          return this.linkExistingUser(tx, req, existing, { role, modules, deniedModules, knownBy, departmentIds: ids });
+        }
         const departments = await tx.department.count({
           where: {
             id: { in: ids },
@@ -188,8 +254,9 @@ export class TeamController {
           throw new BadRequestException(
             "Um setor não está ativo nesta empresa.",
           );
+        const password = generateTemporaryPassword();
         const user = await tx.user.create({
-          data: { name, email, passwordHash,mustChangePassword:true },
+          data: { name, email, passwordHash: await hash(password, 12), mustChangePassword: true },
           select: { id: true, name: true, email: true },
         });
         await tx.membership.create({
@@ -197,7 +264,7 @@ export class TeamController {
             tenantId: req.user.tenantId,
             userId: user.id,
             role,
-            modules,deniedModules,knownBy,
+            modules, deniedModules, knownBy,
           },
         });
         if (ids.length)
@@ -215,19 +282,21 @@ export class TeamController {
             action: "team.agent.created",
             entityType: "user",
             entityId: user.id,
-            details: { departmentIds: ids },
+            details: { departmentIds: ids, role },
           },
         });
-        return user;
+        return { ...user, role, linkedExisting: false, temporaryPassword: password as string | undefined, mustChangePassword: true };
       });
-      this.events.publish(req.user.tenantId, "team.updated", { id: user.id });
-      const passwordEmail = await this.sendTemporaryPassword({
-        name: attendantName({ name: user.name, knownBy }), email: user.email, company: req.user.tenantSlug, password, reason: "create",
-      });
-      return { ...user, temporaryPassword: password, mustChangePassword: true, passwordEmail };
+      this.events.publish(req.user.tenantId, "team.updated", { id: result.id });
+      const passwordEmail = result.temporaryPassword
+        ? await this.sendTemporaryPassword({
+            name: attendantName({ name: result.name, knownBy }), email: result.email, company: req.user.tenantSlug, password: result.temporaryPassword, reason: "create",
+          })
+        : undefined;
+      return { ...result, ...(passwordEmail ? { passwordEmail } : {}) };
     } catch (e) {
       if ((e as any).code === "P2002")
-        throw new BadRequestException("Este e-mail já possui uma conta.");
+        throw new BadRequestException("Esta conta já está vinculada a esta empresa.");
       throw e;
     }
   }
@@ -274,13 +343,16 @@ export class TeamController {
   if(name.length<2||name.length>160||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new BadRequestException('Informe nome e e-mail válidos.');
   await this.prisma.$transaction(async tx=>{
     await tx.$queryRaw`SELECT id FROM users WHERE id=${id}::uuid FOR UPDATE`;
-    const member=await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:id},include:{user:{select:{isPlatformAdmin:true}}}});
+    const member=await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:id},include:{user:{select:{isPlatformAdmin:true,name:true,email:true}}}});
     if(!member)throw new BadRequestException('Usuário não encontrado nesta empresa.');
     if(member.user.isPlatformAdmin&&!req.user.isPlatformAdmin)throw new ForbiddenException('Os dados da administração Véxora não podem ser alterados pela empresa.');
-    await assertTenantScopedUserMutation(tx, req.user, id);
-    const conflict=await tx.user.findFirst({where:{email,id:{not:id}},select:{id:true}});
-    if(conflict)throw new BadRequestException('Este e-mail já pertence a outro usuário.');
-    await tx.user.update({where:{id},data:{name,email}});
+    // Nome/e-mail são da identidade global; "conhecido por" é desta empresa e sempre editável aqui.
+    if(name!==member.user.name||email!==member.user.email){
+      await assertTenantScopedUserMutation(tx, req.user, id);
+      const conflict=await tx.user.findFirst({where:{email,id:{not:id}},select:{id:true}});
+      if(conflict)throw new BadRequestException('Este e-mail já pertence a outro usuário.');
+      await tx.user.update({where:{id},data:{name,email}});
+    }
     await tx.membership.update({where:{id:member.id},data:{knownBy:typeof input.knownBy==='string'?input.knownBy.trim():member.knownBy}});
     await tx.auditLog.create({data:{tenantId:req.user.tenantId,userId:req.user.sub,action:'team.profile.updated',entityType:'user',entityId:id,details:{name,email}}});
   });
@@ -294,8 +366,8 @@ export class TeamController {
     const member=await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:id},include:{user:{select:{isPlatformAdmin:true}}}});
     if(!member)throw new BadRequestException('Usuário não encontrado nesta empresa.');
     if(member.user.isPlatformAdmin&&!req.user.isPlatformAdmin)throw new ForbiddenException('A administração Véxora não pode ser desativada pela empresa.');
-    await assertTenantScopedUserMutation(tx, req.user, id);
-    await tx.user.update({where:{id},data:{isActive:false,authVersion:{increment:1}}});
+    await tx.membership.update({where:{id:member.id},data:{isActive:false,authVersion:{increment:1}}});
+    await tx.refreshToken.deleteMany({where:{tenantId:req.user.tenantId,userId:id}});
     await tx.auditLog.create({data:{tenantId:req.user.tenantId,userId:req.user.sub,action:'team.user.deactivated',entityType:'user',entityId:id}});
   });
   this.events.publish(req.user.tenantId,'team.updated',{id});return {deactivated:true};
@@ -333,20 +405,23 @@ export class TeamController {
   }
   @Patch(':id/reactivate') async reactivate(@Req() req: AuthenticatedRequest, @Param('id', ParseUUIDPipe) id: string) {
     this.admin(req);
-    const password = generateTemporaryPassword();
-    const passwordHash = await hash(password, 12);
-    await this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${id}::uuid FOR UPDATE`;
-      const member = await this.prisma.membership.findFirst({ where: { tenantId: req.user.tenantId, userId: id }, include: { user: { select: { isPlatformAdmin: true, isActive: true } } } });
+      const member = await tx.membership.findFirst({ where: { tenantId: req.user.tenantId, userId: id }, include: { user: { select: { isPlatformAdmin: true, isActive: true } } } });
       if (!member) throw new BadRequestException('Usuário não encontrado nesta empresa.');
       if (member.user.isPlatformAdmin && !req.user.isPlatformAdmin) throw new ForbiddenException('A administração Véxora não pode ser reativada pela empresa.');
-      if (member.user.isActive) throw new BadRequestException('Este atendente já está ativo.');
-      await assertTenantScopedUserMutation(tx, req.user, id);
-      await tx.user.update({ where: { id }, data: { isActive: true, passwordHash, mustChangePassword: true, authVersion: { increment: 1 } } });
+      if (member.isActive && member.user.isActive) throw new BadRequestException('Este atendente já está ativo nesta empresa.');
+      await tx.membership.update({ where: { id: member.id }, data: { isActive: true } });
+      let temporaryPassword: string | undefined;
+      if (!member.user.isActive) {
+        temporaryPassword = generateTemporaryPassword();
+        await tx.user.update({ where: { id }, data: { isActive: true, passwordHash: await hash(temporaryPassword, 12), mustChangePassword: true, authVersion: { increment: 1 } } });
+      }
       await tx.auditLog.create({ data: { tenantId: req.user.tenantId, userId: req.user.sub, action: 'team.user.reactivated', entityType: 'user', entityId: id } });
+      return { temporaryPassword };
     });
     this.events.publish(req.user.tenantId, 'team.updated', { id });
-    return { reactivated: true, temporaryPassword: password };
+    return { reactivated: true, ...(result.temporaryPassword ? { temporaryPassword: result.temporaryPassword } : {}) };
   }
 
  @Post(':id/photo')

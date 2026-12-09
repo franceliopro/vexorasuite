@@ -11,6 +11,7 @@ const root = fs.existsSync(path.join(here, "apps/web/src/app/page.tsx"))
 const read = (file) => fs.readFileSync(path.join(root, "apps/web", file), "utf8");
 
 const page = read("src/app/page.tsx");
+const navigationAccess = read("src/lib/navigation-access.ts");
 
 /**
  * Extrai só literais que são classes: strings em className, constantes TW e
@@ -66,7 +67,7 @@ test("as utilities TW padrão estão presentes na home", () => {
     "flex", "grid", "min-h-dvh", "min-h-10", "rounded-lg", "rounded-xl",
     "border-gray-200", "bg-zinc-50", "bg-zinc-100", "text-slate-950",
     "text-slate-600", "bg-blue-600", "hover:bg-blue-700", "text-blue-950",
-    "text-blue-700", "bg-blue-50", "border-amber-600", "bg-amber-100",
+    "text-blue-700", "bg-blue-50", "border-orange-600", "bg-orange-100",
     "text-red-600", "text-sm", "text-xs", "font-bold", "shadow-md",
     "mobile-bottom-nav", "mobile-bottom-nav--overview",
   ]) {
@@ -93,7 +94,7 @@ test("os contratos funcionais da home permanecem", () => {
     "aria-expanded={item.children ? expanded : undefined}",
     'aria-current="page"',
     'aria-label={sidebarCollapsed ? "Expansir menu" : "Recolher menu"}',
-    'aria-label="Instalar Véxora"',
+    'aria-label="Instalar aplicativo"',
     'className="sidebar-collapse"',
     'className="persistent-module-tabs"',
     'className="mobile-menu ml-1.5"',
@@ -127,11 +128,11 @@ test("os contratos funcionais da home permanecem", () => {
   assert.equal(page.includes('import("./sites-workspace")'), false, "Sites não deve ser carregado pela home");
   assert.equal(page.includes('label: "Planos e pacotes"'), false, "o menu Planos e pacotes não deve aparecer na home");
   assert.equal(page.includes('active === "Planos e pacotes"'), false, "o workspace Planos e pacotes não deve ser renderizado");
-  assert.ok(page.includes('label: "Planos e preços"'), "o rótulo da capacidade permanece no catálogo de módulos");
-  assert.ok(page.includes("'Planos e preços':'PLANS'"), "Planos e preços deve usar o módulo PLANS, não SETTINGS");
+  assert.ok(navigationAccess.includes('label: "Planos e preços"'), "o rótulo da capacidade permanece no catálogo de módulos");
+  assert.ok(navigationAccess.includes('"Planos e preços": { module: "PLANS"'), "Planos e preços deve usar o módulo PLANS, não SETTINGS");
   assert.ok(page.includes('const plansMenuVisible = session?.tenant.kind !== "PLATFORM" && (session?.allowedModules || []).includes("PLANS")'), "o menu de clientes precisa do gate explícito de PLANS");
   assert.ok(page.includes('(target !== "Planos e preços" || plansMenuVisible)'), "Planos e preços não pode aparecer por padrão no menu do cliente");
-  assert.ok(page.includes('{!moduleVisible(active)||!providerVisible(active)?<section className={cardTw}><h2>Acesso não permitido</h2>'), "URL direta também precisa respeitar o gate");
+  assert.ok(page.includes('{!canOpenRoute(active, accessContext)?<section className={cardTw}><h2>Acesso não permitido</h2>'), "URL direta também precisa respeitar o gate");
 });
 
 test("a home não limpa mais o rascunho específico da Rastreabem", () => {

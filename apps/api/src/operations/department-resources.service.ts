@@ -25,7 +25,7 @@ export class DepartmentResourcesService{
   if((departmentId&&!isUUID(departmentId))||(userId&&!isUUID(userId)))throw new BadRequestException('Destino inválido.');
   const department=departmentId?await db.department.findFirst({where:{id:departmentId,tenantId:req.user.tenantId,isActive:true}}):null;
   if(departmentId&&!department)throw new BadRequestException('Departamento não encontrado nesta empresa.');
-  const member=userId?await db.membership.findFirst({where:{tenantId:req.user.tenantId,userId,user:{isActive:true}},include:{user:{select:{name:true}}}}):null;
+  const member=userId?await db.membership.findFirst({where:{tenantId:req.user.tenantId,userId,isActive:true,user:{isActive:true}},include:{user:{select:{name:true}}}}):null;
   if(userId&&!member)throw new BadRequestException('Atendente não encontrado nesta empresa.');
   if(departmentId&&userId&&!await db.departmentMember.findFirst({where:{tenantId:req.user.tenantId,departmentId,userId},select:{id:true}}))throw new BadRequestException('Atendente não pertence ao departamento.');
   return {departmentId,userId,key:resourceKey(departmentId,userId),label:member?.user.name||department?.name||'Empresa'};

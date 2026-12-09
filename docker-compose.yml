@@ -91,18 +91,13 @@ services:
       ZERNIO_API_KEY: ${ZERNIO_API_KEY:-}
       ZERNIO_WEBHOOK_SECRET: ${ZERNIO_WEBHOOK_SECRET:-}
       WEBHOOK_ENCRYPTION_KEY: ${WEBHOOK_ENCRYPTION_KEY:?Configure WEBHOOK_ENCRYPTION_KEY no Dokploy}
-      BRAVE_SEARCH_API_KEY: ${BRAVE_SEARCH_API_KEY:-}
-      SEARXNG_URL: http://searxng:8080
-      LLAMA_CPP_BASE_URL: ${LLAMA_CPP_BASE_URL:-http://llama-cpp:8080}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
-      OLLAMA_DEFAULT_MODEL: ${OLLAMA_DEFAULT_MODEL:-qwen2.5:1.5b}
       LOCAL_VOICE_URL: ${LOCAL_VOICE_URL:-}
       LOCAL_TTS_VOICE: ${LOCAL_TTS_VOICE:-pf_dora}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
-      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
+      SEARXNG_URL: http://searxng:8080
       # Necessária para cadastrar caixas IMAP/SMTP; a API permanece inicializável sem ela para não interromper o deploy existente.
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
@@ -118,10 +113,7 @@ services:
       GOOGLE_TOKEN_ENCRYPTION_KEY: ${GOOGLE_TOKEN_ENCRYPTION_KEY:-}
       # Link de avaliação do Google (convite pós-auditoria). Deixe vazio para desabilitar o convite.
       GOOGLE_REVIEW_URL: ${GOOGLE_REVIEW_URL:-}
-      # Submissões: destino continua Directus até a validação real do Payload.
-      SUBMISSIONS_PROVIDER: ${SUBMISSIONS_PROVIDER:-directus}
-      PAYLOAD_URL: ${PAYLOAD_URL:-}
-      PAYLOAD_TOKEN: ${PAYLOAD_TOKEN:-}
+      # Submissões: Payload e Directus removidos; sem destino configurado.
       DATABASE_URL: postgresql://${POSTGRES_USER:-vexora}:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no Dokploy}@postgres:5432/${POSTGRES_DB:-vexorasuite}
       REDIS_URL: redis://redis:6379
       # Rate limit uses the shared Redis counter and reads the real client IP from the proxy.
@@ -208,11 +200,9 @@ services:
       # Necessária para cadastrar caixas IMAP/SMTP; a API permanece inicializável sem ela para não interromper o deploy existente.
       INTEGRATION_ENCRYPTION_KEY: ${INTEGRATION_ENCRYPTION_KEY:-}
       OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+      ANTHROPIC_API_KEY: ${ANTHROPIC_API_KEY:-}
+      MODEL_API_KEY: ${MODEL_API_KEY:-}
       OPENROUTER_API_KEY: ${OPENROUTER_API_KEY:-}
-      GROQ_API_KEY: ${GROQ_API_KEY:-}
-      AI_GATEWAY_API_KEY: ${AI_GATEWAY_API_KEY:-}
-      NVIDIA_API_KEY: ${NVIDIA_API_KEY:-}
-      OLLAMA_BASE_URL: ${OLLAMA_BASE_URL:-}
       LOCAL_VOICE_URL: ${LOCAL_VOICE_URL:-}
       LOCAL_TTS_VOICE: ${LOCAL_TTS_VOICE:-pf_dora}
       API_PUBLIC_URL: ${API_PUBLIC_URL:-https://api.vexorasuite.com.br}
@@ -235,49 +225,6 @@ services:
       retries: 3
       start_period: 60s
 
-  llama-cpp:
-    profiles: ["local-ai"]
-    image: ghcr.io/ggml-org/llama.cpp:server@sha256:e3032ea0712da96dec820c770626385de4322dd06619fb5829256a504bbc9375
-    restart: unless-stopped
-    command: ["-m", "/ollama/models/blobs/${LLAMA_CPP_MODEL_BLOB:-sha256-183715c435899236895da3869489cc30ac241476b4971a20285b1a462818a5b4}", "--alias", "qwen2.5:1.5b", "--host", "0.0.0.0", "--port", "8080", "-t", "2", "-c", "8192", "-np", "1"]
-    depends_on:
-      ollama-model:
-        condition: service_completed_successfully
-    volumes:
-      - ollama_models:/ollama:ro
-    mem_limit: 4g
-    cpus: 2
-
-  ollama:
-    profiles: ["local-ai"]
-    image: ollama/ollama:latest
-    restart: unless-stopped
-    environment:
-      OLLAMA_NUM_PARALLEL: "1"
-      OLLAMA_MAX_LOADED_MODELS: "1"
-      OLLAMA_CONTEXT_LENGTH: "4096"
-    volumes:
-      - ollama_models:/root/.ollama
-    expose:
-      - "11434"
-    mem_limit: 4g
-    cpus: 2
-    healthcheck:
-      test: ["CMD", "ollama", "list"]
-      interval: 30s
-      timeout: 5s
-      retries: 3
-  ollama-model:
-    profiles: ["local-ai"]
-    image: ollama/ollama:latest
-    restart: "no"
-    environment:
-      OLLAMA_HOST: http://ollama:11434
-    command: ["pull", "${OLLAMA_DEFAULT_MODEL:-qwen2.5:1.5b}"]
-    depends_on:
-      ollama:
-        condition: service_healthy
-    mem_limit: 256m
   speaches:
     profiles: ["local-ai"]
     image: ghcr.io/speaches-ai/speaches:latest-cpu
@@ -305,19 +252,6 @@ services:
       retries: 3
       start_period: 30s
 
-  lightweight-text-models:
-    profiles: ["local-ai"]
-    image: python:3.12-alpine
-    restart: "on-failure:3"
-    command: ["python", "-u", "/opt/vexora/install-text-models.py"]
-    volumes:
-      - ./infra/speaches/install-text-models.py:/opt/vexora/install-text-models.py:ro
-    depends_on:
-      ollama:
-        condition: service_healthy
-    mem_limit: 64m
-    cpus: 0.25
-
   speech-models:
     profiles: ["local-ai"]
     image: python:3.12-alpine
@@ -332,7 +266,9 @@ services:
     cpus: 0.25
 
   searxng:
-    image: docker.io/searxng/searxng:latest
+    # Pin verificável (tag datada + digest do índice OCI). Atualizar só
+    # trocando tag E digest juntos e rodando o smoke infra/searxng/smoke.py.
+    image: docker.io/searxng/searxng:2026.12.6-fb4f59582@sha256:64f0f6704d451030105159e37ed0fc68facbdddfd94bed09efefaf63ea99353a
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/opt/vexora/start.sh"]
     environment:
@@ -365,6 +301,9 @@ services:
       - postgres_data:/var/lib/postgresql/data
     expose:
       - "5432"
+    networks:
+      - default
+      - browser
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vexora} -d ${POSTGRES_DB:-vexorasuite}"]
       interval: 10s
@@ -404,13 +343,6 @@ services:
       retries: 10
 
 
-  # Institutional site for the company (static HTML). Built from the repo so the
-  # content ships inside the image instead of depending on a bind mount.
-  institucional:
-    build: ./sites/institucional
-    restart: unless-stopped
-    expose:
-      - "80"
 
   waha:
     image: ${WAHA_IMAGE:-devlikeapro/waha:gows}
@@ -435,11 +367,44 @@ services:
     volumes:
       - waha_sessions:/app/.sessions
 
+
+  # Agente de navegador somente-leitura: sem porta, env mínima, rede própria
+  # (só Postgres + egress HTTPS público; interceptação aborta qualquer não-GET).
+  browser-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.browser-worker
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vexora}:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no Dokploy}@postgres:5432/${POSTGRES_DB:-vexorasuite}
+      BROWSER_WORKER_INTERVAL_MS: ${BROWSER_WORKER_INTERVAL_MS:-3000}
+      WORKER_HEARTBEAT_FILE: /tmp/vexora-worker-heartbeat
+    networks:
+      - browser
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "const fs=require('node:fs');const p=process.env.WORKER_HEARTBEAT_FILE;try{const age=Date.now()-fs.statSync(p).mtimeMs;process.exit(Number.isFinite(age)&&age>=0&&age<=60000?0:1)}catch{process.exit(1)}"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+networks:
+  browser:
+
 volumes:
-  ollama_models:
-  speech_models:
   searxng_config:
   searxng_data:
+  speech_models:
   automation_media:
   postgres_data:
   redis_data:

@@ -37,6 +37,16 @@ type Dashboard = {
   totals: { billed: number; paid: number; open: number; count: number; overdueCount?: number };
   series: { month: string; billed: number; paid: number; open: number; overdue?: number }[];
   collectionRate: number | null;
+  school?: {
+    caveat: string;
+    summary: { receivedThisMonthCents: number; receivableCents: number; overdueCents: number; forecast30Cents: number; conversionRate: number | null };
+    links: { generated: number; paid: number; pending: number; sent: number; failed: number; notGenerated: number };
+    monthly: Array<{ month: string; billedCents: number; paidCents: number; openCents: number; overdueCents: number }>;
+    byCourse: Array<{ label: string; amountCents: number; count: number }>;
+    byCohort: Array<{ label: string; amountCents: number; count: number }>;
+    byModality: Array<{ label: string; amountCents: number; count: number }>;
+    byMethod: Array<{ label: string; amountCents: number; count: number }>;
+  };
 };
 type ListRow = Record<string, unknown>;
 type ListData = {
@@ -55,7 +65,7 @@ const titleTw = "m-0 text-base font-extrabold text-slate-950";
 const subtitleTw = "m-0 text-sm text-slate-600";
 const noteTw = "m-0 text-xs leading-relaxed text-slate-600";
 const badgeTw = "inline-flex items-center gap-2 rounded-full border border-blue-700 bg-blue-50 px-3 py-1.5 text-xs font-bold text-blue-700";
-const warnBadgeTw = "inline-flex items-center gap-2 rounded-full border border-amber-600 bg-amber-100 px-3 py-1.5 text-xs font-bold text-amber-600";
+const warnBadgeTw = "inline-flex items-center gap-2 rounded-full border border-orange-600 bg-orange-100 px-3 py-1.5 text-xs font-bold text-orange-600";
 const tabsTw = "flex max-w-full gap-1 overflow-x-auto rounded-full border border-gray-200 bg-zinc-100 p-1";
 const tabTw = "min-h-8 shrink-0 rounded-full px-3 text-sm font-bold text-slate-600 hover:bg-zinc-200";
 const tabActiveTw = "min-h-8 shrink-0 rounded-full bg-blue-600 px-3 text-sm font-bold text-blue-950";
@@ -66,7 +76,7 @@ const metricLabelTw = "text-xs font-bold uppercase tracking-wider text-slate-600
 const metricValueTw = "truncate text-lg font-extrabold tabular-nums text-slate-950";
 const tableWrapTw = "w-full overflow-x-auto";
 const errorTw = "flex items-center gap-2 rounded-lg border border-red-600 bg-red-50 p-3 text-sm font-semibold text-red-600";
-const sourceTw = "flex items-center gap-2 rounded-lg border border-amber-600 bg-amber-100 p-3 text-sm text-amber-600";
+const sourceTw = "flex items-center gap-2 rounded-lg border border-orange-600 bg-orange-100 p-3 text-sm text-orange-600";
 const chartWrapTw = "grid min-w-0 gap-3 rounded-lg border border-gray-200 bg-white p-3";
 const chartBarsTw = "flex flex-wrap items-end gap-3";
 const chartGroupTw = "grid w-16 justify-items-center gap-1";
@@ -83,7 +93,7 @@ const TABS: { id: ProviderTab; label: string }[] = [
   { id: "subscriptions", label: "Assinaturas" },
 ];
 
-/** Aceita rótulos da navegação e chaves canônicas da API sem cair no Asaas por acaso. */
+/** Aceita rótulos da navegação e chaves canônicas da API. */
 const PROVIDER_KEYS: Record<string, FinanceProviderKey> = {
   ASAAS: "ASAAS",
   Asaas: "ASAAS",
@@ -98,7 +108,7 @@ const PROVIDER_KEYS: Record<string, FinanceProviderKey> = {
   infinitepay: "INFINITEPAY",
 };
 export function normalizeFinanceProvider(value: string | FinanceProviderKey): FinanceProviderKey {
-  return PROVIDER_KEYS[String(value).trim()] ?? "ASAAS";
+  return PROVIDER_KEYS[String(value).trim()] ?? "INFINITEPAY";
 }
 
 const currency = (value: unknown) => Number(value || 0).toLocaleString("pt-BR", { style: "currency", currency: "BRL" });
@@ -175,7 +185,7 @@ export function FinanceProviderWorkspace({ provider: providerRaw }: { provider: 
   const [months, setMonths] = useState(6);
   const [refresh, setRefresh] = useState(0);
   const [descriptor, setDescriptor] = useState<Descriptor | null>(null);
-  const [catalogProvider, setCatalogProvider] = useState<string>("ASAAS");
+  const [catalogProvider, setCatalogProvider] = useState<string>(provider);
   const [dashboard, setDashboard] = useState<Dashboard | null>(null);
   const [list, setList] = useState<ListData | null>(null);
   const [query, setQuery] = useState("");
@@ -212,7 +222,7 @@ export function FinanceProviderWorkspace({ provider: providerRaw }: { provider: 
         return body as { selected?: string };
       })
       .then((body) => { if (live && body.selected) setCatalogProvider(body.selected); })
-      .catch(() => { if (live) setCatalogProvider("ASAAS"); });
+      .catch(() => { if (live) setCatalogProvider(provider); });
     return () => { live = false; };
   }, [refresh]);
 
@@ -256,7 +266,7 @@ export function FinanceProviderWorkspace({ provider: providerRaw }: { provider: 
       <div className={headTw}>
         <div>
           <h1 className={titleTw}>{descriptor?.label || provider}</h1>
-          <p className={subtitleTw}>Ecossistema isolado do Asaas. Cada número informa sua origem; nenhum indicador é estimado.</p>
+          <p className={subtitleTw}>{provider === "INFINITEPAY" ? "Mensalidades e links gerados nesta empresa, reconciliados por payment_check ou baixa em espécie." : "Cada número informa sua origem; nenhum indicador é estimado."}</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <span className={descriptor?.configured ? badgeTw : warnBadgeTw}>{descriptor?.configured ? "Configuração salva" : "Sem credencial salva"}</span>
@@ -304,7 +314,20 @@ export function FinanceProviderWorkspace({ provider: providerRaw }: { provider: 
           <article className={metricTw}><span className={metricLabelTw}>Em aberto</span><strong className={metricValueTw}>{currency(dashboard.totals.open)}</strong></article>
           <article className={metricTw}><span className={metricLabelTw}>Recebimento</span><strong className={metricValueTw}>{dashboard.collectionRate === null ? "—" : `${dashboard.collectionRate}%`}</strong></article>
         </div>
-        <TrendChart series={dashboard.series || []} />
+        {dashboard.school ? <div className="grid gap-3" data-testid="infinitepay-school-summary">
+          <p className={noteTw}>{dashboard.school.caveat}</p>
+          <div className={metricsTw}>
+            <article className={metricTw}><span className={metricLabelTw}>Recebido no mês</span><strong className={metricValueTw}>{currency(dashboard.school.summary.receivedThisMonthCents / 100)}</strong></article>
+            <article className={metricTw}><span className={metricLabelTw}>A receber</span><strong className={metricValueTw}>{currency(dashboard.school.summary.receivableCents / 100)}</strong></article>
+            <article className={metricTw}><span className={metricLabelTw}>Vencido</span><strong className={metricValueTw}>{currency(dashboard.school.summary.overdueCents / 100)}</strong></article>
+            <article className={metricTw}><span className={metricLabelTw}>Previsão 30 dias</span><strong className={metricValueTw}>{currency(dashboard.school.summary.forecast30Cents / 100)}</strong></article>
+          </div>
+          <p className={noteTw}>Links: {dashboard.school.links.generated} gerados · {dashboard.school.links.paid} pagos · {dashboard.school.links.pending} pendentes · {dashboard.school.links.sent} enviados · {dashboard.school.links.failed} com falha · {dashboard.school.links.notGenerated} sem link. Conversão: {dashboard.school.summary.conversionRate === null ? "—" : `${dashboard.school.summary.conversionRate}%`}.</p>
+          <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
+            {[["Por curso", dashboard.school.byCourse], ["Por turma", dashboard.school.byCohort], ["Por modalidade", dashboard.school.byModality], ["Por método", dashboard.school.byMethod]].map(([title, rows]) => <div key={title as string} className={metricTw}><span className={metricLabelTw}>{title as string}</span>{(rows as Array<{ label: string; amountCents: number }>).slice(0, 5).map((row) => <p className={noteTw} key={row.label}>{row.label}: <strong>{currency(row.amountCents / 100)}</strong></p>)}</div>)}
+          </div>
+        </div> : null}
+        <TrendChart series={dashboard.school ? dashboard.school.monthly.map((row) => ({ month: row.month, billed: row.billedCents / 100, paid: row.paidCents / 100, open: row.openCents / 100, overdue: row.overdueCents / 100 })) : dashboard.series || []} />
         <div className={tableWrapTw}>
           <table>
             <thead><tr><th>Mês</th><th>Faturado</th><th>Pago</th><th>Em aberto</th></tr></thead>

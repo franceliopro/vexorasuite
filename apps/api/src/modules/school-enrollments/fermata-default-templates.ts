@@ -1,15 +1,10 @@
-export const FERMATA_COMPANY_DEFAULTS = {
-  companyName: "Fermata Music",
-  companyLegalName: "FERMATA MUSIC – Escola de Música",
-  cnpj: "46.249.206/0001-50",
-  phone: "(66) 92001-4560",
-  address: "Rua Dom Pedro II, nº 1287, Centro, Rondonópolis – MT, CEP 78720-102",
-  teacherName: "Mateus Lima",
-  teacherFormation: "Licenciatura em Música, pós-graduação em Música Clássica, especialização em Piano Clássico e atuação em Musicoterapia.",
-  teacherCpf: "072.941.872-31",
-} as const;
-
-export const FERMATA_CONTRACT_TEMPLATE = `FERMATA MUSIC
+/**
+ * Modelos padrão do segmento music-school (aulas particulares). O gate é o
+ * segmento da empresa, não o nome: qualquer escola de música pode carregá-los
+ * e os dados da contratada vêm do cadastro da própria empresa
+ * (integrations.organization), nunca de constantes de um cliente.
+ */
+export const MUSIC_SCHOOL_CONTRACT_TEMPLATE = `{{empresa_nome}}
 ESCOLA DE MÚSICA
 
 CONTRATO DE PRESTAÇÃO DE SERVIÇOS EDUCACIONAIS MUSICAIS
@@ -89,7 +84,7 @@ CPF: {{assinante_cpf}}
 Observações: {{observacoes}}
 `;
 
-export const FERMATA_STUDENT_FORM_TEMPLATE = `FICHA DE ALUNO – FERMATA MUSIC
+export const MUSIC_SCHOOL_STUDENT_FORM_TEMPLATE = `FICHA DE ALUNO – {{empresa_nome}}
 
 Dados da Escola
 Empresa: {{empresa_nome}}

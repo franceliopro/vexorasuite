@@ -191,7 +191,7 @@ const BILLING_BR: Record<string, string> = {
   UNDEFINED: "Não informado", OTHER: "Outro", DEPOSIT: "Depósito", TRANSFER: "Transferência", PAYMENT_ORDER: "Ordem de pagamento",
 };
 const TONE_COLOR: Record<string, string> = {
-  violet: "#8B5CF6", blue: "#3B82F6", amber: "#F59E0B", green: "#10B981", rose: "#F43F5E", pink: "#EC4899",
+  violet: "#8B5CF6", blue: "#3B82F6", green: "#10B981", rose: "#F43F5E", pink: "#EC4899",
   cyan: "#22D3EE", orange: "#F97316", lilac: "#C084FC", lime: "#84CC16", fuchsia: "#D946EF", teal: "#14B8A6",
 };
 /* Paleta diversificada — vizinhos sempre distantes */
@@ -417,19 +417,19 @@ function FinanceLine({ series }: { series: ExecutiveSeriesPoint[] }) {
           );
         })}
         {areaPath ? <path d={areaPath} className="fill-blue-50" data-print="line-area" /> : null}
-        {paidPath ? <path d={paidPath} className="stroke-2 stroke-amber-400" data-print="line-paid" fill="none" /> : null}
+        {paidPath ? <path d={paidPath} className="stroke-2 stroke-orange-400" data-print="line-paid" fill="none" /> : null}
         {billedPath ? <path d={billedPath} className="stroke-2 stroke-blue-600" data-print="line-billed" fill="none" /> : null}
         {series.map((point, index) => (
           <g key={point.month}>
             <circle cx={x(index)} cy={y(point.billed)} r={3} className="rounded-full bg-blue-600 fill-blue-600" data-print="dot-billed"><title>{shortMonth(point.month) + " · Faturado: " + currencyBRL(point.billed)}</title></circle>
-            <circle cx={x(index)} cy={y(point.paid)} r={3} className="rounded-full bg-amber-400 fill-amber-400" data-print="dot-paid"><title>{shortMonth(point.month) + " · Recebido: " + currencyBRL(point.paid)}</title></circle>
+            <circle cx={x(index)} cy={y(point.paid)} r={3} className="rounded-full bg-orange-400 fill-orange-400" data-print="dot-paid"><title>{shortMonth(point.month) + " · Recebido: " + currencyBRL(point.paid)}</title></circle>
             <text x={x(index)} y={height - 10} textAnchor="middle" className="fill-slate-600 text-xs font-semibold" data-print="xlabel">{shortMonth(point.month)}</text>
           </g>
         ))}
       </svg>
       <div className="flex gap-4 text-xs text-slate-600" data-print="linechart-legend">
         <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 flex-none rounded-full bg-blue-600 fill-blue-600" data-print="legend-dot dot-billed" aria-hidden="true" /> Faturado</span>
-        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 flex-none rounded-full bg-amber-400 fill-amber-400" data-print="legend-dot dot-paid" aria-hidden="true" /> Recebido</span>
+        <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 flex-none rounded-full bg-orange-400 fill-orange-400" data-print="legend-dot dot-paid" aria-hidden="true" /> Recebido</span>
       </div>
     </div>
   );
@@ -1026,7 +1026,7 @@ function ReportsWorkspaceInner() {
           financeSection.error ? (
             <SectionError
               title="Não foi possível carregar os dados financeiros"
-              message={financeSection.error + " Verifique a conexão com o Asaas em Conexões."}
+              message={financeSection.error + " Verifique a conexão financeira em Conexões."}
               onRetry={financeSection.retry}
             />
           ) : financeSection.data ? (() => {

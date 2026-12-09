@@ -7,19 +7,9 @@ export function applyPhoneMask(value: string): string {
   if (!digits) return "";
   let working = digits;
   if (working.startsWith("55") && digits.length > 10) working = working.slice(2);
-  if (working.length >= 11) {
-    const ddd = working.slice(0, 2);
-    const first = working.slice(2, 7);
-    const last = working.slice(7, 11);
-    return `(${ddd}) ${first}-${last}`;
-  }
-  if (working.length === 10) {
-    const ddd = working.slice(0, 2);
-    const first = working.slice(2, 6);
-    const last = working.slice(6);
-    return `(${ddd}) ${first}-${last}`;
-  }
-  if (working.length > 11) return "+" + working;
+  if (working.length === 11) return `+55 (${working.slice(0,2)}) ${working.slice(2,7)}-${working.slice(7)}`;
+  if (working.length === 10) return `+55 (${working.slice(0,2)}) ${working.slice(2,6)}-${working.slice(6)}`;
+  if (working.length > 11) return value;
   return working;
 }
 

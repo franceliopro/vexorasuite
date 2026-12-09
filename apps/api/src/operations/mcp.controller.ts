@@ -7,7 +7,7 @@ import { EventsService } from "./events.service";
 import { AiService } from "../ai/ai.service";
 import { economicalProviders } from "../ai/economical-providers";
 import { dailyAiLimit, reserveAiExecution } from "../ai/ai-budget";
-import { companyAutofill, contactAutofill, renderTemplate, missingKeys } from "./document-helpers";
+import { AUTOMATIC_KEYS, companyAutofill, contactAutofill, renderTemplate, missingKeys } from "./document-helpers";
 import { parseCardPosition, placeCrmCard } from "./crm-card-position";
 
 /**
@@ -219,8 +219,8 @@ export class McpController {
     if (!value) throw new UnauthorizedException("Token da API obrigatório.");
     const token = value.startsWith("Bearer ") ? value.slice(7).trim() : value.trim();
     const row = await this.prisma.publicApiToken.findFirst({
-      where: { tokenHash: hashToken(token), revokedAt: null, tenant: { status: "ACTIVE" } },
-      select: { id: true, tenantId: true },
+      where: { tokenHash: hashToken(token), revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }], tenant: { status: "ACTIVE" } },
+      select: { id: true, tenantId: true, scopes: true },
     });
     if (!row) throw new UnauthorizedException("Token da API inválido ou revogado.");
     await this.prisma.publicApiToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } });
@@ -263,7 +263,7 @@ export class McpController {
     return isBatch ? out : out[0] ?? null;
   }
 
-  private async handleMessage(msg: unknown, token: { id: string; tenantId: string }) {
+  private async handleMessage(msg: unknown, token: { id: string; tenantId: string; scopes?: string[] }) {
     if (!msg || typeof msg !== "object") return this.error(null, -32600, "Requisição inválida.");
     const rpc = msg as Record<string, any>;
     const id = Object.prototype.hasOwnProperty.call(rpc, "id") ? rpc.id : null;
@@ -283,13 +283,22 @@ export class McpController {
         });
       case "ping":
         return this.reply(id, {});
-      case "tools/list":
-        return this.reply(id, { tools: TOOLS });
+      case "tools/list": {
+        const writeTools = new Set(["add_internal_note", "create_task", "move_card_stage", "create_document"]);
+        const scopes = token.scopes ?? ["read", "write"];
+        return this.reply(id, { tools: TOOLS.filter((t) => scopes.includes(writeTools.has(t.name) ? "write" : "read")) });
+      }
       case "tools/call": {
         const name = typeof params.name === "string" ? params.name : "";
         const args = object(params.arguments);
         if (!TOOLS.some((tool) => tool.name === name)) {
           return this.error(id, -32602, `Ferramenta desconhecida: ${trimText(name, 80)}`);
+        }
+        const writeTools = new Set(["add_internal_note", "create_task", "move_card_stage", "create_document"]);
+        const requiredScope = writeTools.has(name) ? "write" : "read";
+        if (!(token.scopes ?? ["read", "write"]).includes(requiredScope)) {
+          await this.audit(token, "mcp.tool_denied", name, { ok: false, requiredScope });
+          return this.error(id, -32003, `Token sem escopo ${requiredScope} para esta ferramenta.`);
         }
         this.rateLimit(`tool:${token.id}:${name}`, name === "draft_reply" ? 20 : 60);
         try {
@@ -453,11 +462,11 @@ export class McpController {
         const assigneeId = typeof args.assigneeId === "string" && args.assigneeId.trim() ? args.assigneeId.trim() : undefined;
         const contactId = typeof args.contactId === "string" && args.contactId.trim() ? args.contactId.trim() : undefined;
         const conversationId = typeof args.conversationId === "string" && args.conversationId.trim() ? args.conversationId.trim() : undefined;
-        const owner = await this.prisma.membership.findFirst({ where: { tenantId, role: "OWNER", user: { isActive: true } }, select: { userId: true } });
+        const owner = await this.prisma.membership.findFirst({ where: { tenantId, role: "OWNER", isActive: true, user: { isActive: true } }, select: { userId: true } });
         const createdById = owner?.userId ?? (await this.prisma.membership.findFirst({ where: { tenantId }, select: { userId: true } }))?.userId;
         if (!createdById) this.mcpError("Não foi possível atribuir a autoria da tarefa.");
         if (assigneeId) {
-          const assignee = await this.prisma.membership.findFirst({ where: { tenantId, userId: assigneeId, user: { isActive: true } }, select: { userId: true } });
+          const assignee = await this.prisma.membership.findFirst({ where: { tenantId, userId: assigneeId, isActive: true, user: { isActive: true } }, select: { userId: true } });
           if (!assignee) this.mcpError("Atendente não encontrado nesta empresa.");
         }
         const task = await this.prisma.workTask.create({
@@ -543,12 +552,14 @@ export class McpController {
         }
         const valuesInput = args.values && typeof args.values === "object" && !Array.isArray(args.values) ? args.values as Record<string, unknown> : {};
         const company = companyAutofill(template.tenant?.integrations, template.tenant?.name || "");
-        const merged: Record<string, string> = { ...contactAutofill(contact), ...company };
+        const merged: Record<string, string> = { ...contactAutofill(contact) };
         for (const key of Object.keys(valuesInput)) {
+          if (AUTOMATIC_KEYS.has(key.toLowerCase())) continue;
           const raw = typeof valuesInput[key] === "string" ? valuesInput[key] as string : String(valuesInput[key] ?? "");
           const clean = raw.trim().slice(0, 4000);
           if (clean) merged[key.toLowerCase()] = clean;
         }
+        Object.assign(merged, company);
         const variables = Array.isArray(template.variables) ? (template.variables as Array<{ key: string; required?: boolean; label?: string }>) : [];
         const today = new Date().toLocaleDateString("pt-BR");
         if (!merged.data) merged.data = today;

@@ -14,6 +14,8 @@ export const SESSION_STATUSES = ["SCHEDULED", "HELD", "CANCELLED"] as const;
 export const TUITION_CYCLES = ["MONTHLY", "BIWEEKLY", "WEEKLY"] as const;
 export const PAYMENT_RECEIPT_SOURCES = ["CASH", "PROVIDER_CONFIRMED"] as const;
 export const CANCELLATION_DECISIONS = ["APPROVE", "REJECT"] as const;
+export const SUBJECT_PROGRESS_STATUSES = ["PENDING", "COMPLETED"] as const;
+export const ENROLLMENT_STATUSES = ["ACTIVE", "SUSPENDED", "DROPPED_OUT"] as const;
 export const RECORD_KINDS = [
   "COURSE", "SUBJECT", "STUDENT", "TEACHER", "RESPONSIBLE", "ROOM", "CLASS", "ENROLLMENT",
   "SESSION", "LESSON_PLAN", "GRADE", "GUARDIAN", "NOTICE", "MATERIAL",
@@ -326,6 +328,17 @@ export function teacherReminderAt(sessionDate: string, startTime: string, minute
   const moment = new Date(`${date}T00:00:00.000Z`);
   moment.setUTCHours(hours, minutes - minutesBefore, 0, 0);
   return moment.toISOString();
+}
+
+export interface SubjectProgressLike {
+  status: string;
+}
+
+/** Resumo determinístico do prontuário: pendências claras para reposição. */
+export function subjectProgressSummary(records: SubjectProgressLike[]): { pending: number; completed: number; total: number } {
+  const pending = records.filter((record) => record.status === "PENDING").length;
+  const completed = records.filter((record) => record.status === "COMPLETED").length;
+  return { pending, completed, total: pending + completed };
 }
 
 export function isManager(role: string): boolean {

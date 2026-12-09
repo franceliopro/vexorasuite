@@ -1,5 +1,7 @@
 # Piloto Rastreabem — site em Next.js/MDX
 
+> **Atualização 2026-12-07:** o site vive no repositório privado `franceliopro/vexora-sites` (pasta `rastreabem/`), fora do núcleo SaaS. O workflow `site-rastreabem.yml` citado abaixo foi removido deste repositório; o texto é registro histórico da conversão.
+
 Este documento registra o primeiro site convertido para o novo serviço de sites da Véxora.
 
 ## Estado

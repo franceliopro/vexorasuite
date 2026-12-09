@@ -7,7 +7,7 @@ const WELCOME_VIDEO_KEY = "vx:welcome-video";
 const shortcutTw = {
   support: "grid h-8 w-8 flex-none place-items-center rounded-lg bg-sky-400/20 text-sky-700 dark:text-sky-300",
   crm: "grid h-8 w-8 flex-none place-items-center rounded-lg bg-violet-400/20 text-violet-700 dark:text-violet-300",
-  reports: "grid h-8 w-8 flex-none place-items-center rounded-lg bg-amber-400/20 text-amber-700 dark:text-amber-300",
+  reports: "grid h-8 w-8 flex-none place-items-center rounded-lg bg-orange-400/20 text-orange-700 dark:text-orange-300",
   documents: "grid h-8 w-8 flex-none place-items-center rounded-lg bg-emerald-400/20 text-emerald-700 dark:text-emerald-300",
 };
 

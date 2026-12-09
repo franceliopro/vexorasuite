@@ -9,7 +9,6 @@ const read = (name) => fs.readFileSync(new URL(name, appDir), "utf8");
 // Grupo C: um fieldset por arquivo, sempre com margem superior mt-5.
 const expected = {
   "personal-alarms.tsx": { fieldsets: 1, legends: 1 },
-  "documents-workspace.tsx": { fieldsets: 1, legends: 1 },
   "channels-integrations.tsx": { fieldsets: 1, legends: 1 },
   "module-choices.tsx": { fieldsets: 1, legends: 1 },
 };

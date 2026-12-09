@@ -9,7 +9,7 @@ describe("team temporary passwords", () => {
       user: { findUnique: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn(async (callback: any) => callback({
         department: { count: jest.fn().mockResolvedValue(0) },
-        user: { create: userCreate },
+        user: { findUnique: jest.fn().mockResolvedValue(null), create: userCreate },
         membership: { create: jest.fn() },
         departmentMember: { createMany: jest.fn() },
         auditLog: { create: jest.fn() },
@@ -22,7 +22,7 @@ describe("team temporary passwords", () => {
 
     expect(result.temporaryPassword).toMatch(/^Vx![A-Za-z0-9_-]{32}$/);
     expect(result.temporaryPassword).not.toBe("Senha@123");
-    await expect(compare(result.temporaryPassword, userCreate.mock.calls[0][0].data.passwordHash)).resolves.toBe(true);
+    await expect(compare(result.temporaryPassword!, userCreate.mock.calls[0][0].data.passwordHash)).resolves.toBe(true);
   });
 
   function resetSetup(options: { otherTenants?: number } = {}) {
@@ -53,7 +53,7 @@ describe("team temporary passwords", () => {
     expect(result.temporaryPassword).toMatch(/^Vx![A-Za-z0-9_-]{32}$/);
     expect(result.temporaryPassword).not.toBe("Senha@123");
     expect(pushDeleteMany).toHaveBeenCalledWith({ where: { tenantId: "tenant-1", userId: "user-1" } });
-    await expect(compare(result.temporaryPassword, userUpdate.mock.calls[0][0].data.passwordHash)).resolves.toBe(true);
+    await expect(compare(result.temporaryPassword!, userUpdate.mock.calls[0][0].data.passwordHash)).resolves.toBe(true);
   });
 
   it("refuses to reset a team member that belongs to another company", async () => {

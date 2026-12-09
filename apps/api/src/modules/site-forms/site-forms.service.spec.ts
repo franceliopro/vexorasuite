@@ -6,6 +6,8 @@ import {
   findFormBlock,
   findFormBlockInDocument,
   formUuid,
+  normalizeTargets,
+  declaredTargets,
 } from "./site-forms.service";
 
 const SITE = "11111111-1111-4111-8111-111111111111";
@@ -36,7 +38,12 @@ function setup(overrides: Record<string, any> = {}) {
       findFirst: jest.fn().mockResolvedValue({ id: SITE }),
     },
     siteDocument: { findUnique: jest.fn().mockResolvedValue({ document: documentWithForm }) },
-    siteForm: { upsert: jest.fn().mockResolvedValue({ id: formUuid(`${SITE}:form_contato`) }) },
+    siteForm: {
+      upsert: jest.fn().mockImplementation(async ({ create }: any) => ({ id: create.id, name: create.name, targets: create.targets })),
+      findUnique: jest.fn().mockResolvedValue(null),
+    },
+    department: { findFirst: jest.fn().mockResolvedValue(null) },
+    membership: { findFirst: jest.fn().mockResolvedValue(null) },
     siteFormSubmission: {
       create: jest.fn().mockResolvedValue({ id: "99999999-9999-4999-8999-999999999999" }),
       count: jest.fn().mockResolvedValue(1),
@@ -44,7 +51,17 @@ function setup(overrides: Record<string, any> = {}) {
         { id: "sub-1", createdAt: new Date(), values: { nome: "Ana" }, form: { name: "form:form_contato" } },
       ]),
     },
-    contact: { create: jest.fn().mockResolvedValue({}) },
+    contact: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: "contact-1" }),
+      update: jest.fn().mockResolvedValue({ id: "contact-1" }),
+    },
+    conversation: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: "conv-1" }),
+      update: jest.fn().mockResolvedValue({ id: "conv-1" }),
+    },
+    message: { create: jest.fn().mockResolvedValue({ id: "msg-1" }) },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
     $transaction: jest.fn().mockImplementation(async (fn: any) => fn(prisma)),
     ...overrides,
@@ -98,6 +115,10 @@ describe("formulários de sites publicados", () => {
         data: expect.objectContaining({ siteId: SITE, values: expect.objectContaining({ nome: "Ana" }) }),
       }),
     );
+    expect(prisma.conversation.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ tenantId: TENANT, contactId: "contact-1", channel: "WEBCHAT" }) }),
+    );
+    expect(prisma.message.create).toHaveBeenCalled();
     expect(prisma.contact.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ tenantId: TENANT, name: "Ana", email: "ana@example.com" }),
@@ -200,5 +221,98 @@ describe("formulários de sites publicados", () => {
 
     prisma.site.findFirst.mockResolvedValue(null);
     await expect(service.list(SITE, "outro-tenant", 50)).rejects.toBeInstanceOf(NotFoundException);
+  });
+
+  const DEPT = "66666666-6666-4666-8666-666666666666";
+  const AGENT = "77777777-7777-4777-8777-777777777777";
+
+  it("normaliza targets e lê os declarados no bloco", () => {
+    expect(normalizeTargets([{ kind: "DEPARTMENT", departmentId: DEPT }, { kind: "USER", userId: AGENT }, { kind: "DEPARTMENT", departmentId: DEPT }, { kind: "USER", userId: "lixo" }, "x"])).toEqual([
+      { kind: "DEPARTMENT", departmentId: DEPT },
+      { kind: "USER", userId: AGENT },
+    ]);
+    expect(normalizeTargets([])).toEqual([]);
+    expect(normalizeTargets(null)).toEqual([]);
+    expect(declaredTargets({ type: "form", props: { departmentId: DEPT, assigneeId: AGENT } } as any)).toEqual([
+      { kind: "DEPARTMENT", departmentId: DEPT },
+      { kind: "USER", userId: AGENT },
+    ]);
+    expect(declaredTargets({ type: "form", props: { targets: [{ kind: "USER", userId: AGENT }], departmentId: DEPT } } as any)).toEqual([
+      { kind: "USER", userId: AGENT },
+    ]);
+  });
+
+  it("grava targets declarados e roteia a conversa para departamento/atendente", async () => {
+    const document = {
+      root: { id: "root", type: "section", props: {}, children: [
+        { id: "form_contato", type: "form", props: { fields: ["Nome", "Email"], targets: [{ kind: "DEPARTMENT", departmentId: DEPT }, { kind: "USER", userId: AGENT }] }, children: [] },
+      ] },
+    };
+    const { service, prisma } = setup({ siteDocument: { findUnique: jest.fn().mockResolvedValue({ document }) } });
+    prisma.department.findFirst.mockResolvedValue({ id: DEPT });
+    prisma.membership.findFirst.mockResolvedValue({ userId: AGENT });
+    const result = await service.submit(SITE, "form_contato", { values: { nome: "Ana", email: "ana@example.com" } }, "198.51.100.30");
+    expect(result.ok).toBe(true);
+    expect(prisma.siteForm.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      create: expect.objectContaining({ targets: [{ kind: "DEPARTMENT", departmentId: DEPT }, { kind: "USER", userId: AGENT }] }),
+      update: expect.objectContaining({ targets: [{ kind: "DEPARTMENT", departmentId: DEPT }, { kind: "USER", userId: AGENT }] }),
+    }));
+    expect(prisma.department.findFirst).toHaveBeenCalledWith(expect.objectContaining({ where: expect.objectContaining({ id: DEPT, tenantId: TENANT }) }));
+    expect(prisma.conversation.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ departmentId: DEPT, assigneeId: AGENT }),
+    }));
+  });
+
+  it("sem declaração no bloco, usa targets gravados e só preenche destino vazio da conversa existente", async () => {
+    const { service, prisma } = setup();
+    prisma.siteForm.findUnique.mockResolvedValue({ targets: [{ kind: "DEPARTMENT", departmentId: DEPT }] });
+    prisma.department.findFirst.mockResolvedValue({ id: DEPT });
+    prisma.conversation.findFirst.mockResolvedValue({ id: "conv-1", departmentId: null, assigneeId: "dono-atual" });
+    await service.submit(SITE, "form_contato", { values: { nome: "Ana", email: "ana@example.com" } }, "198.51.100.31");
+    // Não sobrescreve a configuração gravada quando o bloco não declara targets.
+    const upsertArg = prisma.siteForm.upsert.mock.calls[0][0];
+    expect(upsertArg.update.targets).toBeUndefined();
+    expect(prisma.conversation.update).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ departmentId: DEPT }),
+    }));
+    expect(prisma.conversation.update.mock.calls[0][0].data.assigneeId).toBeUndefined();
+  });
+
+  it("target de outra empresa/removido é ignorado sem quebrar a captação", async () => {
+    const document = {
+      root: { id: "root", type: "section", props: {}, children: [
+        { id: "form_contato", type: "form", props: { fields: ["Nome"], departmentId: DEPT }, children: [] },
+      ] },
+    };
+    const { service, prisma } = setup({ siteDocument: { findUnique: jest.fn().mockResolvedValue({ document }) } });
+    prisma.department.findFirst.mockResolvedValue(null);
+    const result = await service.submit(SITE, "form_contato", { values: { nome: "Ana" } }, "198.51.100.32");
+    expect(result.ok).toBe(true);
+    expect(prisma.conversation.create).toHaveBeenCalledWith(expect.objectContaining({
+      data: expect.objectContaining({ departmentId: null, assigneeId: null }),
+    }));
+    expect(prisma.message.create).toHaveBeenCalled();
+  });
+
+  it("setTargets valida empresa/destinos e grava; getTargets relê", async () => {
+    const { service, prisma } = setup();
+    prisma.department.findFirst.mockResolvedValue({ id: DEPT });
+    const saved = await service.setTargets(SITE, TENANT, "form_contato", [{ kind: "DEPARTMENT", departmentId: DEPT }], "user-1");
+    expect(saved.targets).toEqual([{ kind: "DEPARTMENT", departmentId: DEPT }]);
+    expect(prisma.siteForm.upsert).toHaveBeenCalledWith(expect.objectContaining({
+      update: expect.objectContaining({ targets: [{ kind: "DEPARTMENT", departmentId: DEPT }] }),
+    }));
+
+    prisma.department.findFirst.mockResolvedValue(null);
+    await expect(service.setTargets(SITE, TENANT, "form_contato", [{ kind: "DEPARTMENT", departmentId: DEPT }]))
+      .rejects.toBeInstanceOf(BadRequestException);
+    prisma.site.findFirst.mockResolvedValue(null);
+    await expect(service.setTargets(SITE, "outro-tenant", "form_contato", [])).rejects.toBeInstanceOf(NotFoundException);
+
+    const read = setup();
+    read.prisma.siteForm.findUnique.mockResolvedValue({ targets: [{ kind: "USER", userId: AGENT }] });
+    await expect(read.service.getTargets(SITE, TENANT, "form_contato")).resolves.toMatchObject({
+      targets: [{ kind: "USER", userId: AGENT }],
+    });
   });
 });

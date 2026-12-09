@@ -90,7 +90,8 @@ const moduleCheckStateTw: Record<string, string> = { checked: "border-blue-600 b
 const moduleCheckboxTw = "size-4 cursor-pointer accent-blue-600";
 const moduleLabelTw = "grid gap-0.5 font-display text-small font-extrabold text-ink";
 const moduleCodeTw = "text-2xs font-semibold tracking-fin-label text-ink-secondary";
-const MODULE_LABELS: Record<string, string> = { INBOX: "Atendimento", CRM: "CRM", CALENDAR: "Calendários", TASKS: "Tarefas", AUTOMATION: "Automação / Chatbot", MARKETING: "Marketing", SITES: "Sites, landing pages e formulários", FINANCE: "Financeiro", CHANNELS: "Canais e redes", SCHOOL: "Gestão escolar", SETTINGS: "Configurações"};
+const MODULE_LABELS: Record<string, string> = { INBOX: "Atendimento", CRM: "CRM", CALENDAR: "Calendários", TASKS: "Tarefas", AUTOMATION: "Automação / Chatbot", MARKETING: "Marketing", SITES: "Sites, landing pages e formulários", FINANCE: "Financeiro", CHANNELS: "Canais e redes", SCHOOL: "Gestão escolar", EMAIL: "E-mails", REPORTS: "Relatórios", CATALOG: "Catálogo / Curso", PLANS: "Planos e preços", SETTINGS: "Configurações"};
+const TOGGLE_MODULES = ["INBOX","CRM","AUTOMATION","CHANNELS","CALENDAR","TASKS","FINANCE","MARKETING","SITES","EMAIL","REPORTS","CATALOG","SCHOOL"];
 const PAYMENT_PLATFORM_CHOICES = [
   { id: "ASAAS", label: "Asaas (Recomendado — mais completo)" },
   { id: "STRIPE", label: "Stripe" },
@@ -172,6 +173,12 @@ export function PlatformAdminWorkspace({ initialTab }: { initialTab?: "plans" | 
     try { await api(`/plans/customers/${customerId}/plans-access`, { method: "PATCH", body: JSON.stringify({ enabled }) }); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : "Não foi possível alterar o acesso a Planos e preços."); }
   };
+  const toggleModule = async (c: Customer, module: string, enabled: boolean) => {
+    const current = strArr(c.entitlements?.modules);
+    const modules = enabled ? [...new Set([...current, module])] : current.filter(m => m !== module);
+    try { await api(`/plans/customers/${c.id}/modules`, { method: "PATCH", body: JSON.stringify({ modules }) }); await load(); }
+    catch (e) { setError(e instanceof Error ? e.message : "Não foi possível alterar os módulos."); }
+  };
   const setPaymentProvider = async (customerId: string, paymentProvider: string) => {
     try { await api(`/plans/customers/${customerId}/payment-provider`, { method: "PATCH", body: JSON.stringify({ paymentProvider }) }); await load(); }
     catch (e) { setError(e instanceof Error ? e.message : "Não foi possível alterar a plataforma de pagamento."); }
@@ -213,7 +220,7 @@ export function PlatformAdminWorkspace({ initialTab }: { initialTab?: "plans" | 
           <p className="m-0 text-docs-hint text-ink-secondary">Cada empresa usa exatamente uma plataforma de pagamento. A escolha oculta as demais do menu da empresa; Asaas é recomendado por ser mais completo. As formas de pagamento disponíveis ao cliente não são alteradas aqui.</p>
           <label className={searchTw} style={{ display: "flex" }}><Search size={15} aria-hidden="true" /><input className={searchInputTw} value={q} onChange={e => setQ(e.target.value)} placeholder="Buscar empresa…" aria-label="Buscar empresa" /></label>
           <div className={tableWrapTw}><table className={tableTw} style={{ minWidth: 980 }}><thead><tr><th className={thTw}>Empresa</th><th className={thTw}>Plano</th><th className={thTw}>Plataforma de pagamento</th><th className={thTw}>Planos e preços</th><th className={thTw}>Status</th><th className={thTw}>Assentos</th><th className={thTw}>Canais</th><th className={thTw}>Conversas</th><th className={thTw}>IA/mês</th><th className={thTw}>MRR</th><th className={thTw}></th></tr></thead><tbody>
-            {filtered.map(c => (
+            {filtered.map(c => (<>
               <tr key={c.id}>
                 <td className={tdTw}><div className={customerTw}><span className={customerMarkTw} aria-hidden="true">{c.name.trim().slice(0, 1).toUpperCase()}</span><span><b className={customerNameTw}>{c.name}</b><small className={customerSlugTw}>{c.slug}</small></span></div></td>
                 <td className={tdTw}><select className={planSelectTw} value={c.plan?.id || ""} onChange={e => void assignPlan(c.id, e.target.value || null)} aria-label={"Plano de " + c.name}><option value="">Sem plano</option>{plans.filter(p => p.isActive).map(p => <option key={p.id} value={p.id}>{p.name}</option>)}</select></td>
@@ -222,7 +229,8 @@ export function PlatformAdminWorkspace({ initialTab }: { initialTab?: "plans" | 
                 <td className={tdTw}><span className={pillTw+" "+pillStateTw[c.status === "ACTIVE" ? "live" : "off"]}>{c.status === "ACTIVE" ? "Ativa" : c.status}</span></td>
                 <td className={tdTw}>{c.seats}</td><td className={tdTw}>{c.channels}</td><td className={tdTw}>{c.conversations}</td><td className={tdTw} title={"Execuções de IA neste mês: " + (c.aiMonth ?? 0)}>{c.aiMonth ?? 0}</td><td className={tdTw}>{PRICE(c.monthlyPriceCents)}</td><td className={tdTw}><a href={"/?module=Configurações"} className={iconButtonTw} title="Abrir empresa" aria-label="Abrir empresa"><ExternalLink size={14} aria-hidden="true" /></a></td>
               </tr>
-            ))}
+              <tr key={c.id + "-modules"}><td className={tdTw} colSpan={11}><div className="flex flex-wrap gap-2" aria-label={"Módulos de " + c.name}>{TOGGLE_MODULES.map(m => <label key={m} className={checkTw}><input type="checkbox" className={moduleCheckboxTw} checked={strArr(c.entitlements?.modules).includes(m)} onChange={e => void toggleModule(c, m, e.target.checked)} aria-label={(MODULE_LABELS[m] || m) + " para " + c.name} /><span>{MODULE_LABELS[m] || m}</span></label>)}</div></td></tr>
+            </>))}
           </tbody></table></div>
         </div>
       )}

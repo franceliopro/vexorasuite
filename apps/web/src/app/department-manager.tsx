@@ -1,11 +1,11 @@
 "use client";
 import { useEffect, useState } from "react";
 import { ModuleChoices, moduleLabels } from "./module-choices";
-import { Boxes, Building2, Copy, Handshake, Headset, Landmark, UsersRound } from "lucide-react";
+import { Boxes, CalendarDays, Building2, Copy, Handshake, Headset, Landmark, UsersRound } from "lucide-react";
 const categoryMeta: Record<string, { label: string; icon: typeof Landmark; tone: string }> = {
   FINANCE: { label: "Financeiro", icon: Landmark, tone: "bg-blue-50 text-blue-800 shadow-dept-blue" },
   SUPPORT: { label: "Suporte t\u00e9cnico", icon: Headset, tone: "bg-dept-blue text-dept-blue-ink shadow-dept-blue" },
-  SALES: { label: "Comercial", icon: Handshake, tone: "bg-dept-amber text-dept-amber-ink shadow-dept-amber" },
+  SALES: { label: "Comercial", icon: Handshake, tone: "bg-dept-orange text-dept-orange-ink shadow-dept-orange" },
   ADMIN: { label: "Administrativo", icon: Building2, tone: "bg-dept-violet text-dept-violet-ink shadow-dept-violet" },
   OTHER: { label: "Outro", icon: Boxes, tone: "bg-dept-slate text-dept-slate-ink shadow-dept-icon" },
 };
@@ -438,7 +438,7 @@ export function DepartmentManager() {
               </header>
               {assignments.filter(a => a.departmentId === d.id).length > 0 && (
                 <p className={agendaTw}>
-                  <span>📅 {assignments.filter(a => a.departmentId === d.id).length} {assignments.filter(a => a.departmentId === d.id).length === 1 ? "agenda vinculada" : "agendas vinculadas"}</span>
+                  <span className="inline-flex items-center gap-1"><CalendarDays size={14} aria-hidden="true" /> {assignments.filter(a => a.departmentId === d.id).length} {assignments.filter(a => a.departmentId === d.id).length === 1 ? "agenda vinculada" : "agendas vinculadas"}</span>
                   <small className={agendaSubTw}>Todos os atendentes deste setor veem {assignments.filter(a => a.departmentId === d.id).length === 1 ? "esta agenda" : "essas agendas"} no calendário deles.</small>
                 </p>
               )}

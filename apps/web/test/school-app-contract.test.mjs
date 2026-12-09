@@ -4,6 +4,7 @@ import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 const page = read("../src/app/page.tsx");
+const navigationAccess = read("../src/lib/navigation-access.ts");
 const experience = read("../src/app/school-experience.tsx");
 const ui = read("../src/app/school-ui.tsx");
 const policy = read("../../api/src/auth/module-policy.ts");
@@ -18,12 +19,17 @@ test("a Visão geral do perfil escolar abre o app em vez do painel genérico", (
   assert.match(page, /schoolProfile \? <SchoolExperience\s+userName=\{session\?\.user\?\.name \|\| ""\}\s+schoolName=\{session\?\.tenant\.name \|\| ""\}\s+tab=\{schoolTab\}\s+onTabChange=\{setSchoolTab\}\s+canConfigureAppearance=\{canConfigure\}\s+canOpenInbox=\{inboxVisible\}\s+onOpenAppearance=\{/);
   assert.ok(page.includes('const isOverview = active === "Visão geral";'));
   assert.ok(page.includes('"Matrículas":()=>import("./school-enrollments-workspace")'));
-  assert.match(page, /'Matrículas':'SCHOOL'/);
+  assert.ok(navigationAccess.includes('"Matrículas": { module: "SCHOOL"'));
   assert.ok(policy.includes('if (/^school(?:\\/|$)/.test(p)) return ["SCHOOL"];'));
   assert.ok(policy.includes('if (/^school-enrollments(?:\\/|$)/.test(p)) return ["SCHOOL"];'));
+  assert.ok(experience.includes('label: "Alunos"'), "prontuário do aluno ausente da navegação escolar");
+  assert.ok(page.includes('{ id: "students", label: "Alunos", icon: "users" }'), "dock mobile sem Alunos");
+  assert.ok(service.includes("setSubjectProgress"), "matéria pendente/cumprida ausente");
+  assert.ok(service.includes("DROPPED_OUT"), "evasão ausente");
+  assert.ok(readService.includes("studentRecord"), "prontuário consolidado ausente");
 });
 
-test("a Visão geral escolar concentra saudação, ações por ícone e cinco blocos grandes no desktop", () => {
+test("a Visão geral escolar concentra saudação, ações por ícone e seis blocos grandes no desktop", () => {
   assert.ok(!page.includes('schoolProfile ? "Visão geral da escola"'), "o título Visão geral da escola ainda existe");
   assert.match(page, /isOverview && !schoolProfile \? <section className=\{pageHeadingTw\}/);
   assert.match(page, /canConfigureAppearance=\{canConfigure\}/);
@@ -33,7 +39,7 @@ test("a Visão geral escolar concentra saudação, ações por ícone e cinco bl
 
   assert.ok(!experience.includes("Fermata"), "a escola não pode exibir nome de cliente fixo");
   assert.ok(experience.includes('schoolName || "Sua escola"'), "a escola precisa mostrar o nome real do tenant");
-  assert.match(experience, /<h2 className=\{schoolTw\.heroTitle\}>Olá, \{shortName\(userName \|\| "professor"\)\}\.<\/h2>/);
+  assert.match(experience, /Olá, \{shortName\(userName \|\| "professor"\)\}\./);
   assert.ok(!experience.includes("Escola · mobile first"), "o rótulo mobile first ainda existe");
   assert.ok(!experience.includes("Atualizar</button>"), "o botão atualizar ainda existe");
   assert.ok(!experience.includes("Atalhos</h3>"), "o título Atalhos ainda existe");
@@ -45,13 +51,13 @@ test("a Visão geral escolar concentra saudação, ações por ícone e cinco bl
   assert.match(experience, /<Palette size=\{18\} aria-hidden="true" \/>/);
   assert.match(experience, /<MessageSquare size=\{18\} aria-hidden="true" \/>/);
 
-  assert.match(experience, /<nav className=\{schoolTw\.navTiles\} aria-label="Navegação principal">/);
-  for (const label of ["Início", "Aula", "Aulas", "Financeiro", "Matrículas"]) {
+  assert.match(experience, /<nav className=\{academic \? "hidden grid-cols-4 gap-3 lg:grid" : tw\.navTiles\} aria-label="Navegação principal">/);
+  for (const label of ["Início", "Aula", "Aulas", "Alunos", "Financeiro", "Matrículas"]) {
     assert.ok(experience.includes(`label: "${label}"`), `destino ausente: ${label}`);
   }
   assert.match(experience, /data-testid=\{`school-nav-tile-\$\{item\.id\}`\}/);
 
-  assert.match(ui, /navTiles: "[^"]*hidden grid-cols-5 gap-3 lg:grid"/);
+  assert.match(ui, /navTiles: "[^"]*hidden grid-cols-6 gap-3 lg:grid"/);
   assert.match(ui, /navTile: "[^"]*min-h-36[^"]*p-2[^"]*"/);
   assert.match(ui, /navTileActive: "[^"]*min-h-36[^"]*p-2[^"]*"/);
   assert.doesNotMatch(ui, /nav: "[^"]*lg:hidden/, "o dock duplicado ainda existe no design system escolar");
@@ -74,7 +80,7 @@ test("o perfil music-school não expõe Atendimento, CRM nem agentes de IA", () 
 });
 
 test("o app é mobile first com botões grandes, cores e uma janela por vez", () => {
-  for (const token of ["min-h-12", "min-h-14", "min-h-9", "tileGrid", "quickButton", "metricGrid", "amber-100", "amber-600"]) {
+  for (const token of ["min-h-12", "min-h-14", "min-h-9", "tileGrid", "quickButton", "metricGrid", "blue-100", "orange-100", "border-orange-300"]) {
     assert.ok(ui.includes(token), `token de design ausente: ${token}`);
   }
   assert.match(ui, /export function ActionTile/);
@@ -87,8 +93,8 @@ test("o app é mobile first com botões grandes, cores e uma janela por vez", ()
   assert.match(experience, /const \[sheet, setSheet\]/);
   assert.match(experience, /onTabChange\(item\.id\); setSheet\(null\)/);
   assert.match(experience, /aria-current=\{tab === item\.id \? "page" : undefined\}/);
-  assert.match(ui, /navTiles: "hidden grid-cols-5/);
-  assert.ok(page.includes("SCHOOL_DOCK_ITEMS.map"), "o dock mobile não renderiza os atalhos da escola");
+  assert.match(ui, /navTiles: "hidden grid-cols-6/);
+  assert.ok(page.includes("ACADEMIC_DOCK_ITEMS : SCHOOL_DOCK_ITEMS"), "o dock mobile não renderiza os atalhos da escola");
   assert.ok(!page.includes("schoolProfile ? null"), "o dock mobile ainda some para o perfil escolar");
   assert.match(page, /className=\{isOverview && schoolTab === item\.id \? "active" : ""\}/);
   assert.match(webPackage, /"@tailwindcss\/postcss": "4\.3\.5"/);
@@ -107,7 +113,7 @@ test("o catálogo mostra foto, nome e detalhes com o mesmo padrão do formulári
   assert.match(ui, /cardActionPrimary/);
   assert.match(experience, /school-course-sheet/);
   const publicForm = read("../src/app/m/[token]/page.tsx");
-  for (const token of ["schoolTw.card", "schoolTw.tile", "schoolTw.buttonPrimary", "data.course?.imageUrl", "Foto do curso"]) {
+  for (const token of ["tw.card", "tw.tile", "tw.buttonPrimary", "data.course?.imageUrl", "Foto do curso"]) {
     assert.ok(publicForm.includes(token), `padrão visual ausente no formulário: ${token}`);
   }
 });
@@ -165,8 +171,8 @@ test("baixas e atrasos permanecem como ações humanas, sem cobrança automátic
 test("a área escolar unificada reúne widgets úteis, drive e documentos do tenant", () => {
   const wahaSource = read("../../api/src/operations/waha-webhook.controller.ts");
   const home = read("../src/app/school-home-workspace.tsx");
-  assert.ok(experience.includes('<SchoolHomeWorkspace onOpenTeam={onOpenTeam} />'));
-  for (const token of ["school-home-workspace", "school-home-widgets", "school-home-calendar-widget", "Data e hora", "Clima", "Calendário", "channels/waha", "documents/recent", "FileManager"]) {
+  assert.ok(experience.includes('<SchoolHomeWorkspace onOpenTeam={onOpenTeam} segmentId={segmentId} />'));
+  for (const token of ["school-home-workspace", "channels/waha", "documents/recent", "FileManager"]) {
     assert.ok(home.includes(token), "recurso ausente na área unificada: " + token);
   }
   for (const absent of ["Alunos e professores", "Cadastrar professor", "Novo aluno", "Dar acesso ao sistema"]) {
@@ -178,7 +184,7 @@ test("a área escolar unificada reúne widgets úteis, drive e documentos do ten
   assert.ok(!wahaSource.includes("Rastreabem"), "menu fixo Rastreabem ainda existe");
   assert.match(ui, /navTileIcon: "[^"]*size-14[^"]*sm:size-16"/);
   assert.ok(experience.includes('<Icon size={28} strokeWidth={2.2} />'), "o ícone dos cinco destinos não foi ajustado");
-  for (const tone of ["bg-blue-100", "bg-amber-100", "bg-emerald-100", "bg-violet-100", "bg-sky-100"]) {
+  for (const tone of ["bg-blue-100", "bg-emerald-100", "bg-rose-100", "bg-violet-100", "bg-neutral-900 text-white", "border-neutral-900 bg-white"]) {
     assert.ok(experience.includes(tone), "cor do ícone ausente: " + tone);
   }
 });

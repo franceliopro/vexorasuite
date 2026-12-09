@@ -114,7 +114,7 @@ test("só a navegação da sidebar esconde a barra; as demais usam tokens", () =
 
 test("o seletor usa somente paleta Tailwind, slider de peso e preview", () => {
   assert.deepEqual([...TAILWIND_WEIGHTS], [50, 100, 200, 300, 400, 500, 600, 700, 800, 900, 950]);
-  for (const family of ["slate", "blue", "violet", "cyan", "fuchsia", "amber", "emerald", "rose", "orange"]) {
+  for (const family of ["slate", "blue", "violet", "cyan", "fuchsia", "orange", "emerald", "rose", "orange"]) {
     assert.ok(TAILWIND_PALETTE.some((item) => item.family === family), `falta a família ${family}`);
   }
   assert.deepEqual(DEFAULT_TAILWIND_SELECTION, { family: "blue", weight: 700 });

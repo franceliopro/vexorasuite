@@ -1,4 +1,4 @@
-import { allowedModulesOf, hasPlansAccess, preservePlansAccess, withPlansAccess } from "./entitlements";
+import { allowedModulesOf, hasPlansAccess, preservePlansAccess, withPlansAccess, entitlementsForModules, entitlementsForSegment, sanitizeModules } from "./entitlements";
 import { MODULES, routeModules } from "./module-policy";
 
 describe("Planos e preços como capacidade controlada pela plataforma", () => {
@@ -31,5 +31,33 @@ describe("Planos e preços como capacidade controlada pela plataforma", () => {
     expect(routeModules("/api/plans", "GET")).toEqual(["PLANS"]);
     expect(routeModules("/api/billing/activate", "POST")).toEqual(["PLANS"]);
     expect(routeModules("/api/auth/me", "GET")).toEqual([]);
+  });
+});
+
+describe("módulos independentes por empresa", () => {
+  it("Rastreabem: só atendimento/financeiro/chatbot/canais, IA desligada, Asaas", () => {
+    const e = entitlementsForSegment(null, "vehicle-tracking") as any;
+    expect(e.modules).toEqual(["INBOX","FINANCE","AUTOMATION","CHANNELS","SETTINGS"]);
+    expect(e.iaLimit).toBe(0);
+    expect(e.paymentProvider).toBe("ASAAS");
+    expect(e.crm).toBe(false);
+  });
+  it("wizard grava exatamente os módulos escolhidos e rejeita inválidos na sanitização", () => {
+    expect(sanitizeModules(["INBOX","NOPE","INBOX"])).toEqual(["INBOX"]);
+    const e = entitlementsForModules(["INBOX","REPORTS"], "vehicle-tracking", { paymentProvider: "ASAAS", bots: 3 }, false) as any;
+    expect(e.modules).toEqual(["INBOX","REPORTS","SETTINGS"]);
+    expect(e.bots).toBe(3);
+    expect(e.iaLimit).toBe(0);
+  });
+  it("relatórios/catálogo são rotas próprias, não herdadas de INBOX/SETTINGS", () => {
+    expect(routeModules("/reports", "GET")).toEqual(["REPORTS"]);
+    expect(routeModules("/catalog", "GET")).toContain("CATALOG");
+  });
+});
+
+describe("IA por empresa", () => {
+  it("só liga quando explicitamente habilitada", () => {
+    expect((entitlementsForModules(["AUTOMATION"], "vehicle-tracking", {}, false) as any).iaLimit).toBe(0);
+    expect((entitlementsForModules(["AUTOMATION"], "vehicle-tracking", {}, true) as any).iaLimit).toBeGreaterThan(0);
   });
 });

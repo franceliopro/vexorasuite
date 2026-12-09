@@ -48,10 +48,12 @@ test("o guia de Dokploy preserva AGPL e não afirma deploy nem assinatura", () =
   assert.match(guide, /Projeto Dokploy \*\*separado\*\*/);
 });
 
-test("o guia central aponta para a stack separada sem afirmar deploy", () => {
-  assert.match(centralGuide, /### Documenso \(decisão de 25\/11\/2026\)/);
+test("o guia central marca o Documenso como legado sem afirmar deploy", () => {
+  assert.match(centralGuide, /### Documenso \(decisão de 25\/11\/2026, supersedida em 07\/12\/2026\)/);
   assert.match(centralGuide, /infra\/documenso\/compose\.yml/);
   assert.match(centralGuide, /infra\/documenso\/DOKPLOY\.md/);
   assert.match(centralGuide, /AGPL-3\.0/);
   assert.match(centralGuide, /não prova deploy nem funcionamento da integração/);
+  assert.match(centralGuide, /assinatura própria da Véxora/);
+  assert.match(guide, /LEGADO/);
 });

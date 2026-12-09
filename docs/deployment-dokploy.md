@@ -6,7 +6,9 @@ Este stack publica a Véxora Suite em um ambiente separado. Ele não deve compar
 
 O arquivo de implantação é o `docker-compose.yml` da raiz. O deploy deve usar Compose; os Dockerfiles individuais são usados pelo próprio Compose e pelo CI.
 
-### Payload CMS do Alto Araguaia Imóveis (decisão de 24/11/2026)
+### Payload CMS do Alto Araguaia Imóveis (decisão de 24/11/2026, supersedida)
+
+> Payload e Directus foram removidos do núcleo em 2026-12-07; não há CMS para implantar. O texto abaixo é histórico.
 
 O CMS PHP/MySQL com editor visual estilo Elementor foi **descartado**: era um
 protótipo incompleto, publicava em `/p/<slug>` e nunca substituiu o site em `/`.
@@ -27,9 +29,18 @@ pedido do proprietário. Detalhes em `docs/sites-stack-hibrido.md` e
 Nenhuma instância Payload foi configurada até 24/11/2026; este é o desenho
 pretendido, não uma implantação confirmada.
 
-### Documenso (decisão de 25/11/2026)
+### Documenso (decisão de 25/11/2026, supersedida em 07/12/2026)
 
-A assinatura eletrônica usa **Documenso Community (AGPL-3.0)** em projeto Dokploy
+> A assinatura de contratos de matrícula passou a ser a **assinatura própria da Véxora**
+> (canvas com posições do contratante e do contratado, nome cursivo ou desenho,
+> token por signatário, PDF final com hash e trilha de auditoria; assinatura
+> eletrônica simples, sem certificado ICP-Brasil). Nenhum fluxo novo depende do
+> Documenso. A stack abaixo fica apenas como legado para exportar/concluir
+> envelopes antigos, se existirem em produção: não implantar para uso novo e
+> desligar/exportar após confirmar que não há envelope ativo. O webhook legado
+> continua aceito com segredo. O texto seguinte é histórico.
+
+A assinatura eletrônica usava **Documenso Community (AGPL-3.0)** em projeto Dokploy
 separado, com banco, volume, domínio e segredos próprios. A imagem oficial é usada
 sem fork e sem modificação. O Compose fica em `infra/documenso/compose.yml` e as
 instruções em `infra/documenso/DOKPLOY.md`.
@@ -58,9 +69,8 @@ Telefonia/SMS e chamadas ao vivo com IA voltam ao escopo em fatias reversíveis,
 - `postgres`: PostgreSQL privado, persistido em `postgres_data`.
 - `redis`: contador compartilhado de rate limit e cache operacional, persistido em `redis_data`.
 - `waha`: gateway WhatsApp privado, persistido em `waha_sessions`.
-- `searxng`: busca privada usada pela Intelligence, sem publicação externa.
 
-Os serviços `ollama`, `speaches`, `pgadmin` e seus instaladores pertencem a perfis opcionais. Não os publique por padrão. Habilite `local-ai` apenas quando houver memória/CPU reservadas; habilite `maintenance` somente durante uma janela administrativa para o pgAdmin. O `llama-cpp` também vive no perfil `local-ai` e serve o blob .gguf indicado por `LLAMA_CPP_MODEL_BLOB`.
+Os serviços `speaches`, `pgadmin` e seus instaladores pertencem a perfis opcionais. Não os publique por padrão. Habilite `local-ai` apenas quando houver memória/CPU reservadas; habilite `maintenance` somente durante uma janela administrativa para o pgAdmin.
 
 ## Configuração obrigatória no Dokploy
 
@@ -142,12 +152,6 @@ Gerada a partir de `docker-compose.yml`; confira o arquivo se algo divergir. **O
 |---|---|---|
 | `LOCAL_TTS_VOICE` | Opcional | `pf_dora` |
 | `LOCAL_VOICE_URL` | Opcional | vazio |
-| `LLAMA_CPP_BASE_URL` | Opcional | `http://llama-cpp:8080` (Compose, perfil `local-ai`) |
-| `LLAMA_CPP_MODEL_BLOB` | Opcional | blob qwen2.5:1.5b do Ollama |
-| `LLAMA_CPP_API_KEY` | Opcional (somente se o llama-server subiu com `--api-key`) | vazio |
-| `OLLAMA_BASE_URL` | Opcional | vazio |
-| `OLLAMA_DEFAULT_MODEL` | Opcional | `qwen2.5:1.5b` |
-| `GROQ_API_KEY` | Opcional (grátis, sem cartão — https://console.groq.com/keys) | vazio |
 
 ### Meta
 
@@ -163,8 +167,9 @@ Gerada a partir de `docker-compose.yml`; confira o arquivo se algo divergir. **O
 
 | Variável | Situação | Padrão |
 |---|---|---|
-| `BRAVE_SEARCH_API_KEY` | Opcional | vazio |
 | `OPENAI_API_KEY` | Opcional | vazio |
+| `ANTHROPIC_API_KEY` | Opcional | vazio |
+| `MODEL_API_KEY` | Opcional (Muse via Meta Model API) | vazio |
 | `OPENROUTER_API_KEY` | Opcional | vazio |
 
 ### Rate limit

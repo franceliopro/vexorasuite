@@ -1,4 +1,10 @@
-# Documenso — stack separada no Dokploy
+# Documenso — stack separada no Dokploy (LEGADO)
+
+> **LEGADO desde 07/12/2026:** a assinatura de contratos é própria da Véxora.
+> Não implantar esta stack para fluxo novo. Manter apenas para exportar ou
+> concluir envelopes antigos, se existirem em produção; depois exportar os
+> documentos, confirmar que não há envelope ativo e desligar a stack e os
+> segredos no Dokploy. Nada aqui prova que a stack esteja implantada.
 
 Este diretório descreve apenas a infraestrutura de assinatura eletrônica. **Nenhuma credencial, token, senha, chave ou certificado deve entrar no Git ou no chat.** Os valores reais ficam somente no cofre do Dokploy.
 

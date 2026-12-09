@@ -28,6 +28,9 @@ import {
 } from "lucide-react";
 
 type CatalogProps = {
+  paymentProvider?: string;
+  companyName?: string;
+  institutionProfile?: boolean;
   onNavigate: (module: string) => void;
   onAdvanced: () => void;
   onCompanies: () => void;
@@ -52,7 +55,7 @@ const sections: { title: string; cards: CatalogCard[] }[] = [
       { title: "Usuários e atendentes", description: "Cadastre pessoas, acessos e perfis de atendimento.", icon: UsersRound, action: "module", target: "Atendentes", tone: "violet", metricKey: "team" },
       { title: "Departamentos e permissões", description: "Organize equipes e defina o que cada setor pode acessar.", icon: BriefcaseBusiness, action: "module", target: "Atendentes", tone: "indigo", metricKey: "departments" },
       { title: "Identidade visual", description: "Nome, logo, favicon e cores que aparecem no painel.", icon: Palette, action: "advanced", tone: "pink" },
-      { title: "Organização e LGPD", description: "Dados da empresa, retenção, encarregado e documentos.", icon: Landmark, action: "advanced", tone: "blue" },
+      { title: "Cadastro da Instituição", description: "Nome, logo, contatos, endereço e dados do cabeçalho dos documentos.", icon: Landmark, action: "advanced", tone: "blue" },
     ],
   },
   {
@@ -63,8 +66,8 @@ const sections: { title: string; cards: CatalogCard[] }[] = [
       { title: "WhatsApp · Waha", description: "Números do WhatsApp conectados por QR Code.", icon: MessageSquareText, action: "module", target: "Conexões", tone: "teal", metricKey: "waha" },
       { title: "Meta Oficial", description: "WhatsApp, Instagram e Messenger quando habilitados.", icon: PanelTop, action: "module", target: "Conexões", tone: "blue", metricKey: "meta" },
       { title: "Google Drive e Calendários", description: "Contas e calendários usados pela empresa.", icon: FileSliders, action: "module", target: "Conexões", tone: "yellow", metricKey: "google" },
-      { title: "Asaas", description: "Credenciais, cobrança e sincronização financeira.", icon: CircleDollarSign, action: "module", target: "Financeiro", tone: "orange", metricKey: "asaas" },
-      { title: "Planos e cobranças", description: "Planos da Véxora, assinaturas e regras de vencimento.", icon: CircleDollarSign, action: "module", target: "Financeiro", tone: "orange" },
+      { title: "Financeiro contratado", description: "Credenciais e cobrança do provedor contratado desta empresa.", icon: CircleDollarSign, action: "module", target: "Financeiro", tone: "orange", metricKey: "financeProvider" },
+      { title: "Planos e cobranças", description: "Assinaturas e regras de vencimento desta empresa.", icon: CircleDollarSign, action: "module", target: "Financeiro", tone: "orange" },
     ],
   },
   {
@@ -117,7 +120,8 @@ const clearTitleTw = "font-display text-catalog-clear-title font-extrabold";
 const clearSmallTw = "text-catalog-metric text-slate-600";
 
 async function clearSystemCache(){try{const keys=Object.keys(localStorage).filter(k=>/^(vx|vexora)/i.test(k));for(const k of keys)localStorage.removeItem(k);if(typeof caches!=="undefined"){const names=await caches.keys();await Promise.all(names.map(n=>caches.delete(n)));}if(typeof navigator!=="undefined"&&navigator.serviceWorker){const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.unregister()));}}catch{/* prosseguir */}finally{window.location.reload();}}
-export function SettingsCatalog({ onNavigate, onAdvanced, onCompanies, onCatalog }: CatalogProps) {
+export function SettingsCatalog({ paymentProvider = "", companyName = "Sua empresa", institutionProfile = false, onNavigate, onAdvanced, onCompanies, onCatalog }: CatalogProps) {
+  const providerLabel = paymentProvider === "INFINITEPAY" ? "InfinitePay" : paymentProvider === "STRIPE" ? "Stripe" : paymentProvider === "ASAAS" ? "Asaas" : "Financeiro";
   const [query, setQuery] = useState("");
   const [metrics, setMetrics] = useState<Record<string, number | string>>({});
   useEffect(() => {
@@ -132,13 +136,13 @@ export function SettingsCatalog({ onNavigate, onAdvanced, onCompanies, onCatalog
       }
     };
     void (async () => {
-      const [team, departments, inboxPayload, google, workflows, asaas] = await Promise.all([
+      const [team, departments, inboxPayload, google, workflows, finance] = await Promise.all([
         safe("/api/backend/team"),
         safe("/api/backend/departments"),
         safe("/api/backend/channels/inboxes"),
         safe("/api/backend/integrations/google/connections"),
         safe("/api/backend/workflows"),
-        safe("/api/backend/integrations/asaas"),
+        ["INFINITEPAY","STRIPE","ASAAS"].includes(paymentProvider) ? safe(`/api/backend/integrations/${paymentProvider.toLowerCase()}`) : Promise.resolve(undefined),
       ]);
       if (!live) return;
       const next: Record<string, number | string> = {};
@@ -153,15 +157,16 @@ export function SettingsCatalog({ onNavigate, onAdvanced, onCompanies, onCatalog
       }
       if (Array.isArray(google)) next.google = google.length;
       if (Array.isArray(workflows?.workflows)) next.workflows = workflows.workflows.length;
-      if (asaas && typeof asaas === "object") next.asaas = asaas.enabled ? (asaas.sandbox ? "Sandbox" : "Produção") : "Desativado";
+      if (finance && typeof finance === "object") next.financeProvider = finance.enabled ? (finance.sandbox ? "Sandbox" : "Produção") : "Desativado";
       setMetrics(next);
     })();
     return () => {
       live = false;
     };
-  }, []);
+  }, [paymentProvider]);
   const normalizedQuery = query.trim().toLocaleLowerCase("pt-BR");
-  const filteredSections = sections.map((section) => ({ ...section, cards: section.cards.filter((card) => !normalizedQuery || `${section.title} ${card.title} ${card.description}`.toLocaleLowerCase("pt-BR").includes(normalizedQuery)) })).filter((section) => section.cards.length);
+  const visibleSections = sections.map((section) => ({ ...section, cards: section.cards.map((card) => card.metricKey === "financeProvider" ? { ...card, title: providerLabel, description: `Credenciais e cobrança ${providerLabel} desta empresa.` } : card.title === "Cadastro da Instituição" && !institutionProfile ? { ...card, title: "Organização e LGPD", description: "Dados da empresa, retenção, encarregado e documentos." } : card) }));
+  const filteredSections = visibleSections.map((section) => ({ ...section, cards: section.cards.filter((card) => !normalizedQuery || `${section.title} ${card.title} ${card.description}`.toLocaleLowerCase("pt-BR").includes(normalizedQuery)) })).filter((section) => section.cards.length);
   const open = (card: CatalogCard) => {
     if (card.action === "catalog") onCatalog();
     else if (card.action === "companies") onCompanies();
@@ -175,7 +180,7 @@ export function SettingsCatalog({ onNavigate, onAdvanced, onCompanies, onCatalog
         <div className={headingCopyTw}>
           <p className={eyebrowTw}>ADMINISTRAÇÃO</p>
           <h1 id="settings-catalog-title">Configurações</h1>
-          <p className={subtitleTw}>Tudo que você pode ajustar na Véxora, em um só lugar.</p>
+          <p className={subtitleTw}>Tudo que você pode ajustar em {companyName}, em um só lugar.</p>
         </div>
         <label className={searchTw}>
           <Search size={16} aria-hidden="true" />
@@ -200,7 +205,7 @@ export function SettingsCatalog({ onNavigate, onAdvanced, onCompanies, onCatalog
             })}
           </div>
         </section>
-      )) : <div className={emptyTw}><Search size={20} aria-hidden="true" /><strong className={emptyTitleTw}>Nenhuma configuração encontrada</strong><span className={emptyHintTw}>Tente buscar por catálogo, conexão, usuário, Asaas, Waha, saudação ou automação.</span></div>}
+      )) : <div className={emptyTw}><Search size={20} aria-hidden="true" /><strong className={emptyTitleTw}>Nenhuma configuração encontrada</strong><span className={emptyHintTw}>Tente buscar por catálogo, conexão, usuário, financeiro, Waha, saudação ou automação.</span></div>}
       <p className={noteTw}><Settings2 size={15} /> Os ajustes avançados continuam disponíveis pelos cartões correspondentes.</p>
       <button type="button" className={clearTw} onClick={() => void clearSystemCache()}><Trash2 size={17} aria-hidden="true" className={clearIconTw} /><span className={clearCopyTw}><strong className={clearTitleTw}>Limpar cache</strong><small className={clearSmallTw}>Apaga o cache local (Service Worker + Cache Storage + localStorage) e recarrega a página.</small></span></button>
     </section>

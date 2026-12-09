@@ -6,7 +6,7 @@ export type RuntimeStep = {
 };
 export type RuntimeFlow = {
   name: string; welcome: string; askPreferredName?: boolean; steps: RuntimeStep[]; channelIds?: string[];
-  triggers?: { kind: 'message' | 'dm' | 'keyword' | 'first_message'; keyword?: string }[];
+  triggers?: { kind: 'message' | 'dm' | 'keyword' | 'first_message'; keyword?: string; enabled?: boolean; action?: 'flow' | 'human' }[];
 };
 export const executableKinds = ['text', 'buttons', 'input.text', 'input.cpf', 'human.handoff', 'assignment', 'department.route', 'tag', 'asaas.payment.lookup', 'contact.lookup', 'agent', 'crm.stage.move', 'crm.finalize', 'variable', 'condition', 'task.reminder', 'calendar.availability', 'calendar.book', 'payment.status', 'catalog.item', 'catalog.list'];
 export const executableActions = ['human.handoff', 'asaas.payment.lookup', 'crm.stage.move', 'crm.finalize'];
@@ -24,7 +24,7 @@ export function validateRuntimeFlow(value: unknown): string[] {
   if (typeof f.name !== 'string' || !f.name.trim() || f.name.length > 120 || typeof f.welcome !== 'string' || f.welcome.length > 4000) errors.push('Nome ou saudação inválidos');
   if (!Array.isArray(f.steps) || !f.steps.length || f.steps.length > 100) return [...errors, 'Use entre 1 e 100 blocos'];
   if (!Array.isArray(f.channelIds) || !f.channelIds.length || f.channelIds.length > 30 || f.channelIds.some(id => typeof id !== 'string') || new Set(f.channelIds).size !== f.channelIds.length) errors.push('Selecione canais válidos, sem duplicação');
-  if (!Array.isArray(f.triggers) || !f.triggers.length || f.triggers.length > 10 || f.triggers.some(t => !t || !['message','dm','keyword','first_message'].includes(t.kind) || (t.kind === 'keyword' && (typeof t.keyword !== 'string' || !t.keyword.trim() || t.keyword.length > 120)))) errors.push('Configure um gatilho válido');
+  if (!Array.isArray(f.triggers) || !f.triggers.length || f.triggers.length > 10 || f.triggers.some(t => !t || !['message','dm','keyword','first_message'].includes(t.kind) || (t.enabled !== undefined && typeof t.enabled !== 'boolean') || (t.action !== undefined && !['flow','human'].includes(t.action)) || (t.kind === 'keyword' && (typeof t.keyword !== 'string' || !t.keyword.trim() || t.keyword.length > 120)))) errors.push('Configure um gatilho válido');
   const ids = new Set<string>();
   for (const s of f.steps) {
     if (!s || typeof s.id !== 'string' || !/^[\w-]{1,80}$/.test(s.id) || ids.has(s.id)) { errors.push('Identificador de bloco inválido ou repetido'); continue; }
@@ -42,6 +42,8 @@ export function validateRuntimeFlow(value: unknown): string[] {
       if (config.userId && !/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(config.userId)) errors.push(`${s.id}: atendente inválido`);
       if (config.targetMode && !['QUEUE','DEPARTMENT','PERSON','PLATFORM'].includes(config.targetMode)) errors.push(`${s.id}: modo de transferência inválido`);
       if (config.targetMode === 'DEPARTMENT' && !config.departmentKey) errors.push(`${s.id}: selecione o time de destino`);
+      if (config.targetMode === 'PLATFORM' && (!['FINANCE', 'SUPPORT'].includes(config.routingCategory || '') || !config.routingPlatform?.trim())) errors.push(`${s.id}: selecione setor e plataforma de destino`);
+      if (config.targetMode === 'PLATFORM' && (config.departmentKey || config.userId)) errors.push(`${s.id}: destino por plataforma não pode conter time ou atendente`);
       if (config.targetMode === 'PERSON' && !config.userId) errors.push(`${s.id}: selecione o atendente de destino`);
       if (config.targetMode === 'QUEUE' && (config.departmentKey || config.userId)) errors.push(`${s.id}: fila geral não pode conter time ou atendente`);
       if (config.targetMode === 'DEPARTMENT' && config.userId) errors.push(`${s.id}: use destino Atendente para atribuição individual`);
@@ -106,16 +108,21 @@ export const normalize = (value: string) => value.normalize('NFD').replace(/[\u0
 export function isPreferredName(value: string): boolean {
   return /^[\p{L}][\p{L} .’'-]{0,79}$/u.test(value);
 }
-export function matchesChatbotTrigger(triggers: RuntimeFlow['triggers'], text: string, direct: boolean, firstMessage = false): boolean {
+export function matchedChatbotTrigger(triggers: RuntimeFlow['triggers'], text: string, direct: boolean, firstMessage = false) {
   const normalizedText = normalize(text);
-  return Array.isArray(triggers) && triggers.some(trigger => {
-    if (trigger?.kind === 'message') return true;
-    if (trigger?.kind === 'dm') return direct;
-    if (trigger?.kind === 'first_message') return firstMessage;
-    if (trigger?.kind !== 'keyword' || typeof trigger.keyword !== 'string') return false;
+  if (!Array.isArray(triggers)) return undefined;
+  return triggers.find(trigger => {
+    if (!trigger || trigger.enabled === false) return false;
+    if (trigger.kind === 'message') return true;
+    if (trigger.kind === 'dm') return direct;
+    if (trigger.kind === 'first_message') return firstMessage;
+    if (trigger.kind !== 'keyword' || typeof trigger.keyword !== 'string') return false;
     const keyword = normalize(trigger.keyword);
     return Boolean(keyword) && normalizedText === keyword;
   });
+}
+export function matchesChatbotTrigger(triggers: RuntimeFlow['triggers'], text: string, direct: boolean, firstMessage = false): boolean {
+  return Boolean(matchedChatbotTrigger(triggers, text, direct, firstMessage));
 }
 export function selectedOption(step: RuntimeStep, text: string, variables?: Record<string,string>): string | undefined {
   const value = normalize(text);

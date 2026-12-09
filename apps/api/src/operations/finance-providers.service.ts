@@ -10,7 +10,9 @@ import {
   FINANCE_PROVIDER_DEFINITIONS,
   type FinanceProviderDescriptor,
 } from "./finance-provider-capabilities";
-import { PAYMENT_PROVIDERS, canonicalPaymentProvider, type PaymentProvider } from "./payment-providers";
+import { canonicalPaymentProvider, type PaymentProvider } from "./payment-providers";
+import { paymentProviderForSegment } from "../auth/entitlements";
+import { segmentIdFromIntegrations } from "./business-templates";
 
 type ProviderStatus = Pick<FinanceProviderDescriptor, "enabled" | "configured" | "environment">;
 
@@ -28,14 +30,26 @@ export class FinanceProvidersService {
     private readonly prisma: PrismaService,
   ) {}
 
+  async contractedProvider(tenantId: string): Promise<PaymentProvider> {
+    const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { entitlements: true, integrations: true } });
+    return paymentProviderForSegment(tenant?.entitlements, segmentIdFromIntegrations(tenant?.integrations));
+  }
+
+  async assertContracted(tenantId: string, providerRaw: unknown): Promise<PaymentProvider> {
+    const provider = canonicalPaymentProvider(providerRaw);
+    if (!provider) throw new BadRequestException("Provedor financeiro inválido.");
+    if (provider !== await this.contractedProvider(tenantId)) {
+      throw new BadRequestException("Este provedor financeiro não está contratado para esta empresa.");
+    }
+    return provider;
+  }
+
   async list(tenantId: string): Promise<FinanceProviderDescriptor[]> {
-    const rows = await Promise.all(PAYMENT_PROVIDERS.map((provider) => this.describe(tenantId, provider)));
-    return rows;
+    return [await this.describe(tenantId, await this.contractedProvider(tenantId))];
   }
 
   async describe(tenantId: string, providerRaw: unknown): Promise<FinanceProviderDescriptor> {
-    const provider = canonicalPaymentProvider(providerRaw);
-    if (!provider) throw new BadRequestException("Provedor financeiro inválido.");
+    const provider = await this.assertContracted(tenantId, providerRaw);
     return {
       ...FINANCE_PROVIDER_DEFINITIONS[provider],
       ...(await this.status(tenantId, provider)),
@@ -57,7 +71,8 @@ export class FinanceProvidersService {
       ? canonicalPaymentProvider((setting as Prisma.JsonObject).provider)
       : null;
     const usable = rows.filter((row) => row.enabled && row.configured);
-    const selected = savedProvider && usable.some((row) => row.provider === savedProvider) ? savedProvider : "ASAAS";
+    const contracted = await this.contractedProvider(tenantId);
+    const selected = savedProvider === contracted && usable.some((row) => row.provider === savedProvider) ? savedProvider : contracted;
     return {
       selected,
       options: usable.map((row) => ({
@@ -71,8 +86,7 @@ export class FinanceProvidersService {
   }
 
   async selectCatalogProvider(tenantId: string, providerRaw: unknown) {
-    const provider = canonicalPaymentProvider(providerRaw);
-    if (!provider) throw new BadRequestException("Provedor financeiro inválido.");
+    const provider = await this.assertContracted(tenantId, providerRaw);
     const descriptor = await this.describe(tenantId, provider);
     if (!descriptor.enabled || !descriptor.configured) {
       throw new BadRequestException(`${descriptor.label} não está habilitado e configurado nesta empresa.`);

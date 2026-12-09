@@ -16,6 +16,7 @@ test("o painel de anúncios fica na Aba Sites e usa apenas a API da plataforma",
   assert.ok(panel.includes("`/api/backend/sites/hub/submissions"));
   assert.ok(!panel.includes("DIRECTUS_TOKEN"));
   assert.ok(!panel.includes("DIRECTUS_URL"));
+  assert.ok(!panel.includes("Directus"));
 });
 
 test("a rejeição exige motivo e a decisão não afirma envio", () => {
@@ -23,7 +24,7 @@ test("a rejeição exige motivo e a decisão não afirma envio", () => {
     "Motivo (obrigatório para rejeitar)",
     "disabled={busy || !reason.trim()}",
     "Decisão registrada na Véxora. Envio ao anunciante ainda não confirmado.",
-    "o Directus cria o imóvel e notifica o anunciante",
+    "Sem destino configurado, o processo será revisto",
     'role="status"',
     'role="alert"',
     "animate-spin",

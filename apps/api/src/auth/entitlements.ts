@@ -34,7 +34,31 @@ export const FULL_ENTITLEMENTS: Entitlements = {
   paymentProvider: "ASAAS",
 };
 /** SCHOOL é opcional e nunca entra no snapshot padrão: apenas a administração Véxora o oferece. */
-const ALL_MODULE_IDS = [...FULL_ENTITLEMENTS.modules, "SCHOOL"];
+/** Catálogo de módulos ligáveis/desligáveis por empresa (cada menu é independente). */
+export const MODULE_CATALOG = ["INBOX","CRM","AUTOMATION","CHANNELS","CALENDAR","TASKS","FINANCE","MARKETING","SITES","EMAIL","REPORTS","CATALOG","SCHOOL","PLANS","SETTINGS"] as const;
+const ALL_MODULE_IDS = [...MODULE_CATALOG];
+export function sanitizeModules(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return [...new Set(input.filter((m): m is string => typeof m === "string" && (MODULE_CATALOG as readonly string[]).includes(m)))];
+}
+/** Snapshot com exatamente os módulos escolhidos no wizard/edição (+ SETTINGS). */
+export function entitlementsForModules(modules: string[], segmentId?: string, previous?: unknown, aiEnabled?: boolean): Record<string, unknown> {
+  const chosen = [...new Set([...sanitizeModules(modules), "SETTINGS"])];
+  const prev = previous && typeof previous === "object" && !Array.isArray(previous) ? previous as Record<string, unknown> : {};
+  return {
+    ...FULL_ENTITLEMENTS,
+    ...prev,
+    modules: chosen,
+    finance: chosen.includes("FINANCE"),
+    crm: chosen.includes("CRM"),
+    marketingPublishing: chosen.includes("MARKETING"),
+    dynamicSites: chosen.includes("SITES"),
+    sites: chosen.includes("SITES") ? FULL_ENTITLEMENTS.sites : 0,
+    // IA desligada até ser contratada: chatbot/automação não ligam IA sozinhos.
+    iaLimit: aiEnabled === true ? (typeof prev.iaLimit === "number" && prev.iaLimit > 0 ? prev.iaLimit : FULL_ENTITLEMENTS.iaLimit) : aiEnabled === false ? 0 : (typeof prev.iaLimit === "number" ? prev.iaLimit : segmentId === "vehicle-tracking" ? 0 : FULL_ENTITLEMENTS.iaLimit),
+    paymentProvider: canonicalPaymentProvider(prev.paymentProvider) || (segmentId === "school" ? "INFINITEPAY" : "ASAAS"),
+  };
+}
 const bool = (value: unknown): boolean => value === true;
 const num = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback);
 export function resolveEntitlements(raw: unknown): Entitlements {
@@ -68,6 +92,10 @@ export function entitlementsFromPlanLimits(limits: Record<string, unknown> | nul
 /**
  * Módulos contratados por segmento entram no snapshot da empresa no ato do provisionamento.
  * Sem plano e sem módulos extras, a empresa permanece no modo legado (sem restrição materializada).
+ * Segmento com módulos próprios (escolas) sem plano materializa SOMENTE os
+ * módulos contratados do segmento — nada de CRM/Marketing/Sites herdados do
+ * pacote genérico. Com plano, os módulos do plano são preservados e os do
+ * segmento entram por cima, pois ambos foram contratados.
  */
 export function entitlementsForSegment(
   limits: Record<string, unknown> | null | undefined,
@@ -76,12 +104,22 @@ export function entitlementsForSegment(
   const extras = modulesForSegment(segmentId);
   const hasPlanSnapshot = !!limits && typeof limits === "object" && Array.isArray((limits as Record<string, unknown>).modules);
   if (!extras.length && !hasPlanSnapshot) return null;
-  const base = hasPlanSnapshot
-    ? { ...(limits as Record<string, unknown>) }
-    : { ...FULL_ENTITLEMENTS };
-  const current = Array.isArray(base.modules)
-    ? base.modules.filter((m): m is string => typeof m === "string")
-    : [...FULL_ENTITLEMENTS.modules];
+  if (!hasPlanSnapshot) {
+    const modules = [...new Set([...extras, "SETTINGS"])];
+    return {
+      ...FULL_ENTITLEMENTS,
+      modules,
+      finance: modules.includes("FINANCE"),
+      crm: modules.includes("CRM"),
+      marketingPublishing: false,
+      dynamicSites: false,
+      sites: 0,
+      iaLimit: segmentId === "vehicle-tracking" ? 0 : FULL_ENTITLEMENTS.iaLimit,
+      paymentProvider: segmentId === "school" ? "INFINITEPAY" : "ASAAS",
+    };
+  }
+  const base = { ...(limits as Record<string, unknown>) };
+  const current = (base.modules as unknown[]).filter((m): m is string => typeof m === "string");
   return { ...base, modules: [...new Set([...current, "SETTINGS", ...extras])] };
 }
 /** Converte o snapshot salvo na empresa de volta para exibição/admin. */
@@ -97,7 +135,7 @@ export function hasNoEntitlementRestrictions(raw: unknown): boolean {
 /** Quais módulos da Véxora a empresa pode ver/usar. PLATFORM é sempre total. */
 export function allowedModulesOf(kind: string, raw: unknown): string[] {
   // A Véxora oferece SCHOOL aos clientes, mas não usa o módulo na própria empresa.
-  if (kind === "PLATFORM") return ALL_MODULE_IDS.filter((module) => module !== "SCHOOL");
+  if (kind === "PLATFORM") return ALL_MODULE_IDS.filter((module) => module !== "SCHOOL" && module !== "PLANS");
   return resolveEntitlements(raw).modules;
 }
 /**
@@ -131,6 +169,23 @@ export function paymentProviderOf(raw: unknown): PaymentProvider {
     ? (raw as Record<string, unknown>)
     : {};
   return canonicalPaymentProvider(source.paymentProvider) || "ASAAS";
+}
+/**
+ * Escola acadêmica (Faeter) cobra por InfinitePay: empresa existente criada
+ * sem provedor explícito nos entitlements não pode cair no padrão Asaas.
+ * Escolha explícita sempre vence; os demais segmentos mantêm o padrão.
+ */
+export function paymentProviderForSegment(raw: unknown, segmentId?: string | null): PaymentProvider {
+  const source = raw && typeof raw === "object" && !Array.isArray(raw)
+    ? (raw as Record<string, unknown>)
+    : {};
+  const explicit = canonicalPaymentProvider(source.paymentProvider);
+  // Deny-by-default: escola acadêmica cobra por InfinitePay. Um "ASAAS"
+  // materializado por backfill antigo não é escolha da empresa e nunca
+  // pode vazar para a superfície da Faeter; Stripe explícito é preservado.
+  if (segmentId === "school") return explicit === "STRIPE" ? "STRIPE" : "INFINITEPAY";
+  if (explicit) return explicit;
+  return "ASAAS";
 }
 /** Só altera a plataforma de pagamento escolhida, preservando todos os outros entitlements. */
 export function withPaymentProvider(raw: unknown, provider: unknown): Record<string, unknown> {

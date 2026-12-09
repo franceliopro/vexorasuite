@@ -13,7 +13,7 @@ describe('speech model catalogs and private previews',()=>{
  const env={...process.env};
  afterEach(()=>{process.env={...env};jest.restoreAllMocks();});
  it('separates installed STT from TTS and never invents local models',async()=>{
-  process.env.LOCAL_VOICE_URL='http://speaches:8000';delete process.env.OLLAMA_BASE_URL;
+  process.env.LOCAL_VOICE_URL='http://speaches:8000';
   const fetcher=jest.spyOn(global,'fetch').mockImplementation(async url=>{
    const address=String(url);
    return new Response(JSON.stringify({data:address.includes('task=automatic-speech-recognition')?[{id:'installed-whisper'}]:address.includes('task=text-to-speech')?[{id:'installed-kokoro'}]:[]}));

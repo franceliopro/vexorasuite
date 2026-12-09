@@ -18,7 +18,7 @@ type FollowUpPolicy = {
 
 const pageTw = "grid gap-token self-start";
 const headingTw = "flex flex-wrap items-start justify-between gap-4 rounded-token-lg border border-line bg-linear-to-br from-blue-50 to-surface p-5 px-6";
-const pillTw = "inline-flex min-h-7 flex-none items-center rounded-fin-pill border border-amber-600/35 bg-amber-100 px-3 text-2xs font-extrabold uppercase tracking-fin-wide text-amber-600";
+const pillTw = "inline-flex min-h-7 flex-none items-center rounded-fin-pill border border-orange-600/35 bg-orange-100 px-3 text-2xs font-extrabold uppercase tracking-fin-wide text-orange-600";
 const gridTw = "grid grid-cols-fin-automation items-start gap-token";
 const cardTw = "grid min-w-0 content-start gap-3 self-start rounded-token border border-line bg-surface p-pad shadow-token p-4 px-5";
 const checkTw = "flex cursor-pointer items-center gap-2.5 rounded-fin-row border border-line bg-surface-2 p-3 text-body font-semibold text-ink transition-colors hover:border-line-strong";

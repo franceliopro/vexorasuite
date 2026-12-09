@@ -182,9 +182,12 @@ const detailsSummaryTw = "cursor-pointer list-none text-asaas-label font-extrabo
 const modalBackdropTw = "fixed inset-0 z-wizard grid place-items-center overflow-y-auto bg-slate-950/60 p-3 sm:p-5";
 const modalPanelTw = "relative grid max-h-dvh w-full max-w-4xl content-start gap-3 overflow-y-auto rounded-token border border-gray-200 bg-zinc-100 p-4 shadow-token-lg sm:p-5";
 
-export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Voltar às Configurações", onBack }: { canManage: boolean; initialItemId?: string; backLabel?: string; onBack: () => void }) {
+export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Voltar às Configurações", onBack, paymentProvider = "" }: { canManage: boolean; initialItemId?: string; backLabel?: string; onBack: () => void; paymentProvider?: string }) {
+  const contractedProvider = (["ASAAS", "INFINITEPAY", "STRIPE"].includes(paymentProvider) ? paymentProvider : "") as PublicationProvider;
+  const visibleCatalogProviders = CATALOG_PAYMENT_PROVIDERS.filter((row) => row.provider === contractedProvider);
+  const visiblePublicationProviders = PUBLICATION_PROVIDERS.filter((row) => row.provider === contractedProvider);
   const [items, setItems] = useState<CatalogItem[]>([]);
-  const [draft, setDraft] = useState<Draft>(emptyDraft);
+  const [draft, setDraft] = useState<Draft>(() => ({ ...emptyDraft(), category: contractedProvider }));
   const [editingId, setEditingId] = useState<string | null>(null);
   const [formOpen, setFormOpen] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -209,7 +212,7 @@ export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Vo
   const [pendingPublish, setPendingPublish] = useState<PublicationProvider | "">("");
   const [publicationError, setPublicationError] = useState("");
   const [publicationNotice, setPublicationNotice] = useState("");
-  const [importProvider, setImportProvider] = useState<PublicationProvider>("ASAAS");
+  const [importProvider, setImportProvider] = useState<PublicationProvider>(contractedProvider);
   const [importPreview, setImportPreview] = useState<ImportPreview | null>(null);
   const [pendingImport, setPendingImport] = useState<ImportCandidate | null>(null);
   const [importBusy, setImportBusy] = useState(false);
@@ -449,7 +452,7 @@ export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Vo
       publicImageUrl: item.publicImageUrl || "",
       publicLink: item.publicLink || "",
       active: item.active !== false,
-      category: item.category || "ASAAS",
+      category: item.category || contractedProvider,
     });
     setFormOpen(true);
     setError("");
@@ -460,7 +463,7 @@ export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Vo
     if (!canManage) return;
     appliedEditId.current = "";
     setEditingId(null);
-    setDraft(emptyDraft());
+    setDraft({ ...emptyDraft(), category: contractedProvider });
     setFormOpen(true);
     setError("");
     setNotice("");
@@ -483,7 +486,7 @@ export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Vo
       publicImageUrl: item.publicImageUrl || "",
       publicLink: item.publicLink || "",
       active: item.active !== false,
-      category: item.category || "ASAAS",
+      category: item.category || contractedProvider,
     });
     setFormOpen(true);
     setExpandedId("");
@@ -492,7 +495,7 @@ export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Vo
   }
 
   function resetDraft() {
-    setDraft(emptyDraft());
+    setDraft({ ...emptyDraft(), category: contractedProvider });
     setEditingId(null);
   }
 
@@ -523,7 +526,7 @@ export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Vo
         publicImageUrl: draft.publicImageUrl.trim(),
         publicLink: draft.publicLink.trim(),
         active: draft.active,
-        category: draft.category.trim() || "ASAAS",
+        category: draft.category.trim() || contractedProvider,
       };
       if (editingId) await api(`/api/backend/catalog/${encodeURIComponent(editingId)}`, { method: "PUT", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
       else await api("/api/backend/catalog", { method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(payload) });
@@ -595,8 +598,8 @@ export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Vo
     <section data-testid="catalog-settings-finance-provider" className={compactProviderTw} aria-labelledby="catalog-finance-title">
       <label className={fieldTw}>
         <span id="catalog-finance-title" className="text-asaas-label font-extrabold text-ink">Plataforma de pagamento preferida</span>
-        <select className={inputTw} aria-label="Sistema financeiro do catálogo" value={financeProvider?.selected || "ASAAS"} disabled={!canManage || financeBusy || !financeProvider} onChange={(event) => void saveFinanceProvider(event.target.value)}>
-          {CATALOG_PAYMENT_PROVIDERS.map(({ provider, label }) => <option key={provider} value={provider}>{label}{financeProvider && !financeProvider.options.some((option) => option.provider === provider) ? " (não configurada)" : ""}</option>)}
+        <select className={inputTw} aria-label="Sistema financeiro do catálogo" value={financeProvider?.selected || contractedProvider} disabled={!canManage || financeBusy || !financeProvider} onChange={(event) => void saveFinanceProvider(event.target.value)}>
+          {visibleCatalogProviders.map(({ provider, label }) => <option key={provider} value={provider}>{label}{financeProvider && !financeProvider.options.some((option) => option.provider === provider) ? " (não configurada)" : ""}</option>)}
         </select>
       </label>
       <div className="grid gap-1">
@@ -620,7 +623,7 @@ export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Vo
         <p className={noteTw}>{publication?.notice || "Publicar cria um objeto real na plataforma. Configuração salva, token ou link não provam que a vitrine está no ar."}</p>
       </div>
       {publication ? <div className="grid gap-2" data-testid="catalog-publication-status">
-        {PUBLICATION_PROVIDERS.map(({ provider, label, verb }) => {
+        {visiblePublicationProviders.map(({ provider, label, verb }) => {
           const state = publication.providers.find((entry) => entry.provider === provider);
           const status = state?.status || "NOT_PUBLISHED";
           return <div key={provider} className="grid gap-2 rounded-token-sm border border-gray-200 bg-zinc-100 p-2" data-provider={provider} data-status={status}>
@@ -647,12 +650,12 @@ export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Vo
       </div> : null}
       <div className={formTw} data-testid="catalog-publication-import">
         <h4 className="m-0 text-small font-extrabold text-ink">Importar itens criados nas plataformas</h4>
-        <p className={noteTw}>A importação traz apenas dados básicos. Descrição pública, imagem pública, link público, SKU, unidade e categoria continuam sendo preenchidos na Véxora.</p>
+        <p className={noteTw}>A importação traz apenas dados básicos. Descrição pública, imagem pública, link público, SKU, unidade e categoria continuam sendo preenchidos nesta empresa.</p>
         <div className={toolbarTw}>
           <label className={fieldTw}>
             <span>Plataforma de origem</span>
             <select className={inputTw} data-testid="catalog-import-provider" value={importProvider} disabled={importBusy} onChange={(event) => { setImportProvider(event.target.value as PublicationProvider); setImportPreview(null); }}>
-              {PUBLICATION_PROVIDERS.map(({ provider, label }) => <option key={provider} value={provider}>{label}</option>)}
+              {visiblePublicationProviders.map(({ provider, label }) => <option key={provider} value={provider}>{label}</option>)}
             </select>
           </label>
           <div className="flex items-end"><button type="button" className={subtleButtonTw} disabled={!canManage || importBusy} onClick={() => void loadImportPreview(importProvider)}>Buscar itens</button></div>
@@ -738,7 +741,7 @@ export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Vo
           <label className={fieldTw}><span>Moeda</span><input className={inputTw} maxLength={3} value={draft.currency} onChange={(event) => setDraft((current) => ({ ...current, currency: event.target.value }))} /></label>
           <label className={fieldTw}><span>Unidade</span><input className={inputTw} maxLength={10} value={draft.unit} onChange={(event) => setDraft((current) => ({ ...current, unit: event.target.value }))} /></label>
           <label className={fieldTw}><span>SKU</span><input className={inputTw} maxLength={80} value={draft.sku} onChange={(event) => setDraft((current) => ({ ...current, sku: event.target.value }))} /></label>
-          <label className={fieldTw}><span>Categoria</span><input className={inputTw} maxLength={80} value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))} /><small className="font-normal">Use <strong>ASAAS</strong> para este item aparecer nas listagens do Asaas e em Nova assinatura. O Catálogo serve a todas as plataformas.</small></label>
+          <label className={fieldTw}><span>Categoria</span><input className={inputTw} maxLength={80} value={draft.category} onChange={(event) => setDraft((current) => ({ ...current, category: event.target.value }))} /><small className="font-normal">Use a categoria do provedor contratado para este item aparecer nas listagens financeiras desta empresa.</small></label>
         </div>
         <div className={fieldTw}>
           <span>Imagem do item</span>

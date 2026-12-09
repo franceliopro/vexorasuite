@@ -23,11 +23,34 @@ describe('company onboarding and switching',()=>{
   expect(root.assistant.agents.some((a:any)=>String(a.instructions||'').includes('não há equipe de atendimento humano'))).toBe(true);
   expect(Object.keys(root.businessFlows)).toHaveLength(1);
   for(const flow of Object.values(root.businessFlows) as any[])expect(flow.draft.steps.some((s:any)=>s.action==='human.handoff')).toBe(false);
+  expect(root.automationControls).toBeUndefined();
   expect(root.assistant.agents).toHaveLength(7);expect(root.assistant.agents.some((a:any)=>a.id==='vexora:web-designer')).toBe(true);expect(root.assistant.enabled).toBe(false);
   expect(root.google).toBeUndefined();expect(root.asaas).toBeUndefined();
   const saved:any={$queryRaw:jest.fn(),tenant:{findUniqueOrThrow:jest.fn(async()=>({integrations:root})),update:jest.fn()}};
   const db:any={$transaction:(fn:any)=>fn(saved)};
   await expect(new AssistantController(db,{} as any,{} as any,{} as any).save({user:{role:'OWNER',tenantId:randomUUID()}} as any,root.assistant)).resolves.toMatchObject({enabled:false});
+ });
+ it('prepares the academic school profile (Faeter) without agency departments',async()=>{
+  const tx:any={department:{create:jest.fn(async({data})=>({id:randomUUID(),...data}))},departmentMember:{create:jest.fn()},crmPipeline:{create:jest.fn(async()=>({id:randomUUID()}))},internalWorkflow:{create:jest.fn(async()=>({id:randomUUID()}))},tenant:{update:jest.fn()}};
+  await provisionCompany(tx,{id:randomUUID()},randomUUID(),'school',randomUUID());
+  expect(tx.department.create).not.toHaveBeenCalled();
+  expect(tx.crmPipeline.create).not.toHaveBeenCalled();
+  expect(tx.internalWorkflow.create).not.toHaveBeenCalled();
+  const root=tx.tenant.update.mock.calls[0][0].data.integrations;
+  expect(root.onboarding.segmentId).toBe('school');
+  expect(root.segment).toHaveProperty('id','school');
+  expect(root.segment.vocabulary.secretaria).toBe('secretaria acadêmica');
+  expect(root.segment.vocabulary).not.toHaveProperty('instrumento');
+  const preset=root.businessPresets['segment:school'];
+  expect(preset.modules).toEqual(expect.arrayContaining(['SCHOOL','INBOX','FINANCE','AUTOMATION','CHANNELS']));
+  expect(preset.modules).not.toEqual(expect.arrayContaining(['CRM','MARKETING','SITES']));
+  expect(root.assistant.enabled).toBe(true);
+  expect(root.automationControls).toEqual({enabled:true,chatbot:true,ai:true});
+  expect(root.assistant.agents.some((a:any)=>a.name==='Assistente da secretaria'&&a.enabled===true)).toBe(true);
+  expect(root.assistant.agents.some((a:any)=>String(a.instructions||'').includes('secretaria acadêmica'))).toBe(true);
+  expect(Object.keys(root.businessFlows)).toEqual(['segment:school']);
+  expect(root.businessFlows['segment:school'].draft.name).toBe('Secretaria acadêmica');
+  expect(root.google).toBeUndefined();expect(root.asaas).toBeUndefined();expect(root.infinitepay).toBeUndefined();
  });
  it('refuses switching to a company outside the users owner memberships',async()=>{
   const db:any={membership:{findFirst:jest.fn(async()=>null)}},jwt:any={signAsync:jest.fn()};
@@ -49,7 +72,7 @@ describe('company onboarding and switching',()=>{
  it('lists only active companies owned by the current user',async()=>{
   const userId=randomUUID(),db:any={membership:{findMany:jest.fn(async()=>[])}};
   await new AuthService(db,{} as any).companies(userId);
-  expect(db.membership.findMany.mock.calls[0][0].where).toEqual({userId,role:'OWNER',user:{isActive:true},tenant:{status:'ACTIVE'}});
+  expect(db.membership.findMany.mock.calls[0][0].where).toEqual({userId,role:'OWNER',isActive:true,user:{isActive:true},tenant:{status:'ACTIVE'}});
  });
 });
 
@@ -62,14 +85,29 @@ describe('multiple platforms inside one client company',()=>{
   expect(departments.filter((d:any)=>d.routingCategory==='FINANCE').map((d:any)=>d.routingPlatform)).toEqual(['Link','Ceeb Vision','Rastreabem']);
   expect(departments.filter((d:any)=>d.routingCategory==='SUPPORT')).toHaveLength(3);
   const root=tx.tenant.update.mock.calls[0][0].data.integrations;
-  for(const value of Object.values(root.businessFlows) as any[]){for(const step of value.draft.steps.filter((s:any)=>s.action==='human.handoff'))expect(departments.some((d:any)=>d.key===JSON.parse(step.config).departmentKey)).toBe(true);}
+  for(const value of Object.values(root.businessFlows) as any[]){for(const step of value.draft.steps.filter((s:any)=>s.action==='human.handoff')){const config=JSON.parse(step.config);expect(config.targetMode==='PLATFORM'
+    ? departments.some((d:any)=>d.routingCategory===config.routingCategory&&d.routingPlatform===config.routingPlatform)
+    : departments.some((d:any)=>d.key===config.departmentKey)).toBe(true);}}
+  // Triagem setor->plataforma nasce como draft publicável, não ativada.
+  expect(root.businessFlows['segment:vehicle-tracking'].draft.name).toBe('Triagem de atendimento');
  });
 });
 
 describe('segment-scoped entitlements',()=>{
  it('grants SCHOOL only to the segment that contracts it',()=>{
-  expect(entitlementsForSegment(null,'music-school')).toMatchObject({modules:expect.arrayContaining(['SCHOOL','INBOX','CALENDAR'])});
-  expect(entitlementsForSegment(null,'vehicle-tracking')).toBeNull();
+  const fermata=entitlementsForSegment(null,'music-school') as any;
+  expect(fermata.modules).toEqual(expect.arrayContaining(['SCHOOL','CALENDAR','FINANCE','AUTOMATION','SETTINGS']));
+  expect(fermata.modules).not.toEqual(expect.arrayContaining(['CRM','MARKETING','SITES','TASKS']));
+  expect((entitlementsForSegment(null,'vehicle-tracking') as any).modules).toEqual(['INBOX','FINANCE','AUTOMATION','CHANNELS','SETTINGS']);
   expect(entitlementsForSegment({modules:['INBOX','CRM'],bots:2},'music-school')).toMatchObject({modules:expect.arrayContaining(['INBOX','CRM','SCHOOL','SETTINGS']),bots:2});
+ });
+ it('materializes only the contracted academic modules for school (Faeter)',()=>{
+  const faeter=entitlementsForSegment(null,'school') as any;
+  expect(faeter.modules).toEqual(['SCHOOL','INBOX','CALENDAR','FINANCE','AUTOMATION','CHANNELS','SETTINGS']);
+  expect(faeter.finance).toBe(true);
+  expect(faeter.crm).toBe(false);
+  const withPlan=entitlementsForSegment({modules:['INBOX'],paymentProvider:'INFINITEPAY'},'school') as any;
+  expect(withPlan.modules).toEqual(expect.arrayContaining(['INBOX','SCHOOL','FINANCE','SETTINGS']));
+  expect(withPlan.paymentProvider).toBe('INFINITEPAY');
  });
 });

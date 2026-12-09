@@ -5,6 +5,7 @@ import fs from "node:fs";
 const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
 const component = read("src/app/catalog-settings.tsx");
 const home = read("src/app/page.tsx");
+const navigationAccess = read("src/lib/navigation-access.ts");
 const settings = read("src/app/settings-catalog.tsx");
 const picker = read("src/app/catalog-image-picker.tsx");
 const finance = read("src/app/finance-workspace.tsx");
@@ -20,13 +21,13 @@ test("a gestão do catálogo respeita OWNER e ADMIN", () => {
   assert.match(component, /canManage: boolean/);
   assert.match(component, /if \(!canManage\) return/);
   assert.match(component, /Somente OWNER e ADMIN podem alterar o catálogo/);
-  assert.match(home, /<CatalogSettings canManage=\{canManage\} initialItemId=\{catalogEditId\} backLabel=\{catalogBackLabel\} onBack=\{closeCatalog\} \/>/);
+  assert.match(home, /<CatalogSettings canManage=\{canManage\} initialItemId=\{catalogEditId\} backLabel=\{catalogBackLabel\} onBack=\{closeCatalog\} paymentProvider=\{effectivePaymentProvider\} \/>/);
   assert.match(home, /const canManage = \["OWNER", "ADMIN"\]/);
 });
 
 test("o Catálogo é um processo próprio na navegação", () => {
-  assert.ok(home.includes('{ label: "Catálogo", icon: "package" }'));
-  assert.ok(home.includes("'Catálogo':'SETTINGS'"));
+  assert.ok(navigationAccess.includes('{ label: "Catálogo", icon: "package" }'));
+  assert.ok(navigationAccess.includes('"Catálogo": { module: "CATALOG"'));
   assert.ok(home.includes('"Catálogo":()=>import("./catalog-settings")'));
   assert.match(home, /active === "Catálogo" \?/);
   assert.match(home, /setActive\("Catálogo"\)/);
@@ -59,10 +60,10 @@ test("os controles do catálogo têm identificadores estáveis", () => {
   }
 });
 
-test("o cadastro cria itens visíveis no Asaas por padrão", () => {
-  assert.match(component, /category: "ASAAS"/);
-  assert.match(component, /category: draft\.category\.trim\(\) \|\| "ASAAS"/);
-  assert.match(component, /Use <strong>ASAAS<\/strong> para este item aparecer/);
+test("o cadastro cria itens na categoria do provedor contratado, sem forçar Asaas", () => {
+  assert.match(component, /category: contractedProvider/);
+  assert.match(component, /category: draft\.category\.trim\(\) \|\| contractedProvider/);
+  assert.match(component, /categoria do provedor contratado/);
   assert.match(component, /safeCatalogImageUrl\(draft\.imageUrl\)/);
 });
 
@@ -214,7 +215,8 @@ test("a preferência financeira é um seletor compacto no Catálogo e não cria 
   }
   assert.match(component, /setFinanceProvider\(await api<FinanceProviderState>\("\/api\/backend\/finance\/catalog-provider"\)\)/);
   assert.doesNotMatch(component, /<details data-testid="catalog-settings-finance-provider"/);
-  assert.match(component, /CATALOG_PAYMENT_PROVIDERS\.map\(\(\{ provider, label \}\)/);
+  assert.match(component, /visibleCatalogProviders\.map\(\(\{ provider, label \}\)/);
+  assert.match(component, /CATALOG_PAYMENT_PROVIDERS\.filter\(\(row\) => row\.provider === contractedProvider\)/);
 });
 
 test("a publicação por plataforma é explícita, tenant-scoped e não inventa links", () => {
@@ -244,7 +246,7 @@ test("a publicação por plataforma é explícita, tenant-scoped e não inventa 
     'body: JSON.stringify({ provider, confirm: true })',
     'body: JSON.stringify({ provider: importProvider, externalId: candidate.externalId, confirm: true })',
     'Nenhuma cobrança, pedido ou envio será executado.',
-    'Descrição pública, imagem pública, link público, SKU, unidade e categoria continuam sendo preenchidos na Véxora.',
+    'Descrição pública, imagem pública, link público, SKU, unidade e categoria continuam sendo preenchidos nesta empresa.',
   ]) {
     assert.ok(component.includes(marker), `perdeu ${marker}`);
   }

@@ -8,7 +8,6 @@ const read = (file) => fs.readFileSync(new URL(file, root), "utf8");
 
 const files = [
   "src/app/alarm-center.tsx",
-  "src/app/dashboard-widgets.tsx",
   "src/app/contact-profile-panel.tsx",
   "src/app/inboxes-management.tsx",
 ];
@@ -153,7 +152,7 @@ test("classes de estado são literais completas, nunca interpolação solta", ()
   }
 });
 
-test("os quatro arquivos mantêm as utilities Tailwind reconhecidas", () => {
+test("os arquivos mantêm as utilities Tailwind reconhecidas", () => {
   const required = {
     "src/app/alarm-center.tsx": [
       "fixed inset-0 grid place-items-center bg-slate-900/90 p-5 backdrop-blur-md",
@@ -162,17 +161,6 @@ test("os quatro arquivos mantêm as utilities Tailwind reconhecidas", () => {
       "grid w-full gap-4.5", "min-h-14 items-center justify-center gap-2.5 rounded-fin-figure",
       "border-slate-700", "bg-slate-800", "text-slate-200", "bg-slate-700", "text-slate-50",
       "shadow-token-sm", "shadow-token-lg",
-    ],
-    "src/app/dashboard-widgets.tsx": [
-      "grid grid-cols-12 gap-4 bg-transparent max-md:grid-cols-1",
-      "col-span-3", "col-span-4", "col-span-5", "max-md:col-span-12",
-      "bg-linear-to-br from-sky-500 via-blue-500 to-indigo-600",
-      "bg-linear-to-br from-blue-50 to-blue-100",
-      "bg-linear-to-br from-violet-50 to-blue-100",
-      "rounded-xl border border-white/40", "bg-white/20", "text-slate-50",
-      "text-blue-700", "text-slate-100", "text-slate-300",
-      "bg-blue-600", "text-amber-300", "grid-cols-7",
-      "role=\"grid\"",
     ],
     "src/app/contact-profile-panel.tsx": [
       "w-13", "h-12 w-12",
@@ -185,8 +173,8 @@ test("os quatro arquivos mantêm as utilities Tailwind reconhecidas", () => {
       "grid-cols-1 gap-3 xl:grid-cols-2", "grid-cols-3", "sm:grid-cols-2",
       "lg:grid-cols-4", "rounded-2xl", "bg-zinc-100", "bg-zinc-200",
       "text-slate-950", "text-slate-600", "bg-blue-50", "text-blue-800",
-      "to-blue-700", "text-blue-700", "border-red-600", "bg-red-100", "border-amber-600",
-      "bg-amber-100", "text-amber-600",
+      "to-blue-700", "text-blue-700", "border-red-600", "bg-red-100", "border-orange-600",
+      "bg-orange-100", "text-orange-600",
     ],
   };
 
@@ -227,24 +215,6 @@ test("alarm-center preserva o contrato de acessibilidade e áudio", () => {
     'method: "PUT"', "FIRED_KEY", "SNOOZED_KEY", "speechSynthesis", "AudioContext",
   ]) {
     assert.ok(source.includes(token), `alarm-center perdeu ${token}`);
-  }
-});
-
-test("dashboard-widgets preserva relógio, clima e calendário", () => {
-  const source = sources.get("src/app/dashboard-widgets.tsx");
-  for (const token of [
-    'aria-label="Relógio e data de hoje"', 'aria-label="Clima agora"',
-    'aria-label="Calendário"', 'aria-label="Seu dia agora"',
-    'aria-label="Definir local do clima"', 'aria-label="Cidade para o clima"',
-    'aria-label="Mês anterior"', 'aria-label="Próximo mês"',
-    "dateTime={now.toISOString()}", 'role="grid"', 'role="columnheader"',
-    'role="gridcell"', "window.setInterval", "window.localStorage",
-    "/api/backend/auth/organization", "geocoding-api.open-meteo.com",
-    "api.open-meteo.com/v1/forecast", "vx:weather-city", "vx:weather-bg",
-    "aria-label=\"Alterar fundo do clima\"", "WEATHER_BACKGROUNDS",
-    "weatherFor", "saveCity", "setCursor",
-  ]) {
-    assert.ok(source.includes(token), `dashboard-widgets perdeu ${token}`);
   }
 });
 

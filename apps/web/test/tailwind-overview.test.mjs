@@ -12,13 +12,12 @@ const theme = read("src/app/theme.css");
 const styles = read("src/app/overview.css");
 const layout = read("src/app/layout.tsx");
 const overview = read("src/app/overview-intelligence.tsx");
-const widgets = read("src/app/dashboard-widgets.tsx");
 const onboarding = read("src/app/onboarding-checklist.tsx");
 const welcome = read("src/app/dashboard-welcome.tsx");
 const page = read("src/app/page.tsx");
 const visualRegression = read("e2e/inbox-visual-regression.mjs");
 const supportCollaboration = read("e2e/support-collaboration-browser.mjs");
-const components = `${overview}\n${widgets}\n${onboarding}`;
+const components = `${overview}\n${onboarding}`;
 
 /** Remove comentários e hooks estáveis antes de procurar classes legadas. */
 const semComentarios = (source) => source
@@ -41,7 +40,6 @@ test("a Visão geral carrega o CSS isolado depois do tema e do legado", () => {
 
 test("não existe nenhuma classe ov-* nos componentes da Visão geral", () => {
   assert.deepEqual(classesLegadas(overview), []);
-  assert.deepEqual(classesLegadas(widgets), []);
   assert.deepEqual(classesLegadas(onboarding), []);
   assert.deepEqual(classesLegadas(page), []);
   assert.doesNotMatch(components, /\bvx-[a-z0-9-]+/);
@@ -114,14 +112,14 @@ test("as utilities da Visão geral continuam presentes no JSX", () => {
     "gap-5", "ov-laptop:grid-cols-1", "sm:grid-cols-1",
     "lg:grid-cols-2", "gap-4", "gap-3", "md:grid-cols-2",
     "sm:grid-cols-2", "grid-cols-3", "mobile-bottom-nav--overview",
-    "min-h-14", "min-h-24", "h-20",
+    "min-h-14", "h-20",
     "w-20", "max-w-md", "max-w-lg", "text-2xl",
-    "text-sm", "text-xs", "text-4xl", "text-base", "text-slate-950", "tracking-widest",
+    "text-sm", "text-xs", "text-base", "text-slate-950", 
     "stroke-blue-600", "transition-all", "duration-300", "transition-colors",
     "duration-200", "ease-out", "transition-colors", "duration-200",
     "rounded-2xl", "rounded-lg", "border-gray-200", "bg-zinc-100",
     "bg-zinc-200", "bg-zinc-300", "bg-blue-50", "bg-blue-600", "bg-blue-700",
-    "text-blue-900", "text-slate-600", "bg-amber-600",
+    "text-blue-900", "text-slate-600", "bg-orange-600",
     "bg-red-100", "text-red-600", "shadow-md", "hover:bg-zinc-200",
     "disabled:cursor-not-allowed", "disabled:opacity-50",
     "md:h-16", "md:w-16", "h-14", "w-14",
@@ -148,8 +146,7 @@ test("o layout da Visão geral usa larguras cheias e colunas equilibradas", () =
   assert.equal(colunasIrma.length, 4, "as quatro seções devem dividir a grade 50/50");
   assert.doesNotMatch(overview, /col-span-2 grid content-start gap-4 rounded-xl/);
 
-  // Widgets em colunas proporcionais (3/4/5) e uma coluna no mobile; onboarding em 2 passos.
-  assert.match(widgets, /<section className="grid grid-cols-12 gap-4 bg-transparent max-md:grid-cols-1"/);
+  // Onboarding em 2 passos.
   assert.match(onboarding, /<ol className="grid grid-cols-1 gap-2\.5 sm:grid-cols-2">/);
 
   // Nenhuma das grades antigas que causavam 4+2 ou colunas estreitas.
@@ -165,7 +162,7 @@ test("a Visão geral usa apenas a paleta documentada mapeada no preset", () => {
   const aliases = /\b(?:bg|text|border|from|to|via|stroke|fill)-(?:surface(?:-\d+)?|ink(?:-secondary|-muted)?|line(?:-strong|-soft|-footer|-hover)?|brand(?:-soft|-ink|-strong|-contrast)?|danger|accent|focus|selection|overlay(?:-soft)?|topbar|hover|sidebar(?:-on|-line|-muted|-text|-thumb)?|success(?:-soft)?|warning(?:-soft)?)\b/;
   // Os alias semânticos são permitidos no cartão dos Primeiros passos, que segue
   // o padrão .card/.tool-box com tokens de superfície, borda e texto.
-  assert.doesNotMatch(`${overview}\n${widgets}`, aliases);
+  assert.doesNotMatch(overview, aliases);
   for (const token of ["rounded-lg border border-line bg-surface", "bg-surface-2", "text-ink", "p-3.5", "dark:bg-slate-800", "dark:bg-sky-400/15 dark:text-sky-400"]) {
     assert.ok(onboarding.includes(token), `o cartão dos Primeiros passos perdeu ${token}`);
   }
@@ -174,37 +171,19 @@ test("a Visão geral usa apenas a paleta documentada mapeada no preset", () => {
   for (const token of [
     "text-slate-950", "text-slate-600", "text-slate-400",
     "bg-zinc-100", "bg-zinc-200", "bg-zinc-300", "border-gray-200",
-    "bg-blue-50", "bg-blue-600", "bg-blue-700", "bg-amber-600",
-    "bg-amber-600", "bg-red-100",
+    "bg-blue-50", "bg-blue-600", "bg-blue-700", "bg-orange-600",
+    "bg-orange-600", "bg-red-100",
   ]) {
     assert.ok(escopo.includes(token), `a Visão geral deve usar ${token}`);
   }
 });
 
-test("o bloco de boas-vindas traz vídeo opcional e atalhos úteis", () => {
-  assert.match(page, /import \{ DashboardWelcome \} from "\.\/dashboard-welcome";/);
-  assert.match(page, /<DashboardWelcome onNavigate=/);
-  for (const token of [
-    'aria-label="Comece por aqui"',
-    'aria-label="Alterar vídeo de boas-vindas"',
-    'aria-label="Link do YouTube do vídeo de boas-vindas"',
-    "Atalhos úteis",
-    "vx:welcome-video", "youtubeEmbed", "youtube.com/embed/",
-    "Abrir atendimento", "CRM comercial", "Relatórios", "Documentos",
-    "bg-sky-400/20 text-sky-700", "bg-violet-400/20 text-violet-700",
-    "bg-amber-400/20 text-amber-700", "bg-emerald-400/20 text-emerald-700",
-  ]) {
-    assert.ok(welcome.includes(token), `o bloco de boas-vindas perdeu ${token}`);
-  }
-  assert.doesNotMatch(welcome, /\[[a-z-]+:\s*[^]\s]+\]/);
-  assert.doesNotMatch(welcome, /className=\{`/);
+test("Visão geral sem Conheça/Triagem inicial", () => {
+  assert.doesNotMatch(page, /DashboardWelcome|OnboardingChecklist/);
 });
 
 test("as seções da Visão geral são planas e os blocos de boas-vindas ficam lado a lado", () => {
   assert.ok(page.includes('const pageHeadingTw="flex flex-wrap items-start justify-between gap-4 bg-transparent hover:bg-transparent"'));
-  assert.ok(page.includes('const [welcomeExpanded, setWelcomeExpanded] = useState(false);'));
-  assert.ok(page.includes('welcomeExpanded ? "grid w-full gap-4 bg-transparent hover:bg-transparent lg:grid-cols-1" : "grid w-full gap-4 bg-transparent hover:bg-transparent lg:grid-cols-2"'));
-  assert.ok(page.includes('<OnboardingChecklist profile={segmentProfile} onNavigate={(target) => { preloadWorkspace(target); setActive(target); setMenuOpen(false); }} onDismiss={() => setWelcomeExpanded(true)} />'));
   assert.ok(page.includes('{isOverview && !schoolProfile ? <section className={pageHeadingTw}>'));
   assert.ok(page.includes('<div className="bg-transparent"><h1>{greeting+'));
 
@@ -217,10 +196,9 @@ test("as seções da Visão geral são planas e os blocos de boas-vindas ficam l
     assert.ok(source.includes("dark:border-slate-800 dark:bg-slate-900"), `a seção ${label} não tem borda de card no dark`);
   }
 
-  // As grades de widgets e de inteligência são transparentes: quem pinta fundo
-  // é o card filho, nunca a grade intermediária.
+  // A grade de inteligência é transparente: quem pinta fundo é o card filho,
+  // nunca a grade intermediária.
   for (const [source, label, classes] of [
-    [widgets, 'aria-label="Seu dia agora"', "grid grid-cols-12 gap-4 bg-transparent max-md:grid-cols-1"],
     [overview, 'aria-label="Inteligência da operação"', "grid grid-cols-2 gap-5 bg-transparent ov-laptop:grid-cols-1"],
   ]) {
     assert.ok(source.includes(label), `a seção ${label} perdeu o rótulo`);
@@ -240,26 +218,12 @@ test("as seções da Visão geral são planas e os blocos de boas-vindas ficam l
   assert.doesNotMatch(onboarding, /dark:bg-slate-800 dark:text-blue-300/);
 });
 
-test("o relógio mantém o fundo claro em todos os temas", () => {
-  const clock = widgets.match(/function ClockWidget\(\)[\s\S]*?\n\}/)?.[0] ?? "";
-  assert.ok(clock.includes('aria-label="Relógio e data de hoje"'));
-  assert.ok(clock.includes("bg-linear-to-br from-blue-50 to-blue-100"));
-  assert.ok(clock.includes("text-blue-700"));
-  assert.doesNotMatch(clock, /indigo-|dark:from-slate-900|dark:to-slate-900|dark:text-blue-200|dark:text-slate-300/);
-  assert.ok(clock.includes("border-gray-200"), "a borda usa a linha do tema");
-});
-
-test("linhas divisórias fecham cabeçalhos, gráficos e calendário da Visão geral", () => {
+test("linhas divisórias fecham cabeçalhos e gráficos da Visão geral", () => {
   assert.ok(overview.includes("border-b border-gray-200"), "Inteligência perdeu a linha do cabeçalho no claro");
   assert.ok(overview.includes("dark:border-slate-800"), "Inteligência perdeu a linha no dark");
-  assert.ok(widgets.includes("border-b border-purple-200"), "widgets perdeu a linha do cabeçalho no claro");
-  assert.ok(widgets.includes("dark:border-slate-700"), "widgets perdeu a linha no dark");
   assert.ok(overview.includes("grid min-w-0 gap-3 border-b border-gray-200 pb-3 dark:border-slate-800"));
   assert.ok(overview.includes("grid min-w-0 content-start gap-1.5 border-b border-gray-200 pb-3 dark:border-slate-800"));
   assert.ok(overview.includes("border-b border-gray-200 pb-2.5 last:border-b-0 dark:border-slate-800"));
-  assert.ok(widgets.includes("border-b border-purple-200 pb-1"));
-  assert.ok(widgets.includes("border-b border-purple-100"));
-  assert.ok(widgets.includes("border-t border-purple-200 pt-2.5"));
 });
 
 test("nenhuma classe da Visão geral termina em -card nem herda .content-card", () => {

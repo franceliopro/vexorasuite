@@ -1,10 +1,19 @@
-import { allowedModulesOf, paymentProviderOf, preservePaymentProvider, resolveEntitlements, withPaymentProvider } from "./entitlements";
+import { allowedModulesOf, paymentProviderForSegment, paymentProviderOf, preservePaymentProvider, resolveEntitlements, withPaymentProvider } from "./entitlements";
 
 describe("plataforma de pagamento por empresa", () => {
   it("usa Asaas como padrão recomendado quando nada foi escolhido", () => {
     expect(paymentProviderOf(null)).toBe("ASAAS");
     expect(paymentProviderOf({ paymentProvider: "asaas" })).toBe("ASAAS");
     expect(paymentProviderOf({ paymentProvider: "infinitepay" })).toBe("INFINITEPAY");
+  });
+
+  it("escola acadêmica existente sem provedor explícito usa InfinitePay, nunca Asaas", () => {
+    expect(paymentProviderForSegment({}, "school")).toBe("INFINITEPAY");
+    expect(paymentProviderForSegment(null, "school")).toBe("INFINITEPAY");
+    expect(paymentProviderForSegment({ paymentProvider: "ASAAS" }, "school")).toBe("INFINITEPAY");
+    expect(paymentProviderForSegment({ paymentProvider: "STRIPE" }, "school")).toBe("STRIPE");
+    expect(paymentProviderForSegment({}, "music-school")).toBe("ASAAS");
+    expect(paymentProviderForSegment({}, null)).toBe("ASAAS");
   });
 
   it("mantém SCHOOL fora da Véxora e dos snapshots padrão", () => {

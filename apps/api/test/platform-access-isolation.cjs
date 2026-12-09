@@ -40,7 +40,8 @@ async function main(){
   const changed=await auth.changePassword(owner.id,tenantId,{currentPassword:firstReset.temporaryPassword,newPassword:'Abc1234@'});
   assert.equal(changed.user.mustChangePassword,false);
   await assert.rejects(()=>allow(login.accessToken,'/api/auth/me'),/sessão foi encerrada/);
-  await allow(changed.accessToken,'/api/contacts');
+  await allow(changed.accessToken,'/api/conversations');
+  await assert.rejects(()=>allow(changed.accessToken,'/api/contacts'),/não está habilitado/);
   await team.access(request,owner.id,{modules:['INBOX','CRM'],departmentIds:[],deniedModules:['WORDPRESS']});
   await assert.rejects(()=>allow(changed.accessToken,'/api/wordpress/sites'),/não está habilitado/);
   await assert.rejects(()=>team.access({user:{sub:owner.id,tenantId,role:'ADMIN',isPlatformAdmin:false,allowedModules:['SETTINGS']}},owner.id,{modules:[],departmentIds:[],deniedModules:[]}),/acessos administrativos/);

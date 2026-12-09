@@ -14,6 +14,9 @@ function setup(overrides: Record<string,unknown> = {}) {
  return {service:new IntelligenceRuntimeService(prisma,events,waha,zernio,{generate:jest.fn()} as any),tx,prisma,events,waha,zernio,channel:{id:'channel',tenantId:'tenant',provider:'WAHA'} as any,conversation,inbound,published,flow};
 }
 describe('Intelligence runtime',()=>{
+ const originalOpenRouterKey=process.env.OPENROUTER_API_KEY;
+ beforeAll(()=>{process.env.OPENROUTER_API_KEY='test-router-key';});
+ afterAll(()=>{if(originalOpenRouterKey===undefined)delete process.env.OPENROUTER_API_KEY;else process.env.OPENROUTER_API_KEY=originalOpenRouterKey;});
  it.each(['2','Financeiro'])('routes the WhatsApp menu response %s to the same destination', async response => {
   const x = setup();
   x.flow.steps = [
@@ -48,15 +51,13 @@ describe('Intelligence runtime',()=>{
   { permission: true, finance: false, provider: 'INFINITEPAY', status: 'PAID', expected: 'Vou conferir.' },
  ])('limits agent payment queries to enabled Finance access (%j)', async ({ permission, finance, provider, status, expected }) => {
   const x = setup({ botState: { flow: 'INTELLIGENCE', revision: 'r1', stepId: 'menu', variables: {} } });
-  const originalOllamaOrigin = process.env.OLLAMA_BASE_URL;
-  process.env.OLLAMA_BASE_URL = 'http://localhost:11434';
   try {
    x.tx.auditLog.count = jest.fn().mockResolvedValue(0);
    x.tx.payment = { findFirst: jest.fn().mockResolvedValue({ status }) };
    x.tx.tenant.findUniqueOrThrow.mockResolvedValue({
     name: 'Empresa', entitlements: { modules: finance ? ['FINANCE'] : ['AUTOMATION'], finance },
     integrations: { intelligencePublished: x.published, assistant: { enabled: true, agents: [{
-     id: 'sales', enabled: true, bindings: { inboxes: ['channel'] }, llm: { provider: 'ollama', model: 'test' },
+     id: 'sales', enabled: true, bindings: { inboxes: ['channel'] }, llm: { provider: 'openrouter', model: 'openrouter/free' },
      allowedActions: permission ? ['payment.status'] : [],
     }] } },
    });
@@ -77,8 +78,6 @@ describe('Intelligence runtime',()=>{
    }));
    expect(x.tx.message.create).toHaveBeenCalledWith({ data: expect.objectContaining({ content: expected }) });
   } finally {
-   if (originalOllamaOrigin === undefined) delete process.env.OLLAMA_BASE_URL;
-   else process.env.OLLAMA_BASE_URL = originalOllamaOrigin;
   }
  });
 
@@ -158,8 +157,6 @@ describe('Intelligence runtime',()=>{
   { allowed: false, busy: [], expected: 'Vou conferir.' },
  ])('uses the real calendar result only for agents with explicit permission (%j)', async ({ allowed, busy, expected }) => {
   const x = setup({ departmentId: 'support', botState: { flow: 'INTELLIGENCE', revision: 'r1', stepId: 'menu', variables: {} } });
-  const originalOllamaOrigin = process.env.OLLAMA_BASE_URL;
-  process.env.OLLAMA_BASE_URL = 'http://localhost:11434';
   const fetchMock = jest.spyOn(globalThis, 'fetch').mockResolvedValue(new Response(JSON.stringify({ calendars: { team: { busy } } })));
   try {
    x.tx.auditLog.count = jest.fn().mockResolvedValue(0);
@@ -167,7 +164,7 @@ describe('Intelligence runtime',()=>{
    x.tx.tenant.findUniqueOrThrow.mockResolvedValue({
     name: 'Empresa', entitlements: { modules: ['CALENDAR'] },
     integrations: { intelligencePublished: x.published, assistant: { enabled: true, agents: [{
-     id: 'sales', enabled: true, bindings: { inboxes: ['channel'] }, llm: { provider: 'ollama', model: 'test' },
+     id: 'sales', enabled: true, bindings: { inboxes: ['channel'] }, llm: { provider: 'openrouter', model: 'openrouter/free' },
      allowedActions: allowed ? ['calendar.availability'] : [],
     }] } },
    });
@@ -188,8 +185,6 @@ describe('Intelligence runtime',()=>{
    expect(x.tx.message.create).toHaveBeenCalledWith({ data: expect.objectContaining({ content: expect.stringContaining(expected) }) });
   } finally {
    fetchMock.mockRestore();
-   if (originalOllamaOrigin === undefined) delete process.env.OLLAMA_BASE_URL;
-   else process.env.OLLAMA_BASE_URL = originalOllamaOrigin;
   }
  });
 
@@ -579,5 +574,34 @@ describe('AI generated preferred-name and triage flow',()=>{
   await x.service.receive(x.channel, 'conversation', 'inbound');
   const sent = x.tx.message.create.mock.calls.map(([call]: any[]) => call.data.content as string);
   expect(sent).toContain('Item do catálogo indisponível. Escolha outro item ou fale com um atendente.');
+ });
+
+ it('IA attachment alone never runs a chatbot flow: human queue, no automatic reply', async () => {
+  const x=setup(); x.tx.channelAttachment.findMany.mockResolvedValue([{service:'IA',attached:true}]);
+  await expect(x.service.receive(x.channel,'conversation','inbound')).resolves.toBe(true);
+  expect(x.tx.channelAttachment.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{channelConnectionId:'channel',channelConnection:{tenantId:'tenant',isActive:true}}}));
+  expect(x.tx.conversation.update).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({handlingMode:'HUMAN'})}));
+  expect(x.tx.message.create).not.toHaveBeenCalled(); expect(x.waha.sendText).not.toHaveBeenCalled();
+ });
+ it('company chatbot switch off queues human without automatic reply', async () => {
+  const x=setup(); x.tx.tenant.findUniqueOrThrow.mockResolvedValue({name:'Empresa',integrations:{intelligencePublished:x.published,automationControls:{chatbot:false}}});
+  await expect(x.service.receive(x.channel,'conversation','inbound')).resolves.toBe(true);
+  expect(x.tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({details:expect.objectContaining({reason:'automation_disabled'})})}));
+  expect(x.tx.message.create).not.toHaveBeenCalled();
+ });
+ it('channel from another tenant or inactive never runs automation', async () => {
+  const x=setup(); x.tx.channelConnection={findFirst:jest.fn().mockResolvedValue(null)};
+  await expect(x.service.receive(x.channel,'conversation','inbound')).resolves.toBe(true);
+  expect(x.tx.channelConnection.findFirst).toHaveBeenCalledWith(expect.objectContaining({where:{id:'channel',tenantId:'tenant',isActive:true}}));
+  expect(x.tx.message.create).not.toHaveBeenCalled(); expect(x.waha.sendText).not.toHaveBeenCalled();
+ });
+ it('human trigger queues human and disabled trigger does not start the flow', async () => {
+  const x=setup(); x.flow.triggers=[{kind:'keyword',keyword:'humano',action:'human'}]; x.inbound.content='humano';
+  await x.service.receive(x.channel,'conversation','inbound');
+  expect(x.tx.conversation.update).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({handlingMode:'HUMAN'})}));
+  expect(x.tx.message.create).not.toHaveBeenCalled();
+  const y=setup(); y.flow.triggers=[{kind:'message',enabled:false}];
+  await y.service.receive(y.channel,'conversation','inbound');
+  expect(y.tx.message.create).not.toHaveBeenCalled(); expect(y.waha.sendText).not.toHaveBeenCalled();
  });
 });

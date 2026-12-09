@@ -12,7 +12,7 @@ const minutes=(value)=>Math.max(0,Math.floor((Date.now()-new Date(value).getTime
 const messages=[{id:"dddddddd-0001-4000-8000-000000000001",content:"Olá! Quero agendar uma avaliação.",contentType:"text",direction:"INBOUND",status:"RECEIVED",occurredAt:iso(4),senderName:"Francélio"}];
 const conversations=[{id:convId,status:"OPEN",createdAt:iso(220),channel:"WHATSAPP",handlingMode:"BOT",claimedById:null,isOverdue:false,subject:"Agendamento",lastMessageAt:iso(4),priority:null,contact:{id:contactId,name:"Francélio",phone:"5511999990001",metadata:{avatarUrl:"https://example.test/frances.jpg",tags:[{name:"Lead",color:"#FDE68A"}]}},department:null,assignee:null,messages}];
 const overview={openConversations:5,contacts:18,contactsNewWeek:4,activeAgents:3,agentsTotal:5,completedConversations:42,recent:[{id:"rec-1",status:"OPEN",updatedAt:iso(12),createdAt:iso(200),handlingMode:"HUMAN",contact:{name:"Francélio",id:contactId}}],waiting:{total:5,oldestMinutes:2,items:[{id:convId,contactName:"Francélio",contactId,departmentName:"Atendimento",channel:"WHATSAPP",waitingMinutes:2}]},team:[{id:userId,name:"Chefão",initials:"CH",openCount:3,loadPercent:60,departmentName:"Atendimento",presence:"active"}],hourly:{labels:["8h","12h","18h"],values:[2,5,3],average:[2,3,2],peakIndex:1,peakValue:5},topics:[{label:"Agendamento",count:8,percent:60}],channels:[{label:"WhatsApp",count:9,percent:90}],kpis:{resolvedByAi:11,resolvedByAiPercent:26,revenue:12400.5,payments:31,firstResponseSeconds:95}};
-const config={name:"Véxora",wakeWord:"Olá Véxora",enabled:true,dailyAiLimit:100,agents:[],stt:{provider:"browser",model:"browser"},tts:{provider:"browser",model:"browser"},llm:{provider:"ollama",model:"qa-local",tier:"Econômico"},companyRules:"Use as informações aprovadas.",companyKnowledge:"Atendemos de segunda a sexta.",knowledgeDocuments:[]};
+const config={name:"Véxora",wakeWord:"Olá Véxora",enabled:true,dailyAiLimit:100,agents:[],stt:{provider:"browser",model:"browser"},tts:{provider:"browser",model:"browser"},llm:{provider:"openrouter",model:"openrouter/free",tier:"Econômico"},companyRules:"Use as informações aprovadas.",companyKnowledge:"Atendemos de segunda a sexta.",knowledgeDocuments:[]};
 const supportSettings={fields:[{key:"asset",label:"Equipamento"}],helpMinutes:45,escalationMinutes:15,replyMinutes:20};
 const departmentId="eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee";
 let submitted;
@@ -360,10 +360,10 @@ try{
    return {x:Math.round(frame.x),y:Math.round(frame.y),width:Math.round(frame.width),height:Math.round(frame.height)};
   }).toEqual({x:0,y:0,width,height:700});
   const fields=dialog.getByRole("region",{name:"Campos do modelo"});
-  for (let i=0;i<8;i++) await fields.getByRole("button",{name:"Adicionar variável"}).click();
+  await expect(fields.getByText("Como fazer",{exact:true})).toBeVisible();
+  for (let i=0;i<8;i++) await fields.getByRole("button",{name:"Cláusula",exact:true}).click();
   await fields.evaluate(el=>{el.scrollTop=el.scrollHeight});
   await expect.poll(()=>fields.evaluate(el=>el.scrollTop)).toBeGreaterThan(0);
-  await expect(fields.getByRole("textbox",{name:"Conteúdo do modelo"})).toBeInViewport();
   await expect(dialog.getByRole("button",{name:"Salvar modelo"})).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect(dialog).toHaveCount(0);

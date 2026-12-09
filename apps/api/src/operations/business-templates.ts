@@ -1,4 +1,5 @@
 import { RuntimeFlow } from '../ai/flow-runtime';
+import { buildVehicleTrackingTriageFlow } from './rastreabem-bot';
 export const DEPARTMENT_PRESETS = {
  FINANCE: {name:'Financeiro',modules:['INBOX','CRM','FINANCE','TASKS'],category:'FINANCE'},
  SUPPORT: {name:'Suporte',modules:['INBOX','CRM','TASKS'],category:'SUPPORT'},
@@ -30,35 +31,21 @@ export type SegmentProfile = {
   navigation: { section: string; items: SegmentNavItem[] }[];
 };
 export const SEGMENTS: Segment[] = [
- {id:'vehicle-tracking',name:'Rastreamento veicular',requests:['Suporte ao rastreador','Instalação e manutenção','Planos e contratação'],guidance:'Identifique veículo e plataforma. Encaminhe incidentes urgentes à equipe. Nunca execute bloqueio ou desbloqueio sem autorização e integração validada.'},
+ {id:'vehicle-tracking',name:'Rastreamento veicular',requests:['Suporte ao rastreador','Instalação e manutenção','Planos e contratação'],guidance:'Identifique veículo e plataforma. Encaminhe incidentes urgentes à equipe. Nunca execute bloqueio ou desbloqueio sem autorização e integração validada.',modules:['INBOX','FINANCE','AUTOMATION','CHANNELS','SETTINGS']},
   {id:'music-school',name:'Aulas particulares',requests:['Consultar débito','Consultar aulas','Consultar inadimplência','Regras da escola'],guidance:'Escola em modo solo: o dono também é professor. Responda somente rotina com dados cadastrados e confirmados. Não encaminhe a atendente humano, não prometa pagamento, envio, publicação ou cancelamento e não invente disponibilidade.',modules:['SCHOOL','CALENDAR','FINANCE','AUTOMATION','SETTINGS'],vocabulary:{aluno:'aluno',responsavel:'responsável',matricula:'matrícula',presenca:'presença',instrumento:'instrumento',professor:'professor',aula:'aula',mensalidade:'mensalidade',planoDeAula:'plano de aula',diarioDeClasse:'diário de classe',inadimplencia:'inadimplência'}},
- {id:'aesthetics',name:'Clínica de estética',requests:['Avaliação','Agendamento','Procedimentos'],guidance:'Informe serviços cadastrados e encaminhe avaliação à equipe habilitada.'},
- {id:'medical',name:'Clínica médica',requests:['Agendar consulta','Convênios','Retorno'],guidance:'Colete somente os dados necessários ao agendamento. Encaminhe dúvidas clínicas ao profissional responsável.'},
- {id:'barbershop',name:'Barbearia',requests:['Agendar horário','Serviços e preços','Profissionais'],guidance:'Consulte serviço, profissional e disponibilidade antes de confirmar.'},
- {id:'school',name:'Escola',requests:['Matrículas','Secretaria','Cursos e turmas'],guidance:'Identifique responsável e turma. Não exponha dados de alunos a terceiros.'},
- {id:'legal',name:'Advocacia',requests:['Agendar atendimento','Documentos','Andamento'],guidance:'Faça triagem por área e encaminhe ao advogado. Não prometa resultados ou dê parecer jurídico.'},
- {id:'delivery',name:'Delivery',requests:['Fazer pedido','Acompanhar pedido','Cardápio'],guidance:'Confirme itens, endereço, disponibilidade, taxa e prazo antes de concluir o pedido.'},
- {id:'vehicle-protection',name:'Proteção veicular',requests:['Assistência','Adesão','Eventos e documentos'],guidance:'Identifique associado e veículo. Encaminhe assistência e eventos à equipe responsável.'},
- {id:'clothing',name:'Loja de roupas',requests:['Catálogo','Tamanhos e estoque','Trocas'],guidance:'Consulte estoque, tamanho e política da empresa antes de confirmar venda ou troca.'},
- {id:'footwear',name:'Loja de calçados',requests:['Modelos','Numeração e estoque','Trocas'],guidance:'Consulte numeração, estoque e condições comerciais cadastradas.'},
- {id:'ecommerce',name:'E-commerce',requests:['Produtos','Acompanhar pedido','Trocas e devoluções'],guidance:'Valide identidade antes de revelar dados de pedidos. Consulte estoque e política vigente.'},
- {id:'b2b',name:'B2B',requests:['Solicitar proposta','Compras recorrentes','Pós-venda'],guidance:'Qualifique empresa, volume, prazo e necessidade. Encaminhe propostas ao comercial.'},
- {id:'telephony',name:'Telefonia',requests:['Planos','Suporte à linha','Portabilidade'],guidance:'Identifique linha, titular e serviço. Solicitações técnicas dependem de integração com a operadora.'},
- {id:'dental',name:'Clínica odontológica',requests:['Agendar avaliação','Tratamentos','Convênios'],guidance:'Atenda dúvidas administrativas sobre serviços e agendamentos. Não diagnostique nem recomende tratamento; direcione questões clínicas ao cirurgião-dentista.'},
- {id:'pet-clinic',name:'Clínica veterinária',requests:['Agendar consulta','Vacinas e exames','Emergência'],guidance:'Colete espécie, porte e motivo do contato. Em emergência, oriente contato imediato com a equipe veterinária; não diagnostique.'},
- {id:'restaurant',name:'Restaurante',requests:['Cardápio','Reservas','Pedidos e entrega'],guidance:'Use cardápio, preços, horários, disponibilidade e área de entrega cadastrados. Confirme itens e endereço antes de registrar pedido.'},
- {id:'real-estate',name:'Imobiliária',requests:['Comprar imóvel','Alugar imóvel','Falar com corretor'],guidance:'Qualifique tipo, região, faixa de valor e prazo. Não invente disponibilidade, preço ou condição; encaminhe ao corretor responsável.'},
- {id:'accounting',name:'Contabilidade',requests:['Abertura de empresa','Impostos e obrigações','Atendimento ao cliente'],guidance:'Faça triagem administrativa com base nas informações aprovadas. Não dê parecer contábil ou tributário sem revisão do profissional.'},
- {id:'fitness',name:'Academia e estúdio fitness',requests:['Planos e matrícula','Aulas e horários','Falar com a equipe'],guidance:'Consulte planos, horários e regras cadastradas. Não recomende treino individual ou orientação médica; encaminhe questões de saúde.'},
- {id:'hotel',name:'Hotel e pousada',requests:['Consultar hospedagem','Reservas existentes','Serviços e localização'],guidance:'Confirme datas, hóspedes, acomodação e disponibilidade antes de informar valores ou confirmar reserva.'},
- {id:'auto-repair',name:'Oficina mecânica',requests:['Agendar avaliação','Serviços e orçamento','Acompanhar serviço'],guidance:'Colete veículo, ano, sintoma e preferência de horário. Não diagnostique nem confirme prazo ou orçamento sem validação da oficina.'},
- {id:'insurance',name:'Seguros',requests:['Cotar seguro','Apólice e cobertura','Sinistro e assistência'],guidance:'Faça triagem e encaminhe sinistros com prioridade. Não prometa cobertura ou indenização; confirme sempre nas condições da apólice.'},
- {id:'saas',name:'Software e SaaS',requests:['Dúvida sobre produto','Suporte técnico','Planos e cobrança'],guidance:'Use a documentação aprovada. Solicite passos para reprodução sem pedir senha ou segredo; encaminhe incidentes e cobrança à equipe.'},
- {id:'beauty-salon',name:'Salão de beleza',requests:['Agendar serviço','Serviços e valores','Profissionais'],guidance:'Pergunte serviço, profissional e período preferido. Confirme duração, preço e disponibilidade nas informações cadastradas.'},
- {id:'consulting',name:'Consultoria',requests:['Conhecer serviços','Solicitar proposta','Acompanhar projeto'],guidance:'Entenda objetivo, prazo e escopo desejado. Não prometa resultados; organize contexto e encaminhe ao consultor adequado.'},
- {id:'logistics',name:'Logística e transportadora',requests:['Cotação de frete','Rastrear entrega','Ocorrência na entrega'],guidance:'Colete identificador e dados mínimos. Informe somente status consultado no sistema e encaminhe divergências à operação.'},
- {id:'photography',name:'Fotografia e eventos',requests:['Solicitar orçamento','Disponibilidade de data','Pacotes e entrega'],guidance:'Confirme tipo de evento, data, local e entregáveis. Não prometa disponibilidade antes da checagem da equipe.'},
+ {id:'school',name:'Escola',requests:['Matrículas e cursos','Secretaria acadêmica','Mensalidades','Aulas e presença'],guidance:'Faculdade, EJA e cursos livres: identifique aluno, curso e turma antes de responder. Não exponha dados de alunos a terceiros e encaminhe à secretaria o que não estiver confirmado nos cadastros.',modules:['SCHOOL','INBOX','CALENDAR','FINANCE','AUTOMATION','CHANNELS','SETTINGS'],vocabulary:{aluno:'aluno',responsavel:'responsável',curso:'curso',turma:'turma',disciplina:'disciplina',matricula:'matrícula',presenca:'presença',professor:'professor',aula:'aula',mensalidade:'mensalidade',secretaria:'secretaria acadêmica',coordenacao:'coordenação',inadimplencia:'inadimplência'}},
 ];
+/** Segmentos com experiência escolar própria; cada um tem perfil e catálogo distintos. */
+export const SCHOOL_SEGMENT_IDS = ['music-school','school'] as const;
+export function isSchoolSegment(id:string):boolean {
+  return (SCHOOL_SEGMENT_IDS as readonly string[]).includes(id);
+}
+/** Segmento gravado na empresa (onboarding ou perfil salvo); vazio quando desconhecido. */
+export function segmentIdFromIntegrations(integrations:unknown):string {
+  const root=integrations&&typeof integrations==='object'&&!Array.isArray(integrations)?integrations as Record<string,any>:{};
+  if(typeof root.onboarding?.segmentId==='string')return root.onboarding.segmentId;
+  return typeof root.segment?.id==='string'?root.segment.id:'';
+}
 /** Configuração explícita do segmento: usada na criação da empresa e nos fluxos. */
 export function modulesForSegment(id:string):string[] {
   const segment=SEGMENTS.find(item=>item.id===id);
@@ -82,13 +69,15 @@ const SCHOOL_PROFILE_OVERRIDES: Partial<SegmentProfile> = {
       { label: 'Visão geral', target: 'Visão geral', icon: 'layout-dashboard' },
       { label: 'Cadastros', target: 'Cadastros', icon: 'folder' },
       { label: 'Alunos', target: 'Alunos', icon: 'users' },
-      { label: 'Cursos', target: 'Cursos', icon: 'graduation-cap' },      { label: 'Matrículas', target: 'Matrículas', icon: 'file-text' },
+      { label: 'Cursos', target: 'Cursos', icon: 'graduation-cap' },
+      { label: 'Documentos', target: 'Documentos', icon: 'file-text' },
+      { label: 'Matrículas', target: 'Matrículas', icon: 'file-text' },
       { label: 'Agenda de aulas', target: 'Calendários', icon: 'calendar' },
     ] },
     { section: 'FINANCEIRO', items: [
       { label: 'Mensalidades', target: 'Financeiro', icon: 'wallet' },
       { label: 'Inadimplência', target: 'Financeiro', icon: 'chart' },
-      { label: 'Lembretes', target: 'Automação', icon: 'workflow' },
+      { label: 'Lembretes', target: 'Workflows', icon: 'workflow' },
     ] },
     { section: 'SISTEMA', items: [
       { label: 'Chatbot da escola', target: 'Chatbots', icon: 'sparkles' },
@@ -96,11 +85,55 @@ const SCHOOL_PROFILE_OVERRIDES: Partial<SegmentProfile> = {
     ] },
   ],
 };
+/**
+ * Escola acadêmica (faculdade/EJA/cursos livres, ex.: Faeter): experiência
+ * própria, mais completa que a de aulas particulares — secretaria com
+ * atendimento, cursos/matrículas/agenda e financeiro do provedor contratado.
+ * Os itens de provedor (Asaas/InfinitePay) são filtrados na navegação pelo
+ * provedor da empresa; nenhum curso de música é semeado neste segmento.
+ */
+const ACADEMIC_SCHOOL_PROFILE_OVERRIDES: Partial<SegmentProfile> = {
+  overview: 'SCHOOL',
+  departments: ['Secretaria', 'Coordenação', 'Docente', 'Tesouraria', 'Direção'],
+  flows: ['Matrícula', 'Aula', 'Presença', 'Mensalidade', 'Lembrete', 'Baixa', 'Atendimento'],
+  aiUses: [],
+  // Poucos destinos claros: turmas/chamada vivem na Visão geral, matrícula
+  // acontece dentro da turma/aluno e inadimplência é o próprio Financeiro.
+  // "Mais elaborada" é a operação (turmas, matérias, EJA, cursos soltos),
+  // não mais menus que a escola de música.
+  navigation: [
+    { section: 'ACADÊMICO', items: [
+      { label: 'Visão geral', target: 'Visão geral', icon: 'layout-dashboard' },
+      { label: 'Alunos', target: 'Alunos', icon: 'users' },
+      { label: 'Cursos', target: 'Cursos', icon: 'graduation-cap' },
+      { label: 'Documentos', target: 'Documentos', icon: 'file-text' },
+      { label: 'Professores', target: 'Professores', icon: 'users' },
+      { label: 'Painel do professor', target: 'Painel do professor', icon: 'presentation' },
+      { label: 'Prova da matéria', target: 'Prova da matéria', icon: 'file-text' },
+      { label: 'Área do aluno', target: 'Área do aluno', icon: 'book-open' },
+    ] },
+    { section: 'ATENDIMENTO', items: [
+      { label: 'Secretaria', target: 'Atendimento', icon: 'messages' },
+      { label: 'Chatbot da escola', target: 'Chatbots', icon: 'sparkles' },
+    ] },
+    { section: 'FINANCEIRO', items: [
+      { label: 'Mensalidades', target: 'Financeiro', icon: 'wallet' },
+      { label: 'InfinitePay', target: 'InfinitePay', icon: 'sparkles' },
+      { label: 'Asaas', target: 'Asaas', icon: 'wallet' },
+    ] },
+    { section: 'SISTEMA', items: [
+      { label: 'Regras da escola', target: 'Configurações', icon: 'settings' },
+    ] },
+  ],
+};
 export function profileForSegment(id:string):SegmentProfile {
   const segment=SEGMENTS.find(item=>item.id===id);
+  // Fallback de migração: empresa salva com segmento removido/desconhecido cai
+  // no perfil genérico, sem módulos extras nem navegação de vertical. Os
+  // entitlements já salvos da empresa continuam valendo; nada de acesso novo.
   const base:SegmentProfile={
-    id: id,
-    name: segment?.name || 'Segmento',
+    id: segment ? id : 'generic',
+    name: segment?.name || 'Atendimento',
     overview: 'GENERIC',
     vocabulary: vocabularyForSegment(id),
     modules: modulesForSegment(id),
@@ -110,7 +143,24 @@ export function profileForSegment(id:string):SegmentProfile {
     navigation: [],
   };
   if (id === 'music-school') return {...base, ...SCHOOL_PROFILE_OVERRIDES, id, name: base.name, vocabulary: base.vocabulary, modules: base.modules};
+  if (id === 'school') return {...base, ...ACADEMIC_SCHOOL_PROFILE_OVERRIDES, id, name: base.name, vocabulary: base.vocabulary, modules: base.modules};
   return base;
+}
+/**
+ * Perfil da empresa já existente. Se o segmento salvo estiver ausente ou
+ * for um id desconhecido (empresa criada antes do perfil acadêmico, ou
+ * integrations sobrescrito), mas o módulo SCHOOL estiver contratado nos
+ * entitlements, a empresa é uma escola: resolve o perfil acadêmico em vez
+ * de cair na home genérica. SCHOOL nunca entra no snapshot padrão, então
+ * sua presença é contratação explícita. Segmento conhecido sempre vence
+ * (Fermata music-school e Rastreabem vehicle-tracking intactos).
+ */
+export function resolveSegmentProfile(integrations:unknown, allowedModules:unknown):SegmentProfile|null {
+  const segmentId=segmentIdFromIntegrations(integrations);
+  if (SEGMENTS.some(item=>item.id===segmentId)) return profileForSegment(segmentId);
+  const modules=Array.isArray(allowedModules)?allowedModules:[];
+  if (modules.includes('SCHOOL')) return profileForSegment('school');
+  return segmentId?profileForSegment(segmentId):null;
 }
 export function segmentAgentPrompt(id:string, department?:keyof typeof DEPARTMENT_PRESETS):string {
  const segment=SEGMENTS.find(item=>item.id===id);
@@ -121,6 +171,13 @@ export function segmentAgentPrompt(id:string, department?:keyof typeof DEPARTMEN
   'Use somente dados consultados no sistema. Se o dado não estiver disponível, diga que o dono irá verificar.',
   'Nunca afirme que cobrou, recebeu, enviou mensagem, cancelou ou publicou algo sem confirmação do sistema.',
   'Nunca encaminhe para atendente humano, nunca prometa horário ou vaga sem consulta e nunca solicite senha ou código de autenticação.',
+ ].join('\n\n');
+ if(id==='school')return [
+  'Você é o assistente da secretaria acadêmica da escola (faculdade, EJA e cursos livres).',
+  'Responda sobre matrículas, cursos e turmas, aulas e presença e mensalidades, somente com dados cadastrados e confirmados no sistema.',
+  'Identifique aluno, curso e turma antes de tratar de dados pessoais e nunca exponha dados de um aluno a terceiros.',
+  'Nunca afirme que cobrou, recebeu, enviou mensagem, cancelou matrícula ou confirmou vaga sem confirmação do sistema.',
+  'O que não estiver confirmado, encaminhe à secretaria com o contexto da conversa. Nunca solicite senha ou código de autenticação.',
  ].join('\n\n');
  const team=department?DEPARTMENT_PRESETS[department].name:'Atendimento';
  return [
@@ -137,7 +194,10 @@ export function segmentAgentPrompt(id:string, department?:keyof typeof DEPARTMEN
   'Mantenha o atendimento dentro do escopo da empresa. Para solicitações fora da área, encaminhe com gentileza à equipe apropriada.',
  ].join('\n\n');
 }
-export function templateFlow(id:string, department?:keyof typeof DEPARTMENT_PRESETS):RuntimeFlow {
+export function templateFlow(id:string, department?:keyof typeof DEPARTMENT_PRESETS, platforms:string[]=[]):RuntimeFlow {
+ // Triagem setor->plataforma do rastreamento veicular: só com as plataformas
+ // da própria empresa; draft para publicar, nunca fluxo compulsório.
+ if(id==='vehicle-tracking'&&!department&&platforms.length)return buildVehicleTrackingTriageFlow(platforms);
  const segment=SEGMENTS.find(s=>s.id===id);
  if(id==='music-school'){
   const options=[...(segment?.requests||[]),'Voltar ao menu'];
@@ -147,6 +207,16 @@ export function templateFlow(id:string, department?:keyof typeof DEPARTMENT_PRES
    steps.push({id:'answer_'+index,title:option,message:'Consulte os dados cadastrados da escola antes de responder. Nunca confirme pagamento, envio, cancelamento ou disponibilidade sem evidência no sistema.',kind:'text',options:['Voltar'],transitions:{Voltar:'menu'}});
   });
   return {name:segment?.name||'Escola de Música',welcome:'Olá! Posso ajudar com aulas, débitos, inadimplência e regras da escola.',steps,channelIds:[],triggers:[{kind:'message'}]};
+ }
+ if(id==='school'){
+  const options=[...(segment?.requests||[]),'Falar com a secretaria','Voltar ao menu'];
+  const steps:RuntimeFlow['steps']=[{id:'menu',title:'Menu da secretaria',message:'Como a secretaria pode ajudar?',kind:'buttons',options,transitions:Object.fromEntries(options.map((option,index)=>[option,option==='Voltar ao menu'?'menu':option==='Falar com a secretaria'?'handoff_secretaria':'answer_'+index]))}];
+  options.forEach((option,index)=>{
+   if(option==='Voltar ao menu'||option==='Falar com a secretaria')return;
+   steps.push({id:'answer_'+index,title:option,message:'Consulte os cadastros da escola (aluno, curso, turma e mensalidade) antes de responder. Nunca confirme pagamento, envio, cancelamento ou vaga sem evidência no sistema.',kind:'text',options:['Voltar'],transitions:{Voltar:'menu'}});
+  });
+  steps.push({id:'handoff_secretaria',title:'Falar com a secretaria',message:'',action:'human.handoff',config:JSON.stringify({targetMode:'QUEUE'}),options:[]});
+  return {name:'Secretaria acadêmica',welcome:'Olá! Posso ajudar com matrículas, cursos, aulas e mensalidades.',steps,channelIds:[],triggers:[{kind:'message'}]};
  }
  const requests=department ? [DEPARTMENT_PRESETS[department].name,'Falar com atendente'] : [...(segment?.requests||['Suporte','Comercial']), 'Financeiro','Falar com atendente'];
  const steps:RuntimeFlow['steps']=[{id:'menu',title:'Menu principal',message:'Como podemos ajudar?',kind:'buttons',options:requests,transitions:Object.fromEntries(requests.map((r,i)=>[r,'request_'+i]))}];

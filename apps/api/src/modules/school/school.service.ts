@@ -14,10 +14,10 @@ import {
   MATERIAL_KINDS,
   NOTICE_CHANNELS,
   PAYMENT_RECEIPT_SOURCES,
-  PERSON_KINDS,
   RECORD_KINDS,
   RELATIONSHIPS,
   SESSION_STATUSES,
+  SUBJECT_PROGRESS_STATUSES,
   TUITION_CYCLES,
   balanceOf,
   billingPeriodKey,
@@ -40,6 +40,9 @@ import {
   youtubeEmbed,
 } from "./school-rules";
 import { COURSE_COVER_FOLDER, defaultCoverFileName, isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
+import { segmentIdFromIntegrations } from "../../operations/business-templates";
+import { lessonTitle, validateCollectiveAttendance } from "./faeter-cohorts";
+import { syncMainEnrollmentContact } from "./faeter-contact-sync";
 
 const YOUTUBE_IN_HTML = /https:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{6,20}/g;
 
@@ -317,6 +320,8 @@ export class SchoolService {
               asaasCustomerId: null, asaasSyncStatus: "PENDING", createdById: userId,
             },
           });
+          const enrollmentCourse = await tx.schoolCourse.findFirst({ where: { id: schoolClass.courseId, tenantId }, select: { name: true } });
+          await syncMainEnrollmentContact(tx, tenantId, student, enrollmentCourse?.name ?? "", "ACTIVE");
           await tx.schoolGuardian.updateMany({
             where: { tenantId, studentId },
             data: { isBillingClient: billingMode === "GUARDIAN" },
@@ -581,7 +586,7 @@ export class SchoolService {
             },
           });
           const receipts = await tx.schoolPaymentReceipt.findMany({
-            where: { tenantId, enrollmentId }, select: { amountCents: true }, take: 1000,
+            where: { tenantId, enrollmentId, voidedAt: null }, select: { amountCents: true }, take: 1000,
           });
           const paidCents = receipts.reduce((sum: number, item: any) => sum + Number(item.amountCents), 0);
           const policy = await this.policyFor(tx, tenantId, userId);
@@ -622,7 +627,7 @@ export class SchoolService {
             status = "APPROVED";
             enrollmentStatus = "SUSPENDED";
             const receipts = await tx.schoolPaymentReceipt.findMany({
-              where: { tenantId, enrollmentId }, select: { amountCents: true }, take: 1000,
+              where: { tenantId, enrollmentId, voidedAt: null }, select: { amountCents: true }, take: 1000,
             });
             const paidCents = receipts.reduce((sum: number, item: any) => sum + Number(item.amountCents), 0);
             const penalty = penaltyForBreach(enrollment.contractTotalCents, paidCents, policy.breachPenaltyPercent);
@@ -660,7 +665,7 @@ export class SchoolService {
             throw new ForbiddenException("Somente responsáveis pela empresa podem aprovar o cancelamento.");
           }
           const receipts = await tx.schoolPaymentReceipt.findMany({
-            where: { tenantId, enrollmentId }, select: { amountCents: true }, take: 1000,
+            where: { tenantId, enrollmentId, voidedAt: null }, select: { amountCents: true }, take: 1000,
           });
           const paidCents = receipts.reduce((sum: number, item: any) => sum + Number(item.amountCents), 0);
           const penaltyCents = penaltyForBreach(enrollment.contractTotalCents, paidCents, policy.breachPenaltyPercent);
@@ -802,6 +807,130 @@ export class SchoolService {
     }
   }
 
+
+  /**
+   * Marca matéria pendente/cumprida de uma matrícula. Serve para aluno que
+   * entra depois do início: o que falta cumprir fica PENDING até a reposição.
+   * A matéria precisa pertencer ao curso da matrícula (ou ser a própria
+   * matéria do plano), sempre no mesmo tenant.
+   */
+  async setSubjectProgress(
+    enrollmentId: string,
+    body: Record<string, unknown>,
+    tenantId: string,
+    role: string,
+    userId: string,
+  ) {
+    if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem gerenciar o prontuário.");
+    try {
+      const enrollmentKey = this.optionalUuid(enrollmentId, "Matrícula");
+      const subjectId = this.optionalUuid(body?.subjectId, "Matéria");
+      if (!enrollmentKey || !subjectId) throw new Error("Informe matrícula e matéria.");
+      const status = inList(body?.status, SUBJECT_PROGRESS_STATUSES, "Situação da matéria");
+      const note = optionalText(body?.note, 500, "Observação");
+      return await this.prisma.$transaction(async (tx: any) => {
+        await this.lockTenant(tx, tenantId);
+        const enrollment = await this.find(tx, "schoolEnrollment", { id: enrollmentKey, tenantId }, "Matrícula");
+        const schoolClass = await this.find(tx, "schoolClass", { id: enrollment.classId, tenantId }, "Plano do aluno");
+        const subject = await this.find(tx, "schoolCourse", { id: subjectId, tenantId, kind: "SUBJECT" }, "Matéria");
+        const belongs = subject.id === schoolClass.courseId || subject.parentId === schoolClass.courseId;
+        if (!belongs) throw new Error("Esta matéria não pertence ao curso desta matrícula.");
+        const existing = await tx.schoolSubjectProgress.findFirst({
+          where: { tenantId, enrollmentId: enrollment.id, subjectId: subject.id },
+        });
+        const data = {
+          status,
+          note,
+          completedAt: status === "COMPLETED" ? (existing?.completedAt ?? new Date()) : null,
+          recordedById: userId,
+        };
+        const row = existing
+          ? await tx.schoolSubjectProgress.update({ where: { id: existing.id }, data })
+          : await tx.schoolSubjectProgress.create({
+              data: { tenantId, enrollmentId: enrollment.id, subjectId: subject.id, ...data },
+            });
+        return { ...row, subjectName: subject.name, studentId: enrollment.studentId };
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
+  }
+
+  /**
+   * Evasão/desistência: muda só o status da matrícula para DROPPED_OUT e
+   * registra data, motivo e autor. Histórico, presença, matérias e financeiro
+   * permanecem; cobrança mensal só roda para matrícula ACTIVE.
+   */
+  async recordDropout(
+    enrollmentId: string,
+    body: Record<string, unknown>,
+    tenantId: string,
+    role: string,
+    userId: string,
+  ) {
+    if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem registrar evasão.");
+    try {
+      const enrollmentKey = this.optionalUuid(enrollmentId, "Matrícula");
+      if (!enrollmentKey) throw new Error("Informe a matrícula.");
+      const reason = optionalText(body?.reason, 500, "Motivo da evasão");
+      const dropoutDate = isoDate(body?.dropoutAt);
+      if (body?.dropoutAt !== undefined && body.dropoutAt !== "" && !dropoutDate) {
+        throw new Error("Informe a data da evasão no formato AAAA-MM-DD.");
+      }
+      return await this.prisma.$transaction(async (tx: any) => {
+        await this.lockTenant(tx, tenantId);
+        const enrollment = await this.find(tx, "schoolEnrollment", { id: enrollmentKey, tenantId }, "Matrícula");
+        if (enrollment.status === "DROPPED_OUT") return enrollment;
+        const updated = await tx.schoolEnrollment.update({
+          where: { id: enrollment.id },
+          data: {
+            status: "DROPPED_OUT",
+            dropoutAt: dropoutDate ? utcDate(dropoutDate) : new Date(),
+            dropoutReason: reason,
+            dropoutRecordedById: userId,
+          },
+        });
+        await this.syncAudience(tx, tenantId, enrollment, "DROPOUT");
+        return updated;
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
+  }
+
+  /** Reativa matrícula evadida sem apagar o registro da evasão anterior. */
+  async reactivateEnrollment(enrollmentId: string, tenantId: string, role: string) {
+    if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem reativar matrícula.");
+    try {
+      const enrollmentKey = this.optionalUuid(enrollmentId, "Matrícula");
+      if (!enrollmentKey) throw new Error("Informe a matrícula.");
+      return await this.prisma.$transaction(async (tx: any) => {
+        await this.lockTenant(tx, tenantId);
+        const enrollment = await this.find(tx, "schoolEnrollment", { id: enrollmentKey, tenantId }, "Matrícula");
+        if (enrollment.status !== "DROPPED_OUT") throw new Error("Só matrícula evadida pode ser reativada por esta ação.");
+        const updated = await tx.schoolEnrollment.update({
+          where: { id: enrollment.id },
+          data: { status: "ACTIVE" },
+        });
+        await this.syncAudience(tx, tenantId, enrollment, "ACTIVE");
+        return updated;
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
+  }
+
+  /** Desistência/reativação do Bacharel move o contato entre winback e aluno. */
+  private async syncAudience(tx: any, tenantId: string, enrollment: any, status: "ACTIVE" | "DROPOUT") {
+    const [student, schoolClass] = await Promise.all([
+      tx.schoolPerson.findFirst({ where: { id: enrollment.studentId, tenantId }, select: { name: true, email: true, phone: true } }),
+      tx.schoolClass.findFirst({ where: { id: enrollment.classId, tenantId }, select: { courseId: true } }),
+    ]);
+    if (!student || !schoolClass) return;
+    const course = await tx.schoolCourse.findFirst({ where: { id: schoolClass.courseId, tenantId }, select: { name: true } });
+    await syncMainEnrollmentContact(tx, tenantId, student, course?.name ?? "", status);
+  }
+
   private async balanceFor(tx: any, tenantId: string, enrollmentId: string) {
     const enrollment = await tx.schoolEnrollment.findFirst({ where: { id: enrollmentId, tenantId } });
     if (!enrollment) return null;
@@ -825,6 +954,163 @@ export class SchoolService {
       ...teacherRecords.map(() => "CANCELLED"),
     ]);
     return { enrollmentId: enrollment.id, ...balance };
+  }
+
+
+  /** Turma presencial (Faeter): vários alunos, início editável, professor titular. */
+  async createCohort(body: Record<string, unknown>, tenantId: string, role: string, userId: string) {
+    if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem criar turmas.");
+    try {
+      const courseId = this.optionalUuid(body?.courseId, "Curso");
+      const teacherId = this.optionalUuid(body?.teacherId, "Professor");
+      if (!courseId || !teacherId) throw new Error("Informe curso e professor titular da turma.");
+      const name = text(body?.name, 120, "Nome da turma");
+      const modality = body?.modality === undefined || body.modality === ""
+        ? "PRESENCIAL"
+        : inList(body.modality, ["PRESENCIAL", "ONLINE", "EJA", "CURSO_SOLTO"], "Modalidade da turma");
+      const startDate = isoDate(body?.startDate);
+      if (!startDate) throw new Error("Informe a data de início da turma no formato AAAA-MM-DD.");
+      return await this.prisma.$transaction(async (tx: any) => {
+        await this.lockTenant(tx, tenantId);
+        const course = await this.find(tx, "schoolCourse", { id: courseId, tenantId, kind: "COURSE", active: true }, "Curso");
+        const teacher = await this.find(tx, "schoolPerson", { id: teacherId, tenantId, kind: "TEACHER", active: true }, "Professor");
+        const duplicate = await tx.schoolClass.findFirst({ where: { tenantId, courseId, name, modality } });
+        if (duplicate) throw new Error("Já existe uma turma com este nome neste curso.");
+        const row = await tx.schoolClass.create({
+          data: {
+            tenantId, courseId, teacherId, name, modality, startDate: utcDate(startDate),
+            weekday: weekday(body?.weekday), startTime: classTime(body?.startTime ?? "19:00"),
+            durationMinutes: integer(body?.durationMinutes ?? 120, 30, 480, "Duração"),
+            active: true, createdById: userId,
+          },
+        });
+        return { ...row, courseName: course.name, teacherName: teacher.name };
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
+  }
+
+  /** Matricula aluno numa turma existente, sem plano individual. */
+  async enrollCohortStudent(classId: string, body: Record<string, unknown>, tenantId: string, role: string, userId: string) {
+    if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem matricular alunos.");
+    try {
+      const cohortId = this.optionalUuid(classId, "Turma");
+      const studentId = this.optionalUuid(body?.studentId, "Aluno");
+      if (!cohortId || !studentId) throw new Error("Informe turma e aluno.");
+      const tuitionAmountCents = optionalInteger(body?.tuitionAmountCents, 0, 100_000_000, "Valor mensal");
+      const due = isoDate(body?.tuitionNextDueDate);
+      if (tuitionAmountCents !== null && !due) throw new Error("Informe o vencimento quando houver valor mensal.");
+      if (due && tuitionAmountCents === null) throw new Error("Informe o valor mensal quando houver vencimento.");
+      return await this.prisma.$transaction(async (tx: any) => {
+        await this.lockTenant(tx, tenantId);
+        const cohort = await this.find(tx, "schoolClass", { id: cohortId, tenantId, active: true }, "Turma");
+        if (cohort.modality === "INDIVIDUAL") throw new Error("Este registro é um plano individual, não uma turma.");
+        const student = await this.find(tx, "schoolPerson", { id: studentId, tenantId, kind: "STUDENT", active: true }, "Aluno");
+        const duplicate = await tx.schoolEnrollment.findFirst({ where: { tenantId, classId: cohortId, studentId } });
+        if (duplicate) throw new Error("Este aluno já está matriculado nesta turma.");
+        const row = await tx.schoolEnrollment.create({
+          data: {
+            tenantId, classId: cohortId, studentId, contractedSessions: 0, purchasedSessions: 0,
+            status: "ACTIVE", tuitionAmountCents, tuitionCycle: "MONTHLY",
+            tuitionStatus: "SCHEDULED", tuitionNextDueDate: due ? utcDate(due) : null,
+            contractTotalCents: 0, billingMode: "STUDENT", billingPersonId: studentId,
+            asaasSyncStatus: "PENDING", createdById: userId,
+          },
+        });
+        const course = await tx.schoolCourse.findFirst({ where: { id: cohort.courseId, tenantId }, select: { name: true } });
+        const linkedContactId = await syncMainEnrollmentContact(tx, tenantId, student, course?.name ?? "", "ACTIVE");
+        return { ...row, className: cohort.name, studentName: student.name, linkedContactId };
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
+  }
+
+  /**
+   * Aula de turma presencial: data, matéria numerada ("Escatologia - Aula 2"),
+   * professor titular, substituto só desta aula e chamada coletiva completa
+   * marcada no início (START) ou no fim (END). Sem presença de professor.
+   */
+  async recordCohortLesson(body: Record<string, unknown>, tenantId: string, role: string, userId: string) {
+    if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem registrar aulas da turma.");
+    try {
+      const classId = this.optionalUuid(body?.classId, "Turma");
+      const subjectId = this.optionalUuid(body?.subjectId, "Matéria");
+      if (!classId || !subjectId) throw new Error("Informe turma e matéria da aula.");
+      const sessionDate = isoDate(body?.sessionDate);
+      if (!sessionDate) throw new Error("Informe a data da aula no formato AAAA-MM-DD.");
+      const lessonNumber = integer(body?.lessonNumber, 1, 500, "Número da aula");
+      const phase = body?.attendancePhase === undefined || body.attendancePhase === ""
+        ? "START"
+        : inList(body.attendancePhase, ["START", "END"], "Momento da chamada");
+      const rawAttendance = Array.isArray(body?.attendance) ? body.attendance : [];
+      const entries = rawAttendance.map((entry: any) => ({
+        studentId: this.optionalUuid(entry?.studentId, "Aluno") ?? "",
+        status: String(entry?.status ?? ""),
+      }));
+      return await this.prisma.$transaction(async (tx: any) => {
+        await this.lockTenant(tx, tenantId);
+        const cohort = await this.find(tx, "schoolClass", { id: classId, tenantId, active: true }, "Turma");
+        if (cohort.modality === "INDIVIDUAL") throw new Error("Aula de turma exige uma turma presencial, não um plano individual.");
+        const subject = await this.find(tx, "schoolCourse", { id: subjectId, tenantId, kind: "SUBJECT", active: true }, "Matéria");
+        if (subject.parentId !== cohort.courseId && subject.id !== cohort.courseId) {
+          throw new Error("Esta matéria não pertence ao curso da turma.");
+        }
+        const teacherId = this.optionalUuid(body?.teacherId, "Professor") ?? cohort.teacherId;
+        const teacher = await this.find(tx, "schoolPerson", { id: teacherId, tenantId, kind: "TEACHER", active: true }, "Professor");
+        const substituteTeacherId = this.optionalUuid(body?.substituteTeacherId, "Professor substituto");
+        let substitute: any = null;
+        if (substituteTeacherId) {
+          if (substituteTeacherId === teacherId) throw new Error("O substituto precisa ser diferente do professor titular.");
+          substitute = await this.find(tx, "schoolPerson", { id: substituteTeacherId, tenantId, kind: "TEACHER", active: true }, "Professor substituto");
+        }
+        const enrollments = await tx.schoolEnrollment.findMany({
+          where: { tenantId, classId, status: "ACTIVE" }, select: { studentId: true }, take: 1000,
+        });
+        validateCollectiveAttendance(enrollments.map((item: any) => item.studentId), entries);
+        const title = lessonTitle(subject.name, lessonNumber);
+        const data = {
+          status: "HELD", subjectId, lessonNumber, title, teacherId,
+          substituteTeacherId: substituteTeacherId ?? null,
+          attendancePhase: phase, attendanceRecordedAt: new Date(), attendanceRecordedById: userId,
+        };
+        const existing = await tx.schoolSession.findFirst({
+          where: { tenantId, classId, sessionDate: utcDate(sessionDate) },
+        });
+        const session = existing
+          ? await tx.schoolSession.update({ where: { id: existing.id }, data })
+          : await tx.schoolSession.create({
+              data: { tenantId, classId, sessionDate: utcDate(sessionDate), createdById: userId, ...data },
+            });
+        for (const entry of entries) {
+          const prior = await tx.schoolAttendance.findFirst({
+            where: { tenantId, sessionId: session.id, personKind: "STUDENT", personId: entry.studentId },
+          });
+          if (prior) {
+            await tx.schoolAttendance.update({
+              where: { id: prior.id },
+              data: { status: entry.status, recordedById: userId, recordedAt: new Date() },
+            });
+          } else {
+            await tx.schoolAttendance.create({
+              data: {
+                tenantId, sessionId: session.id, personId: entry.studentId,
+                personKind: "STUDENT", status: entry.status, recordedById: userId,
+              },
+            });
+          }
+        }
+        return {
+          session, className: cohort.name, subjectName: subject.name, title,
+          teacherName: teacher.name, substituteTeacherName: substitute?.name ?? null,
+          present: entries.filter((entry) => entry.status === "PRESENT").length,
+          absent: entries.filter((entry) => entry.status !== "PRESENT").length,
+        };
+      });
+    } catch (error) {
+      this.rethrow(error);
+    }
   }
 
   /** Presença de aluno ou professor em uma aula do tenant, com trava por tenant. */
@@ -990,8 +1276,23 @@ export class SchoolService {
    * cursos padrão mesmo quando o valor gravado é outro.
    * Nenhuma ação externa é executada.
    */
-  async seedDefaultCourses(tenantId: string, role: string, userId: string, options: { forceCovers?: boolean } = {}) {
+  async seedDefaultCourses(tenantId: string, role: string, userId: string, options: { forceCovers?: boolean } = {}): Promise<{ created: number; updated: number; total: number; courses: any[] }> {
     if (!isManager(role)) throw new ForbiddenException("Somente responsáveis pela empresa podem gerenciar a escola.");
+    // Catálogo padrão é exclusivo da escola de música (Fermata). Escola
+    // acadêmica (Faeter) ou segmento desconhecido: nada é criado nem
+    // alterado — os cursos são cadastrados pela própria escola.
+    const tenant = await this.prisma.tenant.findUnique({
+      where: { id: tenantId },
+      select: { integrations: true },
+    });
+    if (segmentIdFromIntegrations(tenant?.integrations) !== "music-school") {
+      const courses = await this.prisma.schoolCourse.findMany({
+        where: { tenantId, kind: "COURSE" },
+        orderBy: { name: "asc" },
+        take: 100,
+      });
+      return { created: 0, updated: 0, total: 0, courses };
+    }
     const defaults = musicSchoolDefaultCourses();
     return this.prisma.$transaction(async (tx: any) => {
       await this.lockTenant(tx, tenantId);

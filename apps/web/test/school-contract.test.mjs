@@ -4,6 +4,7 @@ import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 const page = read("../src/app/page.tsx");
+const navigationAccess = read("../src/lib/navigation-access.ts");
 const workspace = read("../src/app/school-workspace.tsx");
 const registry = read("../src/app/school-registry-workspace.tsx");
 const experience = read("../src/app/school-experience.tsx");
@@ -14,11 +15,11 @@ const rules = read("../../api/src/modules/school/school-rules.ts");
 const defaults = read("../../api/src/modules/school/music-school-defaults.ts");
 
 test("a Gestão escolar antiga foi consolidada em Cadastros e o endereço anterior redireciona", () => {
-  assert.match(page, /\{ label: "Cadastros", icon: "graduation-cap" \}/);
+  assert.match(navigationAccess, /\{ label: "Cadastros", icon: "graduation-cap" \}/);
   assert.doesNotMatch(page, /"Gestão escolar":\(\)=>import\("\.\/school-workspace"\)/);
   assert.match(page, /requested === "Gestão escolar"\) setActive\("Cadastros"\)/);
   assert.doesNotMatch(page, /active === "Gestão escolar"/);
-  assert.match(page, /'Cadastros':'SCHOOL'/);
+  assert.ok(navigationAccess.includes('"Cadastros": { module: "SCHOOL"'));
   assert.doesNotMatch(page, /canConfigure \? <SchoolWorkspace \/>/);
   assert.doesNotMatch(page, /Escola de Música|music-school-workspace/);
   const override = read("../../api/src/operations/business-templates.ts");
@@ -105,9 +106,13 @@ test("arte antiga do produto é reconhecida e a restauração de capas é explí
 
 test("o plano individual não aparece como turma na interface", () => {
   const registry = read("../src/app/school-registry-workspace.tsx");
-  for (const file of [workspace, experience, ui, page, registry]) {
+  // Fermata (plano individual) nunca vira "turma"; turmas reais são só da
+  // escola acadêmica (Faeter), atrás do segmento school.
+  for (const file of [workspace, ui, registry]) {
     assert.doesNotMatch(file, />\s*Turma\b|\bTurmas\b|turma\(s\)/);
   }
+  assert.match(experience, /\(tab === "lesson" \|\| tab === "history" \|\| tab === "enrollments"\) && academic/);
+  assert.match(experience, /tab === "lesson" && !academic/);
   assert.match(service, /individualClass\(/);
   assert.match(service, /Plano do aluno/);
 });

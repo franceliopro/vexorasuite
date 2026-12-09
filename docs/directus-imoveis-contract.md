@@ -1,9 +1,9 @@
 # Contrato do módulo de imóveis no Directus
 
-> **Documento histórico — supersedido em 24/11/2026.** O Directus foi removido
-> do plano. A decisão vigente é Payload CMS, instância única com papéis e
-> usuários ilimitados: `docs/payload-substitui-directus.md`. O contrato de dados
-> abaixo serve apenas como especificação de origem para a migração.
+> **Documento histórico/legado.** Payload e Directus foram removidos do
+> núcleo em 2026-12-07. O contrato abaixo não descreve nenhum caminho ativo:
+> sem destino de submissões configurado, o formulário falha explicitamente
+> até o processo ser revisto.
 
 ## Escopo
 
@@ -180,11 +180,11 @@ publicação, imóvel criado nem mensagem entregue sem evidência externa.
 
 O Astro **não lê JSON de conteúdo**. O build usa Content Collections com
 `glob({ pattern: "**/*.md", base: "./src/content/properties" })`, definido em
-`sites/alto-araguaia-imoveis/src/content.config.ts`. O snapshot publicado é,
+`altoaraguaiaimoveis/src/content.config.ts` no repositório `franceliopro/vexora-sites`. O snapshot publicado é,
 portanto, um conjunto de arquivos Markdown versionados:
 
 ```text
-sites/alto-araguaia-imoveis/src/content/properties/<slug>.md
+altoaraguaiaimoveis/src/content/properties/<slug>.md (em `franceliopro/vexora-sites`)
 ```
 
 Cada arquivo tem frontmatter validado pelo schema da coleção `properties`:

@@ -2,28 +2,28 @@
 
 ## Modelo de hospedagem escolhido (24/11/2026)
 
-Decisão do proprietário (atualizada em 24/11/2026): **Cloudflare Pages + Dokploy + GitHub + Payload CMS**.
+Decisão do proprietário (atualizada em 07/12/2026): **Cloudflare Pages + Dokploy + GitHub**, com sites de clientes fora do núcleo SaaS, no repositório privado `franceliopro/vexora-sites`. Payload CMS saiu do modelo atual.
 
 - **Sites públicos** (Astro, estáticos): um projeto Cloudflare Pages por site, com domínio e variáveis próprios.
 - **Páginas e blocos**: arquivos no GitHub, editáveis na Tina (Git-native).
-- **Dados dinâmicos do Alto Araguaia Imóveis** (imóveis, usuários, permissões, submissões e mídia): Payload CMS self-hosted no Dokploy/VPS, instância única com papéis e usuários ilimitados.
+- **Dados dinâmicos do Alto Araguaia Imóveis**: arquivos versionados no repositório de sites; o processo de submissões/formulário será revisto depois, sem CMS paralelo no núcleo.
 - **Véxora**: gerente do processo (pedido, preview, aprovação, publicação, evidência); a plataforma roda em Next.js no Dokploy.
 
-O Cloudflare Pages **não executa PHP, MySQL nem Payload**. O build lê arquivos do repositório: as páginas vindas da Tina e o snapshot do Payload versionado como arquivos Markdown em `src/content/properties/`. Nenhuma credencial é compartilhada entre empresas. A arquitetura completa está em `docs/sites-stack-hibrido.md`.
+O Cloudflare Pages **não executa PHP nem MySQL**. O build lê arquivos do repositório de sites, incluindo imóveis versionados como arquivos Markdown em `altoaraguaiaimoveis/src/content/properties/`. Nenhuma credencial é compartilhada entre empresas. A arquitetura completa está em `docs/sites-stack-hibrido.md`.
 
-### Sites Astro (template `sites/_template`)
+### Sites Astro (template `_template` em `vexora-sites`)
 
 Para um site novo baseado no template Astro:
 
 | Configuração | Valor |
 | --- | --- |
-| Root directory | `sites/<slug>` |
+| Root directory | `<slug>` |
 | Build command | `pnpm build` |
 | Build output | `dist` |
 | Branch de produção | `main` |
 | Domínio | próprio, por site |
 
-Exemplo já no repositório: `sites/alto-araguaia-imoveis`.
+Exemplo já no repositório de sites: `altoaraguaiaimoveis`.
 
 ### Saída do provedor atual
 
@@ -40,13 +40,13 @@ Exemplo já no repositório: `sites/alto-araguaia-imoveis`.
 
 ## Publicação via Git — abordagem atual dos sites piloto
 
-Rastreabem e Morbeck x Carvalhinho usam **Cloudflare Pages com integração Git**.
+Rastreabem e Morbeck x Carvalhinho vivem no repositório privado `franceliopro/vexora-sites` (fora do núcleo SaaS) e usam **Cloudflare Pages com integração Git**.
 O GitHub é a fonte única: cada push na branch de produção dispara um build no
 Cloudflare. Não usar Direct Upload para esses projetos.
 
 ### Repositório e branch
 
-- **Repository:** `franceliopro/vexorasuite`
+- **Repository:** `franceliopro/vexora-sites` (Rastreabem, Morbeck x Carvalhinho, Alto Araguaia Imóveis e `_template`)
 - **Branch de produção:** `main`
 - **Root directory:** `/` (deixar em branco)
 - **Node version:** `20` (ou `22`)
@@ -55,16 +55,16 @@ Cloudflare. Não usar Direct Upload para esses projetos.
 
 | Site | Build command | Build output directory |
 | --- | --- | --- |
-| Rastreabem | `cd sites/rastreabem && npm install && npm run build` | `sites/rastreabem/out` |
-| Morbeck x Carvalhinho | `cd sites/morbeckxcarvalhinho && npm install && npm run build` | `sites/morbeckxcarvalhinho/out` |
-| Alto Araguaia Imóveis | `npm install -g pnpm@12.22.0 && pnpm install --frozen-lockfile && pnpm build` | `sites/alto-araguaia-imoveis/dist` |
+| Rastreabem | `cd rastreabem && npm install && npm run build` | `rastreabem/out` |
+| Morbeck x Carvalhinho | `cd morbeckxcarvalhinho && npm install && npm run build` | `morbeckxcarvalhinho/out` |
+| Alto Araguaia Imóveis | `npm install -g pnpm@12.22.0 && pnpm install --frozen-lockfile && pnpm build` | `altoaraguaiaimoveis/dist` |
 
 Para o Alto Araguaia Imóveis, configure **Root directory** =
-`sites/alto-araguaia-imoveis`, **Build output** = `dist`, **Node** = 22. Os dois
+`altoaraguaiaimoveis`, **Build output** = `dist`, **Node** = 22. Os dois
 pilotos acima usam Root directory `/`. O build do Alto lê a coleção Astro de
 imóveis em `src/content/properties/*.md`. Hoje esses arquivos contêm dados
-migrados do site público, ainda não validados; o snapshot gerado pelo Payload
-deve substituí-los antes de qualquer publicação como oferta real.
+migrados do site público, ainda não validados antes de qualquer publicação
+como oferta real.
 
 ### Fluxo
 
@@ -88,12 +88,11 @@ já confirmada.
 ### Observações por site
 
 - **Rastreabem:** Next.js/MDX com `output: "export"`; `out/` é gerado no build
-  e não vai para o GitHub. CI: `.github/workflows/site-rastreabem.yml`.
+  e não vai para o GitHub.
 - **Morbeck x Carvalhinho:** espelho estático sem WordPress em runtime. A fonte
   fica em `src/`; `out/` é gerado no build. A busca é 100% client-side:
   `src/assets/js/search.js` consome `assets/js/search-index.json`, gerado por
-  `scripts/build-search-index.cjs` durante o build. CI:
-  `.github/workflows/site-morbeckxcarvalhinho.yml`.
+  `scripts/build-search-index.cjs` durante o build.
 
 ## Integração com o wizard Vexora (legado / simulação)
 

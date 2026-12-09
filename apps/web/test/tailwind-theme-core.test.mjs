@@ -254,7 +254,7 @@ test("o contrato híbrido permanece: menu escuro, restante claro", () => {
 
 test("as cores do preset vêm da paleta documentada e dos tokens de tema", () => {
   assert.doesNotMatch(config, /color-mix\(/);
-  for (const family of ["blue", "zinc", "slate", "gray", "indigo", "neutral", "emerald", "amber", "red", "sky"]) {
+  for (const family of ["blue", "zinc", "slate", "gray", "indigo", "neutral", "emerald", "orange", "red", "sky"]) {
     assert.match(config, new RegExp(`\\n\\s+${family}: \\{`), `falta a paleta ${family}`);
   }
   assert.match(config, /700:\s*"var\(--primary-strong\)"/);

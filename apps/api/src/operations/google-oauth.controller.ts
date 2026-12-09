@@ -84,7 +84,7 @@ export class GoogleOAuthController {
     const consumed = await this.prisma.googleOAuthAttempt.deleteMany({ where: { stateHash, expiresAt: { gt: new Date() } } });
     if (!consumed.count) return done("expired");
     if (error || !code) return done("denied");
-    const authorized = await this.prisma.membership.findFirst({ where: { tenantId: attempt.tenantId, userId: attempt.userId, role: { in: ["OWNER","ADMIN"] }, tenant: { status: "ACTIVE" }, user: { isActive: true } }, select: { id: true } });
+    const authorized = await this.prisma.membership.findFirst({ where: { tenantId: attempt.tenantId, userId: attempt.userId, role: { in: ["OWNER","ADMIN"] }, tenant: { status: "ACTIVE" }, isActive: true, user: { isActive: true } }, select: { id: true } });
     if (!authorized) return done("access_revoked");
     try {
       const { id, secret, redirect } = this.configValues();

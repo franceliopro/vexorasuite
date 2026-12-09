@@ -4,22 +4,23 @@ import fs from "node:fs";
 
 const source = fs.readFileSync(new URL("../src/app/finance-provider-workspace.tsx", import.meta.url), "utf8");
 const page = fs.readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
+const navigationAccess = fs.readFileSync(new URL("../src/lib/navigation-access.ts", import.meta.url), "utf8");
 
 test("Financeiro é o menu; Asaas, InfinitePay e Stripe são o submenu e herdam FINANCE", () => {
-  assert.match(page, /label: "Financeiro", icon: "wallet", children: \[/);
+  assert.match(navigationAccess, /label: "Financeiro", icon: "wallet", children: \[/);
   assert.ok(page.includes('"Financeiro":()=>import("./finance-workspace")'));
   assert.ok(page.includes('"Asaas":()=>import("./finance-workspace")'));
-  assert.match(page, /active === "Asaas" \|\| active === "Financeiro" \|\| active === "Gestão"/);
+  assert.match(page, /\(active === "Asaas" && effectivePaymentProvider === "ASAAS"\) \|\| \(\(active === "Financeiro" \|\| active === "Gestão"\) && effectivePaymentProvider === "ASAAS"\)/);
   assert.match(page, /<FinanceWorkspace initialTab=\{financeInitialTab\} \/>/);
-  const submenuOrder = ["Asaas", "InfinitePay", "Stripe"].map((label) => page.indexOf(`{ label: "${label}", icon:`));
+  const submenuOrder = ["Asaas", "InfinitePay", "Stripe"].map((label) => navigationAccess.indexOf(`{ label: "${label}", icon:`));
   assert.ok(submenuOrder.every((position) => position >= 0), "submenu Financeiro incompleto");
   assert.deepEqual(submenuOrder, [...submenuOrder].sort((a, b) => a - b), "submenu deve seguir Asaas, InfinitePay e Stripe");
   for (const label of ["Asaas", "InfinitePay", "Stripe"]) {
-    assert.ok(page.includes(`'${label}':'FINANCE'`), `falta a permissão de ${label}`);
+    assert.ok(navigationAccess.includes(`"${label}": { module: "FINANCE"`), `falta a permissão de ${label}`);
     assert.ok(page.includes(`"${label}":()=>import("./${label === "Asaas" ? "finance-workspace" : "finance-provider-workspace"}")`), `falta o preload de ${label}`);
   }
-  assert.match(page, /active === "Stripe" \|\| active === "InfinitePay"/);
-  assert.match(page, /<FinanceProviderWorkspace provider=\{active === "Stripe" \? "STRIPE" : "INFINITEPAY"\} \/>/);
+  assert.match(page, /active === paymentProviderLabel && effectivePaymentProvider !== "ASAAS"/);
+  assert.match(page, /<FinanceProviderWorkspace provider=\{active === "Stripe" \|\| effectivePaymentProvider === "STRIPE" \? "STRIPE" : "INFINITEPAY"\} \/>/);
   assert.match(source, /fetch\("\/api\/backend\/finance\/catalog-provider"/);
   assert.match(source, /item\.id !== "catalog" \|\| catalogProvider === provider/);
   assert.match(source, /export function normalizeFinanceProvider/);

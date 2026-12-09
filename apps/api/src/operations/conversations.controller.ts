@@ -6,7 +6,7 @@ import {allowsNotification} from "./notification-preferences";
 import { whatsappPhone } from './whatsapp-bridge';
 import { resolveContactIdentity } from './contact-identity';
 import { mutateTenantSetting } from "../prisma/tenant-settings";
-import { BadGatewayException, BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, ServiceUnavailableException, StreamableFile, UseGuards } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req, ServiceUnavailableException, StreamableFile, UseGuards } from "@nestjs/common";
 import { isAllowedMediaUrl } from "./inbound-media";
 import { randomUUID } from "node:crypto";
 import { AuthGuard } from "../auth/auth.guard";
@@ -412,7 +412,7 @@ export class ConversationsController {
   @Get("assignees")
   async assignees(@Req() request: AuthenticatedRequest) {
     const memberships = await this.prisma.membership.findMany({
-      where: { tenantId: request.user.tenantId, user: { isActive: true } },
+      where: { tenantId: request.user.tenantId, isActive: true, user: { isActive: true } },
       include: { user: { select: { id: true, name: true, email: true } } },
       orderBy: { createdAt: "asc" },
     });
@@ -474,7 +474,7 @@ export class ConversationsController {
     if (conversation.status === "CLOSED" || conversation.status === "RESOLVED") throw new BadRequestException("Reabra a conversa antes de alterar o responsável.");
     if (userId !== null && userId !== undefined) {
       if (!isUUID(userId)) throw new BadRequestException("Atendente inválido.");
-      const membership = await this.prisma.membership.findFirst({ where: { tenantId, userId, user: { isActive: true } }, select: { id: true } });
+      const membership = await this.prisma.membership.findFirst({ where: { tenantId, userId, isActive: true, user: { isActive: true } }, select: { id: true } });
       if (!membership) throw new BadRequestException("O atendente selecionado não pertence a esta empresa.");
       if(conversation.departmentId&&!await this.prisma.departmentMember.findFirst({where:{tenantId,departmentId:conversation.departmentId,userId},select:{id:true}}))throw new BadRequestException("O atendente não pertence ao departamento desta conversa. Use a transferência para mudar de departamento.");
     }
@@ -554,7 +554,7 @@ export class ConversationsController {
       }
     }
     if (assigneeId) {
-      if (!isUUID(assigneeId) || !await this.prisma.membership.findFirst({ where: { tenantId, userId: assigneeId, user: { isActive: true } }, select: { id: true } })) {
+      if (!isUUID(assigneeId) || !await this.prisma.membership.findFirst({ where: { tenantId, userId: assigneeId, isActive: true, user: { isActive: true } }, select: { id: true } })) {
         throw new BadRequestException("Atendente inválido para esta empresa.");
       }
       if (!scope.directAgent) {
@@ -619,6 +619,29 @@ export class ConversationsController {
       return next;
     });
     this.events.publish(tenantId, "conversation.updated", { id, handlingMode: "BOT", departmentId: null, assigneeId: null, status: updated.status });
+    return updated;
+  }
+
+  /** Liga/desliga chatbot/IA só nesta conversa, com efeito imediato e auditoria. */
+  @Patch(":id/automation")
+  async updateAutomation(@Req() request: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body() body: { enabled?: unknown }, @Query("view") view = "new") {
+    if (typeof body?.enabled !== "boolean") throw new BadRequestException("enabled deve ser booleano.");
+    const enabled = body.enabled;
+    await this.assertCanAccess(request, id, view);
+    const tenantId = request.user.tenantId;
+    const conversation = await this.prisma.conversation.findFirst({ where: { id, tenantId }, select: { id: true, status: true, handlingMode: true } });
+    if (!conversation) throw new NotFoundException("Conversa não encontrada nesta empresa.");
+    if (enabled && (conversation.status === "CLOSED" || conversation.status === "RESOLVED")) throw new BadRequestException("Reabra a conversa antes de ligar o chatbot.");
+    const updated = await this.prisma.$transaction(async tx => {
+      const next = await tx.conversation.update({
+        where: { id },
+        data: enabled ? { handlingMode: "BOT", departmentId: null, assigneeId: null } : { handlingMode: "HUMAN", assigneeId: null, status: "OPEN" },
+        select: { id: true, handlingMode: true, departmentId: true, assigneeId: true, status: true },
+      });
+      await tx.auditLog.create({ data: { tenantId, userId: request.user.sub, action: "conversation.automation.updated", entityType: "conversation", entityId: id, details: { enabled, from: conversation.handlingMode ?? "HUMAN", to: next.handlingMode } } });
+      return next;
+    });
+    this.events.publish(tenantId, "conversation.updated", { id, handlingMode: updated.handlingMode, departmentId: updated.departmentId, assigneeId: null, status: updated.status });
     return updated;
   }
 
@@ -824,7 +847,7 @@ export class ConversationsController {
       if(conversation.deletedAt||conversation.archivedAt)throw new BadRequestException("Restaure a conversa para escrever no chat interno.");
       if(mentionedUserIds.length&&conversation.handlingMode!=="HUMAN")throw new BadRequestException("Assuma ou transfira para atendimento humano antes de mencionar alguém.");
       for(const userId of mentionedUserIds){
-        const member=await tx.membership.findFirst({where:{tenantId,userId,user:{isActive:true}},select:{id:true}});
+        const member=await tx.membership.findFirst({where:{tenantId,userId,isActive:true,user:{isActive:true}},select:{id:true}});
         if(!member)throw new BadRequestException("O atendente mencionado não está ativo nesta empresa.");
       }
       for(const userId of mentionedUserIds)await tx.conversationParticipant.upsert({where:{conversationId_userId:{conversationId:id,userId}},create:{tenantId,conversationId:id,userId,kind:"INVITED"},update:{kind:"INVITED"}});
@@ -1006,6 +1029,9 @@ export class ConversationsController {
     if (["OWNER", "ADMIN"].includes(request.user.role)) return attachmentScope;
     const departmentIds = await this.memberDepartmentIds(request.user.tenantId, request.user.sub);
     const scope = assignedConversationScope(request.user.tenantId,request.user.sub,departmentIds);
+    // Novas: conversa humana sem atendente e sem equipe é fila geral da
+    // empresa — todo atendente do tenant precisa enxergar para assumir.
+    if (view === "new") scope.OR.push({ assigneeId: null, departmentId: null } as never);
     return { ...scope, AND: [ ...((scope as any).AND || []), attachmentScope ] };
   }
 
@@ -1272,7 +1298,7 @@ export class ConversationsController {
   async invite(@Req() request: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body("userId") userId: string, @Query("view") view = "new") {
     await this.assertCanAccess(request, id, view);
     if (!isUUID(userId)) throw new BadRequestException("Atendente inválido.");
-    const member = await this.prisma.membership.findFirst({ where: { tenantId: request.user.tenantId, userId, user: { isActive: true } }, select: { id: true } });
+    const member = await this.prisma.membership.findFirst({ where: { tenantId: request.user.tenantId, userId, isActive: true, user: { isActive: true } }, select: { id: true } });
     if (!member) throw new BadRequestException("O atendente selecionado não pertence a esta empresa.");
     const participant = await this.prisma.$transaction(async tx => {
       const next = await tx.conversationParticipant.upsert({

@@ -1,5 +1,7 @@
+import type { RuntimeFlow } from "../ai/flow-runtime";
 /**
- * Pure, tenant-independent Rastreabem conversation policy.
+ * Política de triagem do rastreamento veicular (ex.: Rastreabem), pura e
+ * independente de tenant, + builder do fluxo real de conversa.
  * Side effects (protocol persistence, Asaas and transfers) belong to the caller.
  * Never infer a verified customer from a WhatsApp display name.
  */
@@ -125,4 +127,93 @@ export function advanceRastreabemBot(state: BotState, answer: string, suggestedN
       break;
   }
   return { state: next, messages, effects };
+}
+
+
+/**
+ * Triagem ligada ao fluxo real de conversa: gera o RuntimeFlow que a
+ * empresa publica no chatbot (draft no provisionamento; nunca ativado
+ * sozinho). Setor -> plataforma -> handoff resolvido no runtime por
+ * routingCategory+routingPlatform do departamento (não por índice de
+ * chave), comercial/administrativo vão aos departamentos compartilhados e
+ * o financeiro oferece atendente ou consulta Asaas (asaas.payment.lookup,
+ * que exige identidade pelo WhatsApp no runtime).
+ * As plataformas são as da empresa (informadas na criação), não uma lista
+ * fixa de um cliente: sem plataformas, nenhum fluxo de triagem é gerado.
+ */
+export function buildVehicleTrackingTriageFlow(platforms: string[]): RuntimeFlow {
+  const clean = [...new Set(platforms.map((p) => p.trim()).filter((p) => p.length >= 2 && p.length <= 60))].slice(0, 10);
+  if (!clean.length) throw new Error("Informe ao menos uma plataforma para a triagem.");
+  const steps: RuntimeFlow["steps"] = [
+    {
+      id: "menu", title: "Menu principal", message: "Qual setor deseja acessar?", kind: "buttons",
+      options: ["Financeiro", "Suporte Técnico", "Comercial", "Administrativo"],
+      transitions: {
+        "Financeiro": "financeiro_plataforma",
+        "Suporte Técnico": "suporte_plataforma",
+        "Comercial": "comercial_solicitacao",
+        "Administrativo": "administrativo_solicitacao",
+      },
+    },
+    {
+      id: "financeiro_plataforma", title: "Financeiro · plataforma", message: "Qual plataforma você utiliza?", kind: "buttons",
+      options: clean,
+      transitions: Object.fromEntries(clean.map((platform, index) => [platform, `financeiro_escolha_${index}`])),
+    },
+    {
+      id: "suporte_plataforma", title: "Suporte · plataforma", message: "Qual plataforma você utiliza?", kind: "buttons",
+      options: clean,
+      transitions: Object.fromEntries(clean.map((platform, index) => [platform, `suporte_handoff_${index}`])),
+    },
+  ];
+  clean.forEach((platform, index) => {
+    steps.push({
+      id: `financeiro_escolha_${index}`, title: `Financeiro · ${platform}`,
+      message: "Como deseja continuar?", kind: "buttons",
+      options: ["Falar com atendente", "Realizar pagamento pelo Asaas"],
+      transitions: {
+        "Falar com atendente": `financeiro_handoff_${index}`,
+        "Realizar pagamento pelo Asaas": "financeiro_asaas",
+      },
+    });
+    steps.push({
+      id: `financeiro_handoff_${index}`, title: `Financeiro · ${platform} · equipe`, message: "",
+      action: "human.handoff", kind: "human.handoff",
+      config: JSON.stringify({ targetMode: "PLATFORM", routingCategory: "FINANCE", routingPlatform: platform }),
+      options: [],
+    });
+    steps.push({
+      id: `suporte_handoff_${index}`, title: `Suporte · ${platform} · equipe`, message: "",
+      action: "human.handoff", kind: "human.handoff",
+      config: JSON.stringify({ targetMode: "PLATFORM", routingCategory: "SUPPORT", routingPlatform: platform }),
+      options: [],
+    });
+  });
+  steps.push({
+    id: "financeiro_asaas", title: "Consulta Asaas", message: "",
+    action: "asaas.payment.lookup", kind: "asaas.payment.lookup", options: [],
+  });
+  for (const [key, label, departmentKey] of [
+    ["comercial", "Comercial", "SALES"],
+    ["administrativo", "Administrativo", "ADMINISTRATION"],
+  ] as const) {
+    steps.push({
+      id: `${key}_solicitacao`, title: label, message: "Conte brevemente o que você precisa.",
+      kind: "input.text", config: JSON.stringify({ variable: "solicitacao" }),
+      options: ["Continuar"], transitions: { Continuar: `${key}_handoff` },
+    });
+    steps.push({
+      id: `${key}_handoff`, title: `${label} · equipe`, message: "",
+      action: "human.handoff", kind: "human.handoff",
+      config: JSON.stringify({ targetMode: "DEPARTMENT", departmentKey }),
+      options: [],
+    });
+  }
+  return {
+    name: "Triagem de atendimento",
+    welcome: "Olá! Posso ajudar com financeiro, suporte, comercial e administrativo.",
+    steps,
+    channelIds: [],
+    triggers: [{ kind: "message" }],
+  };
 }

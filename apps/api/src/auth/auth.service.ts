@@ -4,7 +4,8 @@ import {BadRequestException,ForbiddenException,Optional} from '@nestjs/common';
 import {isUUID} from 'class-validator';
 import {SEGMENTS} from '../operations/business-templates';
 import {provisionCompany} from './company-blueprint';
-import {entitlementsForSegment} from './entitlements';
+import {entitlementsForSegment,entitlementsForModules,sanitizeModules} from './entitlements';
+import {modulesForSegment} from '../operations/business-templates';
 import { ConflictException, Injectable, InternalServerErrorException, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { MembershipRole } from "../generated/prisma/client";
@@ -79,15 +80,15 @@ export class AuthService {
         email,
         isActive: true,
         ...(slug
-          ? { memberships: { some: { tenant: { slug, status: "ACTIVE" } } } }
-          : { memberships: { some: { tenant: { status: "ACTIVE" } } } }),
+          ? { memberships: { some: { isActive: true, tenant: { slug, status: "ACTIVE" } } } }
+          : { memberships: { some: { isActive: true, tenant: { status: "ACTIVE" } } } }),
       },
       select: {
         id: true,
         email: true,
         name: true,
         memberships: {
-          where: { tenant: { status: "ACTIVE", ...(slug ? { slug } : {}) } },
+          where: { isActive: true, tenant: { status: "ACTIVE", ...(slug ? { slug } : {}) } },
           select: { tenantId: true },
           take: 2,
         },
@@ -151,7 +152,7 @@ export class AuthService {
       if (claimed.count !== 1) throw invalid;
 
       const activeMemberships = await tx.membership.findMany({
-        where: { userId: record.userId, tenant: { status: "ACTIVE" } },
+        where: { userId: record.userId, isActive: true, tenant: { status: "ACTIVE" } },
         select: { tenantId: true, user: { select: { isPlatformAdmin: true } } },
         take: 2,
       });
@@ -251,7 +252,7 @@ export class AuthService {
       where: { email },
       include: {
         memberships: {
-          where: { tenant: { is: { status: "ACTIVE" } } },
+          where: { isActive: true, tenant: { is: { status: "ACTIVE" } } },
           include: { tenant: true },
         },
       },
@@ -381,7 +382,7 @@ export class AuthService {
         userId: rotated.userId,
         tenantId: rotated.tenantId,
         tenant: { status: "ACTIVE" },
-        user: { isActive: true },
+        isActive: true, user: { isActive: true },
       },
       include: {
         user: { select: { id: true, name: true, email: true, isPlatformAdmin: true, mustChangePassword: true, authVersion: true } },
@@ -417,12 +418,12 @@ export class AuthService {
   }
 
   async companies(userId:string){
-    return this.prisma.membership.findMany({where:{userId,role:'OWNER',user:{isActive:true},tenant:{status:'ACTIVE'}},select:{tenant:{select:{id:true,name:true,slug:true,kind:true}}},orderBy:{tenant:{name:'asc'}}});
+    return this.prisma.membership.findMany({where:{userId,role:'OWNER',isActive:true,user:{isActive:true},tenant:{status:'ACTIVE'}},select:{tenant:{select:{id:true,name:true,slug:true,kind:true}}},orderBy:{tenant:{name:'asc'}}});
   }
   async companySession(userId:string,tenantId:unknown,userAgent?:string){return this.memberSession(userId,tenantId,true,userAgent);}
   private async memberSession(userId:string,tenantId:unknown,ownerOnly:boolean,userAgent?:string){
     if(typeof tenantId!=='string'||!isUUID(tenantId))throw new BadRequestException('Selecione uma empresa válida.');
-    const member=await this.prisma.membership.findFirst({where:{userId,tenantId,...(ownerOnly?{role:'OWNER' as const}:{}),user:{isActive:true},tenant:{status:'ACTIVE'}},include:{user:{select:{id:true,name:true,email:true,isPlatformAdmin:true,mustChangePassword:true,authVersion:true}},tenant:{select:{id:true,name:true,slug:true,kind:true}}}});
+    const member=await this.prisma.membership.findFirst({where:{userId,tenantId,...(ownerOnly?{role:'OWNER' as const}:{}),isActive:true,user:{isActive:true},tenant:{status:'ACTIVE'}},include:{user:{select:{id:true,name:true,email:true,isPlatformAdmin:true,mustChangePassword:true,authVersion:true}},tenant:{select:{id:true,name:true,slug:true,kind:true}}}});
     // Troca de senha (ownerOnly=false) funciona para qualquer membro ativo — inclusive staff interno não-admin
     // do workspace PLATFORM. O bloqueio de PLATFORM só vale para o "switch de empresa" (ownerOnly=true).
     if(!member||ownerOnly&&member.tenant.kind==='PLATFORM'&&!member.user?.isPlatformAdmin)throw new ForbiddenException('Esta empresa não está vinculada à sua conta proprietária.');
@@ -449,8 +450,8 @@ export class AuthService {
   private assertUserAdministration(role:string,isPlatformAdmin?:boolean){if(!isPlatformAdmin&&!["OWNER","ADMIN"].includes(role))throw new ForbiddenException("Somente Administradores podem gerenciar usuários.");}
   async listUsers(tenantId:string,role:string,isPlatformAdmin?:boolean){
     this.assertUserAdministration(role,isPlatformAdmin);
-    const rows=await this.prisma.membership.findMany({where:{tenantId,user:{isActive:true}},orderBy:{user:{name:"asc"}},select:{role:true,knownBy:true,user:{select:{id:true,name:true,email:true,avatarUrl:true,isActive:true,mustChangePassword:true,createdAt:true}}}});
-    return rows.map(row=>({...row.user,displayName:row.knownBy.trim()||row.user.name,role:row.role}));
+    const rows=await this.prisma.membership.findMany({where:{tenantId},orderBy:{user:{name:"asc"}},select:{role:true,knownBy:true,isActive:true,user:{select:{id:true,name:true,email:true,avatarUrl:true,isActive:true,mustChangePassword:true,createdAt:true}}}});
+    return rows.map(row=>({...row.user,isActive:row.isActive&&row.user.isActive,membershipActive:row.isActive,displayName:row.knownBy.trim()||row.user.name,role:row.role}));
   }
   async createUser(tenantId:string,role:string,isPlatformAdmin:boolean|undefined,input:any){
     this.assertUserAdministration(role,isPlatformAdmin);
@@ -458,16 +459,28 @@ export class AuthService {
     const email=typeof input?.email==="string"?input.email.trim().toLowerCase():"";
     const memberRole=["ADMIN","MANAGER","AGENT"].includes(String(input?.role))?String(input.role):"AGENT";
     if(name.length<2||name.length>120||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new BadRequestException("Informe nome e e-mail válidos.");
-    const temporaryPassword=generateTemporaryPassword();
-    const passwordHash=await hash(temporaryPassword,12);
     try{
-      const created=await this.prisma.$transaction(async tx=>{
-        const user=await tx.user.create({data:{name,email,passwordHash,mustChangePassword:true}});
+      const result=await this.prisma.$transaction(async tx=>{
+        const existing=await tx.user.findUnique({where:{email},select:{id:true,name:true,email:true,avatarUrl:true,isActive:true,isPlatformAdmin:true,mustChangePassword:true}});
+        if(existing){
+          if(existing.isPlatformAdmin&&!isPlatformAdmin)throw new ForbiddenException("A administração Véxora não pode ser vinculada por uma empresa.");
+          const member=await tx.membership.findUnique({where:{tenantId_userId:{tenantId,userId:existing.id}},select:{id:true,isActive:true}});
+          if(member?.isActive)throw new ConflictException("Este usuário já está vinculado a esta empresa.");
+          if(member)await tx.membership.update({where:{id:member.id},data:{isActive:true,role:memberRole as MembershipRole}});
+          else await tx.membership.create({data:{tenantId,userId:existing.id,role:memberRole as MembershipRole,knownBy:""}});
+          // Identidade ativa em outra empresa: mesmo login/senha, só nasce o vínculo nesta empresa.
+          if(existing.isActive)return {user:existing,linkedExisting:true,temporaryPassword:undefined as string|undefined};
+          const temporaryPassword=generateTemporaryPassword();
+          await tx.user.update({where:{id:existing.id},data:{isActive:true,mustChangePassword:true,passwordHash:await hash(temporaryPassword,12),authVersion:{increment:1}}});
+          return {user:{...existing,mustChangePassword:true},linkedExisting:true,temporaryPassword};
+        }
+        const temporaryPassword=generateTemporaryPassword();
+        const user=await tx.user.create({data:{name,email,passwordHash:await hash(temporaryPassword,12),mustChangePassword:true}});
         await tx.membership.create({data:{tenantId,userId:user.id,role:memberRole as MembershipRole,knownBy:name}});
-        return user;
+        return {user,linkedExisting:false,temporaryPassword};
       });
-      return {id:created.id,name:created.name,email:created.email,role:memberRole,avatarUrl:created.avatarUrl,mustChangePassword:true,temporaryPassword};
-    }catch(error:any){if(error?.code==="P2002")throw new ConflictException("Já existe um usuário com este e-mail.");throw error;}
+      return {id:result.user.id,name:result.user.name,email:result.user.email,role:memberRole,avatarUrl:result.user.avatarUrl,mustChangePassword:result.user.mustChangePassword,linkedExisting:result.linkedExisting,...(result.temporaryPassword?{temporaryPassword:result.temporaryPassword}:{})};
+    }catch(error:any){if(error?.code==="P2002")throw new ConflictException("Este usuário já está vinculado a esta empresa.");throw error;}
   }
   async updateUserProfile(userId:string,tenantId:string,isPlatformAdmin:boolean|undefined,input:any){
     const name=typeof input?.name==="string"?input.name.trim():undefined;
@@ -502,9 +515,9 @@ export class AuthService {
 
   private botHostSlug(value:string){return (value||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toLowerCase().replace(/[^a-z0-9]/g,"").slice(0,40)||"empresa";}
   private async reservedBotHost(tenantId:string,tenantName:string){const slug=this.botHostSlug(tenantName);const all=await this.prisma.tenant.findMany({select:{id:true,name:true,createdAt:true},orderBy:[{createdAt:"asc"},{id:"asc"}]});const sameName=all.filter(item=>this.botHostSlug(item.name)===slug);const index=Math.max(1,sameName.findIndex(item=>item.id===tenantId)+1);const hostSlug=slug+(index>1?String(index):"");return {slug,tenantIndex:index,botHost:"bot-"+hostSlug+".vexorasuite.com.br"};}
-  async organization(tenantId:string){const tenant=await this.prisma.tenant.findUniqueOrThrow({where:{id:tenantId},select:{name:true,integrations:true}});const root=(tenant.integrations||{}) as Record<string,any>;return {name:tenant.name,cnpj:root.organization?.cnpj||"",legalName:root.organization?.legalName||"",address:root.organization?.address||"",city:root.organization?.city||"",state:root.organization?.state||"",zipCode:root.organization?.zipCode||"",mapsUrl:root.organization?.mapsUrl||""};}
+  async organization(tenantId:string){const tenant=await this.prisma.tenant.findUniqueOrThrow({where:{id:tenantId},select:{name:true,integrations:true}});const root=(tenant.integrations||{}) as Record<string,any>;const org=root.organization||{};return {name:tenant.name,subtitle:org.subtitle||"",cnpj:org.cnpj||"",legalName:org.legalName||"",phone:org.phone||"",mobile:org.mobile||"",email:org.email||"",social:org.social||"",website:org.website||"",logoDataUrl:org.logoDataUrl||"",heroImageDataUrl:org.heroImageDataUrl||"",address:org.address||"",city:org.city||"",state:org.state||"",zipCode:org.zipCode||"",mapsUrl:org.mapsUrl||""};}
   async botHost(tenantId:string){const tenant=await this.prisma.tenant.findUniqueOrThrow({where:{id:tenantId},select:{name:true}});const {slug,tenantIndex,botHost}=await this.reservedBotHost(tenantId,tenant.name);return {slug,tenantIndex,botHost,note:"Endereço reservado para o robô 1 desta empresa na Véxora Cloud. Outros robôs da mesma empresa usam bot2-, bot3-…; outra empresa com o mesmo nome usa sufixo -2, -3…"};}
-  async updateOrganization(tenantId:string,role:string,input:any){if(!['OWNER','ADMIN'].includes(role))throw new ForbiddenException('Somente administradores alteram os dados da empresa.');const values=['name','cnpj','legalName','address','city','state','zipCode','mapsUrl'];for(const key of values)if(input?.[key]!==undefined&&typeof input[key]!=='string')throw new BadRequestException('Dados da empresa inválidos.');const mapsUrl=input?.mapsUrl!==undefined?String(input.mapsUrl).trim():undefined;if(mapsUrl!==undefined&&mapsUrl){if(mapsUrl.length>500)throw new BadRequestException('O link do mapa deve ter no máximo 500 caracteres.');let url:URL;try{url=new URL(mapsUrl);}catch{throw new BadRequestException('Informe um link válido do Google Maps (ex.: https://maps.google.com/?q=Rua%20Exemplo).');}if(!['http:','https:'].includes(url.protocol))throw new BadRequestException('O link do mapa precisa começar com http:// ou https://.');}const tenant=await this.prisma.tenant.findUniqueOrThrow({where:{id:tenantId},select:{name:true,integrations:true}});const root=(tenant.integrations||{}) as Record<string,any>;const organization:Record<string,string>=Object.fromEntries(values.map(key=>[key,key==="mapsUrl"&&mapsUrl!==undefined?mapsUrl:String(input?.[key]??(key==="name"?tenant.name:root.organization?.[key]||""))]));const nextName=(organization.name||"").trim();if(nextName.length<2||nextName.length>120)throw new BadRequestException('Informe um nome válido para a empresa.');const updated=await this.prisma.tenant.update({where:{id:tenantId},data:{name:nextName,integrations:{...root,organization} as any},select:{name:true,integrations:true}});return {name:updated.name,...organization};}
+  async updateOrganization(tenantId:string,role:string,input:any){if(!['OWNER','ADMIN'].includes(role))throw new ForbiddenException('Somente administradores alteram os dados da empresa.');const values=['name','subtitle','cnpj','legalName','phone','mobile','email','social','website','logoDataUrl','heroImageDataUrl','address','city','state','zipCode','mapsUrl'];for(const key of values)if(input?.[key]!==undefined&&typeof input[key]!=='string')throw new BadRequestException('Dados da empresa inválidos.');const logoDataUrl=input?.logoDataUrl!==undefined?String(input.logoDataUrl).trim():undefined;if(logoDataUrl){if(logoDataUrl.length>400000||!/^data:image\/(png|jpeg);base64,[A-Za-z0-9+/=]+$/.test(logoDataUrl))throw new BadRequestException('Logotipo deve ser imagem PNG ou JPEG de até 400 KB.');}const heroImageDataUrl=input?.heroImageDataUrl!==undefined?String(input.heroImageDataUrl).trim():undefined;if(heroImageDataUrl){if(heroImageDataUrl.length>2000000||!/^data:image\/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$/.test(heroImageDataUrl))throw new BadRequestException('Imagem do Hero deve ser PNG, JPEG ou WebP de até 1,5 MB.');}for(const key of ['subtitle','phone','mobile','email','social','website']){if(input?.[key]!==undefined&&String(input[key]).length>240)throw new BadRequestException('Dados da instituição inválidos.');}const mapsUrl=input?.mapsUrl!==undefined?String(input.mapsUrl).trim():undefined;if(mapsUrl!==undefined&&mapsUrl){if(mapsUrl.length>500)throw new BadRequestException('O link do mapa deve ter no máximo 500 caracteres.');let url:URL;try{url=new URL(mapsUrl);}catch{throw new BadRequestException('Informe um link válido do Google Maps (ex.: https://maps.google.com/?q=Rua%20Exemplo).');}if(!['http:','https:'].includes(url.protocol))throw new BadRequestException('O link do mapa precisa começar com http:// ou https://.');}const tenant=await this.prisma.tenant.findUniqueOrThrow({where:{id:tenantId},select:{name:true,integrations:true}});const root=(tenant.integrations||{}) as Record<string,any>;const organization:Record<string,string>=Object.fromEntries(values.map(key=>[key,key==="mapsUrl"&&mapsUrl!==undefined?mapsUrl:key==="logoDataUrl"&&logoDataUrl!==undefined?logoDataUrl:key==="heroImageDataUrl"&&heroImageDataUrl!==undefined?heroImageDataUrl:String(input?.[key]??(key==="name"?tenant.name:root.organization?.[key]||"")).trim()]));const nextName=(organization.name||"").trim();if(nextName.length<2||nextName.length>120)throw new BadRequestException('Informe um nome válido para a empresa.');const updated=await this.prisma.tenant.update({where:{id:tenantId},data:{name:nextName,integrations:{...root,organization} as any},select:{name:true,integrations:true}});return {name:updated.name,...organization};}
 
   async createCompany(userId:string,sourceTenantId:string,input:any){
     this.secret();
@@ -513,6 +526,7 @@ export class AuthService {
     if(planCode&&!/^[a-z0-9_-]{2,40}$/.test(planCode))throw new BadRequestException('Plano inválido.');
     const platforms=Array.isArray(input.platforms)?input.platforms:[];
     if(input.platforms!==undefined&&!Array.isArray(input.platforms)||platforms.length>10||platforms.some((p:any)=>typeof p!=='string'||p.trim().length<2||p.trim().length>60)||new Set(platforms.map((p:string)=>p.trim().toLocaleLowerCase('pt-BR'))).size!==platforms.length)throw new BadRequestException('Informe até dez plataformas com nomes diferentes.');
+    const createdMembers:{email:string;temporaryPassword?:string;linkedExisting?:boolean}[]=[];
     const tenant=await this.prisma.$transaction(async tx=>{
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
       if(!await tx.membership.findFirst({where:{userId,tenantId:sourceTenantId,role:'OWNER',user:{isActive:true,isPlatformAdmin:true},tenant:{status:'ACTIVE'}},select:{id:true}}))throw new ForbiddenException('Somente a administração da Véxora pode criar empresas.');
@@ -522,14 +536,29 @@ export class AuthService {
       if(existing)return existing;
       if(await tx.membership.count({where:{userId,role:'OWNER'}})>=25)throw new BadRequestException('Limite de empresas atingido. Entre em contato com a administração.');
       const base=input.name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'empresa';
-      const entitlementSnapshot=entitlementsForSegment(plan?.limits as any,input.segmentId);
+      const chosenModules=Array.isArray(input.modules)?sanitizeModules(input.modules):null;
+      if(chosenModules&&chosenModules.length!==new Set(input.modules).size)throw new BadRequestException('Módulo inválido.');
+      const entitlementSnapshot=chosenModules?entitlementsForModules(chosenModules,input.segmentId,plan?.limits as any,typeof input.aiEnabled==='boolean'?input.aiEnabled:undefined):entitlementsForSegment(plan?.limits as any,input.segmentId);
       const tenant=await tx.tenant.create({data:{name:input.name.trim(),slug:base+'-'+randomBytes(5).toString('hex'),...(plan?{planId:plan.id}:{}),...(entitlementSnapshot?{entitlements:entitlementSnapshot as any}:{})}});
       await tx.membership.create({data:{tenantId:tenant.id,userId,role:'OWNER'}});
       await provisionCompany(tx,tenant,userId,input.segmentId,input.requestId,platforms.map((p:string)=>p.trim()));
+      const members=Array.isArray(input.members)?input.members.slice(0,20):[];
+      for(const member of members){
+        const email=String(member?.email||'').trim().toLowerCase();
+        if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))continue;
+        const role=['ADMIN','MANAGER','AGENT'].includes(member?.role)?member.role:'AGENT';
+        const memberModules=Array.isArray(member?.modules)?sanitizeModules(member.modules):(chosenModules||modulesForSegment(input.segmentId));
+        let person=await tx.user.findUnique({where:{email}});
+        if(!person){const tp=generateTemporaryPassword();person=await tx.user.create({data:{name:String(member?.name||email.split('@')[0]).slice(0,100),email,passwordHash:await hash(tp,12),mustChangePassword:true}});createdMembers.push({email,temporaryPassword:tp});}
+        else if(!person.isActive){const tp=generateTemporaryPassword();await tx.user.update({where:{id:person.id},data:{isActive:true,mustChangePassword:true,passwordHash:await hash(tp,12),authVersion:{increment:1}}});createdMembers.push({email,temporaryPassword:tp});}
+        else createdMembers.push({email,linkedExisting:true});
+        await tx.membership.upsert({where:{tenantId_userId:{tenantId:tenant.id,userId:person.id}},create:{tenantId:tenant.id,userId:person.id,role:role as MembershipRole,modules:memberModules,isActive:true},update:{role:role as MembershipRole,modules:memberModules,isActive:true}});
+      }
       await tx.auditLog.create({data:{tenantId:tenant.id,userId,action:'company.created',entityType:'tenant',entityId:tenant.id,details:{segmentId:input.segmentId}}});
       return tenant;
     });
-    return this.companySession(userId,tenant.id);
+    const session=await this.companySession(userId,tenant.id);
+    return createdMembers.length?{...session,createdMembers}:session;
   }
 
   private isUniqueViolation(error: unknown): boolean {

@@ -2,11 +2,11 @@
 /* ===== Véxora Night (tema escuro derivado do logo e do slide de referência; valores medidos em PNG) ===== */
 :root {
   --accent-blue: #168cff; --accent-violet: #7a35ff; --accent-magenta: #d24cff;
-  --accent-cyan: #28d7ff; --accent-amber: #ffb45a; --accent-green: #35e3a1;
+  --accent-cyan: #28d7ff; --accent-orange: #ffb45a; --accent-green: #35e3a1;
   --accent-blue-text: #168cff; --accent-violet-text: #a78bff; --accent-magenta-text: #d24cff;
-  --accent-cyan-text: #28d7ff; --accent-amber-text: #ffb45a; --accent-green-text: #35e3a1;
+  --accent-cyan-text: #28d7ff; --accent-orange-text: #ffb45a; --accent-green-text: #35e3a1;
   --on-accent-blue: #050817; --on-accent-violet: #ffffff; --on-accent-magenta: #050817;
-  --on-accent-cyan: #050817; --on-accent-amber: #050817; --on-accent-green: #050817;
+  --on-accent-cyan: #050817; --on-accent-orange: #050817; --on-accent-green: #050817;
 }
 :root[data-theme="dark"] {
   --surface-page: #050817;
@@ -57,6 +57,6 @@
 .vx-accent-card.accent-violet { --accent: var(--accent-violet); --accent-text: var(--accent-violet-text); --on-accent: var(--on-accent-violet); }
 .vx-accent-card.accent-magenta { --accent: var(--accent-magenta); --accent-text: var(--accent-magenta-text); --on-accent: var(--on-accent-magenta); }
 .vx-accent-card.accent-cyan { --accent: var(--accent-cyan); --accent-text: var(--accent-cyan-text); --on-accent: var(--on-accent-cyan); }
-.vx-accent-card.accent-amber { --accent: var(--accent-amber); --accent-text: var(--accent-amber-text); --on-accent: var(--on-accent-amber); }
+.vx-accent-card.accent-orange { --accent: var(--accent-orange); --accent-text: var(--accent-orange-text); --on-accent: var(--on-accent-orange); }
 .vx-accent-card.accent-green { --accent: var(--accent-green); --accent-text: var(--accent-green-text); --on-accent: var(--on-accent-green); }
 @media (prefers-reduced-motion: reduce) { .vx-accent-card { transition: none; } }

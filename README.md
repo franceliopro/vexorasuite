@@ -44,7 +44,6 @@ apps/
 packages/
   database/         # Schema/Prisma compartilhado
   shared-types/     # Tipos compartilhados
-sites/              # Sites públicos (Astro/Next)
 infra/              # SearXNG, Speaches, etc.
 ```
 

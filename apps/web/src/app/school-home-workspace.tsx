@@ -2,16 +2,13 @@
 
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
-  CalendarDays,
-  Clock3,
-  CloudSun,
   FileText,
   Image as ImageIcon,
   MessageCircle,
   ShieldCheck,
 } from "lucide-react";
 import { FileManager } from "./file-manager";
-import { SchoolSheet, schoolTw, type Course } from "./school-ui";
+import { SchoolSheet, schoolTwFor, segmentClassName, type Course } from "./school-ui";
 
 type Person = {
   id: string;
@@ -40,15 +37,15 @@ type DocumentRow = { id: string; name: string; kind: string; createdAt: string; 
 type TemplateRow = { id: string; name: string; kind: string; description?: string };
 type EditTarget = { kind: "COURSE" | "STUDENT" | "TEACHER" | "CLASS"; id: string; title: string };
 
-const sectionTw = "grid min-w-0 content-start gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm";
-const summaryTw = "flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 text-sm font-extrabold text-slate-950";
-const summaryHintTw = "m-0 text-xs font-normal text-slate-500";
-const rowTw = "grid min-w-0 gap-1 rounded-xl border border-gray-100 bg-zinc-100 px-3.5 py-3";
-const metaTw = "m-0 text-xs leading-relaxed text-slate-600";
-const linkTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-blue-700 transition-colors hover:border-blue-600";
-const tinyButtonTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-amber-600 hover:text-amber-600";
-const fieldTw = "grid gap-1.5 text-xs font-bold text-slate-600";
-const inputTw = "min-h-11 w-full rounded-xl border border-gray-200 bg-zinc-100 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-blue-600";
+const sectionTw = "grid min-w-0 content-start gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm dark:border-slate-700 dark:bg-slate-800";
+const summaryTw = "flex cursor-pointer list-none flex-wrap items-center justify-between gap-3 text-sm font-extrabold text-slate-950 dark:text-white";
+const summaryHintTw = "m-0 text-xs font-normal text-slate-500 dark:text-slate-400";
+const rowTw = "grid min-w-0 gap-1 rounded-xl border border-gray-100 bg-zinc-100 px-3.5 py-3 dark:border-slate-700 dark:bg-slate-800";
+const metaTw = "m-0 text-xs leading-relaxed text-slate-600 dark:text-slate-400";
+const linkTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-blue-700 transition-colors hover:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-blue-400 dark:hover:border-blue-300";
+const tinyButtonTw = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-orange-600 hover:text-orange-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300 dark:hover:border-orange-400 dark:hover:text-orange-400";
+const fieldTw = "grid gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400";
+const inputTw = "min-h-11 w-full rounded-xl border border-gray-200 bg-zinc-100 px-3 py-2 text-sm text-slate-950 placeholder:text-slate-400 focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500";
 
 async function request<T>(path: string, init?: RequestInit): Promise<T> {
   const response = await fetch("/api/backend/" + path, {
@@ -68,7 +65,8 @@ const when = (value?: string | null) => {
 };
 
 /** Área única da escola: cadastros, arquivos, documentos e acessos no mesmo tenant da sessão. */
-export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void }) {
+export function SchoolHomeWorkspace({ onOpenTeam, segmentId = "music-school" }: { onOpenTeam?: () => void; segmentId?: string }) {
+  const tw = schoolTwFor(segmentId);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
   const [documents, setDocuments] = useState<DocumentRow[]>([]);
   const [templates, setTemplates] = useState<TemplateRow[]>([]);
@@ -87,7 +85,6 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
   const [whatsappQr, setWhatsappQr] = useState("");
   const [whatsappStatus, setWhatsappStatus] = useState("");
   const [whatsappError, setWhatsappError] = useState("");
-  const [now, setNow] = useState(() => new Date());
 
   const load = useCallback(async () => {
     setError("");
@@ -120,7 +117,6 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
     window.addEventListener("vexora:brand-updated", sync);
     return () => window.removeEventListener("vexora:brand-updated", sync);
   }, []);
-  useEffect(() => { const timer = setInterval(() => setNow(new Date()), 60000); return () => clearInterval(timer); }, []);
 
   const people = snapshot?.people ?? [];
   const courses = snapshot?.courses ?? [];
@@ -182,14 +178,6 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
     }
   };
 
-  const monthStart = new Date(now.getFullYear(), now.getMonth(), 1);
-  const monthEnd = new Date(now.getFullYear(), now.getMonth() + 1, 0);
-  const startWeekday = (monthStart.getDay() + 6) % 7;
-  const calendarDays = Array.from({ length: startWeekday + monthEnd.getDate() }, (_, index) => {
-    const day = index - startWeekday + 1;
-    return day > 0 ? day : null;
-  });
-
   const connectWhatsapp = async () => {
     setBusy(true);
     setWhatsappError("");
@@ -236,157 +224,134 @@ export function SchoolHomeWorkspace({ onOpenTeam }: { onOpenTeam?: () => void })
 
   return (
     <div className="grid gap-3" data-testid="school-home-workspace">
-      {error ? <p role="alert" className="rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600">{error}</p> : null}
-      {notice ? <p role="status" className="rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-600">{notice}</p> : null}
+      {error ? <p role="alert" className={segmentClassName(segmentId, "rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600")}>{error}</p> : null}
+      {notice ? <p role="status" className={segmentClassName(segmentId, "rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-600")}>{notice}</p> : null}
 
-      <div className="grid gap-3 md:grid-cols-2 xl:grid-cols-3" data-testid="school-home-widgets">
-        <article className={sectionTw}>
-          <strong className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-950"><Clock3 size={18} aria-hidden="true" className="text-blue-600" /> Data e hora</strong>
-          <p className="m-0 text-2xl font-extrabold text-slate-950">{now.toLocaleTimeString("pt-BR", { hour: "2-digit", minute: "2-digit" })}</p>
-          <p className={metaTw}>{now.toLocaleDateString("pt-BR", { weekday: "long", day: "2-digit", month: "long", year: "numeric" })}</p>
-        </article>
-        <article className={sectionTw}>
-          <strong className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-950"><CloudSun size={18} aria-hidden="true" className="text-amber-500" /> Clima</strong>
-          <p className="m-0 text-sm font-semibold text-slate-700">Previsão local não conectada.</p>
-          <p className={metaTw}>Configure uma fonte de clima quando houver provedor/credencial autorizado para esta empresa. Nenhum dado externo é consultado automaticamente aqui.</p>
-        </article>
-        <article className={sectionTw} data-testid="school-home-calendar-widget">
-          <strong className="inline-flex items-center gap-2 text-sm font-extrabold text-slate-950"><CalendarDays size={18} aria-hidden="true" className="text-emerald-600" /> Calendário</strong>
-          <p className="m-0 text-xs font-bold uppercase tracking-wide text-slate-500">{now.toLocaleDateString("pt-BR", { month: "long", year: "numeric" })}</p>
-          <div className="grid grid-cols-7 gap-1 text-center text-[11px]">
-            {["S", "T", "Q", "Q", "S", "S", "D"].map((label, i) => <span key={`${label}-${i}`} className="font-bold text-slate-400">{label}</span>)}
-            {calendarDays.map((day, index) => (
-              <span key={`${day ?? "e"}-${index}`} className={day === now.getDate() ? "rounded-md bg-blue-600 py-1 font-bold text-white" : "py-1 text-slate-600"}>{day ?? ""}</span>
-            ))}
-          </div>
-        </article>
-      </div>
-
-      <details className={sectionTw}>
-        <summary className={summaryTw}>
-          <span className="inline-flex items-center gap-2"><FileText size={18} aria-hidden="true" className="text-violet-600" /> Planos individuais</span>
-          <small className={summaryHintTw}>{classes.length} plano(s) · cadastro de cursos fica no menu Cursos</small>
+      <details className={segmentClassName(segmentId, sectionTw)}>
+        <summary className={segmentClassName(segmentId, summaryTw)}>
+          <span className="inline-flex items-center gap-2"><FileText size={18} aria-hidden="true" className={segmentClassName(segmentId, "text-violet-600")} /> Planos individuais</span>
+          <small className={segmentClassName(segmentId, summaryHintTw)}>{classes.length} plano(s) · cadastro de cursos fica no menu Cursos</small>
         </summary>
         <div className="grid gap-2">
           {classes.length ? classes.map((item) => (
-            <article key={item.id} className={rowTw}>
-              <strong className="m-0 text-sm font-bold text-slate-950">{item.name}</strong>
-              <p className={metaTw}>{courses.find((course) => course.id === item.courseId)?.name || "Curso"} · {teachers.find((person) => person.id === item.teacherId)?.name || "Professor"} · {item.startTime}</p>
-              <button type="button" className={tinyButtonTw} onClick={() => openEdit(
+            <article key={item.id} className={segmentClassName(segmentId, rowTw)}>
+              <strong className={segmentClassName(segmentId, "m-0 text-sm font-bold text-slate-950")}>{item.name}</strong>
+              <p className={segmentClassName(segmentId, metaTw)}>{courses.find((course) => course.id === item.courseId)?.name || "Curso"} · {teachers.find((person) => person.id === item.teacherId)?.name || "Professor"} · {item.startTime}</p>
+              <button type="button" className={segmentClassName(segmentId, tinyButtonTw)} onClick={() => openEdit(
                 { kind: "CLASS", id: item.id, title: `Editar ${item.name}` },
                 { name: item.name, courseId: item.courseId, teacherId: item.teacherId, weekday: String(item.weekday), startTime: item.startTime, durationMinutes: String(item.durationMinutes), active: String(item.active) },
               )}>Ver e editar plano</button>
             </article>
-          )) : <p className={schoolTw.empty}>Nenhum plano individual cadastrado.</p>}
+          )) : <p className={tw.empty}>Nenhum plano individual cadastrado.</p>}
         </div>
       </details>
 
-      <details className={sectionTw}>
-        <summary className={summaryTw}>
-          <span className="inline-flex items-center gap-2"><FileText size={18} aria-hidden="true" className="text-amber-600" /> Fichas, contratos e modelos</span>
-          <small className={summaryHintTw}>PDFs gerados nesta empresa · nenhum envio é presumido</small>
+      <details className={segmentClassName(segmentId, sectionTw)}>
+        <summary className={segmentClassName(segmentId, summaryTw)}>
+          <span className="inline-flex items-center gap-2"><FileText size={18} aria-hidden="true" className={segmentClassName(segmentId, "text-orange-600")} /> Fichas, contratos e modelos</span>
+          <small className={segmentClassName(segmentId, summaryHintTw)}>PDFs gerados nesta empresa · nenhum envio é presumido</small>
         </summary>
         <div className="flex flex-wrap gap-2">
           {([["ALL", "Todos"], ["FICHA", "Fichas"], ["CONTRACT", "Contratos"]] as const).map(([value, label]) => (
-            <button key={value} type="button" className={docFilter === value ? schoolTw.chipActive : schoolTw.chip} onClick={() => setDocFilter(value)}>{label}</button>
+            <button key={value} type="button" className={docFilter === value ? tw.chipActive : tw.chip} onClick={() => setDocFilter(value)}>{label}</button>
           ))}
         </div>
         <div className="grid gap-2 lg:grid-cols-2">
           <div className="grid gap-2">
-            <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-600">Documentos gerados</strong>
+            <strong className={segmentClassName(segmentId, "text-xs font-extrabold uppercase tracking-wide text-slate-600")}>Documentos gerados</strong>
             {visibleDocuments.length ? visibleDocuments.map((doc) => (
-              <article key={doc.id} className={rowTw}>
-                <strong className="m-0 text-sm font-bold text-slate-950">{doc.name}</strong>
-                <p className={metaTw}>{doc.kind} · {doc.contactName || "Sem destinatário"} · {when(doc.createdAt)}</p>
-                <a className={linkTw} href={`/api/backend/documents/${doc.id}/pdf`} download>Baixar PDF</a>
+              <article key={doc.id} className={segmentClassName(segmentId, rowTw)}>
+                <strong className={segmentClassName(segmentId, "m-0 text-sm font-bold text-slate-950")}>{doc.name}</strong>
+                <p className={segmentClassName(segmentId, metaTw)}>{doc.kind} · {doc.contactName || "Sem destinatário"} · {when(doc.createdAt)}</p>
+                <a className={segmentClassName(segmentId, linkTw)} href={`/api/backend/documents/${doc.id}/pdf`} download>Baixar PDF</a>
               </article>
-            )) : <p className={schoolTw.empty}>Nenhum documento deste tipo foi gerado até agora.</p>}
+            )) : <p className={tw.empty}>Nenhum documento deste tipo foi gerado até agora.</p>}
           </div>
           <div className="grid gap-2">
-            <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-600">Modelos configurados</strong>
+            <strong className={segmentClassName(segmentId, "text-xs font-extrabold uppercase tracking-wide text-slate-600")}>Modelos configurados</strong>
             {templates.length ? templates.map((template) => (
-              <article key={template.id} className={rowTw}>
-                <strong className="m-0 text-sm font-bold text-slate-950">{template.name}</strong>
-                <p className={metaTw}>{template.kind} · {template.description || "Modelo salvo nesta empresa"}</p>
+              <article key={template.id} className={segmentClassName(segmentId, rowTw)}>
+                <strong className={segmentClassName(segmentId, "m-0 text-sm font-bold text-slate-950")}>{template.name}</strong>
+                <p className={segmentClassName(segmentId, metaTw)}>{template.kind} · {template.description || "Modelo salvo nesta empresa"}</p>
               </article>
-            )) : <p className={schoolTw.empty}>Nenhum modelo de ficha ou contrato configurado.</p>}
-            <div className="flex flex-wrap items-center gap-3 rounded-xl border border-gray-100 bg-slate-50 p-3">
-              {previewLogo ? <img src={previewLogo} alt="Logo desta empresa" className="max-h-12 max-w-40 object-contain" /> : <span className="grid size-12 place-items-center rounded-lg bg-blue-600 text-sm font-extrabold text-white">V</span>}
-              <p className={metaTw}>A logo exibida segue o tema atual. Ajuste em Aparência.</p>
+            )) : <p className={tw.empty}>Nenhum modelo de ficha ou contrato configurado.</p>}
+            <div className={segmentClassName(segmentId, "flex flex-wrap items-center gap-3 rounded-xl border border-gray-100 bg-slate-50 p-3")}>
+              {previewLogo ? <img src={previewLogo} alt="Logo desta empresa" className="max-h-12 max-w-40 object-contain" /> : <span className={segmentClassName(segmentId, "grid size-12 place-items-center rounded-lg bg-blue-600 text-sm font-extrabold text-white")}>V</span>}
+              <p className={segmentClassName(segmentId, metaTw)}>A logo exibida segue o tema atual. Ajuste em Aparência.</p>
             </div>
           </div>
         </div>
       </details>
 
-      <details className={sectionTw}>
-        <summary className={summaryTw}>
-          <span className="inline-flex items-center gap-2"><ImageIcon size={18} aria-hidden="true" className="text-emerald-600" /> Drive e imagens do sistema</span>
-          <small className={summaryHintTw}>Imagens atuais e futuras, inclusive fotos dos cursos</small>
+      <details className={segmentClassName(segmentId, sectionTw)}>
+        <summary className={segmentClassName(segmentId, summaryTw)}>
+          <span className="inline-flex items-center gap-2"><ImageIcon size={18} aria-hidden="true" className={segmentClassName(segmentId, "text-emerald-600")} /> Drive e imagens do sistema</span>
+          <small className={segmentClassName(segmentId, summaryHintTw)}>Imagens atuais e futuras, inclusive fotos dos cursos</small>
         </summary>
         <FileManager onNotice={(message) => setNotice(message)} />
       </details>
 
-      <details className={sectionTw}>
-        <summary className={summaryTw}>
-          <span className="inline-flex items-center gap-2"><MessageCircle size={18} aria-hidden="true" className="text-sky-600" /> WhatsApp e acessos</span>
-          <small className={summaryHintTw}>Conexões e permissões ficam nesta empresa</small>
+      <details className={segmentClassName(segmentId, sectionTw)}>
+        <summary className={segmentClassName(segmentId, summaryTw)}>
+          <span className="inline-flex items-center gap-2"><MessageCircle size={18} aria-hidden="true" className={segmentClassName(segmentId, "text-sky-600")} /> WhatsApp e acessos</span>
+          <small className={segmentClassName(segmentId, summaryHintTw)}>Conexões e permissões ficam nesta empresa</small>
         </summary>
         <div className="flex flex-wrap gap-2">
-          <button type="button" className={schoolTw.button} onClick={() => setWhatsappOpen(true)}><MessageCircle size={16} aria-hidden="true" /> Conectar número WhatsApp</button>
-          {onOpenTeam ? <button type="button" className={tinyButtonTw} onClick={onOpenTeam}><ShieldCheck size={16} aria-hidden="true" /> Professor com acesso e módulos limitados</button> : null}
+          <button type="button" className={tw.button} onClick={() => setWhatsappOpen(true)}><MessageCircle size={16} aria-hidden="true" /> Conectar número WhatsApp</button>
+          {onOpenTeam ? <button type="button" className={segmentClassName(segmentId, tinyButtonTw)} onClick={onOpenTeam}><ShieldCheck size={16} aria-hidden="true" /> Professor com acesso e módulos limitados</button> : null}
         </div>
       </details>
 
       {edit ? (
-        <SchoolSheet title={edit.title} subtitle="Alterações valem somente para esta empresa." onClose={() => setEdit(null)} testId="school-edit-sheet"
+        <SchoolSheet segmentId={segmentId} title={edit.title} subtitle="Alterações valem somente para esta empresa." onClose={() => setEdit(null)} testId="school-edit-sheet"
           footer={<>
-            <button type="button" className={schoolTw.buttonSoft} onClick={() => { setEdit(null); setImagePicker(false); }}>Cancelar</button>
-            <button type="submit" form="school-edit-form" className={schoolTw.button} disabled={busy}>{busy ? "Salvando…" : "Salvar alterações"}</button>
+            <button type="button" className={tw.buttonSoft} onClick={() => { setEdit(null); setImagePicker(false); }}>Cancelar</button>
+            <button type="submit" form="school-edit-form" className={tw.button} disabled={busy}>{busy ? "Salvando…" : "Salvar alterações"}</button>
           </>}>
           <form id="school-edit-form" className="grid gap-3" onSubmit={(event) => void saveEdit(event)}>
-            <label className={fieldTw}>Nome<input className={inputTw} required maxLength={120} value={form.name || ""} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
+            <label className={segmentClassName(segmentId, fieldTw)}>Nome<input className={segmentClassName(segmentId, inputTw)} required maxLength={120} value={form.name || ""} onChange={(event) => setForm({ ...form, name: event.target.value })} /></label>
             {edit.kind === "COURSE" ? <>
-              <label className={fieldTw}>Descrição<textarea className={schoolTw.textarea} rows={3} maxLength={2000} value={form.summary || ""} onChange={(event) => setForm({ ...form, summary: event.target.value })} /></label>
-              <label className={fieldTw}>O que será Ensinado?<textarea className={schoolTw.textarea} rows={5} maxLength={5000} value={form.whatWillBeTaught || ""} onChange={(event) => setForm({ ...form, whatWillBeTaught: event.target.value })} /></label>
-              <label className={fieldTw}>Foto do curso<input className={inputTw} value={form.imageUrl || ""} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} /></label>
-              <button type="button" className={tinyButtonTw} onClick={() => setImagePicker((value) => !value)}>{imagePicker ? "Fechar drive" : "Escolher foto no drive"}</button>
+              <label className={segmentClassName(segmentId, fieldTw)}>Descrição<textarea className={tw.textarea} rows={3} maxLength={2000} value={form.summary || ""} onChange={(event) => setForm({ ...form, summary: event.target.value })} /></label>
+              <label className={segmentClassName(segmentId, fieldTw)}>O que será Ensinado?<textarea className={tw.textarea} rows={5} maxLength={5000} value={form.whatWillBeTaught || ""} onChange={(event) => setForm({ ...form, whatWillBeTaught: event.target.value })} /></label>
+              <label className={segmentClassName(segmentId, fieldTw)}>Foto do curso<input className={segmentClassName(segmentId, inputTw)} value={form.imageUrl || ""} onChange={(event) => setForm({ ...form, imageUrl: event.target.value })} /></label>
+              <button type="button" className={segmentClassName(segmentId, tinyButtonTw)} onClick={() => setImagePicker((value) => !value)}>{imagePicker ? "Fechar drive" : "Escolher foto no drive"}</button>
               {imagePicker ? <FileManager selectable onSelect={(url) => { setForm((current) => ({ ...current, imageUrl: url })); setImagePicker(false); }} /> : null}
             </> : null}
             {edit.kind === "STUDENT" || edit.kind === "TEACHER" ? <>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className={fieldTw}>E-mail<input className={inputTw} type="email" value={form.email || ""} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
-                <label className={fieldTw}>Telefone<input className={inputTw} value={form.phone || ""} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
-                <label className={fieldTw}>CPF<input className={inputTw} value={form.cpf || ""} onChange={(event) => setForm({ ...form, cpf: event.target.value })} /></label>
-                {edit.kind === "TEACHER" ? <label className={fieldTw}>Formação<input className={inputTw} value={form.formation || ""} onChange={(event) => setForm({ ...form, formation: event.target.value })} /></label> : null}
+                <label className={segmentClassName(segmentId, fieldTw)}>E-mail<input className={segmentClassName(segmentId, inputTw)} type="email" value={form.email || ""} onChange={(event) => setForm({ ...form, email: event.target.value })} /></label>
+                <label className={segmentClassName(segmentId, fieldTw)}>Telefone<input className={segmentClassName(segmentId, inputTw)} value={form.phone || ""} onChange={(event) => setForm({ ...form, phone: event.target.value })} /></label>
+                <label className={segmentClassName(segmentId, fieldTw)}>CPF<input className={segmentClassName(segmentId, inputTw)} value={form.cpf || ""} onChange={(event) => setForm({ ...form, cpf: event.target.value })} /></label>
+                {edit.kind === "TEACHER" ? <label className={segmentClassName(segmentId, fieldTw)}>Formação<input className={segmentClassName(segmentId, inputTw)} value={form.formation || ""} onChange={(event) => setForm({ ...form, formation: event.target.value })} /></label> : null}
               </div>
-              <label className={fieldTw}>Endereço<input className={inputTw} value={form.addressLine || ""} onChange={(event) => setForm({ ...form, addressLine: event.target.value })} /></label>
+              <label className={segmentClassName(segmentId, fieldTw)}>Endereço<input className={segmentClassName(segmentId, inputTw)} value={form.addressLine || ""} onChange={(event) => setForm({ ...form, addressLine: event.target.value })} /></label>
             </> : null}
             {edit.kind === "CLASS" ? <>
               <div className="grid gap-3 sm:grid-cols-2">
-                <label className={fieldTw}>Curso<select className={schoolTw.select} value={form.courseId || ""} onChange={(event) => setForm({ ...form, courseId: event.target.value })}>{courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}</select></label>
-                <label className={fieldTw}>Professor<select className={schoolTw.select} value={form.teacherId || ""} onChange={(event) => setForm({ ...form, teacherId: event.target.value })}>{teachers.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
-                <label className={fieldTw}>Dia da semana<select className={schoolTw.select} value={form.weekday || "1"} onChange={(event) => setForm({ ...form, weekday: event.target.value })}>{["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"].map((label, index) => <option key={label} value={index + 1}>{label}</option>)}</select></label>
-                <label className={fieldTw}>Horário<input className={inputTw} type="time" value={form.startTime || ""} onChange={(event) => setForm({ ...form, startTime: event.target.value })} /></label>
-                <label className={fieldTw}>Duração (min)<input className={inputTw} type="number" min={30} max={240} value={form.durationMinutes || "50"} onChange={(event) => setForm({ ...form, durationMinutes: event.target.value })} /></label>
+                <label className={segmentClassName(segmentId, fieldTw)}>Curso<select className={tw.select} value={form.courseId || ""} onChange={(event) => setForm({ ...form, courseId: event.target.value })}>{courses.map((course) => <option key={course.id} value={course.id}>{course.name}</option>)}</select></label>
+                <label className={segmentClassName(segmentId, fieldTw)}>Professor<select className={tw.select} value={form.teacherId || ""} onChange={(event) => setForm({ ...form, teacherId: event.target.value })}>{teachers.map((person) => <option key={person.id} value={person.id}>{person.name}</option>)}</select></label>
+                <label className={segmentClassName(segmentId, fieldTw)}>Dia da semana<select className={tw.select} value={form.weekday || "1"} onChange={(event) => setForm({ ...form, weekday: event.target.value })}>{["Segunda", "Terça", "Quarta", "Quinta", "Sexta", "Sábado", "Domingo"].map((label, index) => <option key={label} value={index + 1}>{label}</option>)}</select></label>
+                <label className={segmentClassName(segmentId, fieldTw)}>Horário<input className={segmentClassName(segmentId, inputTw)} type="time" value={form.startTime || ""} onChange={(event) => setForm({ ...form, startTime: event.target.value })} /></label>
+                <label className={segmentClassName(segmentId, fieldTw)}>Duração (min)<input className={segmentClassName(segmentId, inputTw)} type="number" min={30} max={240} value={form.durationMinutes || "50"} onChange={(event) => setForm({ ...form, durationMinutes: event.target.value })} /></label>
               </div>
             </> : null}
-            <label className={fieldTw}>Situação<select className={schoolTw.select} value={form.active || "true"} onChange={(event) => setForm({ ...form, active: event.target.value })}><option value="true">Ativo</option><option value="false">Inativo</option></select></label>
+            <label className={segmentClassName(segmentId, fieldTw)}>Situação<select className={tw.select} value={form.active || "true"} onChange={(event) => setForm({ ...form, active: event.target.value })}><option value="true">Ativo</option><option value="false">Inativo</option></select></label>
           </form>
         </SchoolSheet>
       ) : null}
 
       {whatsappOpen ? (
-        <SchoolSheet title="Conectar WhatsApp" subtitle="A conexão é criada apenas nesta empresa." onClose={() => setWhatsappOpen(false)} testId="school-whatsapp-sheet"
+        <SchoolSheet segmentId={segmentId} title="Conectar WhatsApp" subtitle="A conexão é criada apenas nesta empresa." onClose={() => setWhatsappOpen(false)} testId="school-whatsapp-sheet"
           footer={<>
-            <button type="button" className={schoolTw.buttonSoft} onClick={() => setWhatsappOpen(false)}>Fechar</button>
-            {whatsappId ? <button type="button" className={schoolTw.button} onClick={() => void refreshWhatsapp()} disabled={busy}>Atualizar status</button> : <button type="button" className={schoolTw.button} onClick={() => void connectWhatsapp()} disabled={busy}>{busy ? "Preparando…" : "Criar conexão"}</button>}
+            <button type="button" className={tw.buttonSoft} onClick={() => setWhatsappOpen(false)}>Fechar</button>
+            {whatsappId ? <button type="button" className={tw.button} onClick={() => void refreshWhatsapp()} disabled={busy}>Atualizar status</button> : <button type="button" className={tw.button} onClick={() => void connectWhatsapp()} disabled={busy}>{busy ? "Preparando…" : "Criar conexão"}</button>}
           </>}>
           <div className="grid gap-3">
-            <label className={fieldTw}>Nome da conexão<input className={inputTw} maxLength={100} value={whatsappName} onChange={(event) => setWhatsappName(event.target.value)} disabled={Boolean(whatsappId)} /></label>
-            {whatsappStatus ? <p role="status" className="m-0 rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800">{whatsappStatus}</p> : null}
-            {whatsappError ? <p role="alert" className="m-0 rounded-xl border border-red-100 bg-red-100 p-3 text-sm text-red-600">{whatsappError}</p> : null}
+            <label className={segmentClassName(segmentId, fieldTw)}>Nome da conexão<input className={segmentClassName(segmentId, inputTw)} maxLength={100} value={whatsappName} onChange={(event) => setWhatsappName(event.target.value)} disabled={Boolean(whatsappId)} /></label>
+            {whatsappStatus ? <p role="status" className={segmentClassName(segmentId, "m-0 rounded-xl border border-blue-100 bg-blue-50 p-3 text-sm text-blue-800")}>{whatsappStatus}</p> : null}
+            {whatsappError ? <p role="alert" className={segmentClassName(segmentId, "m-0 rounded-xl border border-red-100 bg-red-100 p-3 text-sm text-red-600")}>{whatsappError}</p> : null}
             {whatsappQr ? <img src={whatsappQr} alt="QR Code para conectar o WhatsApp" className="mx-auto max-h-72 object-contain" /> : null}
-            <p className={schoolTw.note}>O QR Code precisa ser escaneado no celular. Esta tela não afirma envio, cobrança ou conexão confirmada sem consulta ao provedor.</p>
+            <p className={tw.note}>O QR Code precisa ser escaneado no celular. Esta tela não afirma envio, cobrança ou conexão confirmada sem consulta ao provedor.</p>
           </div>
         </SchoolSheet>
       ) : null}

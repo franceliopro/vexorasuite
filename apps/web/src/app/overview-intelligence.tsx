@@ -74,16 +74,16 @@ const CHART_PAD = 10;
 const CHART_TOP = 22;
 const CHART_BOTTOM = 30;
 
-function waitTone(minutes: number): "mint" | "amber" | "coral" {
+function waitTone(minutes: number): "mint" | "orange" | "coral" {
   if (minutes <= 2) return "mint";
-  if (minutes <= 5) return "amber";
+  if (minutes <= 5) return "orange";
   return "coral";
 }
 
 /** Cores das medidas de espera — as mesmas dos três temas, via preset. */
-function waitToneClasses(tone: "mint" | "amber" | "coral"): string {
+function waitToneClasses(tone: "mint" | "orange" | "coral"): string {
   if (tone === "mint") return "bg-blue-100 text-blue-800 dark:bg-blue-400/15 dark:text-blue-300";
-  if (tone === "amber") return "bg-amber-100 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300";
+  if (tone === "orange") return "bg-orange-100 text-orange-600 dark:bg-orange-400/15 dark:text-orange-300";
   return "bg-red-100 text-red-600 dark:bg-red-400/15 dark:text-red-300";
 }
 
@@ -282,7 +282,7 @@ export function OverviewIntelligence({ data, onOpenQueue }: { data: OverviewSnap
         </div>
         <div className="flex flex-wrap items-center gap-x-4 gap-y-1 border-t border-gray-200 pt-3 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">
           <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-blue-100 text-blue-800 dark:bg-blue-400/15 dark:text-blue-300" />Até 2 min</span>
-          <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-amber-100 text-amber-600 dark:bg-amber-400/15 dark:text-amber-300" />De 2 a 5 min</span>
+          <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-orange-100 text-orange-600 dark:bg-orange-400/15 dark:text-orange-300" />De 2 a 5 min</span>
           <span className="inline-flex items-center gap-1.5"><i className="inline-block h-2.5 w-2.5 rounded-full bg-red-100 text-red-600 dark:bg-red-400/15 dark:text-red-300" />Acima de 5 min</span>
           <span className="ml-auto inline-flex items-center gap-1.5 text-slate-400 dark:text-slate-500">Anel cheio: 15 min</span>
         </div>
@@ -329,7 +329,7 @@ export function OverviewIntelligence({ data, onOpenQueue }: { data: OverviewSnap
               <li key={member.id} className="flex items-center gap-2.5 border-b border-gray-200 pb-2.5 last:border-b-0 dark:border-slate-800">
                 <span className="relative grid h-10 w-10 flex-none place-items-center rounded-full bg-blue-50 text-xs font-bold text-blue-800 dark:bg-slate-800 dark:text-sky-400">
                   {member.initials || initialsOf(member.name)}
-                  <i className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-zinc-200 dark:border-slate-900 ${member.presence === "paused" ? "bg-amber-600 dark:bg-amber-400" : "bg-blue-700 dark:bg-blue-400"}`} aria-hidden="true" />
+                  <i className={`absolute -bottom-0.5 -right-0.5 h-2.5 w-2.5 rounded-full border-2 border-zinc-200 dark:border-slate-900 ${member.presence === "paused" ? "bg-orange-600 dark:bg-orange-400" : "bg-blue-700 dark:bg-blue-400"}`} aria-hidden="true" />
                 </span>
                 <span className="grid min-w-0"><b className="truncate text-xs font-bold text-slate-950 dark:text-slate-50">{member.name}</b><small className="truncate text-xs text-slate-600 dark:text-slate-400">{member.departmentName || (member.presence === "paused" ? "Em pausa" : "Atendimento")}</small></span>
                 <span className="h-1.5 w-16 overflow-hidden rounded-full bg-zinc-300 dark:bg-slate-800" aria-hidden="true"><i className="block h-full rounded-full bg-blue-600 dark:bg-blue-500" style={{ width: `${Math.max(6, Math.min(100, member.loadPercent))}%` }} /></span>

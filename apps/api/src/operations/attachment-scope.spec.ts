@@ -33,3 +33,14 @@ describe("inbox attachment scope", () => {
     }));
   });
 });
+
+describe("regressão fila invisível Faeter", () => {
+  it("canal novo nasce com Atendimento ligado e automações desligadas", async () => {
+    const { createDefaultAttachments } = await import("./attachment-helpers");
+    const createMany = jest.fn().mockResolvedValue({});
+    await createDefaultAttachments({ channelAttachment: { findMany: jest.fn(), createMany } } as never, "channel-1");
+    const data = createMany.mock.calls[0][0].data;
+    expect(data).toContainEqual({ channelConnectionId: "channel-1", service: "INBOX", attached: true });
+    expect(data.filter((row: { attached: boolean }) => row.attached)).toHaveLength(1);
+  });
+});

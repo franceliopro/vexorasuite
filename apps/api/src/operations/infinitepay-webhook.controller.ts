@@ -21,8 +21,11 @@ export class InfinitePayWebhookController {
 
   @Post(":tenantId")
   async receive(@Param("tenantId", ParseUUIDPipe) tenantId: string, @Body() body: unknown) {
-    const result = await this.infinitepay.settleWebhook(tenantId, body);
+    const result: any = await this.infinitepay.settleWebhook(tenantId, body);
     if (!result) return { ok: true, ignored: true, reason: "Aviso não confirmado pelo payment_check." };
+    if (result.schoolCharge) {
+      return { ok: true, schoolTuition: true, duplicate: result.duplicate === true };
+    }
     await publishSettlement(this.prisma, this.events, this.waha, tenantId, result, "InfinitePay", this.logger);
     return { ok: true };
   }

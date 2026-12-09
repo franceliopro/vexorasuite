@@ -53,7 +53,7 @@ export function pipelineStages(template: keyof typeof PIPELINE_TEMPLATES) {
   return ["new", "qualification", "proposal", "finalization"].map((id, i) => ({
     id,
     label: PIPELINE_TEMPLATES[template][i],
-    tone: ["violet", "blue", "amber", "green"][i],
+    tone: ["violet", "blue", "orange", "green"][i],
   }));
 }
 @AuditCovered()
@@ -370,7 +370,7 @@ export class DepartmentsController {
           where: {
             tenantId: req.user.tenantId,
             userId: { in: userIds },
-            user: { isActive: true },
+            isActive: true, user: { isActive: true },
           },
         })) !== userIds.length
       )

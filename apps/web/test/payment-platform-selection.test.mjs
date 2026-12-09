@@ -4,6 +4,7 @@ import fs from "node:fs";
 
 const read = (file) => fs.readFileSync(new URL(file, import.meta.url), "utf8");
 const page = read("../src/app/page.tsx");
+const navigationAccess = read("../src/lib/navigation-access.ts");
 const admin = read("../src/app/platform-admin-workspace.tsx");
 const session = read("../src/app/auth-screen.tsx");
 const controller = read("../../api/src/auth/plans.controller.ts");
@@ -27,11 +28,20 @@ test("administração Véxora escolhe exatamente uma plataforma de pagamento por
 
 test("menu mostra somente a plataforma escolhida, mesmo para admin da plataforma", () => {
   assert.match(session, /paymentProvider\?: "ASAAS" \| "STRIPE" \| "INFINITEPAY"/);
-  assert.match(authController, /paymentProvider:paymentProviderOf\(tenant\?\.entitlements\)/);
-  assert.match(page, /const selectedPaymentProvider = session\?\.paymentProvider \|\| "ASAAS"/);
-  assert.match(page, /const providerVisible = \(label: string\)/);
+  assert.match(authController, /paymentProvider:paymentProviderForSegment\(tenant\?\.entitlements,/);
+  assert.match(page, /const selectedPaymentProvider = session\?\.paymentProvider \|\| \(segmentProfile\?\.id === "school" \? "INFINITEPAY" : "ASAAS"\)/);
+  assert.match(page, /const providerVisible = \(label: string\) => routeProviderVisible\(label, effectivePaymentProvider\)/);
   assert.match(page, /providerVisible\(target\)/);
-  assert.match(page, /moduleVisible\(targetOf\(child\)\)&&providerVisible\(targetOf\(child\)\)/);
-  assert.match(page, /!moduleVisible\(active\)\|\|!providerVisible\(active\)/);
-  assert.match(page, /if\(required==="SCHOOL"\)return session\?\.tenant\.kind!=="PLATFORM"/);
+  assert.match(page, /moduleVisible\(targetOf\(child\)\)&&providerVisible\(targetOf\(child\)\)&&\(!providerForRoute\(targetOf\(child\)\)\|\|canManage\)/);
+  assert.match(page, /!canOpenRoute\(active, accessContext\)/);
+  assert.match(navigationAccess, /EXPLICIT_CAPABILITIES = new Set\(\["SCHOOL", "PLANS", "REPORTS", "CATALOG", "EMAIL"\]\)/);
+  assert.match(navigationAccess, /context\.tenantKind !== "PLATFORM" && allowed\.includes\(access\.module\)/);
+});
+
+test("perfil escolar respeita o provedor contratado, sem forçar Asaas nem esconder InfinitePay", () => {
+  assert.match(page, /const effectivePaymentProvider = selectedPaymentProvider;/);
+  assert.doesNotMatch(page, /schoolProfile \? "ASAAS" : selectedPaymentProvider/);
+  assert.doesNotMatch(page, /schoolProfile && \(label === "Stripe" \|\| label === "InfinitePay"\)/);
+  assert.match(page, /effectivePaymentProvider === "INFINITEPAY" \? "InfinitePay"/);
+  assert.match(page, /const destination = target === "Financeiro" \? paymentProviderLabel : target;/);
 });

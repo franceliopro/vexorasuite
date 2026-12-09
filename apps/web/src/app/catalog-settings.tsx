@@ -182,8 +182,8 @@ const detailsSummaryTw = "cursor-pointer list-none text-asaas-label font-extrabo
 const modalBackdropTw = "fixed inset-0 z-wizard grid place-items-center overflow-y-auto bg-slate-950/60 p-3 sm:p-5";
 const modalPanelTw = "relative grid max-h-dvh w-full max-w-4xl content-start gap-3 overflow-y-auto rounded-token border border-gray-200 bg-zinc-100 p-4 shadow-token-lg sm:p-5";
 
-export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Voltar às Configurações", onBack, paymentProvider = "ASAAS" }: { canManage: boolean; initialItemId?: string; backLabel?: string; onBack: () => void; paymentProvider?: string }) {
-  const contractedProvider = (["ASAAS", "INFINITEPAY", "STRIPE"].includes(paymentProvider) ? paymentProvider : "ASAAS") as PublicationProvider;
+export function CatalogSettings({ canManage, initialItemId = "", backLabel = "Voltar às Configurações", onBack, paymentProvider = "" }: { canManage: boolean; initialItemId?: string; backLabel?: string; onBack: () => void; paymentProvider?: string }) {
+  const contractedProvider = (["ASAAS", "INFINITEPAY", "STRIPE"].includes(paymentProvider) ? paymentProvider : "") as PublicationProvider;
   const visibleCatalogProviders = CATALOG_PAYMENT_PROVIDERS.filter((row) => row.provider === contractedProvider);
   const visiblePublicationProviders = PUBLICATION_PROVIDERS.filter((row) => row.provider === contractedProvider);
   const [items, setItems] = useState<CatalogItem[]>([]);

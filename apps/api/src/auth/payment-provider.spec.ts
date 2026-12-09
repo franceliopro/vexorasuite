@@ -10,7 +10,8 @@ describe("plataforma de pagamento por empresa", () => {
   it("escola acadêmica existente sem provedor explícito usa InfinitePay, nunca Asaas", () => {
     expect(paymentProviderForSegment({}, "school")).toBe("INFINITEPAY");
     expect(paymentProviderForSegment(null, "school")).toBe("INFINITEPAY");
-    expect(paymentProviderForSegment({ paymentProvider: "ASAAS" }, "school")).toBe("ASAAS");
+    expect(paymentProviderForSegment({ paymentProvider: "ASAAS" }, "school")).toBe("INFINITEPAY");
+    expect(paymentProviderForSegment({ paymentProvider: "STRIPE" }, "school")).toBe("STRIPE");
     expect(paymentProviderForSegment({}, "music-school")).toBe("ASAAS");
     expect(paymentProviderForSegment({}, null)).toBe("ASAAS");
   });

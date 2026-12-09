@@ -183,7 +183,8 @@ function externalFormUrl(token: string) {
   return `${EXTERNAL_FORM_BASE}?token=${encodeURIComponent(token)}&api=${encodeURIComponent(apiBase)}`;
 }
 
-export function SchoolEnrollmentsWorkspace() {
+export function SchoolEnrollmentsWorkspace({ paymentProvider = "" }: { paymentProvider?: string } = {}) {
+  const isAsaas = paymentProvider === "ASAAS";
   const [data, setData] = useState<Overview | null>(null);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
@@ -569,7 +570,7 @@ export function SchoolEnrollmentsWorkspace() {
                   <span className={schoolTw.note}>{dateLabel(submission.createdAt)} · assinado {submission.signedAt ? dateLabel(submission.signedAt) : "ainda não"}</span>
                   <div className="flex flex-wrap gap-1.5">
                     <StateBadge state={submission.status} />
-                    {submission.subscriptionId ? <span className={schoolTw.chip}><Wallet size={13} aria-hidden="true" /> Assinatura no Asaas</span> : null}
+                    {isAsaas && submission.subscriptionId ? <span className={schoolTw.chip}><Wallet size={13} aria-hidden="true" /> Assinatura no Asaas</span> : null}
                   </div>
                   {submission.documents.length ? (
                     <div className="flex flex-wrap gap-1.5">
@@ -589,7 +590,7 @@ export function SchoolEnrollmentsWorkspace() {
                     onPrepare={(id, fields) => void prepareSignature(id, fields)}
                     onRotate={(id, role) => void rotateSignerLink(id, role)}
                     onCancel={(id) => void cancelSignature(id)} />
-                  {!signed ? (
+                  {isAsaas && !signed ? (
                     <p className={schoolTw.note}><AlertTriangle size={13} aria-hidden="true" /> Contrato ainda não assinado. A assinatura no Asaas fica bloqueada até a confirmação.</p>
                   ) : null}
                 </div>
@@ -603,7 +604,7 @@ export function SchoolEnrollmentsWorkspace() {
                     </button>
                   ) : null}
                   {submission.signingUrl ? <a className={schoolTw.buttonSoft} href={submission.signingUrl} target="_blank" rel="noreferrer">Abrir assinatura</a> : null}
-                  {signed && submission.enrollmentId && !submission.subscriptionId ? (
+                  {isAsaas && signed && submission.enrollmentId && !submission.subscriptionId ? (
                     <button type="button" className={schoolTw.button} disabled={busy} onClick={() => void createSubscription(submission.enrollmentId!)} data-testid={`enrollment-subscription-${submission.id}`}>
                       <Wallet size={15} aria-hidden="true" /> Criar assinatura no Asaas
                     </button>

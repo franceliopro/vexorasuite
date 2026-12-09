@@ -120,8 +120,8 @@ const clearTitleTw = "font-display text-catalog-clear-title font-extrabold";
 const clearSmallTw = "text-catalog-metric text-slate-600";
 
 async function clearSystemCache(){try{const keys=Object.keys(localStorage).filter(k=>/^(vx|vexora)/i.test(k));for(const k of keys)localStorage.removeItem(k);if(typeof caches!=="undefined"){const names=await caches.keys();await Promise.all(names.map(n=>caches.delete(n)));}if(typeof navigator!=="undefined"&&navigator.serviceWorker){const regs=await navigator.serviceWorker.getRegistrations();await Promise.all(regs.map(r=>r.unregister()));}}catch{/* prosseguir */}finally{window.location.reload();}}
-export function SettingsCatalog({ paymentProvider = "ASAAS", companyName = "Sua empresa", institutionProfile = false, onNavigate, onAdvanced, onCompanies, onCatalog }: CatalogProps) {
-  const providerLabel = paymentProvider === "INFINITEPAY" ? "InfinitePay" : paymentProvider === "STRIPE" ? "Stripe" : "Asaas";
+export function SettingsCatalog({ paymentProvider = "", companyName = "Sua empresa", institutionProfile = false, onNavigate, onAdvanced, onCompanies, onCatalog }: CatalogProps) {
+  const providerLabel = paymentProvider === "INFINITEPAY" ? "InfinitePay" : paymentProvider === "STRIPE" ? "Stripe" : paymentProvider === "ASAAS" ? "Asaas" : "Financeiro";
   const [query, setQuery] = useState("");
   const [metrics, setMetrics] = useState<Record<string, number | string>>({});
   useEffect(() => {
@@ -142,7 +142,7 @@ export function SettingsCatalog({ paymentProvider = "ASAAS", companyName = "Sua 
         safe("/api/backend/channels/inboxes"),
         safe("/api/backend/integrations/google/connections"),
         safe("/api/backend/workflows"),
-        safe(paymentProvider === "INFINITEPAY" ? "/api/backend/integrations/infinitepay" : paymentProvider === "STRIPE" ? "/api/backend/integrations/stripe" : "/api/backend/integrations/asaas"),
+        ["INFINITEPAY","STRIPE","ASAAS"].includes(paymentProvider) ? safe(`/api/backend/integrations/${paymentProvider.toLowerCase()}`) : Promise.resolve(undefined),
       ]);
       if (!live) return;
       const next: Record<string, number | string> = {};

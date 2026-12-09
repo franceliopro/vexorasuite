@@ -279,7 +279,7 @@ function MissedCallFollowupSettings({ inboxes }: { inboxes: { id: string; name: 
   </section>;
 }
 
-export function ChannelsIntegrations({ paymentProvider = "ASAAS" }: { paymentProvider?: string } = {}){
+export function ChannelsIntegrations({ paymentProvider = "" }: { paymentProvider?: string } = {}){
  const [diagnostic,setDiagnostic]=useState<Diagnostic|null>(null);
  const [loading,setLoading]=useState(true);
  const refreshing=useRef(false);

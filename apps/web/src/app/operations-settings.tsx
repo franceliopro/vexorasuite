@@ -97,7 +97,7 @@ const dangerButtonTw = "inline-flex min-h-control items-center justify-center ga
 const textButton = "inline-flex min-h-8 items-center justify-center px-1.5 font-bold text-blue-600 transition-colors hover:bg-blue-50";
 
 async function api<T>(url:string,init?:RequestInit):Promise<T>{const r=await fetch(url,{...init,cache:"no-store"});const d=await r.json().catch(()=>({}));if(!r.ok)throw new Error(Array.isArray(d.message)?d.message.join(" "):d.message||d.error||"Falha na operação.");return d as T;}
-export function OperationsSettings({canConfigureAsaas,canConfigure=false,paymentProvider="ASAAS",institutionProfile=false,companyName="Sua empresa",isPlatformAdmin=false,platformContext=false}:{canConfigureAsaas:boolean;canConfigure?:boolean;paymentProvider?:string;institutionProfile?:boolean;companyName?:string;isPlatformAdmin?:boolean;platformContext?:boolean}){
+export function OperationsSettings({canConfigureAsaas,canConfigure=false,paymentProvider="",institutionProfile=false,companyName="Sua empresa",isPlatformAdmin=false,platformContext=false}:{canConfigureAsaas:boolean;canConfigure?:boolean;paymentProvider?:string;institutionProfile?:boolean;companyName?:string;isPlatformAdmin?:boolean;platformContext?:boolean}){
  const showAsaas=canConfigureAsaas&&paymentProvider==="ASAAS"; const canAdmin=canConfigure||canConfigureAsaas;
  const sessionCompanyNameFallback=()=>companyName;
  const [channels,setChannels]=useState<Channel[]>([]),[groups,setGroups]=useState<Groups>({groupsEnabled:false,allowedGroupIds:[]}),[ids,setIds]=useState(""),[available,setAvailable]=useState<Group[]>([]),[loading,setLoading]=useState(false),[busy,setBusy]=useState(false);

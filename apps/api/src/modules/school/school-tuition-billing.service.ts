@@ -1,5 +1,6 @@
 import { BadRequestException, ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
-import { paymentProviderOf } from "../../auth/entitlements";
+import { paymentProviderForSegment } from "../../auth/entitlements";
+import { segmentIdFromIntegrations } from "../../operations/business-templates";
 import { PrismaService } from "../../prisma/prisma.service";
 import { InfinitePayService } from "../../operations/infinitepay.service";
 import { WahaService } from "../../operations/waha.service";
@@ -46,10 +47,10 @@ export class SchoolTuitionBillingService {
   private async assertInfinitePayTenant(tenantId: string) {
     const tenant = await this.prisma.tenant.findUnique({
       where: { id: tenantId },
-      select: { entitlements: true },
+      select: { entitlements: true, integrations: true },
     });
     if (!tenant) throw new NotFoundException("Empresa não encontrada.");
-    if (paymentProviderOf(tenant.entitlements) !== "INFINITEPAY") {
+    if (paymentProviderForSegment(tenant.entitlements, segmentIdFromIntegrations(tenant.integrations)) !== "INFINITEPAY") {
       throw new ForbiddenException("A mensalidade por link InfinitePay só está disponível para empresa com InfinitePay contratada.");
     }
   }
@@ -197,11 +198,11 @@ export class SchoolTuitionBillingService {
     const todayIso = today.toISOString().slice(0, 10);
     const tenants = await this.prisma.tenant.findMany({
       where: { status: "ACTIVE" },
-      select: { id: true, entitlements: true },
+      select: { id: true, entitlements: true, integrations: true },
     });
     const summary = { tenants: 0, generated: 0, sent: 0, failed: 0, skippedPaid: 0 };
     for (const tenant of tenants) {
-      if (paymentProviderOf(tenant.entitlements) !== "INFINITEPAY") continue;
+      if (paymentProviderForSegment(tenant.entitlements, segmentIdFromIntegrations(tenant.integrations)) !== "INFINITEPAY") continue;
       summary.tenants += 1;
       const policyRow = await this.prisma.schoolBillingPolicy.findFirst({ where: { tenantId: tenant.id } });
       const policy = { ...DEFAULT_BILLING_POLICY, ...(policyRow ?? {}) };

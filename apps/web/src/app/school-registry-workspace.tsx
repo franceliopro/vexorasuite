@@ -191,11 +191,15 @@ export function SchoolRegistryWorkspace({
   schoolName = "",
   initialTab = "cadastros",
   onOpenEnrollments,
+  paymentProvider = "",
 }: {
   schoolName?: string;
   initialTab?: RegistryTab;
   onOpenEnrollments?: () => void;
+  paymentProvider?: string;
 }) {
+  // Deny-by-default: Asaas só aparece com Asaas contratado (Fermata).
+  const isAsaas = paymentProvider === "ASAAS";
   const [tab, setTab] = useState<RegistryTab>(initialTab);
   const dedicated = initialTab === "alunos" || initialTab === "cursos" || initialTab === "professores";
   const [students, setStudents] = useState<Student[]>([]);
@@ -453,7 +457,7 @@ export function SchoolRegistryWorkspace({
       if (enrollForm.tuitionNextDueDate) payload.tuitionNextDueDate = enrollForm.tuitionNextDueDate;
       const created = await api<any>("school/records", { method: "POST", body: JSON.stringify(payload) });
       const enrollmentId = created?.id;
-      if (enrollForm.createAsaas === "yes" && enrollmentId) {
+      if (isAsaas && enrollForm.createAsaas === "yes" && enrollmentId) {
         const subPayload: Record<string, unknown> = {
           description: enrollForm.description || course?.name || "Mensalidade escolar",
           cycle: enrollForm.tuitionCycle || "MONTHLY",
@@ -469,7 +473,7 @@ export function SchoolRegistryWorkspace({
         await api(`school/enrollments/${enrollmentId}/subscription`, { method: "POST", body: JSON.stringify(subPayload) });
         setEnrollNotice(`Matrícula criada e assinatura no Asaas solicitada para ${enrollStudent.name}. Confirme no Asaas antes de considerar cobrança ativa.`);
       } else {
-        setEnrollNotice(`Matrícula criada para ${enrollStudent.name}. Nenhuma assinatura/cobrança no Asaas foi criada por esta ação.`);
+        setEnrollNotice(isAsaas ? `Matrícula criada para ${enrollStudent.name}. Nenhuma assinatura/cobrança no Asaas foi criada por esta ação.` : `Matrícula criada para ${enrollStudent.name}.`);
       }
       setEnrollStudent(null);
       await load();
@@ -618,9 +622,9 @@ export function SchoolRegistryWorkspace({
               <input className={`${schoolTw.input} pl-9`} placeholder="Buscar aluno" value={query} onChange={(event) => setQuery(event.target.value)} aria-label="Buscar aluno" data-testid="school-registry-student-search" />
             </label>
             <div className={schoolTw.actions}>
-              <button type="button" className={schoolTw.buttonSoft} onClick={openImport} data-testid="school-registry-student-import-asaas">
+              {isAsaas ? <button type="button" className={schoolTw.buttonSoft} onClick={openImport} data-testid="school-registry-student-import-asaas">
                 <Download size={16} aria-hidden="true" /> Importar do Asaas
-              </button>
+              </button> : null}
               <button type="button" className={schoolTw.button} onClick={() => openDialog("student", "create")} data-testid="school-registry-student-create">
                 <Plus size={16} aria-hidden="true" /> Novo aluno
               </button>
@@ -638,7 +642,7 @@ export function SchoolRegistryWorkspace({
                       <div className="mt-1 flex flex-wrap gap-1.5" data-testid={`student-enrollments-${student.id}`}>
                         {student.enrollments!.map((en) => (
                           <span key={en.id} className="inline-flex items-center rounded-full border border-cyan-200 bg-cyan-50 px-2 py-0.5 text-[11px] font-semibold text-cyan-900">
-                            {en.courseName || "Curso"}{en.period ? ` · ${en.period}` : ""}{en.tuitionAmountCents != null ? ` · R$ ${(en.tuitionAmountCents / 100).toFixed(2).replace(".", ",")}` : ""}{en.asaasSubscriptionId ? " · Asaas" : ""}
+                            {en.courseName || "Curso"}{en.period ? ` · ${en.period}` : ""}{en.tuitionAmountCents != null ? ` · R$ ${(en.tuitionAmountCents / 100).toFixed(2).replace(".", ",")}` : ""}{isAsaas && en.asaasSubscriptionId ? " · Asaas" : ""}
                           </span>
                         ))}
                       </div>
@@ -894,7 +898,7 @@ export function SchoolRegistryWorkspace({
           <p className="text-sm leading-relaxed text-slate-600">Esta ação remove o cadastro da escola. Registros com aulas, matrículas ou mensalidades vinculadas não podem ser excluídos — nesse caso, desative o cadastro.</p>
         </SchoolSheet>
       ) : null}
-      {importOpen ? (
+      {isAsaas && importOpen ? (
         <SchoolSheet
           title="Importar clientes do Asaas"
           subtitle="Os clientes do Asaas passam a aparecer na lista de alunos desta escola."
@@ -947,14 +951,14 @@ export function SchoolRegistryWorkspace({
       {enrollStudent ? (
         <SchoolSheet
           title={`Matricular aluno: ${enrollStudent.name}`}
-          subtitle="Dados do aluno pré-preenchidos. Selecione curso, período e valores. A assinatura Asaas só será criada se você confirmar essa opção."
+          subtitle={isAsaas ? "Dados do aluno pré-preenchidos. Selecione curso, período e valores. A assinatura Asaas só será criada se você confirmar essa opção." : "Dados do aluno pré-preenchidos. Selecione curso, período e valores."}
           logo={logo}
           onClose={() => { if (!enrollBusy) setEnrollStudent(null); }}
           testId="school-enroll-sheet"
           footer={<>
             <button type="button" className={schoolTw.buttonSoft} onClick={() => setEnrollStudent(null)} disabled={enrollBusy}>Cancelar</button>
             <button type="submit" form="school-enroll-form" className={schoolTw.buttonPrimary} disabled={enrollBusy} data-testid="school-enroll-submit">
-              {enrollBusy ? "Salvando..." : enrollForm.createAsaas === "yes" ? "Matricular e criar assinatura Asaas" : "Matricular aluno"}
+              {enrollBusy ? "Salvando..." : isAsaas && enrollForm.createAsaas === "yes" ? "Matricular e criar assinatura Asaas" : "Matricular aluno"}
             </button>
           </>}
         >
@@ -992,13 +996,13 @@ export function SchoolRegistryWorkspace({
               <label className={fieldTw}>Valor total do contrato<input className={inputTw} inputMode="numeric" autoComplete="off" placeholder="R$ 0,00" value={moneyMask(enrollForm.contractTotalCents)} onChange={(e) => setEnrollForm({ ...enrollForm, contractTotalCents: moneyDigits(e.target.value) })} /></label>
               <label className={fieldTw}>Primeiro vencimento<input className={inputTw} type="date" value={enrollForm.tuitionNextDueDate} onChange={(e) => setEnrollForm({ ...enrollForm, tuitionNextDueDate: e.target.value })} /></label>
             </div>
-            <label className={fieldTw}>Descrição da assinatura Asaas
+            <label className={fieldTw}>{isAsaas ? "Descrição da assinatura Asaas" : "Descrição"}
               <select className={schoolTw.select} value={enrollForm.description} onChange={(e) => setEnrollForm({ ...enrollForm, description: e.target.value })}>
                 <option value="">Selecione o curso/descrição</option>
                 {courses.filter((c) => c.active !== false).map((c) => <option key={c.id} value={c.name}>{c.name}</option>)}
               </select>
             </label>
-            <details className="rounded-xl border border-gray-100 bg-slate-50 p-3">
+            {isAsaas ? <><details className="rounded-xl border border-gray-100 bg-slate-50 p-3">
               <summary className="cursor-pointer text-sm font-semibold text-slate-800">Desconto, juros e multa (Asaas)</summary>
               <div className="mt-3 grid gap-3 sm:grid-cols-2">
                 <label className={fieldTw}>Desconto<input className={inputTw} type="number" min={0} step="0.01" value={enrollForm.discountValue} onChange={(e) => setEnrollForm({ ...enrollForm, discountValue: e.target.value })} /></label>
@@ -1016,7 +1020,7 @@ export function SchoolRegistryWorkspace({
                 <option value="yes">Criar assinatura no Asaas após matrícula</option>
               </select>
             </label>
-            <p className={schoolTw.note}>A matrícula é salva no sistema. A assinatura Asaas só é criada se você escolher a opção acima e o Asaas confirmar; nenhuma cobrança é marcada como paga por esta ação.</p>
+            <p className={schoolTw.note}>A matrícula é salva no sistema. A assinatura Asaas só é criada se você escolher a opção acima e o Asaas confirmar; nenhuma cobrança é marcada como paga por esta ação.</p></> : null}
             {enrollError ? <p role="alert" className="m-0 rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600" data-testid="school-enroll-error">{enrollError}</p> : null}
             {enrollNotice ? <p role="status" className="m-0 rounded-xl border border-emerald-100 bg-emerald-50 px-4 py-3 text-sm font-semibold text-emerald-700" data-testid="school-enroll-notice">{enrollNotice}</p> : null}
           </form>

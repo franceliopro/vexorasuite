@@ -154,8 +154,12 @@ export function paymentProviderForSegment(raw: unknown, segmentId?: string | nul
     ? (raw as Record<string, unknown>)
     : {};
   const explicit = canonicalPaymentProvider(source.paymentProvider);
+  // Deny-by-default: escola acadêmica cobra por InfinitePay. Um "ASAAS"
+  // materializado por backfill antigo não é escolha da empresa e nunca
+  // pode vazar para a superfície da Faeter; Stripe explícito é preservado.
+  if (segmentId === "school") return explicit === "STRIPE" ? "STRIPE" : "INFINITEPAY";
   if (explicit) return explicit;
-  return segmentId === "school" ? "INFINITEPAY" : "ASAAS";
+  return "ASAAS";
 }
 /** Só altera a plataforma de pagamento escolhida, preservando todos os outros entitlements. */
 export function withPaymentProvider(raw: unknown, provider: unknown): Record<string, unknown> {

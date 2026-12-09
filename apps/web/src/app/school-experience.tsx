@@ -886,7 +886,7 @@ export function SchoolExperience({
         />
       ) : null}
 
-      {tab === "enrollments" && !academic ? <SchoolEnrollmentsWorkspace /> : null}
+      {tab === "enrollments" && !academic ? <SchoolEnrollmentsWorkspace paymentProvider={snapshot?.paymentProvider || ""} /> : null}
 
       {sheet === "course" && selectedCourse ? (
         <SchoolSheet

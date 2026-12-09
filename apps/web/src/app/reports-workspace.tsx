@@ -1026,7 +1026,7 @@ function ReportsWorkspaceInner() {
           financeSection.error ? (
             <SectionError
               title="Não foi possível carregar os dados financeiros"
-              message={financeSection.error + " Verifique a conexão com o Asaas em Conexões."}
+              message={financeSection.error + " Verifique a conexão financeira em Conexões."}
               onRetry={financeSection.retry}
             />
           ) : financeSection.data ? (() => {

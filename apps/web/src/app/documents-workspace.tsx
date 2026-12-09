@@ -380,7 +380,7 @@ export function DocumentsWorkspace() {
             {!filtered.length ? <p className={emptyTw}>Nenhum modelo ainda. Use “Criar modelos iniciais” para partir de orçamentos, contratos e OS prontos.</p> : null}
           </div>
           <div className={detailTw}>
-            <p className={hintTw}>Selecione um modelo para gerar o documento com os dados do cliente (nome, telefone, e-mail, CPF/CNPJ, endereço e documento sincronizados do Asaas).</p>
+            <p className={hintTw}>Selecione um modelo para gerar o documento com os dados do cliente (nome, telefone, e-mail, CPF/CNPJ, endereço e documento do cadastro).</p>
           </div>
         </div>
       ) : null}

@@ -88,6 +88,7 @@ const catalogLegendTw = "px-1 text-small font-bold text-ink-secondary";
 const catalogItemTw = "flex flex-wrap items-center gap-2 text-body text-ink";
 const catalogNameTw = "min-w-0 flex-1";
 const catalogQtyTw = "w-20";
+const documentTw = "m-0 max-h-docs-document overflow-auto whitespace-pre-wrap rounded-docs-card border border-line bg-surface p-docs-pad font-ui text-docs-document text-ink print:max-h-none print:border-0 print:shadow-none";
 const fieldErrorTw = "text-docs-hint font-bold text-red-600";
 const KINDS = [
   { id: "STUDENT_FORM", label: "Ficha do Aluno" },
@@ -584,7 +585,7 @@ function DocumentContent({ content, companyValues = {}, logoDataUrl = "" }: { co
   if (isFaeterEnrollmentContent(content)) {
     return <FaeterEnrollmentPreview content={content} companyValues={companyValues} logoDataUrl={logoDataUrl} />;
   }
-  return <DocumentSheetPreview content={content} companyValues={companyValues} logoDataUrl={logoDataUrl} />;
+  return <div className={documentTw}><DocumentSheetPreview content={content} companyValues={companyValues} logoDataUrl={logoDataUrl} /></div>;
 }
 
 function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; template: Template | null; onClose: () => void; onSaved: () => void }) {

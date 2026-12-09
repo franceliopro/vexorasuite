@@ -1029,6 +1029,9 @@ export class ConversationsController {
     if (["OWNER", "ADMIN"].includes(request.user.role)) return attachmentScope;
     const departmentIds = await this.memberDepartmentIds(request.user.tenantId, request.user.sub);
     const scope = assignedConversationScope(request.user.tenantId,request.user.sub,departmentIds);
+    // Novas: conversa humana sem atendente e sem equipe é fila geral da
+    // empresa — todo atendente do tenant precisa enxergar para assumir.
+    if (view === "new") scope.OR.push({ assigneeId: null, departmentId: null } as never);
     return { ...scope, AND: [ ...((scope as any).AND || []), attachmentScope ] };
   }
 

@@ -23,10 +23,10 @@ export async function attachmentsMap(prisma: AttachmentClient, tenantId: string,
   }
   return result;
 }
-/** Cria os anexos padrão (todos desligados — instância ≠ atendimento) para uma nova conexão. */
+/** Anexos padrão: Atendimento ligado (mensagem recebida nunca fica invisível); IA/Chatbot/Site são opt-in. */
 export async function createDefaultAttachments(prisma: AttachmentClient, channelConnectionId: string) {
   await prisma.channelAttachment.createMany({
-    data: ATTACHMENT_SERVICES.map(service => ({ channelConnectionId, service, attached: false })),
+    data: ATTACHMENT_SERVICES.map(service => ({ channelConnectionId, service, attached: service === "INBOX" })),
     skipDuplicates: true,
   });
 }

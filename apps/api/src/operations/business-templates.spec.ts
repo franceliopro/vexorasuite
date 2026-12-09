@@ -99,7 +99,7 @@ describe('department presets',()=>{
   // Fermata intacta e Rastreabem genérico, sem perfil escolar.
   expect(profileForSegment('music-school').navigation.some(group=>group.section==='ESCOLA')).toBe(true);
   expect(profileForSegment('vehicle-tracking').overview).toBe('GENERIC');
-  expect(modulesForSegment('vehicle-tracking')).toEqual([]);
+  expect(modulesForSegment('vehicle-tracking')).toEqual(['INBOX','FINANCE','AUTOMATION','CHANNELS','SETTINGS']);
   expect(isSchoolSegment('school')).toBe(true);
   expect(isSchoolSegment('music-school')).toBe(true);
   expect(isSchoolSegment('vehicle-tracking')).toBe(false);

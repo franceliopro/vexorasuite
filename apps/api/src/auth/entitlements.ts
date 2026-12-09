@@ -34,7 +34,31 @@ export const FULL_ENTITLEMENTS: Entitlements = {
   paymentProvider: "ASAAS",
 };
 /** SCHOOL é opcional e nunca entra no snapshot padrão: apenas a administração Véxora o oferece. */
-const ALL_MODULE_IDS = [...FULL_ENTITLEMENTS.modules, "SCHOOL"];
+/** Catálogo de módulos ligáveis/desligáveis por empresa (cada menu é independente). */
+export const MODULE_CATALOG = ["INBOX","CRM","AUTOMATION","CHANNELS","CALENDAR","TASKS","FINANCE","MARKETING","SITES","EMAIL","REPORTS","CATALOG","SCHOOL","PLANS","SETTINGS"] as const;
+const ALL_MODULE_IDS = [...MODULE_CATALOG];
+export function sanitizeModules(input: unknown): string[] {
+  if (!Array.isArray(input)) return [];
+  return [...new Set(input.filter((m): m is string => typeof m === "string" && (MODULE_CATALOG as readonly string[]).includes(m)))];
+}
+/** Snapshot com exatamente os módulos escolhidos no wizard/edição (+ SETTINGS). */
+export function entitlementsForModules(modules: string[], segmentId?: string, previous?: unknown, aiEnabled?: boolean): Record<string, unknown> {
+  const chosen = [...new Set([...sanitizeModules(modules), "SETTINGS"])];
+  const prev = previous && typeof previous === "object" && !Array.isArray(previous) ? previous as Record<string, unknown> : {};
+  return {
+    ...FULL_ENTITLEMENTS,
+    ...prev,
+    modules: chosen,
+    finance: chosen.includes("FINANCE"),
+    crm: chosen.includes("CRM"),
+    marketingPublishing: chosen.includes("MARKETING"),
+    dynamicSites: chosen.includes("SITES"),
+    sites: chosen.includes("SITES") ? FULL_ENTITLEMENTS.sites : 0,
+    // IA desligada até ser contratada: chatbot/automação não ligam IA sozinhos.
+    iaLimit: aiEnabled === true ? (typeof prev.iaLimit === "number" && prev.iaLimit > 0 ? prev.iaLimit : FULL_ENTITLEMENTS.iaLimit) : aiEnabled === false ? 0 : (typeof prev.iaLimit === "number" ? prev.iaLimit : segmentId === "vehicle-tracking" ? 0 : FULL_ENTITLEMENTS.iaLimit),
+    paymentProvider: canonicalPaymentProvider(prev.paymentProvider) || (segmentId === "school" ? "INFINITEPAY" : "ASAAS"),
+  };
+}
 const bool = (value: unknown): boolean => value === true;
 const num = (value: unknown, fallback: number): number => (typeof value === "number" && Number.isFinite(value) && value >= 0 ? value : fallback);
 export function resolveEntitlements(raw: unknown): Entitlements {
@@ -90,6 +114,8 @@ export function entitlementsForSegment(
       marketingPublishing: false,
       dynamicSites: false,
       sites: 0,
+      iaLimit: segmentId === "vehicle-tracking" ? 0 : FULL_ENTITLEMENTS.iaLimit,
+      paymentProvider: segmentId === "school" ? "INFINITEPAY" : "ASAAS",
     };
   }
   const base = { ...(limits as Record<string, unknown>) };
@@ -109,7 +135,7 @@ export function hasNoEntitlementRestrictions(raw: unknown): boolean {
 /** Quais módulos da Véxora a empresa pode ver/usar. PLATFORM é sempre total. */
 export function allowedModulesOf(kind: string, raw: unknown): string[] {
   // A Véxora oferece SCHOOL aos clientes, mas não usa o módulo na própria empresa.
-  if (kind === "PLATFORM") return ALL_MODULE_IDS.filter((module) => module !== "SCHOOL");
+  if (kind === "PLATFORM") return ALL_MODULE_IDS.filter((module) => module !== "SCHOOL" && module !== "PLANS");
   return resolveEntitlements(raw).modules;
 }
 /**

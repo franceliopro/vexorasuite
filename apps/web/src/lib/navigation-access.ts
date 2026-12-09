@@ -24,6 +24,8 @@ export type RouteAccess = {
   anyModule?: string[];
   /** Provedor de pagamento exigido, quando a rota é de um provedor específico. */
   provider?: string;
+  /** Só a empresa PLATFORM (Véxora agência); nunca cliente. */
+  platformOnly?: boolean;
   /** false para item de menu que só agrupa filhos e não abre tela própria. */
   renderable: boolean;
 };
@@ -40,7 +42,7 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   "Professores": { module: "SCHOOL", renderable: true },
   "Matrículas": { module: "SCHOOL", renderable: true },
   "Tarefas": { module: "TASKS", renderable: true },
-  "Relatórios": { module: "INBOX", renderable: true },
+  "Relatórios": { module: "REPORTS", renderable: true },
   "Automação": { module: "AUTOMATION", renderable: false },
   "Chatbots": { module: "AUTOMATION", renderable: true },
   "Workflows": { module: "AUTOMATION", renderable: true },
@@ -55,11 +57,11 @@ export const ROUTE_ACCESS: Record<string, RouteAccess> = {
   "Clientes": { module: "SETTINGS", renderable: true },
   "Conexões": { module: "CHANNELS", renderable: true },
   "Canais e integrações": { module: "CHANNELS", renderable: true },
-  "Catálogo": { module: "SETTINGS", renderable: true },
-  "Curso": { module: "SETTINGS", renderable: true },
+  "Catálogo": { module: "CATALOG", renderable: true },
+  "Curso": { module: "CATALOG", renderable: true },
   "Planos e preços": { module: "PLANS", renderable: true },
   "Configurações": { module: "SETTINGS", renderable: true },
-  "Véxora Studio": { module: "MARKETING", renderable: false },
+  "Véxora Studio": { module: "MARKETING", renderable: false, platformOnly: true },
   "E-mails": { module: "EMAIL", renderable: true },
   "Biblioteca de referências": { module: "SETTINGS", renderable: true },
   "Referências criativas": { module: "SETTINGS", renderable: true },
@@ -119,7 +121,7 @@ export type AccessContext = {
   paymentProvider?: string | null;
 };
 
-const EXPLICIT_CAPABILITIES = new Set(["SCHOOL", "PLANS"]);
+const EXPLICIT_CAPABILITIES = new Set(["SCHOOL", "PLANS", "REPORTS", "CATALOG", "EMAIL"]);
 
 export function isKnownRoute(label: string): boolean {
   return Object.prototype.hasOwnProperty.call(ROUTE_ACCESS, label);
@@ -129,7 +131,9 @@ export function isKnownRoute(label: string): boolean {
 export function canSeeRoute(label: string, context: AccessContext): boolean {
   const access = ROUTE_ACCESS[label];
   if (!access) return false;
+  if (access.platformOnly) return context.tenantKind === "PLATFORM";
   if (!access.module) return true;
+  if (!providerVisible(label, context.paymentProvider)) return false;
   const allowed = context.allowedModules || [];
   if (access.anyModule?.length) {
     if (context.tenantKind !== "PLATFORM" && access.anyModule.some((m) => allowed.includes(m))) return true;

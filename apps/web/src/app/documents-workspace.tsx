@@ -569,6 +569,25 @@ function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; te
   const [header, setHeader] = useState<DocumentHeader | null>(template?.header ?? null);
   const [loadingBody, setLoadingBody] = useState(template !== null);
   const [reviewPending, setReviewPending] = useState(false);
+  const [companyValues, setCompanyValues] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    api<any>("auth/organization").then((org) => {
+      if (!live || !org) return;
+      const contacts = [org.phone, org.mobile, org.email, org.social, org.website].filter(Boolean).join(" · ");
+      const address = [org.address, org.city, org.state].filter(Boolean).join(" · ");
+      setCompanyValues({
+        empresa_nome: org.name || "", empresa_subtitulo: org.subtitle || "",
+        empresa_contatos: contacts, empresa_endereco: address,
+        empresa_cnpj: org.cnpj || "", empresa_telefone: org.phone || "",
+        empresa_celular: org.mobile || "", empresa_email: org.email || "",
+        empresa_social: org.social || "", empresa_site: org.website || "",
+        empresa_cidade_uf: [org.city, org.state].filter(Boolean).join("/"),
+        empresa_uf: org.state || "",
+      });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
   const dialogRef = useRef<HTMLDivElement>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -632,6 +651,7 @@ function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; te
             onHeaderChange={setHeader}
             onChange={(nextBody, nextVariables) => { setBody(nextBody); setVariables(nextVariables); }}
             onReviewPendingChange={setReviewPending}
+            companyValues={companyValues}
           />
         ) : null}
         </div>

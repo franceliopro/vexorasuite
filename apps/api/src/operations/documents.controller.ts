@@ -37,6 +37,7 @@ import {
   renderTemplate,
   missingKeys,
   contactAutofill,
+  AUTOMATIC_KEYS,
   companyAutofill,
   companyHeader,
   buildPdf,
@@ -293,11 +294,14 @@ export class DocumentsController {
       }
     };
     apply(contactAutofill(contact), "contato");
-    apply(companyAutofill(tenantInfo?.integrations, tenantInfo?.name || ""), "empresa");
     for (const key of Object.keys(manual)) {
+      // Variável automática da empresa/sistema nunca aceita valor manual:
+      // empresa vigente (tenant atual) sempre vence, sem vazar outra empresa.
+      if (AUTOMATIC_KEYS.has(key.toLowerCase())) continue;
       const value = trim(manual[key], 4000);
       if (value) { merged[key.toLowerCase()] = value; origins[key.toLowerCase()] = "manual"; }
     }
+    apply(companyAutofill(tenantInfo?.integrations, tenantInfo?.name || ""), "empresa");
     const catalog = await this.catalogValues(req.user.tenantId, input, template.kind);
     if (catalog) apply(catalog.values, "catalogo");
     const today = new Date().toLocaleDateString("pt-BR");

@@ -103,3 +103,16 @@ test("UI usa builder visual, importação com limite explícito e prévia antes 
   assert.ok(workspace.includes("Ver prévia completa"));
   assert.ok(!workspace.includes("Variáveis (use {{chave}} no texto)"));
 });
+
+test("prévia resolve empresa vigente, nunca exemplo Véxora", async () => {
+  const { exampleValues, VARIABLE_CATALOG, DEFAULT_DOCUMENT_HEADER } = await import("../src/lib/contract-blocks.ts");
+  const body = "{{empresa_nome}} {{empresa_subtitulo}} {{empresa_contatos}} {{empresa_endereco}}";
+  const faeter = exampleValues(body, [], { empresa_nome: "Faeter", empresa_subtitulo: "Teologia", empresa_contatos: "a@faeter", empresa_endereco: "Rua A" });
+  assert.equal(faeter.empresa_nome, "Faeter");
+  assert.equal(faeter.empresa_contatos, "a@faeter");
+  assert.ok(!JSON.stringify(faeter).includes("Véxora"));
+  for (const key of ["empresa_nome", "empresa_subtitulo", "empresa_contatos", "empresa_endereco"]) {
+    assert.ok(VARIABLE_CATALOG.some((entry) => entry.key === key && entry.automatic), key);
+    assert.ok(DEFAULT_DOCUMENT_HEADER.companyText.includes(`{{${key}}}`), key);
+  }
+});

@@ -760,7 +760,7 @@ export default function HomePage() {
         <div className={pageContentClass(active === "Atendimento")}><WorkspaceAlerts admin={session?.role==='OWNER'||session?.role==='ADMIN'}/>
           {segmentProfile?.id === "school" ? <FaeterHero companyName={session?.tenant.name || ""} compact={active === "Atendimento"} /> : null}
           {isOverview && !schoolProfile ? <section className={pageHeadingTw}>
-            <div className="bg-transparent"><h1>{greeting+", "+((session?.user?.name||"").trim().split(/\s+/)[0]||"você")+"! 👋"}</h1></div>
+            <div className="bg-transparent"><h1>{greeting+", "+((session?.user?.name||"").trim().split(/\s+/)[0]||"você")+"!"}</h1></div>
             <div className="flex flex-wrap items-center gap-2">
               {canConfigure ? <button type="button" data-testid="quick-brand-button" className={secondaryButton} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); openBrandPanel(rect.right - 320, rect.bottom + 8); }}><Palette size={16} aria-hidden="true" /> Aparência</button> : null}
               {inboxVisible ? <button className={primaryButton} onClick={() => setActive("Atendimento")}><Plus size={16} aria-hidden="true" /> Abrir atendimento</button> : null}

@@ -15,7 +15,7 @@ export class EventsAuthorizationService {
       where: {
         tenantId: user.tenantId,
         userId: user.sub,
-        user: { isActive: true, mustChangePassword: false },
+        isActive: true, user: { isActive: true, mustChangePassword: false },
         tenant: { status: "ACTIVE" },
       },
       select: {

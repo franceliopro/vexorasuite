@@ -47,7 +47,14 @@ export class ConversationDistributionService {
         : department.routingStrategy === "LOAD_BALANCED" ? "LOAD" : "ROUND_ROBIN";
       if (strategy === "QUEUE") return null;
 
-      const memberIds = department.members.map((member) => member.userId);
+      // Fila é por empresa: só entra quem tem membership ativa NESTA empresa.
+      const activeMemberships = await tx.membership.findMany({
+        where: { tenantId, isActive: true, userId: { in: department.members.map((member) => member.userId) } },
+        select: { userId: true },
+      });
+      const activeIds = new Set(activeMemberships.map((member) => member.userId));
+      const memberIds = department.members.map((member) => member.userId).filter((id) => activeIds.has(id));
+      if (!memberIds.length) return null;
       const openCounts = await tx.conversation.groupBy({
         by: ["assigneeId"],
         where: {

@@ -25,7 +25,7 @@ export class BusinessTemplatesController {
  }
  @Get('effective/:userId') async effective(@Req() req:AuthenticatedRequest,@Param('userId') userId:string){
  this.admin(req);if(!isUUID(userId))throw new BadRequestException('Atendente inválido.');
- const member=await this.prisma.membership.findFirst({where:{tenantId:req.user.tenantId,userId,user:{isActive:true}},select:{id:true}});
+ const member=await this.prisma.membership.findFirst({where:{tenantId:req.user.tenantId,userId,isActive:true,user:{isActive:true}},select:{id:true}});
  if(!member)throw new BadRequestException('Atendente não encontrado nesta empresa.');
  const [links,tenant]=await Promise.all([
  this.prisma.departmentMember.findMany({where:{tenantId:req.user.tenantId,userId,department:{isActive:true}},select:{departmentId:true}}),
@@ -62,7 +62,7 @@ export class BusinessTemplatesController {
   const root=(tenant.integrations||{}) as Record<string,any>,presets={...(root.businessPresets||{})},flows={...(root.businessFlows||{})};
   const targets:any[]=[];
   if(body.userId){
-   const member=await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:body.userId,user:{isActive:true}},include:{user:{select:{name:true}}}});
+   const member=await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:body.userId,isActive:true,user:{isActive:true}},include:{user:{select:{name:true}}}});
    if(!member)throw new BadRequestException('Atendente não encontrado nesta empresa.');
    await tx.membership.update({where:{id:member.id},data:{modules:[...new Set([...member.modules,...DEPARTMENT_PRESETS[category!].modules])]}});
    targets.push({category:category!,name:member.user.name,userId:body.userId,departmentId:null,key:null,pipelineId:null});

@@ -453,11 +453,11 @@ export class McpController {
         const assigneeId = typeof args.assigneeId === "string" && args.assigneeId.trim() ? args.assigneeId.trim() : undefined;
         const contactId = typeof args.contactId === "string" && args.contactId.trim() ? args.contactId.trim() : undefined;
         const conversationId = typeof args.conversationId === "string" && args.conversationId.trim() ? args.conversationId.trim() : undefined;
-        const owner = await this.prisma.membership.findFirst({ where: { tenantId, role: "OWNER", user: { isActive: true } }, select: { userId: true } });
+        const owner = await this.prisma.membership.findFirst({ where: { tenantId, role: "OWNER", isActive: true, user: { isActive: true } }, select: { userId: true } });
         const createdById = owner?.userId ?? (await this.prisma.membership.findFirst({ where: { tenantId }, select: { userId: true } }))?.userId;
         if (!createdById) this.mcpError("Não foi possível atribuir a autoria da tarefa.");
         if (assigneeId) {
-          const assignee = await this.prisma.membership.findFirst({ where: { tenantId, userId: assigneeId, user: { isActive: true } }, select: { userId: true } });
+          const assignee = await this.prisma.membership.findFirst({ where: { tenantId, userId: assigneeId, isActive: true, user: { isActive: true } }, select: { userId: true } });
           if (!assignee) this.mcpError("Atendente não encontrado nesta empresa.");
         }
         const task = await this.prisma.workTask.create({

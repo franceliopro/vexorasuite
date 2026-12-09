@@ -140,7 +140,7 @@ export class ChannelConnectionsController {
     const claimed=await this.prisma.zernioOAuthAttempt.deleteMany({where:{stateHash:hash,expiresAt:{gt:now}}});
     if (!claimed.count) return redirect("expired");
     const tenant=await this.prisma.tenant.findFirst({where:{id:attempt.tenantId,status:"ACTIVE"},select:{name:true,kind:true}});
-    const membership=await this.prisma.membership.findFirst({where:{tenantId:attempt.tenantId,userId:attempt.userId,tenant:{status:"ACTIVE"},user:{isActive:true},role:{in:["OWNER","ADMIN","MANAGER"]}},select:{id:true,deniedModules:true}});
+    const membership=await this.prisma.membership.findFirst({where:{tenantId:attempt.tenantId,userId:attempt.userId,tenant:{status:"ACTIVE"},isActive:true,user:{isActive:true},role:{in:["OWNER","ADMIN","MANAGER"]}},select:{id:true,deniedModules:true}});
     if (!tenant || !membership || membership.deniedModules.includes("CHANNELS")) return redirect("unauthorized");
     const profile=await this.prisma.zernioProfile.findUnique({where:{tenantId:attempt.tenantId}});
     if (!profile || profile.profileId!==attempt.profileId) return redirect("profile-mismatch");

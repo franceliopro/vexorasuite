@@ -79,15 +79,15 @@ export class AuthService {
         email,
         isActive: true,
         ...(slug
-          ? { memberships: { some: { tenant: { slug, status: "ACTIVE" } } } }
-          : { memberships: { some: { tenant: { status: "ACTIVE" } } } }),
+          ? { memberships: { some: { isActive: true, tenant: { slug, status: "ACTIVE" } } } }
+          : { memberships: { some: { isActive: true, tenant: { status: "ACTIVE" } } } }),
       },
       select: {
         id: true,
         email: true,
         name: true,
         memberships: {
-          where: { tenant: { status: "ACTIVE", ...(slug ? { slug } : {}) } },
+          where: { isActive: true, tenant: { status: "ACTIVE", ...(slug ? { slug } : {}) } },
           select: { tenantId: true },
           take: 2,
         },
@@ -151,7 +151,7 @@ export class AuthService {
       if (claimed.count !== 1) throw invalid;
 
       const activeMemberships = await tx.membership.findMany({
-        where: { userId: record.userId, tenant: { status: "ACTIVE" } },
+        where: { userId: record.userId, isActive: true, tenant: { status: "ACTIVE" } },
         select: { tenantId: true, user: { select: { isPlatformAdmin: true } } },
         take: 2,
       });
@@ -251,7 +251,7 @@ export class AuthService {
       where: { email },
       include: {
         memberships: {
-          where: { tenant: { is: { status: "ACTIVE" } } },
+          where: { isActive: true, tenant: { is: { status: "ACTIVE" } } },
           include: { tenant: true },
         },
       },
@@ -381,7 +381,7 @@ export class AuthService {
         userId: rotated.userId,
         tenantId: rotated.tenantId,
         tenant: { status: "ACTIVE" },
-        user: { isActive: true },
+        isActive: true, user: { isActive: true },
       },
       include: {
         user: { select: { id: true, name: true, email: true, isPlatformAdmin: true, mustChangePassword: true, authVersion: true } },
@@ -417,12 +417,12 @@ export class AuthService {
   }
 
   async companies(userId:string){
-    return this.prisma.membership.findMany({where:{userId,role:'OWNER',user:{isActive:true},tenant:{status:'ACTIVE'}},select:{tenant:{select:{id:true,name:true,slug:true,kind:true}}},orderBy:{tenant:{name:'asc'}}});
+    return this.prisma.membership.findMany({where:{userId,role:'OWNER',isActive:true,user:{isActive:true},tenant:{status:'ACTIVE'}},select:{tenant:{select:{id:true,name:true,slug:true,kind:true}}},orderBy:{tenant:{name:'asc'}}});
   }
   async companySession(userId:string,tenantId:unknown,userAgent?:string){return this.memberSession(userId,tenantId,true,userAgent);}
   private async memberSession(userId:string,tenantId:unknown,ownerOnly:boolean,userAgent?:string){
     if(typeof tenantId!=='string'||!isUUID(tenantId))throw new BadRequestException('Selecione uma empresa válida.');
-    const member=await this.prisma.membership.findFirst({where:{userId,tenantId,...(ownerOnly?{role:'OWNER' as const}:{}),user:{isActive:true},tenant:{status:'ACTIVE'}},include:{user:{select:{id:true,name:true,email:true,isPlatformAdmin:true,mustChangePassword:true,authVersion:true}},tenant:{select:{id:true,name:true,slug:true,kind:true}}}});
+    const member=await this.prisma.membership.findFirst({where:{userId,tenantId,...(ownerOnly?{role:'OWNER' as const}:{}),isActive:true,user:{isActive:true},tenant:{status:'ACTIVE'}},include:{user:{select:{id:true,name:true,email:true,isPlatformAdmin:true,mustChangePassword:true,authVersion:true}},tenant:{select:{id:true,name:true,slug:true,kind:true}}}});
     // Troca de senha (ownerOnly=false) funciona para qualquer membro ativo — inclusive staff interno não-admin
     // do workspace PLATFORM. O bloqueio de PLATFORM só vale para o "switch de empresa" (ownerOnly=true).
     if(!member||ownerOnly&&member.tenant.kind==='PLATFORM'&&!member.user?.isPlatformAdmin)throw new ForbiddenException('Esta empresa não está vinculada à sua conta proprietária.');
@@ -449,8 +449,8 @@ export class AuthService {
   private assertUserAdministration(role:string,isPlatformAdmin?:boolean){if(!isPlatformAdmin&&!["OWNER","ADMIN"].includes(role))throw new ForbiddenException("Somente Administradores podem gerenciar usuários.");}
   async listUsers(tenantId:string,role:string,isPlatformAdmin?:boolean){
     this.assertUserAdministration(role,isPlatformAdmin);
-    const rows=await this.prisma.membership.findMany({where:{tenantId,user:{isActive:true}},orderBy:{user:{name:"asc"}},select:{role:true,knownBy:true,user:{select:{id:true,name:true,email:true,avatarUrl:true,isActive:true,mustChangePassword:true,createdAt:true}}}});
-    return rows.map(row=>({...row.user,displayName:row.knownBy.trim()||row.user.name,role:row.role}));
+    const rows=await this.prisma.membership.findMany({where:{tenantId},orderBy:{user:{name:"asc"}},select:{role:true,knownBy:true,isActive:true,user:{select:{id:true,name:true,email:true,avatarUrl:true,isActive:true,mustChangePassword:true,createdAt:true}}}});
+    return rows.map(row=>({...row.user,isActive:row.isActive&&row.user.isActive,membershipActive:row.isActive,displayName:row.knownBy.trim()||row.user.name,role:row.role}));
   }
   async createUser(tenantId:string,role:string,isPlatformAdmin:boolean|undefined,input:any){
     this.assertUserAdministration(role,isPlatformAdmin);
@@ -458,16 +458,28 @@ export class AuthService {
     const email=typeof input?.email==="string"?input.email.trim().toLowerCase():"";
     const memberRole=["ADMIN","MANAGER","AGENT"].includes(String(input?.role))?String(input.role):"AGENT";
     if(name.length<2||name.length>120||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email))throw new BadRequestException("Informe nome e e-mail válidos.");
-    const temporaryPassword=generateTemporaryPassword();
-    const passwordHash=await hash(temporaryPassword,12);
     try{
-      const created=await this.prisma.$transaction(async tx=>{
-        const user=await tx.user.create({data:{name,email,passwordHash,mustChangePassword:true}});
+      const result=await this.prisma.$transaction(async tx=>{
+        const existing=await tx.user.findUnique({where:{email},select:{id:true,name:true,email:true,avatarUrl:true,isActive:true,isPlatformAdmin:true,mustChangePassword:true}});
+        if(existing){
+          if(existing.isPlatformAdmin&&!isPlatformAdmin)throw new ForbiddenException("A administração Véxora não pode ser vinculada por uma empresa.");
+          const member=await tx.membership.findUnique({where:{tenantId_userId:{tenantId,userId:existing.id}},select:{id:true,isActive:true}});
+          if(member?.isActive)throw new ConflictException("Este usuário já está vinculado a esta empresa.");
+          if(member)await tx.membership.update({where:{id:member.id},data:{isActive:true,role:memberRole as MembershipRole}});
+          else await tx.membership.create({data:{tenantId,userId:existing.id,role:memberRole as MembershipRole,knownBy:""}});
+          // Identidade ativa em outra empresa: mesmo login/senha, só nasce o vínculo nesta empresa.
+          if(existing.isActive)return {user:existing,linkedExisting:true,temporaryPassword:undefined as string|undefined};
+          const temporaryPassword=generateTemporaryPassword();
+          await tx.user.update({where:{id:existing.id},data:{isActive:true,mustChangePassword:true,passwordHash:await hash(temporaryPassword,12),authVersion:{increment:1}}});
+          return {user:{...existing,mustChangePassword:true},linkedExisting:true,temporaryPassword};
+        }
+        const temporaryPassword=generateTemporaryPassword();
+        const user=await tx.user.create({data:{name,email,passwordHash:await hash(temporaryPassword,12),mustChangePassword:true}});
         await tx.membership.create({data:{tenantId,userId:user.id,role:memberRole as MembershipRole,knownBy:name}});
-        return user;
+        return {user,linkedExisting:false,temporaryPassword};
       });
-      return {id:created.id,name:created.name,email:created.email,role:memberRole,avatarUrl:created.avatarUrl,mustChangePassword:true,temporaryPassword};
-    }catch(error:any){if(error?.code==="P2002")throw new ConflictException("Já existe um usuário com este e-mail.");throw error;}
+      return {id:result.user.id,name:result.user.name,email:result.user.email,role:memberRole,avatarUrl:result.user.avatarUrl,mustChangePassword:result.user.mustChangePassword,linkedExisting:result.linkedExisting,...(result.temporaryPassword?{temporaryPassword:result.temporaryPassword}:{})};
+    }catch(error:any){if(error?.code==="P2002")throw new ConflictException("Este usuário já está vinculado a esta empresa.");throw error;}
   }
   async updateUserProfile(userId:string,tenantId:string,isPlatformAdmin:boolean|undefined,input:any){
     const name=typeof input?.name==="string"?input.name.trim():undefined;

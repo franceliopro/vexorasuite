@@ -30,7 +30,7 @@ describe('department presets',()=>{
  const f=fixture();const userId='22345678-1234-4234-8234-123456789abc';
  f.tx.membership={findFirst:jest.fn(async()=>({id:'membership',modules:['INBOX'],user:{name:'Ana'}})),update:jest.fn()};
  await f.controller.apply(req,{segmentId:'vehicle-tracking',department:'FINANCE',userId});
- expect(f.tx.membership.findFirst).toHaveBeenCalledWith({where:{tenantId:'a',userId,user:{isActive:true}},include:{user:{select:{name:true}}}});
+ expect(f.tx.membership.findFirst).toHaveBeenCalledWith({where:{tenantId:'a',userId,isActive:true,user:{isActive:true}},include:{user:{select:{name:true}}}});
  expect(f.tx.department.create).not.toHaveBeenCalled();
  expect(f.root().businessPresets['user:'+userId+':FINANCE'].userId).toBe(userId);
  expect(f.root().google.connected).toBe(true);

@@ -58,7 +58,7 @@ export class AuthGuard implements CanActivate {
         userId: payload.sub,
         tenantId: payload.tenantId,
         tenant: { status: "ACTIVE" },
-        user: { isActive: true },
+        isActive: true, user: { isActive: true },
       },
       select: { role: true, modules:true,deniedModules:true,authVersion:true,user:{select:{isPlatformAdmin:true,mustChangePassword:true,authVersion:true}},tenant:{select:{slug:true,kind:true,integrations:true,entitlements:true}} },
     });

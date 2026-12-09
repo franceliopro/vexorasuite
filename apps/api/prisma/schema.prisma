@@ -219,6 +219,7 @@ model Membership {
   tenantId      String         @map("tenant_id") @db.Uuid
   userId        String         @map("user_id") @db.Uuid
   role          MembershipRole @default(AGENT)
+  isActive      Boolean        @default(true) @map("is_active")
   createdAt     DateTime       @default(now()) @map("created_at")
   tenant        Tenant         @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   user          User           @relation(fields: [userId], references: [id], onDelete: Cascade)

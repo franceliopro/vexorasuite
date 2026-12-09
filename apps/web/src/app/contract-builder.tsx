@@ -58,6 +58,7 @@ export function ContractBuilder({
   onChange,
   onHeaderChange,
   onReviewPendingChange,
+  companyValues = {},
 }: {
   initialBody: string;
   initialVariables: ContractVariable[];
@@ -65,6 +66,7 @@ export function ContractBuilder({
   onChange: (body: string, variables: ContractVariable[]) => void;
   onHeaderChange?: (header: DocumentHeader) => void;
   onReviewPendingChange?: (pending: boolean) => void;
+  companyValues?: Record<string, string>;
 }) {
   const [header, setHeader] = useState<DocumentHeader>(initialHeader ?? DEFAULT_DOCUMENT_HEADER);
   const updateHeader = (patch: Partial<DocumentHeader>) => {
@@ -100,7 +102,7 @@ export function ContractBuilder({
   const fileRef = useRef<HTMLInputElement>(null);
 
   const body = useMemo(() => blocksToBody(blocks), [blocks]);
-  const examples = useMemo(() => exampleValues(body, variables), [body, variables]);
+  const examples = useMemo(() => exampleValues(body, variables, companyValues), [body, variables, companyValues]);
   const preview = useMemo(() => previewSegments(body, examples, variables), [body, examples, variables]);
   const keysInBody = useMemo(() => extractVariableKeys(body), [body]);
 

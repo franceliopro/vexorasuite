@@ -7,7 +7,7 @@ import { EventsService } from "./events.service";
 import { AiService } from "../ai/ai.service";
 import { economicalProviders } from "../ai/economical-providers";
 import { dailyAiLimit, reserveAiExecution } from "../ai/ai-budget";
-import { companyAutofill, contactAutofill, renderTemplate, missingKeys } from "./document-helpers";
+import { AUTOMATIC_KEYS, companyAutofill, contactAutofill, renderTemplate, missingKeys } from "./document-helpers";
 import { parseCardPosition, placeCrmCard } from "./crm-card-position";
 
 /**
@@ -543,12 +543,14 @@ export class McpController {
         }
         const valuesInput = args.values && typeof args.values === "object" && !Array.isArray(args.values) ? args.values as Record<string, unknown> : {};
         const company = companyAutofill(template.tenant?.integrations, template.tenant?.name || "");
-        const merged: Record<string, string> = { ...contactAutofill(contact), ...company };
+        const merged: Record<string, string> = { ...contactAutofill(contact) };
         for (const key of Object.keys(valuesInput)) {
+          if (AUTOMATIC_KEYS.has(key.toLowerCase())) continue;
           const raw = typeof valuesInput[key] === "string" ? valuesInput[key] as string : String(valuesInput[key] ?? "");
           const clean = raw.trim().slice(0, 4000);
           if (clean) merged[key.toLowerCase()] = clean;
         }
+        Object.assign(merged, company);
         const variables = Array.isArray(template.variables) ? (template.variables as Array<{ key: string; required?: boolean; label?: string }>) : [];
         const today = new Date().toLocaleDateString("pt-BR");
         if (!merged.data) merged.data = today;

@@ -36,7 +36,7 @@ export const DEFAULT_DOCUMENT_HEADER: DocumentHeader = {
   columns: 3,
   logoDataUrl: "",
   logoWidth: 120,
-  companyText: "{{empresa_nome}}\n{{empresa_endereco}}",
+  companyText: "{{empresa_nome}}\n{{empresa_subtitulo}}\n{{empresa_contatos}}\n{{empresa_endereco}}",
   numberLabel: "Documento n.º",
   showNumber: true,
 };
@@ -88,7 +88,14 @@ export const sourceLabel = (source: string | undefined) =>
  * atuais já usam — nenhum campo novo é inventado fora do motor existente.
  */
 export const VARIABLE_CATALOG: CatalogEntry[] = [
-  { key: "empresa_nome", label: "Nome da empresa (contratada)", type: "text", group: "empresa", source: "empresa", example: "Véxora Agência Digital LTDA", automatic: true },
+  { key: "empresa_nome", label: "Nome da empresa (contratada)", type: "text", group: "empresa", source: "empresa", example: "[Nome da empresa]", automatic: true },
+  { key: "empresa_subtitulo", label: "Subtítulo da instituição", type: "text", group: "empresa", source: "empresa", example: "[Subtítulo da instituição]", automatic: true },
+  { key: "empresa_contatos", label: "Contatos da instituição", type: "longtext", group: "empresa", source: "empresa", example: "[Contatos da instituição]", automatic: true },
+  { key: "empresa_telefone", label: "Telefone da instituição", type: "text", group: "empresa", source: "empresa", example: "[Telefone da instituição]", automatic: true },
+  { key: "empresa_celular", label: "Celular/WhatsApp da instituição", type: "text", group: "empresa", source: "empresa", example: "[Celular da instituição]", automatic: true },
+  { key: "empresa_email", label: "E-mail da instituição", type: "text", group: "empresa", source: "empresa", example: "[E-mail da instituição]", automatic: true },
+  { key: "empresa_social", label: "Rede social da instituição", type: "text", group: "empresa", source: "empresa", example: "[Rede social da instituição]", automatic: true },
+  { key: "empresa_site", label: "Site da instituição", type: "text", group: "empresa", source: "empresa", example: "[Site da instituição]", automatic: true },
   { key: "empresa_cnpj", label: "CNPJ da empresa", type: "text", group: "empresa", source: "empresa", example: "12.345.678/0001-90", automatic: true },
   { key: "empresa_endereco", label: "Endereço da empresa", type: "longtext", group: "empresa", source: "empresa", example: "Rua Exemplo, 100 · Centro · Cuiabá/MT", automatic: true },
   { key: "empresa_cidade_uf", label: "Cidade/UF da empresa", type: "text", group: "empresa", source: "empresa", example: "Cuiabá/MT", automatic: true },
@@ -255,7 +262,7 @@ export function unknownVariableKeys(body: string, current: ContractVariable[]): 
   );
 }
 
-export function exampleValues(body: string, variables: ContractVariable[]): Record<string, string> {
+export function exampleValues(body: string, variables: ContractVariable[], companyValues: Record<string, string> = {}): Record<string, string> {
   const values: Record<string, string> = {};
   for (const key of extractVariableKeys(body)) {
     const inferred = inferVariable(key);
@@ -263,6 +270,10 @@ export function exampleValues(body: string, variables: ContractVariable[]): Reco
   }
   for (const variable of variables) {
     if (!values[variable.key] && variable.label) values[variable.key] = `[${variable.label}]`;
+  }
+  // Empresa vigente vence o exemplo: prévia mostra o tenant atual.
+  for (const [key, value] of Object.entries(companyValues)) {
+    if (value?.trim()) values[key.toLowerCase()] = value.trim();
   }
   return values;
 }

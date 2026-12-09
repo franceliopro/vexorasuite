@@ -187,9 +187,10 @@ export function buildFormValues(input: FormValuesInput) {
     }
   };
   apply(input.contact, "contato");
-  apply(input.company, "empresa");
   apply(input.preset, "equipe");
   apply(input.answers, "formulario");
+  // Empresa vigente por último: preset/resposta nunca sobrescreve empresa_*.
+  apply(input.company, "empresa");
   const now = input.now ?? new Date();
   if (!merged.data) {
     merged.data = now.toLocaleDateString("pt-BR");

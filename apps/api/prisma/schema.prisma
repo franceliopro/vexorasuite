@@ -180,6 +180,7 @@ model Tenant {
   instagramConversations InstagramConversation[]
   reviewAudits         ReviewAudit[]
   creatives            Creative[]
+  aiActionProposals    AiActionProposal[]
 
   @@map("tenants")
 }
@@ -209,6 +210,8 @@ model User {
   createdWorkTasks           WorkTask[]                @relation("WorkTaskCreator")
   passwordResetTokens        PasswordResetToken[]
   refreshTokens              RefreshToken[]
+  authoredAiActionProposals  AiActionProposal[]            @relation("AiActionProposalAuthor")
+  decidedAiActionProposals   AiActionProposal[]            @relation("AiActionProposalApprover")
 
   @@map("users")
 }
@@ -500,6 +503,46 @@ model AuditLog {
   @@index([tenantId, createdAt])
   @@index([tenantId, entityType, entityId])
   @@map("audit_logs")
+}
+
+enum AiActionProposalStatus {
+  PENDING
+  APPROVED
+  REJECTED
+  EXECUTED
+  FAILED
+}
+
+/**
+ * Registro central de propostas de ação do Pergunte a IA aguardando aprovação humana.
+ * Aprovar não executa ação externa: a execução só ocorre para tipos com executor
+ * interno registrado (ver AiActionProposalsService); os demais ficam APPROVED.
+ */
+model AiActionProposal {
+  id             String                 @id @default(uuid()) @db.Uuid
+  tenantId       String                 @map("tenant_id") @db.Uuid
+  authorId       String?                @map("author_id") @db.Uuid
+  source         String                 @default("PERGUNTE_A_IA")
+  actionType     String                 @map("action_type")
+  title          String
+  summary        String?
+  payload        Json                   @default("{}")
+  status         AiActionProposalStatus @default(PENDING)
+  approverId     String?                @map("approver_id") @db.Uuid
+  decisionNote   String?                @map("decision_note")
+  decidedAt      DateTime?              @map("decided_at")
+  executedAt     DateTime?              @map("executed_at")
+  executionResult Json?                 @map("execution_result")
+  failureReason  String?                @map("failure_reason")
+  createdAt      DateTime               @default(now()) @map("created_at")
+  updatedAt      DateTime               @updatedAt @map("updated_at")
+  tenant         Tenant                 @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  author         User?                  @relation("AiActionProposalAuthor", fields: [authorId], references: [id], onDelete: SetNull)
+  approver       User?                  @relation("AiActionProposalApprover", fields: [approverId], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, status, createdAt])
+  @@index([tenantId, authorId])
+  @@map("ai_action_proposals")
 }
 
 /**

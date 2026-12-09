@@ -4,6 +4,7 @@ import dynamic from "next/dynamic";
 const RichPromptEditor=dynamic(()=>import("./rich-prompt-editor").then(m=>m.RichPromptEditor),{ssr:false});
 import {InboxesManagement} from "./inboxes-management";
 import { ProductSkillsEditor } from "./product-skills-editor";
+import { AiActionProposalsPanel } from "./ai-action-proposals-panel";
 import { AiModelPicker, AiVoiceModelPicker, TtsVoicePicker, VoiceOption, llmLabels } from "./ai-model-picker";
 import { ProviderConnections } from "./provider-connections";
 import {
@@ -366,6 +367,7 @@ export function AiAgentsWorkspace() {
         <span className={statusPillClass(assistantEnabled)}>{assistantEnabled ? "Assistente ATIVADA" : "Assistente DESATIVADA"}</span>
       </div>
     </header>
+    <AiActionProposalsPanel />
 
     <datalist>{(catalog.models||[]).filter(model=>model.provider==="local-voice").map(model=><option key={model.id} value={model.id}>{model.name}</option>)}</datalist>
     <datalist><option value="openrouter/free">OpenRouter Free · cota gratuita</option>{(catalog.models||[]).filter(model=>model.provider==="openrouter"&&model.id!=="openrouter/free").map(model=><option key={model.id} value={model.id}>{model.name} · US$ {Number.isFinite(model.pricePerMillionInputUsd)?Number((model.pricePerMillionInputUsd??0).toFixed(4)):0}/1M entrada</option>)}</datalist>

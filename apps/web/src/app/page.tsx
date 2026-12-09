@@ -30,7 +30,6 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AuthScreen, type AuthSession, type SegmentNavigationItem } from "./auth-screen";
 import { SchoolExperience, type SchoolTab } from "./school-experience";
-import { FaeterHero } from "./faeter-hero";
 const SchoolRegistryWorkspace=dynamic(()=>import("./school-registry-workspace").then(module=>module.SchoolRegistryWorkspace),{loading:()=> <p role="status">Carregando cadastros…</p>});
 const SchoolEnrollmentsWorkspace=dynamic(()=>import("./school-enrollments-workspace").then(module=>module.SchoolEnrollmentsWorkspace),{loading:()=> <p role="status">Carregando matrículas…</p>});
 import { QuickBrandPanel } from "./quick-brand-panel";
@@ -758,7 +757,6 @@ export default function HomePage() {
 
         {currentWorkspaceTab && currentWorkspaceTab !== "automation" ? <nav className="persistent-module-tabs" aria-label="Seção atual">{workspaceTabs[currentWorkspaceTab!]!.map((tab) => <button key={tab.target} type="button" className={moduleTabClass(active === tab.target)} onClick={() => { preloadWorkspace(tab.target); setActive(tab.target); setExpandedModules([]); }}>{tab.label}</button>)}</nav> : null}
         <div className={pageContentClass(active === "Atendimento")}><WorkspaceAlerts admin={session?.role==='OWNER'||session?.role==='ADMIN'}/>
-          {session ? <FaeterHero key={session.tenant.id} companyName={session.tenant.name || ""} compact={active === "Atendimento"} forceVisible={segmentProfile?.id === "school" || schoolProfile} /> : null}
           {isOverview && !schoolProfile ? <section className={pageHeadingTw}>
             <div className="bg-transparent"><h1>{greeting+", "+((session?.user?.name||"").trim().split(/\s+/)[0]||"você")+"!"}</h1></div>
             <div className="flex flex-wrap items-center gap-2">

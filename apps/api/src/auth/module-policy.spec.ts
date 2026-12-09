@@ -65,7 +65,7 @@ it('nega rota autenticada desconhecida em vez de cair em SETTINGS, preservando p
  expect(routeModules('/api/modulo-novo-sem-mapeamento','POST')).toEqual([UNKNOWN_ROUTE_MODULE]);
  expect(MODULES).not.toContain(UNKNOWN_ROUTE_MODULE);
  expect(routeModules('/api/storefront/tokens','GET')).toEqual(['SETTINGS']);
- expect(routeModules('/api/catalog','GET')).toEqual(['SETTINGS']);
+ expect(routeModules('/api/catalog','GET')).toEqual(['CATALOG','CRM','SCHOOL']);
  expect(routeModules('/api/notifications/push/subscribe','POST')).toEqual(['SETTINGS']);
  expect(routeModules('/api/public/design-approvals/token','GET')).toEqual([]);
 });

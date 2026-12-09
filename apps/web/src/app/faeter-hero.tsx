@@ -29,7 +29,8 @@ export function FaeterHero({ companyName = "", compact = false }: { companyName?
     <section
       data-testid="faeter-hero"
       aria-label="Hero da instituição"
-      className={`relative isolate w-full overflow-hidden rounded-2xl border border-gray-200 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-700 text-white shadow-token-sm dark:border-slate-700 ${compact ? "h-24 min-h-24" : "aspect-[3/1] min-h-36 max-h-72"}`}
+      style={compact ? undefined : { aspectRatio: "3 / 1" }}
+      className={`relative isolate w-full overflow-hidden rounded-2xl border border-gray-200 bg-gradient-to-r from-blue-800 via-blue-700 to-indigo-700 text-white shadow-token-sm dark:border-slate-700 ${compact ? "h-24 min-h-24" : "min-h-36 max-h-72"}`}
     >
       {institution?.heroImageDataUrl ? (
         <img src={institution.heroImageDataUrl} alt="" className="absolute inset-0 h-full w-full object-cover object-center" />

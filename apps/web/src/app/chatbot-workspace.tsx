@@ -49,6 +49,7 @@ import {
   Type,
   MessageSquare,
   Share2,
+  SendHorizontal,
 } from "lucide-react";
 
 function canvasDirection(key:string,distance:number){
@@ -417,7 +418,7 @@ function PhoneSimulator({ channel="web", botName, welcome, preview, chips, onRep
             {chips && chips.length && channel==="whatsapp" ? <div className={`${phoneBubble} rounded-tl-phone-tail bg-phone-chrome`} aria-label="Opções numeradas">{chips.map((chip,i)=><div key={i}>{i+1}. {chip.label}</div>)}</div> : null}
             {chips && chips.length && channel==="web" ? <div className={phoneQuickReplies} role="group" aria-label="Opções do robô">{chips.map((chip, i) => <button key={i} type="button" className={phoneChip} onClick={chip.onChoose}>{chip.label}</button>)}</div> : null}
           </div>
-          {onReply?<form className={phoneComposer} onSubmit={e=>{e.preventDefault();if(reply.trim()){onReply(reply.trim());setReply("");}}}><input className="flex min-w-0 flex-1 rounded-full bg-phone-divider px-phone-pill-x py-phone-pill-y text-phone-bubble text-phone-ink outline-hidden placeholder:text-phone-muted" aria-label="Resposta do cliente" placeholder="Mensagem" maxLength={500} value={reply} onChange={e=>setReply(e.target.value)}/><button className={phoneMic} type="submit" aria-label="Enviar resposta">➤</button></form>:<div className={phoneComposer} aria-hidden="true">
+          {onReply?<form className={phoneComposer} onSubmit={e=>{e.preventDefault();if(reply.trim()){onReply(reply.trim());setReply("");}}}><input className="flex min-w-0 flex-1 rounded-full bg-phone-divider px-phone-pill-x py-phone-pill-y text-phone-bubble text-phone-ink outline-hidden placeholder:text-phone-muted" aria-label="Resposta do cliente" placeholder="Mensagem" maxLength={500} value={reply} onChange={e=>setReply(e.target.value)}/><button className={phoneMic} type="submit" aria-label="Enviar resposta"><SendHorizontal size={16} aria-hidden="true" /></button></form>:<div className={phoneComposer} aria-hidden="true">
             <span className={phoneComposerPill}><Smile size={19} /><span className={phoneComposerHint}>Mensagem</span><Paperclip size={18} /><Camera size={18} /></span>
             <span className={phoneMic}><Mic size={17} /></span>
           </div>

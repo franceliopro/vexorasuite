@@ -8,7 +8,7 @@ import {
 import {
   VARIABLE_CATALOG, VARIABLE_GROUPS, appendVariable, blocksToBody, exampleValues,
   extractVariableKeys, groupLabel, importTextToTemplate, inferVariable, moveBlock,
-  parseBodyToBlocks, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables, setBlockColumns, adjustSegmentWidth, applyRich, applyColor,
+  parseBodyToBlocks, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables, setBlockColumns, adjustSegmentWidth, addSegmentBeside, moveSegment, removeSegment, applyRich, applyColor,
   DEFAULT_DOCUMENT_HEADER, type ContractBlock, type ContractBlockKind, type ContractVariable, type DocumentHeader,
 } from "../lib/contract-blocks";
 import { FaeterEnrollmentPreview, isFaeterEnrollmentContent } from "./faeter-enrollment-preview";
@@ -345,17 +345,29 @@ export function ContractBuilder({
                   <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "smaller") })}>A-</button>
                   <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "bigger") })}>A+</button>
                   <input type="color" aria-label="Cor do texto" className="h-7 w-9 cursor-pointer rounded border border-slate-200" onChange={(event) => updateBlock(block.id, { text: applyColor(block.text, event.target.value) })} />
-                  <span className="ml-2 text-xs font-bold text-slate-500">Colunas:</span>
-                  {[1, 2, 3, 4].map((cols) => (
-                    <button key={cols} type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: setBlockColumns(block.text, cols) })}>{cols}</button>
+                  <span className="ml-2 text-xs font-bold text-slate-500">Colunas lado a lado:</span>
+                  {[1, 2, 3, 4, 5, 6, 7, 8].map((cols) => (
+                    <button key={cols} type="button" className={smallBtnTw} title={`${cols} coluna${cols > 1 ? "s" : ""}`} aria-label={`Usar ${cols} colunas`} onClick={() => updateBlock(block.id, { text: setBlockColumns(block.text, cols) })}>
+                      <span className="flex items-end gap-px" aria-hidden="true">{Array.from({ length: cols }).map((_, i) => <span key={i} className="block h-3 w-1 rounded-sm bg-current opacity-70" />)}</span>
+                      {cols}
+                    </button>
                   ))}
-                  {block.text.split("\n").map((line, row) => line.includes("||") ? line.split("||").map((_, segment) => (
-                    <span key={`${row}-${segment}`} className="flex items-center gap-0.5 text-xs text-slate-500">
-                      Largura {segment + 1}
-                      <button type="button" className={smallBtnTw} aria-label="Diminuir largura" onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, -1) })}>-</button>
-                      <button type="button" className={smallBtnTw} aria-label="Aumentar largura" onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, 1) })}>+</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: addSegmentBeside(block.text) })}>+ Adicionar ao lado</button>
+                  {block.text.split("\n").map((line, row) => line.includes("||") ? line.split("||").map((part, segment) => {
+                    const widthMatch = part.trim().match(/^\[(\d{1,2})\]/);
+                    const width = widthMatch ? Number(widthMatch[1]) : Math.floor(12 / line.split("||").length);
+                    return (
+                    <span key={`${row}-${segment}`} className="flex items-center gap-0.5 rounded-md border border-slate-200 px-1 py-0.5 text-xs text-slate-500">
+                      Coluna {segment + 1}
+                      <span className="flex h-2 w-10 overflow-hidden rounded bg-slate-100" aria-hidden="true"><span className="bg-blue-500" style={{ width: `${Math.min(100, (width / 12) * 100)}%` }} /></span>
+                      <button type="button" className={smallBtnTw} aria-label={`Mover coluna ${segment + 1} para a esquerda`} onClick={() => updateBlock(block.id, { text: moveSegment(block.text, row, segment, -1) })}>←</button>
+                      <button type="button" className={smallBtnTw} aria-label={`Mover coluna ${segment + 1} para a direita`} onClick={() => updateBlock(block.id, { text: moveSegment(block.text, row, segment, 1) })}>→</button>
+                      <button type="button" className={smallBtnTw} aria-label={`Diminuir largura da coluna ${segment + 1}`} onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, -1) })}>-</button>
+                      <button type="button" className={smallBtnTw} aria-label={`Aumentar largura da coluna ${segment + 1}`} onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, 1) })}>+</button>
+                      <button type="button" className={smallBtnTw} aria-label={`Remover coluna ${segment + 1}`} onClick={() => updateBlock(block.id, { text: removeSegment(block.text, row, segment) })}>×</button>
                     </span>
-                  )) : null)}
+                    );
+                  }) : null)}
                 </div>
               </article>
             ))}

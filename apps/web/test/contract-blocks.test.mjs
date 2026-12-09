@@ -122,3 +122,24 @@ test("campo bonito: rótulo e resposta separados", async () => {
   assert.deepEqual(parseFieldLine("Nome: Francélio Alves da Silva"), { label: "Nome", value: "Francélio Alves da Silva" });
   assert.equal(parseFieldLine("Texto corrido"), null);
 });
+
+test("colunas até 8: larguras somam 12, adicionar/mover/remover ao lado", async () => {
+  const { columnWidths, setBlockColumns, addSegmentBeside, moveSegment, removeSegment } = await import("../src/lib/contract-blocks.ts");
+  for (let cols = 1; cols <= 8; cols += 1) {
+    const widths = columnWidths(cols);
+    assert.equal(widths.length, cols);
+    assert.equal(widths.reduce((a, b) => a + b, 0), 12, `cols=${cols}`);
+  }
+  const eight = setBlockColumns("A: 1\nB: 2\nC: 3\nD: 4\nE: 5\nF: 6\nG: 7\nH: 8", 8);
+  assert.equal(eight.split("||").length, 8);
+  assert.ok(eight.startsWith("[2] A: 1"));
+  const added = addSegmentBeside("[6] Nome: Ana || [6] CPF: 123");
+  assert.equal(added.split("||").length, 3);
+  assert.ok(added.includes("Novo campo"));
+  const full = addSegmentBeside(eight);
+  assert.equal(full.split("\n").length, 2, "linha cheia abre linha nova");
+  const moved = moveSegment("[6] A: 1 || [6] B: 2", 0, 0, 1);
+  assert.ok(moved.startsWith("[6] B: 2"));
+  const removed = removeSegment("[4] A: 1 || [4] B: 2 || [4] C: 3", 0, 1);
+  assert.equal(removed, "[6] A: 1 || [6] C: 3");
+});

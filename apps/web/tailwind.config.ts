@@ -78,7 +78,7 @@ const config: Config = {
           100: "var(--vx-ok-soft)",
           600: "var(--ok)",
         },
-        amber: {
+        orange: {
           100: "var(--vx-warn-soft)",
           600: "var(--warn)",
         },
@@ -123,8 +123,8 @@ const config: Config = {
         /* Tons dos ícones de setor (legado .department-card-icon.tone-*). */
         "dept-blue": "var(--vx-accent-soft)",
         "dept-blue-ink": "var(--accent2)",
-        "dept-amber": "var(--vx-warn-soft)",
-        "dept-amber-ink": "var(--warn)",
+        "dept-orange": "var(--vx-warn-soft)",
+        "dept-orange-ink": "var(--warn)",
         "dept-violet": "var(--vx-core-selection)",
         "dept-violet-ink": "var(--primary-strong)",
         "dept-slate": "var(--s3)",
@@ -157,17 +157,17 @@ const config: Config = {
         "fin-chart-blue": "#1D4ED8",
         "fin-chart-sky": "#7DD3FC",
         "fin-chart-rose": "#FB7185",
-        "fin-chart-amber": "#FBBF24",
+        "fin-chart-orange": "#FBBF24",
         "fin-chart-pink": "#F472B6",
         "fin-chart-slate": "#64748B",
         "fin-chart-blue-deep": "#164E8A",
         "fin-chart-pink-deep": "#BE185D",
         "fin-chart-sky-deep": "#0369A1",
         "fin-chart-rose-deep": "#E11D48",
-        "fin-chart-amber-deep": "#D97706",
+        "fin-chart-orange-deep": "#D97706",
 
         "ib-coral": "#F0645E",
-        "ib-amber": "#F2A93B",
+        "ib-orange": "#F2A93B",
         "ib-read": "#25D366",
         /* Tons dos canais na ficha: dados do contato, não branding. */
         "ib-instagram": "#E1306C",
@@ -528,7 +528,7 @@ const config: Config = {
         /* Relevo dos ícones e avatares de setor (legado .department-*). */
         "dept-icon": "inset 0 0 0 1px var(--ln)",
         "dept-blue": "inset 0 0 0 1px var(--vx-accent-soft)",
-        "dept-amber": "inset 0 0 0 1px var(--vx-warn-soft)",
+        "dept-orange": "inset 0 0 0 1px var(--vx-warn-soft)",
         "dept-violet": "inset 0 0 0 1px var(--vx-core-selection)",
         /* Relevo da página pública do chatbot (legado .pf-*). */
         "pf-device": "0 10px 24px rgba(30,42,36,.18)",

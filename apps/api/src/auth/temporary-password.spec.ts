@@ -24,7 +24,7 @@ describe("temporary administrative passwords", () => {
 
     expect(result.temporaryPassword).toMatch(/^Vx![A-Za-z0-9_-]{32}$/);
     expect(result.temporaryPassword).not.toBe("Senha@123");
-    await expect(compare(result.temporaryPassword, userCreate.mock.calls[0][0].data.passwordHash)).resolves.toBe(true);
+    await expect(compare(result.temporaryPassword!, userCreate.mock.calls[0][0].data.passwordHash)).resolves.toBe(true);
   }, 15000);
 
   function resetSetup(options: { targetIsPlatformAdmin?: boolean; otherTenants?: number } = {}) {
@@ -52,7 +52,7 @@ describe("temporary administrative passwords", () => {
     expect(result.temporaryPassword).toMatch(/^Vx![A-Za-z0-9_-]{32}$/);
     expect(result.temporaryPassword).not.toBe("Senha@123");
     expect(membershipCount).toHaveBeenCalledWith({ where: { userId: "user-1", tenantId: { not: "tenant-1" } } });
-    await expect(compare(result.temporaryPassword, userUpdate.mock.calls[0][0].data.passwordHash)).resolves.toBe(true);
+    await expect(compare(result.temporaryPassword!, userUpdate.mock.calls[0][0].data.passwordHash)).resolves.toBe(true);
   }, 15000);
 
   it("never resets a user that also belongs to another company", async () => {

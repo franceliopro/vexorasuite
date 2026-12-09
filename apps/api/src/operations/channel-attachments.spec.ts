@@ -6,7 +6,7 @@ describe("channel attachment purposes", () => {
 
   function setup(provider = "WAHA") {
     const channel = { id, tenantId: "tenant", provider, isActive: true };
-    const prisma = {
+    const prisma: any = {
       channelConnection: { findFirst: jest.fn().mockResolvedValue(channel) },
       channelAttachment: { upsert: jest.fn().mockResolvedValue({}), findUnique: jest.fn().mockResolvedValue(null) },
       auditLog: { create: jest.fn().mockResolvedValue({}) },

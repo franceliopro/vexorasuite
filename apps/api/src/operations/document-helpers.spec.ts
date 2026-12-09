@@ -1,5 +1,6 @@
 import {
   buildPdf,
+  documentPalette,
   documentPreview,
   parseVariables,
   renderTemplate,
@@ -94,5 +95,20 @@ describe("ficha Faeter — modelo oficial", () => {
     });
     expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
     expect(pdf.length).toBeGreaterThan(2000);
+  });
+});
+
+describe("padrão visual único dos documentos", () => {
+  it("paleta respeita a empresa vigente", () => {
+    expect(documentPalette("music-school").from).toBe("#111111");
+    expect(documentPalette("vehicle-tracking").accent).toBe("#f97316");
+    expect(documentPalette("school").accent).toBe("#c59b27");
+    expect(documentPalette(undefined).to).toBe("#2563eb");
+  });
+  it("gera PDF com faixa para contrato/recibo/orçamento/catálogo/OS/fichas", async () => {
+    for (const name of ["Contrato", "Recibo", "Orçamento", "Catálogo de Cursos", "Catálogo de Produtos", "Ordem de Serviço", "Ficha do Cliente"]) {
+      const pdf = await buildPdf(name, "Nome: Exemplo\nValor: R$ 100,00", { title: "Empresa Exemplo", segment: "music-school" }, { values: { empresa_nome: "Empresa Exemplo" } });
+      expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+    }
   });
 });

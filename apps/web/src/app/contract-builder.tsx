@@ -12,6 +12,7 @@ import {
   DEFAULT_DOCUMENT_HEADER, type ContractBlock, type ContractBlockKind, type ContractVariable, type DocumentHeader,
 } from "../lib/contract-blocks";
 import { FaeterEnrollmentPreview, isFaeterEnrollmentContent } from "./faeter-enrollment-preview";
+import { DocumentSheetPreview } from "./document-sheet-preview";
 
 const panelTw = "grid content-start gap-3 rounded-xl border border-slate-200 bg-white p-4";
 const titleTw = "m-0 text-sm font-extrabold text-slate-950";
@@ -374,51 +375,9 @@ export function ContractBuilder({
               </p>
             ) : null}
             {isFaeterEnrollmentContent(renderPreviewText(body, examples)) ? (
-              <FaeterEnrollmentPreview
-                content={renderPreviewText(body, examples)}
-                companyValues={examples}
-                logoDataUrl={header.logoDataUrl}
-              />
+              <FaeterEnrollmentPreview content={renderPreviewText(body, examples)} companyValues={examples} logoDataUrl={header.logoDataUrl} />
             ) : (
-            <div className="mx-auto aspect-[210/297] w-full max-w-xl overflow-auto rounded-md border border-slate-300 bg-white p-8 shadow-md">
-              {header.enabled ? (
-                <div className="mb-4 grid items-start gap-3 border-b-2 border-blue-900 pb-3"
-                  style={{ gridTemplateColumns: header.columns === 1 ? "1fr" : header.columns === 2 ? "2fr 3fr" : "3fr 4.5fr 2.5fr" }}>
-                  <div>
-                    {header.logoDataUrl ? (
-                            <img src={header.logoDataUrl} alt="" style={{ width: header.logoWidth }} className="max-w-full" />
-                    ) : <strong className="text-blue-950">{examples.empresa_nome || "Empresa"}</strong>}
-                  </div>
-                  {header.columns >= 2 ? <p className="m-0 whitespace-pre-wrap text-xs text-slate-800">{renderPreviewText(header.companyText, examples)}</p> : null}
-                  {header.columns >= 3 && header.showNumber ? (
-                    <p className="m-0 text-right text-xs text-slate-600">{header.numberLabel}<br /><strong className="text-base text-slate-950">{examples.documento || "123456"}</strong></p>
-                  ) : null}
-                </div>
-              ) : null}
-              <div className="grid gap-2 text-sm leading-relaxed text-slate-900">
-                {renderPreviewText(body, examples).split(/\n{2,}/).map((paragraph, pi) => {
-                  const lines = paragraph.split(/\n/).map((l) => l.trim()).filter(Boolean);
-                  const fields = lines.map(parseFieldLine);
-                  if (lines.length && fields.every(Boolean)) {
-                    return (
-                      <div key={pi} className="grid gap-2">
-                        {(fields as Array<{ label: string; value: string }>).map((field, fi) => (
-                          <p key={fi} className="m-0 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">
-                            <strong className="font-bold text-slate-900">{field.label}:</strong>{" "}
-                            <span className="font-normal text-slate-800">{field.value}</span>
-                          </p>
-                        ))}
-                      </div>
-                    );
-                  }
-                  const flat = lines.join(" ");
-                  const isTitle = lines.length === 1 && flat.length <= 90 && flat === flat.toUpperCase() && /[A-ZÀ-Ý]/.test(flat);
-                  return isTitle
-                    ? <p key={pi} className="m-0 text-base font-extrabold text-slate-900">{flat}</p>
-                    : <p key={pi} className="m-0">{flat}</p>;
-                })}
-              </div>
-            </div>
+              <DocumentSheetPreview content={renderPreviewText(body, examples)} companyValues={examples} logoDataUrl={header.logoDataUrl} />
             )}
           </section>
 

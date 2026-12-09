@@ -46,6 +46,7 @@ export interface CompanyPdfHeader {
   line?: string;
   contacts?: string;
   logoDataUrl?: string;
+  segment?: string;
 }
 
 /** Bloco de cabeçalho do modelo: colunas configuráveis acima do documento. */
@@ -93,7 +94,7 @@ export function companyHeader(integrations: unknown, tenantName: string): Compan
   const contacts = [org.phone, org.mobile, org.email, org.social, org.website]
     .filter((v) => typeof v === "string" && v.trim()).map((v) => String(v).trim()).join(" · ") || undefined;
   const logoDataUrl = typeof org.logoDataUrl === "string" && /^data:image\/(png|jpeg);base64,/.test(org.logoDataUrl) ? org.logoDataUrl : undefined;
-  return { title, line: addressLine || undefined, subtitle, contacts, logoDataUrl };
+  return { title, line: addressLine || undefined, subtitle, contacts, logoDataUrl, segment: trim(org.segmentId, 60) || trim(org.segment, 60) || undefined };
 }
 
 /** Variáveis exclusivas da empresa (nome, CNPJ, endereço…) para auto-preenchimento. */
@@ -435,7 +436,7 @@ export function drawDocumentBody(doc: any, content: string) {
         const height = Math.max(34, valueHeight + 16);
         if (doc.y + height > 786) doc.addPage();
         const y = doc.y;
-        doc.roundedRect(left, y, width, height, 10).fillAndStroke("#fbfcfe", "#e2e8f0");
+        doc.roundedRect(left, y, width, height, 10).fillAndStroke("#f9fafc", "#e2e8f0");
         doc.fillColor("#16243a").font("Helvetica-Bold").fontSize(10.5)
           .text(`${field.label}:`, left + 12, y + 8, { width: width - 24, continued: true });
         doc.font("Helvetica").fillColor("#1f2a44").text(` ${field.value}`, { width: width - 24, lineGap: 2 });
@@ -452,6 +453,46 @@ export function drawDocumentBody(doc: any, content: string) {
   }
 }
 
+
+/** Paleta da empresa vigente para o padrão visual único dos documentos. */
+export function documentPalette(segment?: string) {
+  if (segment === "music-school") return { from: "#111111", to: "#2b2b2b", accent: "#ffffff", banner: "#f4f4f5" };
+  if (segment === "vehicle-tracking") return { from: "#0b1e3a", to: "#1d4ed8", accent: "#f97316", banner: "#fff7ed" };
+  if (segment === "school") return { from: "#162a45", to: "#1f3b61", accent: "#c59b27", banner: "#eef2f7" };
+  return { from: "#1e3a8a", to: "#2563eb", accent: "#93c5fd", banner: "#eff6ff" };
+}
+
+/** Cabeçalho em faixa (mesmo padrão da ficha) + banner do título no PDF. */
+function drawSheetHeader(doc: any, name: string, header?: CompanyPdfHeader | null, headerConfig?: DocumentHeaderConfig | null, values?: Record<string, string>) {
+  const palette = documentPalette(header?.segment || values?.empresa_segmento);
+  const x = 36; const width = 523; const top = 36; const height = 92;
+  try {
+    const gradient = doc.linearGradient(x, top, x + width, top + height);
+    gradient.stop(0, palette.from).stop(1, palette.to);
+    doc.roundedRect(x, top, width, height, 14).fill(gradient);
+  } catch { doc.roundedRect(x, top, width, height, 14).fill(palette.from); }
+  doc.rect(x, top + height - 3, width, 3).fill(palette.accent);
+  const logo = headerConfig?.logoDataUrl || header?.logoDataUrl || "";
+  let drewLogo = false;
+  if (logo) {
+    try { doc.image(Buffer.from(logo.split(",")[1] ?? "", "base64"), x + 24, top + 18, { width: 54, height: 54 }); drewLogo = true; } catch { /* logo inválido não quebra */ }
+  }
+  if (!drewLogo) {
+    doc.roundedRect(x + 24, top + 18, 54, 54, 12).fillOpacity(0.14).fill("#ffffff").fillOpacity(1);
+    doc.fillColor("#f8e3a1").font("Helvetica-Bold").fontSize(11).text("LOGO", x + 24, top + 38, { width: 54, align: "center" });
+  }
+  const title = values?.empresa_nome || header?.title || name;
+  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(15).text(title, x + 92, top + 20, { width: width - 116 });
+  const sub = values?.empresa_endereco || header?.line || header?.subtitle || "";
+  if (sub) doc.fillColor("#cbd5e1").font("Helvetica").fontSize(8).text(sub.toUpperCase(), x + 92, doc.y + 2, { width: width - 116 });
+  const contacts = values?.empresa_contatos || header?.contacts || "";
+  if (contacts) doc.fillColor("#e2e8f0").fontSize(8.5).text(contacts, x + 24, top + height - 20, { width: width - 48 });
+  const bannerY = top + height;
+  doc.rect(x, bannerY, width, 44).fill(palette.banner);
+  doc.fillColor(palette.from).font("Helvetica-Bold").fontSize(14).text(name, x + 24, bannerY + 14, { width: width - 48, align: "center" });
+  doc.x = 52; doc.y = bannerY + 58;
+}
+
 export async function buildPdf(name: string, content: string, header?: CompanyPdfHeader | null, options?: { headerConfig?: DocumentHeaderConfig | null; values?: Record<string, string> }): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const isFaeterForm = Boolean(parseFaeterForm(content));
@@ -465,60 +506,7 @@ export async function buildPdf(name: string, content: string, header?: CompanyPd
       doc.end();
       return;
     }
-    const headerConfig = options?.headerConfig?.enabled ? options.headerConfig : null;
-    if (headerConfig) {
-      const left = 52; const totalWidth = 491; const top = doc.y;
-      const widths = headerConfig.columns === 1 ? [totalWidth]
-        : headerConfig.columns === 2 ? [totalWidth * 0.4, totalWidth * 0.6]
-        : [totalWidth * 0.3, totalWidth * 0.45, totalWidth * 0.25];
-      let x = left; let bottom = top;
-      const column = (index: number, draw: (cx: number, cw: number) => number) => {
-        if (index >= widths.length) return;
-        const height = draw(x, widths[index]! - 10);
-        bottom = Math.max(bottom, top + height);
-        x += widths[index]!;
-      };
-      column(0, (cx, cw) => {
-        const logo = headerConfig.logoDataUrl || header?.logoDataUrl || "";
-        if (logo) {
-          try {
-            const buffer = Buffer.from(logo.split(",")[1] ?? "", "base64");
-            const width = Math.min(headerConfig.logoWidth, cw);
-            doc.image(buffer, cx, top, { width });
-            return width * 0.6;
-          } catch { /* logotipo inválido não quebra o documento */ }
-        }
-        doc.fillColor("#123a7a").fontSize(13).text(header?.title || name, cx, top, { width: cw });
-        return 30;
-      });
-      if (headerConfig.columns >= 2) column(1, (cx, cw) => {
-        const text = renderTemplate(headerConfig.companyText || header?.title || "", options?.values ?? {});
-        doc.fillColor("#16243a").fontSize(10).text(text, cx, top, { width: cw, lineGap: 2 });
-        return Math.max(30, doc.y - top);
-      });
-      if (headerConfig.columns >= 3 && headerConfig.showNumber) column(2, (cx, cw) => {
-        doc.fillColor("#5a6b86").fontSize(9).text(headerConfig.numberLabel || "Documento n.º", cx, top, { width: cw, align: "right" });
-        doc.fillColor("#16243a").fontSize(13).text(options?.values?.documento || "", cx, doc.y, { width: cw, align: "right" });
-        return Math.max(30, doc.y - top);
-      });
-      doc.y = bottom + 8;
-      doc.strokeColor("#204f9c").lineWidth(1.1).moveTo(left, doc.y).lineTo(left + totalWidth, doc.y).stroke();
-      doc.moveDown(0.6);
-    } else if (header?.title) {
-      doc.fillColor("#204f9c").fontSize(13).text(header.title, { align: "left" });
-      if (header.subtitle) doc.fontSize(8).fillColor("#5a6b86").text(header.subtitle);
-      if (header.contacts) doc.fontSize(8).fillColor("#5a6b86").text(header.contacts);
-      if (header.line) doc.fontSize(8).fillColor("#5a6b86").text(header.line);
-      doc.moveDown(0.3);
-      doc.strokeColor("#204f9c").lineWidth(1.1).moveTo(52, doc.y).lineTo(543, doc.y).stroke();
-      doc.moveDown(0.6);
-    }
-    doc.fillColor("#16243a").fontSize(20).text(name, { lineGap: 4 });
-    doc.moveDown(0.4);
-    if (!header?.title && !headerConfig) {
-      doc.strokeColor("#204f9c").lineWidth(1.2).moveTo(52, doc.y).lineTo(543, doc.y).stroke();
-      doc.moveDown(0.6);
-    }
+    drawSheetHeader(doc, name, header, options?.headerConfig?.enabled ? options.headerConfig : null, options?.values);
     drawDocumentBody(doc, content);
     doc.moveDown(1);
     doc.fontSize(9).fillColor("#5a6b86").text("Documento gerado em " + new Date().toLocaleDateString("pt-BR"), { align: "left" });

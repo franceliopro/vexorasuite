@@ -36,3 +36,11 @@ test('layout Faeter só na ficha Faeter, em preview, editor e assinatura', () =>
   assert.match(builder, /FaeterEnrollmentPreview/);
   assert.match(signature, /FaeterEnrollmentPreview/);
 });
+
+test("padrão visual único nos demais documentos com paleta da empresa", () => {
+  const sheet = read("src/app/document-sheet-preview.tsx");
+  for (const marker of ["paletteForSegment", "music-school", "vehicle-tracking", "doc-head", "doc-banner", "doc-field", "doc-sign"]) assert.ok(sheet.includes(marker), marker);
+  for (const file of ["src/app/documents-workspace.tsx", "src/app/contract-builder.tsx", "src/app/assinar-documento/[token]/page.tsx"]) {
+    assert.ok(read(file).includes("DocumentSheetPreview"), file);
+  }
+});

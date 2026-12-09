@@ -53,3 +53,4 @@ test("Faeter tem família de glifos própria, sem quadradinho de fundo", () => {
   assert.match(home, /rounded-3xl/);
   assert.match(experience, /FaeterGlyph name=\{item\.glyph/);
 });
+

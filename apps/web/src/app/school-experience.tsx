@@ -148,6 +148,7 @@ export function SchoolExperience({
   const [financeDashboard, setFinanceDashboard] = useState<SchoolFinanceDashboard | null>(null);
   const [financeMonths, setFinanceMonths] = useState(6);
   const [financeLoading, setFinanceLoading] = useState(false);
+  const [institution, setInstitution] = useState<{ name?: string; subtitle?: string; heroImageDataUrl?: string; logoDataUrl?: string } | null>(null);
 
   const [sheet, setSheet] = useState<Sheet>(null);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
@@ -184,6 +185,14 @@ export function SchoolExperience({
   }, [userName]);
 
   useEffect(() => { void load(); }, [load]);
+  useEffect(() => {
+    if (!academic) return;
+    let live = true;
+    api<{ name?: string; subtitle?: string; heroImageDataUrl?: string; logoDataUrl?: string }>("auth/organization")
+      .then((data) => { if (live) setInstitution(data); })
+      .catch(() => { if (live) setInstitution({ name: schoolName }); });
+    return () => { live = false; };
+  }, [academic, schoolName]);
   useEffect(() => {
     if (tab !== "finance" || !academic || snapshot?.paymentProvider !== "INFINITEPAY") return;
     let live = true;
@@ -483,11 +492,12 @@ export function SchoolExperience({
 
       {tab === "home" ? (
         <>
-          <div className={academic ? "flex items-start justify-between gap-4 pb-1" : schoolTw.hero}>
+          {academic ? null : (
+          <div className={schoolTw.hero}>
             <div>
-              <p className={`text-xs font-extrabold uppercase tracking-widest ${academic ? "text-[#E86A17]" : "text-amber-600"}`}>{schoolName || "Sua escola"}</p>
-              <h2 className={academic ? "m-0 font-serif text-3xl font-bold tracking-tight text-[#123B7A] dark:text-blue-100" : schoolTw.heroTitle}>Olá, {shortName(userName || "professor")}.</h2>
-              <p className={schoolTw.heroCopy}>{academic ? "Secretaria acadêmica · cursos, matrículas, agenda e mensalidades" : "Aulas, presença e mensalidades"}</p>
+              <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">{schoolName || "Sua escola"}</p>
+              <h2 className={schoolTw.heroTitle}>Olá, {shortName(userName || "professor")}.</h2>
+              <p className={schoolTw.heroCopy}>Aulas, presença e mensalidades</p>
             </div>
             <div className="flex items-center gap-2">
               {canConfigureAppearance && onOpenAppearance ? (
@@ -509,18 +519,22 @@ export function SchoolExperience({
               ) : null}
             </div>
           </div>
-
-          {navTiles}
+          )}
 
           {academic ? (
+            <>
             <FaeterHome
               data={snapshot}
+              institution={institution}
               onOpenCohorts={() => onTabChange("lesson")}
               onOpenStudents={() => onTabChange("students")}
               onOpenFinance={() => onTabChange("finance")}
             />
+            {navTiles}
+            </>
           ) : (
             <>
+          {navTiles}
           <SchoolHomeWorkspace onOpenTeam={onOpenTeam} />
 
           <div className={schoolTw.metricGrid}>

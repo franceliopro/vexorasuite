@@ -45,11 +45,13 @@ const actionTw = "inline-flex min-h-10 items-center justify-center gap-1.5 round
 
 export function FaeterHome({
   data,
+  institution,
   onOpenCohorts,
   onOpenStudents,
   onOpenFinance,
 }: {
   data: FaeterHomeData | null;
+  institution?: { name?: string; subtitle?: string; heroImageDataUrl?: string; logoDataUrl?: string } | null;
   onOpenCohorts: () => void;
   onOpenStudents: () => void;
   onOpenFinance: () => void;
@@ -74,7 +76,7 @@ export function FaeterHome({
   const nameOf = (id?: string | null) => people.find((person) => person.id === id)?.name || "—";
 
   const indicators: Array<{ label: string; value: number; hint: string; glyph: FaeterGlyphName; color: string; accent: string; onClick: () => void }> = [
-    { label: "Alunos ativos", value: activeStudents, hint: "Matrículas ativas nas turmas", glyph: "students", color: "#123B7A", accent: "#E86A17", onClick: onOpenStudents },
+    { label: "Alunos ativos", value: activeStudents, hint: "Matrículas ativas nas turmas", glyph: "students", color: "#123B7A", accent: "#1D4ED8", onClick: onOpenStudents },
     { label: "Turmas", value: cohorts.length, hint: "Presencial, online, EJA e cursos teológicos", glyph: "cohorts", color: "#0F766E", accent: "#E8A317", onClick: onOpenCohorts },
     { label: "Matérias pendentes", value: pendingSubjects, hint: "Para concluir ou repor no prontuário", glyph: "subjects", color: "#7C3AED", accent: "#E86A17", onClick: onOpenStudents },
     { label: "Provas registradas", value: exams, hint: "Avaliações lançadas dos alunos", glyph: "exams", color: "#B45309", accent: "#123B7A", onClick: onOpenStudents },
@@ -84,14 +86,47 @@ export function FaeterHome({
 
   return (
     <div className="grid gap-3" data-testid="faeter-home">
-      <div className="flex items-end gap-3 pb-1" aria-hidden="true">
-        <FaeterGlyph name="home" size={52} color="#123B7A" accentColor="#E86A17" className="shrink-0" />
-        <span className="grid gap-0.5">
-          <strong className="font-serif text-xl font-bold leading-tight text-[#123B7A] dark:text-blue-200">Faculdade · EJA · Cursos teológicos</strong>
-          <span className="text-xs font-semibold uppercase tracking-[0.18em] text-[#E86A17]">Turmas, matérias, provas e certificados</span>
-        </span>
-        <FaeterGlyph name="certificate" size={34} color="#C59B27" accentColor="#123B7A" className="ml-auto hidden shrink-0 sm:block" />
+      <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#0A2547] text-white shadow-lg" aria-label="Hero da instituição">
+        {institution?.heroImageDataUrl ? (
+          <img src={institution.heroImageDataUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        ) : null}
+        <div className="absolute inset-0 bg-gradient-to-r from-[#0A2547] via-[#123B7A]/92 to-[#123B7A]/25" aria-hidden="true" />
+        <div className="relative grid min-h-56 content-end gap-2 p-5 sm:min-h-64 sm:p-7 lg:min-h-72">
+          {institution?.logoDataUrl ? (
+              <img src={institution.logoDataUrl} alt="" className="mb-1 h-12 w-auto max-w-40 object-contain object-left" />
+          ) : (
+            <FaeterGlyph name="home" size={46} color="#FFFFFF" accentColor="#F59E0B" />
+          )}
+          <h2 className="m-0 max-w-xl font-serif text-3xl font-bold leading-tight sm:text-4xl">{institution?.name || "Faculdade · EJA · Cursos teológicos"}</h2>
+          <p className="m-0 max-w-lg text-sm font-medium text-blue-100">{institution?.subtitle || "Turmas, matérias, provas e certificados"}</p>
+          <div className="mt-2 flex flex-wrap gap-2 text-[11px] font-extrabold uppercase tracking-wider">
+            <span className="rounded-full bg-white/15 px-3 py-1 backdrop-blur">Faculdade</span>
+            <span className="rounded-full bg-[#E86A17] px-3 py-1">EJA</span>
+            <span className="rounded-full bg-emerald-500 px-3 py-1">Cursos teológicos</span>
+          </div>
+        </div>
+      </section>
+
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3" aria-label="Indicadores acadêmicos">
+        {indicators.map((item) => (
+          <button
+            key={item.label}
+            type="button"
+            onClick={item.onClick}
+            className="relative isolate grid min-h-36 content-start gap-1 overflow-hidden rounded-3xl p-4 text-left text-white shadow-md transition-transform active:scale-[0.98] sm:min-h-40 sm:p-5"
+            style={{ background: `linear-gradient(135deg, ${item.color}, ${item.accent})` }}
+          >
+            <span className="absolute -bottom-4 -right-3 opacity-20" aria-hidden="true">
+              <FaeterGlyph name={item.glyph} size={96} color="#FFFFFF" accentColor="#FFFFFF" />
+            </span>
+            <FaeterGlyph name={item.glyph} size={34} color="#FFFFFF" accentColor="rgba(255,255,255,0.65)" />
+            <strong className="relative text-4xl font-extrabold leading-none">{item.value}</strong>
+            <span className="relative text-xs font-extrabold uppercase tracking-wide">{item.label}</span>
+            <span className="relative text-xs leading-relaxed text-white/85">{item.hint}</span>
+          </button>
+        ))}
       </div>
+
       <section className={sectionTw} aria-label="Turmas da instituição">
         <div className="flex flex-wrap items-center justify-between gap-2">
           <h3 className="m-0 flex items-center gap-2 font-serif text-lg font-bold text-slate-950 dark:text-white"><FaeterGlyph name="cohorts" size={26} color="#0F766E" accentColor="#E8A317" />Turmas e chamada</h3>
@@ -126,22 +161,6 @@ export function FaeterHome({
           </p>
         )}
       </section>
-
-      <div className="grid grid-cols-2 border-t-2 border-[#123B7A]/15 dark:border-white/15 lg:grid-cols-3" aria-label="Indicadores acadêmicos">
-        {indicators.map((item, index) => (
-          <button
-            key={item.label}
-            type="button"
-            onClick={item.onClick}
-            className={`grid content-start gap-1 border-b border-slate-200 px-3 py-4 text-left transition-colors hover:bg-[#123B7A]/[0.04] dark:border-slate-700 dark:hover:bg-white/[0.04] ${index % 2 === 0 ? "border-r" : ""} lg:border-r lg:[&:nth-child(3n)]:border-r-0`}
-          >
-            <FaeterGlyph name={item.glyph} size={38} color={item.color} accentColor={item.accent} />
-            <strong className="font-serif text-3xl font-bold leading-none text-slate-950 dark:text-white">{item.value}</strong>
-            <span className="text-xs font-extrabold uppercase tracking-wide" style={{ color: item.color }}>{item.label}</span>
-            <span className={metaTw}>{item.hint}</span>
-          </button>
-        ))}
-      </div>
 
       <section className={sectionTw} aria-label="Cursos teológicos, EJA e documentos">
         <h3 className="m-0 flex items-center gap-2 font-serif text-lg font-bold text-slate-950 dark:text-white"><FaeterGlyph name="certificate" size={26} color="#C59B27" accentColor="#123B7A" />Cursos teológicos, EJA e documentos</h3>

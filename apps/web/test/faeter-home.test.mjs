@@ -4,7 +4,6 @@ import test from "node:test";
 
 const home = readFileSync(new URL("../src/app/school-faeter-home.tsx", import.meta.url), "utf8");
 const experience = readFileSync(new URL("../src/app/school-experience.tsx", import.meta.url), "utf8");
-const hero = readFileSync(new URL("../src/app/faeter-hero.tsx", import.meta.url), "utf8");
 const page = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
 const settings = readFileSync(new URL("../src/app/operations-settings.tsx", import.meta.url), "utf8");
 const pkg = readFileSync(new URL("../package.json", import.meta.url), "utf8");
@@ -55,21 +54,7 @@ test("Faeter volta ao branding original Véxora: Lucide, cards schoolTw, sem gli
   assert.match(experience, /schoolTw\.navTile/);
 });
 
-test("Hero fixo em todas as abas/módulos, foto cover 3:1, nome/subtítulo em texto sem logo", () => {
-  assert.match(page, /<FaeterHero key=\{session\.tenant\.id\}[^>]*forceVisible=/);
-  assert.match(hero, /data-testid="faeter-hero"/);
-  assert.match(hero, /aspectRatio: "3 \/ 1"/);
-  assert.match(hero, /object-cover object-center/);
-  assert.match(hero, /heroImageDataUrl/);
-  assert.doesNotMatch(hero, /logoDataUrl|<img[^>]*logo/i);
-  assert.match(settings, /1920×640 px, proporção 3:1, JPG\/WebP/);
-  assert.match(settings, /centro-direita/);
-  assert.match(settings, /sem texto\/logo na foto|evite texto\/logo na foto/);
-});
-
-test("regressão: Hero configurado aparece na Visão geral e atualiza ao salvar", () => {
-  assert.match(hero, /if \(!forceVisible && !institution\?\.heroImageDataUrl\) return null/);
-  assert.match(hero, /vexora:organization-updated/);
-  assert.match(settings, /dispatchEvent\(new Event\("vexora:organization-updated"\)\)/);
-  assert.match(page, /forceVisible=\{segmentProfile\?\.id === "school" \|\| schoolProfile\}/);
+test("sem Hero no topo: Visão geral e abas sem banner, sem configuração órfã", () => {
+  assert.doesNotMatch(page, /FaeterHero|faeter-hero/);
+  assert.doesNotMatch(settings, /Imagem do Hero|heroImageDataUrl/);
 });

@@ -40,7 +40,7 @@ export class ChannelConnectionsController {
     const attachmentMap=await attachmentsMap(this.prisma,request.user.tenantId,rows.map(r=>r.id));
     return rows.map(({ settings, ...channel }) => {
       const safeSettings = settings && typeof settings === "object" && !Array.isArray(settings) ? settings as Record<string, unknown> : {};
-      return { ...channel, attachments: attachmentMap.get(channel.id) || Object.fromEntries(ATTACHMENT_SERVICES.map(s=>[s,false])), healthCheckedAt: typeof safeSettings.healthCheckedAt === 'string' ? safeSettings.healthCheckedAt : null, healthProviderStatus: safeSettings.healthProviderStatus || null, ...(channel.provider === "ZERNIO" ? {
+      return { ...channel, attachments: attachmentMap.get(channel.id) || Object.fromEntries(ATTACHMENT_SERVICES.map(s=>[s,false])), healthCheckedAt: typeof safeSettings.healthCheckedAt === 'string' ? safeSettings.healthCheckedAt : null, healthProviderStatus: safeSettings.healthProviderStatus || null, genericMenuOptIn: safeSettings.genericMenuOptIn === true, ...(channel.provider === "ZERNIO" ? {
         platform: typeof safeSettings.platform === "string" ? safeSettings.platform : undefined,
         accountId: typeof safeSettings.accountId === "string" ? safeSettings.accountId : undefined,
         username: typeof safeSettings.username === "string" ? safeSettings.username : undefined,
@@ -539,13 +539,33 @@ export class ChannelConnectionsController {
       select: { id: true },
     });
     if (!channel) throw new NotFoundException("Canal não encontrado nesta empresa.");
-    await this.prisma.channelAttachment.upsert({
-      where: { channelConnectionId_service: { channelConnectionId: channel.id, service } },
-      update: { attached: body.attached },
-      create: { channelConnectionId: channel.id, service, attached: body.attached },
+    await this.prisma.$transaction(async tx => {
+      const previous = await tx.channelAttachment.findUnique({ where: { channelConnectionId_service: { channelConnectionId: channel.id, service } }, select: { attached: true } });
+      await tx.channelAttachment.upsert({
+        where: { channelConnectionId_service: { channelConnectionId: channel.id, service } },
+        update: { attached: body.attached },
+        create: { channelConnectionId: channel.id, service, attached: body.attached },
+      });
+      await tx.auditLog.create({ data: { tenantId: request.user.tenantId, userId: request.user.sub, action: "channel.attachments.updated", entityType: "channel_connection", entityId: channel.id, details: { service, previous: previous?.attached ?? false, attached: body.attached } } });
     });
     this.events.publish(request.user.tenantId, "channel.attachments.updated", { id: channel.id, service, attached: body.attached });
     return { id: channel.id, service, attached: body.attached };
+  }
+
+  /** Opt-in explícito do menu genérico de triagem neste número WAHA (nunca é fallback automático). */
+  @Patch(":id/generic-menu")
+  async updateGenericMenu(@Req() request: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body() body: { enabled?: unknown }) {
+    if (!["OWNER", "ADMIN", "MANAGER"].includes(request.user.role)) throw new ForbiddenException("Somente gestores podem alterar o menu genérico.");
+    if (typeof body?.enabled !== "boolean") throw new BadRequestException("enabled deve ser booleano.");
+    const channel = await this.prisma.channelConnection.findFirst({ where: { id, tenantId: request.user.tenantId, provider: "WAHA", isActive: true }, select: { id: true, settings: true } });
+    if (!channel) throw new NotFoundException("Canal não encontrado nesta empresa.");
+    const previous = channel.settings && typeof channel.settings === "object" && !Array.isArray(channel.settings) ? channel.settings as Record<string, unknown> : {};
+    await this.prisma.$transaction(async tx => {
+      await tx.channelConnection.update({ where: { id: channel.id }, data: { settings: { ...previous, genericMenuOptIn: body.enabled } } });
+      await tx.auditLog.create({ data: { tenantId: request.user.tenantId, userId: request.user.sub, action: "channel.generic_menu.updated", entityType: "channel_connection", entityId: channel.id, details: { previous: previous.genericMenuOptIn === true, enabled: body.enabled } } });
+    });
+    this.events.publish(request.user.tenantId, "channel.settings.updated", { id: channel.id, genericMenuOptIn: body.enabled });
+    return { id: channel.id, genericMenuOptIn: body.enabled };
   }
 
   private async findOwned(tenantId: string, id: string) {

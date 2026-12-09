@@ -6,7 +6,7 @@ import {allowsNotification} from "./notification-preferences";
 import { whatsappPhone } from './whatsapp-bridge';
 import { resolveContactIdentity } from './contact-identity';
 import { mutateTenantSetting } from "../prisma/tenant-settings";
-import { BadGatewayException, BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Post, Query, Req, ServiceUnavailableException, StreamableFile, UseGuards } from "@nestjs/common";
+import { BadGatewayException, BadRequestException, Body, Controller, ForbiddenException, Get, NotFoundException, Param, ParseUUIDPipe, Patch, Post, Query, Req, ServiceUnavailableException, StreamableFile, UseGuards } from "@nestjs/common";
 import { isAllowedMediaUrl } from "./inbound-media";
 import { randomUUID } from "node:crypto";
 import { AuthGuard } from "../auth/auth.guard";
@@ -619,6 +619,28 @@ export class ConversationsController {
       return next;
     });
     this.events.publish(tenantId, "conversation.updated", { id, handlingMode: "BOT", departmentId: null, assigneeId: null, status: updated.status });
+    return updated;
+  }
+
+  /** Liga/desliga chatbot/IA só nesta conversa, com efeito imediato e auditoria. */
+  @Patch(":id/automation")
+  async updateAutomation(@Req() request: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body() body: { enabled?: unknown }, @Query("view") view = "new") {
+    if (typeof body?.enabled !== "boolean") throw new BadRequestException("enabled deve ser booleano.");
+    await this.assertCanAccess(request, id, view);
+    const tenantId = request.user.tenantId;
+    const conversation = await this.prisma.conversation.findFirst({ where: { id, tenantId }, select: { id: true, status: true, handlingMode: true } });
+    if (!conversation) throw new NotFoundException("Conversa não encontrada nesta empresa.");
+    if (body.enabled && (conversation.status === "CLOSED" || conversation.status === "RESOLVED")) throw new BadRequestException("Reabra a conversa antes de ligar o chatbot.");
+    const updated = await this.prisma.$transaction(async tx => {
+      const next = await tx.conversation.update({
+        where: { id },
+        data: body.enabled ? { handlingMode: "BOT", departmentId: null, assigneeId: null } : { handlingMode: "HUMAN", assigneeId: null, status: "OPEN" },
+        select: { id: true, handlingMode: true, departmentId: true, assigneeId: true, status: true },
+      });
+      await tx.auditLog.create({ data: { tenantId, userId: request.user.sub, action: "conversation.automation.updated", entityType: "conversation", entityId: id, details: { enabled: body.enabled, from: conversation.handlingMode ?? "HUMAN", to: next.handlingMode } } });
+      return next;
+    });
+    this.events.publish(tenantId, "conversation.updated", { id, handlingMode: updated.handlingMode, departmentId: updated.departmentId, assigneeId: null, status: updated.status });
     return updated;
   }
 

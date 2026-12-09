@@ -8,8 +8,10 @@ describe("channel attachment purposes", () => {
     const channel = { id, tenantId: "tenant", provider, isActive: true };
     const prisma = {
       channelConnection: { findFirst: jest.fn().mockResolvedValue(channel) },
-      channelAttachment: { upsert: jest.fn().mockResolvedValue({}) },
+      channelAttachment: { upsert: jest.fn().mockResolvedValue({}), findUnique: jest.fn().mockResolvedValue(null) },
+      auditLog: { create: jest.fn().mockResolvedValue({}) },
     };
+    prisma.$transaction = jest.fn((fn: any) => fn(prisma));
     const events = { publish: jest.fn() };
     const controller = new ChannelConnectionsController(prisma as never, {} as never, events as never, {} as never);
     return { controller, prisma, events, channel };
@@ -25,6 +27,7 @@ describe("channel attachment purposes", () => {
       select: { id: true },
     });
     expect(prisma.channelAttachment.upsert).toHaveBeenCalledTimes(4);
+    expect(prisma.auditLog.create).toHaveBeenCalledTimes(4);
     expect(events.publish).toHaveBeenCalledTimes(4);
     expect(events.publish).toHaveBeenCalledWith("tenant", "channel.attachments.updated", { id, service: "SITE", attached: true });
   });

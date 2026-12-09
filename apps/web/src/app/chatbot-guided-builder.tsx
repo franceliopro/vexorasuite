@@ -134,8 +134,8 @@ export function ChatbotGuidedBuilder({ model, channels, departments, agents, iss
               onChange({
                 ...model,
                 trigger: {
+                  ...model.trigger,
                   kind: event.target.value as GuidedBuilderModel["trigger"]["kind"],
-                  keyword: model.trigger.keyword,
                 },
               })
             }
@@ -152,11 +152,22 @@ export function ChatbotGuidedBuilder({ model, channels, departments, agents, iss
               className={inputTw}
               value={model.trigger.keyword ?? ""}
               placeholder="Ex.: orçamento"
-              onChange={(event) => onChange({ ...model, trigger: { kind: "keyword", keyword: event.target.value } })}
+              onChange={(event) => onChange({ ...model, trigger: { ...model.trigger, kind: "keyword", keyword: event.target.value } })}
             />
             <span className={helpTw}>O fluxo só começa quando o cliente enviar exatamente esta palavra.</span>
           </label>
         ) : null}
+        <label className="flex items-center gap-2 text-body font-medium text-ink">
+          <input type="checkbox" checked={model.trigger.enabled !== false} onChange={(event) => onChange({ ...model, trigger: { ...model.trigger, enabled: event.target.checked } })} />
+          Gatilho ligado
+        </label>
+        <label className={labelTw}>
+          Quando este gatilho acontecer…
+          <select className={inputTw} value={model.trigger.action ?? "flow"} onChange={(event) => onChange({ ...model, trigger: { ...model.trigger, action: event.target.value as "flow" | "human" } })}>
+            <option value="flow">Iniciar este fluxo</option>
+            <option value="human">Transferir direto para uma pessoa</option>
+          </select>
+        </label>
         <label className={labelTw}>
           Saudação inicial (opcional)
           <textarea

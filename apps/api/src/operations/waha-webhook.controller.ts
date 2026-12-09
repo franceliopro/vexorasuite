@@ -12,6 +12,7 @@ import { EventsService } from "./events.service";
 import { WahaService } from "./waha.service";
 import { AsaasService } from "./asaas.service";
 import { resolveContactIdentity } from "./contact-identity";
+import { genericMenuAllowed, resolveAutomationControls } from "./automation-controls";
 
 function inboundLinkPreview(payload: any): { url: string; title?: string; description?: string; imageUrl?: string } | null {
   const candidates = [payload?.linkPreview, payload?._data?.linkPreview, payload?._data?.links?.[0]];
@@ -330,7 +331,21 @@ export class WahaWebhookController {
 
   private async runMenuBot(channel: ChannelConnection, chatId: string, conversationId: string, isNewConversation: boolean, inboundText: string): Promise<void> {
     const current = await this.prisma.conversation.findFirst({ where: { id: conversationId, tenantId: channel.tenantId }, select: { botState: true, handlingMode: true } });
-    if (!current || current.handlingMode !== "BOT") return;
+    if (!current || current.handlingMode !== "BOT" || chatId.endsWith("@g.us")) return;
+    // Menu genérico nunca é fallback: só com opt-in explícito do canal + anexo CHATBOT + interruptores da empresa.
+    const [tenant, attachmentRows] = await Promise.all([
+      this.prisma.tenant.findUnique({ where: { id: channel.tenantId }, select: { integrations: true } }),
+      this.prisma.channelAttachment.findMany({ where: { channelConnectionId: channel.id, channelConnection: { tenantId: channel.tenantId, isActive: true } }, select: { service: true, attached: true } }),
+    ]);
+    const attached = new Set(attachmentRows.filter(a => a.attached).map(a => a.service));
+    if (!genericMenuAllowed({ controls: resolveAutomationControls(tenant?.integrations), attached, channelSettings: channel.settings })) {
+      await this.prisma.$transaction(async tx => {
+        await tx.conversation.update({ where: { id: conversationId }, data: { handlingMode: "HUMAN", status: "OPEN", assigneeId: null } });
+        await tx.auditLog.create({ data: { tenantId: channel.tenantId, action: "conversation.automation_disabled", entityType: "conversation", entityId: conversationId, details: { reason: "generic_menu_not_opted_in", decision: "human" } } });
+      });
+      this.events.publish(channel.tenantId, "conversation.updated", { id: conversationId, handlingMode: "HUMAN", assigneeId: null, status: "OPEN" });
+      return;
+    }
     if ((current.botState as Record<string, unknown> | null)?.flow === "ASAAS") { await this.runAsaasFlow(channel, chatId, conversationId, inboundText); return; }
     if (await this.runGuidedTriage(channel, chatId, conversationId, isNewConversation, inboundText)) return;
     if (await this.runAsaasFlow(channel, chatId, conversationId, inboundText)) return;

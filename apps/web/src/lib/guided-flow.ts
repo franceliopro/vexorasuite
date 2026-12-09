@@ -18,7 +18,7 @@ export type GuidedFlow = {
   askPreferredName?: boolean;
   steps: GuidedStep[];
   channelIds?: string[];
-  triggers?: { kind: "message" | "keyword" | "dm" | "first_message"; keyword?: string }[];
+  triggers?: { kind: "message" | "keyword" | "dm" | "first_message"; keyword?: string; enabled?: boolean; action?: "flow" | "human" }[];
 };
 
 export type GuidedDepartment = { key: string; name: string };

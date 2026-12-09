@@ -40,8 +40,8 @@ function reedSolomon(data: number[], eccLength: number): number[] {
   for (let i = 0; i < eccLength; i++) {
     const next = new Array<number>(generator.length + 1).fill(0);
     for (let j = 0; j < generator.length; j++) {
-      next[j] ^= gfMul(generator[j]!, EXP[i]!);
-      next[j + 1] ^= generator[j]!;
+      next[j] = (next[j] ?? 0) ^ gfMul(generator[j]!, EXP[i]!);
+      next[j + 1] = (next[j + 1] ?? 0) ^ generator[j]!;
     }
     generator = next;
   }
@@ -49,7 +49,7 @@ function reedSolomon(data: number[], eccLength: number): number[] {
   for (const byte of data) {
     const factor = byte ^ remainder.shift()!;
     remainder.push(0);
-    for (let i = 0; i < eccLength; i++) remainder[i] ^= gfMul(generator[eccLength - 1 - i]!, factor);
+    for (let i = 0; i < eccLength; i++) remainder[i] = (remainder[i] ?? 0) ^ gfMul(generator[eccLength - 1 - i]!, factor);
   }
   return remainder;
 }

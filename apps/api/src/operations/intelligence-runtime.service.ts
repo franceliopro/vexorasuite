@@ -176,7 +176,7 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
   private async validContext(db:any,tenantId:string,scope:RuntimeScope){
     if(scope.departmentId&&!await db.department.findFirst({where:{id:scope.departmentId,tenantId,isActive:true},select:{id:true}}))return false;
     if(scope.userId){
-      if(!await db.membership.findFirst({where:{tenantId,userId:scope.userId,user:{isActive:true}},select:{id:true}}))return false;
+      if(!await db.membership.findFirst({where:{tenantId,userId:scope.userId,isActive:true,user:{isActive:true}},select:{id:true}}))return false;
       if(scope.departmentId&&!await db.departmentMember.findFirst({where:{tenantId,userId:scope.userId,departmentId:scope.departmentId},select:{id:true}}))return false;
     }
     return true;
@@ -309,7 +309,7 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
       const stages: any[]=Array.isArray(pipeline?.stages)?pipeline.stages as any[]:[];
       const stage=stages.find((item:any)=>item?.id===stageId)||null;
       const department=conversation.departmentId?await tx.department.findFirst({where:{id:conversation.departmentId,tenantId:channel.tenantId,isActive:true},select:{name:true}}):null;
-      const assignee=conversation.assigneeId?await tx.membership.findFirst({where:{tenantId:channel.tenantId,userId:conversation.assigneeId,user:{isActive:true}},select:{knownBy:true,user:{select:{name:true}}}}):null;
+      const assignee=conversation.assigneeId?await tx.membership.findFirst({where:{tenantId:channel.tenantId,userId:conversation.assigneeId,isActive:true,user:{isActive:true}},select:{knownBy:true,user:{select:{name:true}}}}):null;
       variables.telefone=conversation.contact.phone||'';
       variables.email=conversation.contact.email||'';
       variables.origem=typeof profile.source==='string'?profile.source:'';
@@ -377,8 +377,8 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
         const routingUserId = !key && !userId && entry.mode === "AUTOMATION" && entry.targetType === "USER" ? entry.targetId : null;
         let department = key ? await tx.department.findFirst({ where: { tenantId: channel.tenantId, key, isActive: true } }) : null;
         if (!department && routingDepartmentId) department = await tx.department.findFirst({ where: { tenantId: channel.tenantId, id: routingDepartmentId, isActive: true } });
-        let target = userId ? await tx.membership.findFirst({where:{tenantId:channel.tenantId,userId,user:{isActive:true}},select:{userId:true,knownBy:true,user:{select:{name:true}}}}) : null;
-        if (!target && routingUserId) target = await tx.membership.findFirst({where:{tenantId:channel.tenantId,userId:routingUserId,user:{isActive:true}},select:{userId:true,knownBy:true,user:{select:{name:true}}}});
+        let target = userId ? await tx.membership.findFirst({where:{tenantId:channel.tenantId,userId,isActive:true,user:{isActive:true}},select:{userId:true,knownBy:true,user:{select:{name:true}}}}) : null;
+        if (!target && routingUserId) target = await tx.membership.findFirst({where:{tenantId:channel.tenantId,userId:routingUserId,isActive:true,user:{isActive:true}},select:{userId:true,knownBy:true,user:{select:{name:true}}}});
         const belongs = target&&department ? await tx.departmentMember.findFirst({where:{tenantId:channel.tenantId,departmentId:department.id,userId:target.userId},select:{id:true}}) : true;
         if((key&&!department)||(userId&&(!target||!belongs))){reason='handoff_target_unavailable';department=null;target=null;}
         human = true; departmentId = department?.id ?? null; assigneeId=target?.userId??null;
@@ -483,7 +483,7 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
                 !ownerId || !/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/i.test(ownerId) ||
                 !title || !Number.isInteger(minutes) || minutes < 1 || minutes > 43200) return false;
             const member = await tx.membership.findFirst({
-              where: { tenantId: channel.tenantId, userId: ownerId, user: { isActive: true } }, select: { userId: true },
+              where: { tenantId: channel.tenantId, userId: ownerId, isActive: true, user: { isActive: true } }, select: { userId: true },
             });
             if (!member) return false;
             const task = await tx.workTask.create({ data: {
@@ -603,7 +603,7 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
             if (!assistant.enabled || !agent || !providers.length) { reason = 'agent_unavailable'; await handoff(); step = undefined; break; }
             try {
               await reserveAiExecution(tx,channel.tenantId,dailyAiLimit(assistant.dailyAiLimit),'customer_agent');
-              const ecosystem=await tx.department.findMany({where:{tenantId:channel.tenantId,isActive:true,...(runtimeScope.departmentId?{id:runtimeScope.departmentId}:{})},select:{name:true,routingCategory:true,routingPlatform:true,modules:true,members:{where:{tenantId:channel.tenantId,user:{isActive:true}},select:{user:{select:{name:true}}}}}});
+              const ecosystem=await tx.department.findMany({where:{tenantId:channel.tenantId,isActive:true,...(runtimeScope.departmentId?{id:runtimeScope.departmentId}:{})},select:{name:true,routingCategory:true,routingPlatform:true,modules:true,members:{where:{tenantId:channel.tenantId,isActive:true,user:{isActive:true}},select:{user:{select:{name:true}}}}}});
               const history = await tx.message.findMany({ where: { tenantId: channel.tenantId, conversationId, direction: { in: ['INBOUND','OUTBOUND'] }, occurredAt: { lte: inbound.occurredAt } }, orderBy: { occurredAt: 'desc' }, take: 6, select: { direction: true, content: true } });
               let research='';
               const designSkill=agent.allowedActions?.includes('creative.design.director')===true;

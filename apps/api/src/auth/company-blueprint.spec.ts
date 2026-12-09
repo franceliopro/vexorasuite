@@ -72,7 +72,7 @@ describe('company onboarding and switching',()=>{
  it('lists only active companies owned by the current user',async()=>{
   const userId=randomUUID(),db:any={membership:{findMany:jest.fn(async()=>[])}};
   await new AuthService(db,{} as any).companies(userId);
-  expect(db.membership.findMany.mock.calls[0][0].where).toEqual({userId,role:'OWNER',user:{isActive:true},tenant:{status:'ACTIVE'}});
+  expect(db.membership.findMany.mock.calls[0][0].where).toEqual({userId,role:'OWNER',isActive:true,user:{isActive:true},tenant:{status:'ACTIVE'}});
  });
 });
 

@@ -39,7 +39,7 @@ export class IntelligenceRuntimeController {
       scope.departmentId=body.departmentId;
     }
     if(body.userId!=null){
-      if(!isUUID(body.userId)||!await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:body.userId,user:{isActive:true}},select:{id:true}}))throw new BadRequestException('Atendente não disponível nesta empresa.');
+      if(!isUUID(body.userId)||!await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:body.userId,isActive:true,user:{isActive:true}},select:{id:true}}))throw new BadRequestException('Atendente não disponível nesta empresa.');
       if(scope.departmentId&&!await tx.departmentMember.findFirst({where:{tenantId:req.user.tenantId,userId:body.userId,departmentId:scope.departmentId},select:{id:true}}))throw new BadRequestException('Atendente não pertence ao departamento.');
       scope.userId=body.userId;
     }
@@ -84,8 +84,8 @@ export class IntelligenceRuntimeController {
   async destinations(@Req() req:AuthenticatedRequest){
     this.authorize(req);
     const [departments,memberships]=await Promise.all([
-      this.prisma.department.findMany({where:{tenantId:req.user.tenantId,isActive:true},select:{id:true,key:true,name:true,routingCategory:true,members:{where:{tenantId:req.user.tenantId,user:{isActive:true}},select:{userId:true}}},orderBy:{name:'asc'}}),
-      this.prisma.membership.findMany({where:{tenantId:req.user.tenantId,user:{isActive:true}},select:{user:{select:{id:true,name:true}}}}),
+      this.prisma.department.findMany({where:{tenantId:req.user.tenantId,isActive:true},select:{id:true,key:true,name:true,routingCategory:true,members:{where:{tenantId:req.user.tenantId,isActive:true,user:{isActive:true}},select:{userId:true}}},orderBy:{name:'asc'}}),
+      this.prisma.membership.findMany({where:{tenantId:req.user.tenantId,isActive:true,user:{isActive:true}},select:{user:{select:{id:true,name:true}}}}),
     ]);
     return {departments:departments.map(d=>({...d,members:d.members.map(m=>m.userId)})),agents:memberships.map(m=>m.user).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))};
   }
@@ -132,7 +132,7 @@ export class IntelligenceRuntimeController {
         }
         if (config.departmentKey && !await tx.department.findFirst({ where: { tenantId: req.user.tenantId, key: config.departmentKey, isActive: true } })) throw new BadRequestException(`${step.title}: equipe não encontrada nesta empresa`);
         if(config.userId){
-          if(!await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:config.userId,user:{isActive:true}},select:{id:true}}))throw new BadRequestException(`${step.title}: atendente não disponível nesta empresa`);
+          if(!await tx.membership.findFirst({where:{tenantId:req.user.tenantId,userId:config.userId,isActive:true,user:{isActive:true}},select:{id:true}}))throw new BadRequestException(`${step.title}: atendente não disponível nesta empresa`);
           if(config.departmentKey&&!await tx.departmentMember.findFirst({where:{tenantId:req.user.tenantId,userId:config.userId,department:{key:config.departmentKey,isActive:true}},select:{id:true}}))throw new BadRequestException(`${step.title}: o atendente não pertence ao time selecionado`);
         }
       }

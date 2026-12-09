@@ -370,7 +370,7 @@ export class DepartmentsController {
           where: {
             tenantId: req.user.tenantId,
             userId: { in: userIds },
-            user: { isActive: true },
+            isActive: true, user: { isActive: true },
           },
         })) !== userIds.length
       )

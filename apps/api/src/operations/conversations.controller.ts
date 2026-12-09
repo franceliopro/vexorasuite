@@ -412,7 +412,7 @@ export class ConversationsController {
   @Get("assignees")
   async assignees(@Req() request: AuthenticatedRequest) {
     const memberships = await this.prisma.membership.findMany({
-      where: { tenantId: request.user.tenantId, user: { isActive: true } },
+      where: { tenantId: request.user.tenantId, isActive: true, user: { isActive: true } },
       include: { user: { select: { id: true, name: true, email: true } } },
       orderBy: { createdAt: "asc" },
     });
@@ -474,7 +474,7 @@ export class ConversationsController {
     if (conversation.status === "CLOSED" || conversation.status === "RESOLVED") throw new BadRequestException("Reabra a conversa antes de alterar o responsável.");
     if (userId !== null && userId !== undefined) {
       if (!isUUID(userId)) throw new BadRequestException("Atendente inválido.");
-      const membership = await this.prisma.membership.findFirst({ where: { tenantId, userId, user: { isActive: true } }, select: { id: true } });
+      const membership = await this.prisma.membership.findFirst({ where: { tenantId, userId, isActive: true, user: { isActive: true } }, select: { id: true } });
       if (!membership) throw new BadRequestException("O atendente selecionado não pertence a esta empresa.");
       if(conversation.departmentId&&!await this.prisma.departmentMember.findFirst({where:{tenantId,departmentId:conversation.departmentId,userId},select:{id:true}}))throw new BadRequestException("O atendente não pertence ao departamento desta conversa. Use a transferência para mudar de departamento.");
     }
@@ -554,7 +554,7 @@ export class ConversationsController {
       }
     }
     if (assigneeId) {
-      if (!isUUID(assigneeId) || !await this.prisma.membership.findFirst({ where: { tenantId, userId: assigneeId, user: { isActive: true } }, select: { id: true } })) {
+      if (!isUUID(assigneeId) || !await this.prisma.membership.findFirst({ where: { tenantId, userId: assigneeId, isActive: true, user: { isActive: true } }, select: { id: true } })) {
         throw new BadRequestException("Atendente inválido para esta empresa.");
       }
       if (!scope.directAgent) {
@@ -847,7 +847,7 @@ export class ConversationsController {
       if(conversation.deletedAt||conversation.archivedAt)throw new BadRequestException("Restaure a conversa para escrever no chat interno.");
       if(mentionedUserIds.length&&conversation.handlingMode!=="HUMAN")throw new BadRequestException("Assuma ou transfira para atendimento humano antes de mencionar alguém.");
       for(const userId of mentionedUserIds){
-        const member=await tx.membership.findFirst({where:{tenantId,userId,user:{isActive:true}},select:{id:true}});
+        const member=await tx.membership.findFirst({where:{tenantId,userId,isActive:true,user:{isActive:true}},select:{id:true}});
         if(!member)throw new BadRequestException("O atendente mencionado não está ativo nesta empresa.");
       }
       for(const userId of mentionedUserIds)await tx.conversationParticipant.upsert({where:{conversationId_userId:{conversationId:id,userId}},create:{tenantId,conversationId:id,userId,kind:"INVITED"},update:{kind:"INVITED"}});
@@ -1298,7 +1298,7 @@ export class ConversationsController {
   async invite(@Req() request: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body("userId") userId: string, @Query("view") view = "new") {
     await this.assertCanAccess(request, id, view);
     if (!isUUID(userId)) throw new BadRequestException("Atendente inválido.");
-    const member = await this.prisma.membership.findFirst({ where: { tenantId: request.user.tenantId, userId, user: { isActive: true } }, select: { id: true } });
+    const member = await this.prisma.membership.findFirst({ where: { tenantId: request.user.tenantId, userId, isActive: true, user: { isActive: true } }, select: { id: true } });
     if (!member) throw new BadRequestException("O atendente selecionado não pertence a esta empresa.");
     const participant = await this.prisma.$transaction(async tx => {
       const next = await tx.conversationParticipant.upsert({

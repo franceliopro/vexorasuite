@@ -79,6 +79,7 @@ describe("TeamController password reset authorization", () => {
   });
 });
 
+// Regressão: mesma identidade, papel/atividade independentes por empresa (caso Raiane).
 describe("TeamController membership por empresa", () => {
   const ownerFaeter = {
     user: { sub: "owner-1", tenantId: "tenant-faeter", tenantSlug: "faeter", role: "OWNER", isPlatformAdmin: false, allowedModules: [] },

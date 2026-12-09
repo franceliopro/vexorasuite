@@ -44,7 +44,17 @@ function setup(overrides: Record<string, any> = {}) {
         { id: "sub-1", createdAt: new Date(), values: { nome: "Ana" }, form: { name: "form:form_contato" } },
       ]),
     },
-    contact: { create: jest.fn().mockResolvedValue({}) },
+    contact: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: "contact-1" }),
+      update: jest.fn().mockResolvedValue({ id: "contact-1" }),
+    },
+    conversation: {
+      findFirst: jest.fn().mockResolvedValue(null),
+      create: jest.fn().mockResolvedValue({ id: "conv-1" }),
+      update: jest.fn().mockResolvedValue({ id: "conv-1" }),
+    },
+    message: { create: jest.fn().mockResolvedValue({ id: "msg-1" }) },
     auditLog: { create: jest.fn().mockResolvedValue({}) },
     $transaction: jest.fn().mockImplementation(async (fn: any) => fn(prisma)),
     ...overrides,
@@ -98,6 +108,10 @@ describe("formulários de sites publicados", () => {
         data: expect.objectContaining({ siteId: SITE, values: expect.objectContaining({ nome: "Ana" }) }),
       }),
     );
+    expect(prisma.conversation.create).toHaveBeenCalledWith(
+      expect.objectContaining({ data: expect.objectContaining({ tenantId: TENANT, contactId: "contact-1", channel: "WEBCHAT" }) }),
+    );
+    expect(prisma.message.create).toHaveBeenCalled();
     expect(prisma.contact.create).toHaveBeenCalledWith(
       expect.objectContaining({
         data: expect.objectContaining({ tenantId: TENANT, name: "Ana", email: "ana@example.com" }),

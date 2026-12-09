@@ -140,7 +140,8 @@ export function routeModules(path: string, method: string): string[] {
   // Listados explicitamente para preservar o acesso atual sem reabrir o catch-all:
   // rota nova fora desta lista é negada até declarar o módulo correto.
   if (/^(?:admin|business-templates|department-resources|inbound|mailboxes|notification-preferences|notification-settings|notifications|operations\/demo|presence|public-api\/tokens|reminders|storefront|supervision|telephony|webhooks)(?:\/|$)/.test(p)) return ["SETTINGS"];
-  if (/^api\/(?:creatives|instagram|reviews|traffic)(?:\/|$)/.test(p)) return ["SETTINGS"];
+  if (/^api\/(?:creatives|instagram|traffic)(?:\/|$)/.test(p)) return ["MARKETING"];
+  if (/^api\/reviews(?:\/|$)/.test(p)) return ["SETTINGS"];
   return [UNKNOWN_ROUTE_MODULE];
 }
 

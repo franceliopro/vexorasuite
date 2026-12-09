@@ -507,6 +507,46 @@ Data: {{data}} · Assinatura: ______________________________`,
   header: header("Ficha n.º"),
 };
 
+const certificate: DocumentSeed = {
+  kind: "CERTIFICATE",
+  name: "Certificado — texto variável para impressão em lote",
+  description: "Modelo editável do texto variável do certificado (aluno, curso, período e carga horária) para imprimir sobre o papel pré-impresso calibrado.",
+  variables: [
+    cliente("nome_cliente", "Nome do aluno", true),
+    v("curso", "Curso", "text", true, "objeto"),
+    v("periodo", "Período", "text", false, "datas"),
+    v("carga_horaria", "Carga horária", "text", false, "objeto"),
+  ],
+  body: `CERTIFICADO
+
+Certificamos que {{nome_cliente}} concluiu o curso {{curso}}, realizado no período de {{periodo}}, com carga horária de {{carga_horaria}}.
+
+{{empresa_cidade_uf}}, {{data}}.
+
+{{empresa_nome}}
+______________________________`,
+  header: { ...header("Certificado n.º"), showNumber: false },
+};
+
+const ejaApproval: DocumentSeed = {
+  kind: "EJA_APPROVAL",
+  name: "EJA — Aprovação de documentos",
+  description: "Modelo editável de aprovação EJA: informe nome e curso (Ensino Médio ou Completo). Arte final pode ser substituída no editor sem perder as variáveis.",
+  variables: [
+    cliente("nome_cliente", "Nome do aluno", true),
+    v("curso_eja", "Curso EJA (Ensino Médio ou Completo)", "text", true, "objeto"),
+  ],
+  body: `APROVAÇÃO DE DOCUMENTOS — EJA
+
+{{nome_cliente}}, seus documentos foram aprovados para o curso {{curso_eja}}.
+
+Você já pode efetuar o pagamento para concluir sua matrícula.
+
+{{empresa_nome}}
+{{empresa_contatos}}`,
+  header: { ...header("Aprovação n.º"), showNumber: false },
+};
+
 export function documentSeedsForSegment(segmentId: string): DocumentSeed[] {
   if (segmentId === "school") {
     return [
@@ -516,6 +556,8 @@ export function documentSeedsForSegment(segmentId: string): DocumentSeed[] {
       catalog("COURSE_CATALOG", "Catálogo de Cursos", "Cursos da escola com valores do catálogo real."),
       catalog("COURSE_CATALOG", "Cursos Teológicos", "Cursos teológicos com valores do catálogo real."),
       quote(true),
+      certificate,
+      ejaApproval,
       clientForm,
       catalog("PRODUCT_CATALOG", "Catálogo de Produtos", "Produtos e serviços com preços do catálogo real."),
       workOrder,

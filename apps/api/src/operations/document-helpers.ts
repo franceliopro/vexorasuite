@@ -7,7 +7,7 @@ import PDFDocument from "pdfkit";
  * e pelo MCP (create_document). Nada aqui fala com o mundo — só monta e persiste.
  */
 
-export const KINDS = new Set(["QUOTE", "CONTRACT", "WORK_ORDER", "RECEIPT", "STUDENT_FORM", "CLIENT_FORM", "COURSE_CATALOG", "PRODUCT_CATALOG"]);
+export const KINDS = new Set(["QUOTE", "CONTRACT", "WORK_ORDER", "RECEIPT", "STUDENT_FORM", "CLIENT_FORM", "COURSE_CATALOG", "PRODUCT_CATALOG", "CERTIFICATE", "EJA_APPROVAL"]);
 export const VARIABLE_TYPES = new Set(["text", "longtext", "date", "money"]);
 export const VARIABLE_GROUPS = new Set(["empresa", "cliente", "objeto", "pagamento", "datas", "assinaturas", "formulario"]);
 export const VARIABLE_SOURCES = new Set(["empresa", "contato", "catalogo", "sistema", "manual", "formulario"]);

@@ -86,7 +86,18 @@ export class MissedCallFollowupService {
 
     if (!config.enabled) return skip("SKIPPED", "DISABLED");
     if (!config.channelConnectionId) return skip("SKIPPED", "CHANNEL_NOT_CONFIGURED");
-    if (config.businessHoursOnly) return skip("SKIPPED", "BUSINESS_HOURS_ONLY");
+    if (config.businessHoursOnly) {
+      const parts = new Intl.DateTimeFormat("en-US", { timeZone: "America/Cuiaba", weekday: "short", hour: "numeric", hour12: false }).formatToParts(occurredAt);
+      const weekday = parts.find((x) => x.type === "weekday")?.value ?? "";
+      const hour = Number(parts.find((x) => x.type === "hour")?.value ?? -1);
+      if (["Sat", "Sun"].includes(weekday) || hour < 8 || hour >= 18) return skip("SKIPPED", "OUTSIDE_BUSINESS_HOURS");
+    }
+    const optedOut = await this.prisma.contact.findFirst({
+      where: { tenantId: input.tenantId, phone: { contains: callerPhone.slice(-9) } },
+      select: { metadata: true },
+    });
+    const meta = optedOut?.metadata && typeof optedOut.metadata === "object" && !Array.isArray(optedOut.metadata) ? optedOut.metadata as Record<string, any> : {};
+    if (meta.optOut === true || meta.campaignOptOut === true || meta.communications?.whatsappOptOut === true) return skip("SKIPPED", "OPT_OUT");
 
     const cooldownSince = new Date(Date.now() - config.cooldownMinutes * 60_000);
     const recent = await this.prisma.telephonyMissedCallFollowup.findFirst({

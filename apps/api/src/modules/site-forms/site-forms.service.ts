@@ -15,6 +15,7 @@ import {
 import { Prisma } from "../../generated/prisma/client";
 import { createHash } from "node:crypto";
 import { PrismaService } from "../../prisma/prisma.service";
+import { applyLeadAttribution, normalizeEmail, normalizePhoneDigits } from "../../operations/lead-foundation";
 
 type AnyRecord = Record<string, unknown>;
 type FormNode = { id?: unknown; type?: unknown; props?: unknown; children?: unknown };
@@ -27,6 +28,9 @@ type SubmitInput = {
   values?: unknown;
   website?: unknown;
   startedAt?: unknown;
+  attribution?: unknown;
+  consent?: unknown;
+  idempotencyKey?: unknown;
 };
 
 const MAX_VALUES_CHARS = 8_000;
@@ -184,15 +188,71 @@ export class SiteFormsService {
       const row = await tx.siteFormSubmission.create({
         data: { formId, siteId, pageSlug: located.pageSlug, values: values as Prisma.InputJsonValue },
       });
-      await tx.contact.create({
+      // Lead único: dedupe tenant-scoped por e-mail/telefone normalizados.
+      const email = normalizeEmail(lead.email);
+      const phoneDigits = normalizePhoneDigits(lead.phone);
+      const existing = (email || phoneDigits)
+        ? await tx.contact.findFirst({
+            where: {
+              tenantId: site.tenantId,
+              OR: [
+                ...(email ? [{ email: { equals: email, mode: "insensitive" as const } }] : []),
+                ...(phoneDigits ? [{ phone: { contains: phoneDigits.slice(-9) } }] : []),
+              ],
+            },
+            orderBy: { createdAt: "asc" },
+          })
+        : null;
+      const attribution = isRecord(input?.attribution) ? input.attribution : null;
+      const consent = typeof input?.consent === "boolean" ? input.consent : null;
+      const metadata = applyLeadAttribution(
+        { ...(isRecord(existing?.metadata) ? existing.metadata : {}), siteId, formId, blockId, lastSubmissionId: row.id },
+        { attribution, consent, source: `site-form:${siteId}` },
+      );
+      const contact = existing
+        ? await tx.contact.update({
+            where: { id: existing.id },
+            data: {
+              name: existing.name && existing.name !== "Contato via site" ? existing.name : lead.name,
+              email: existing.email ?? lead.email,
+              phone: existing.phone ?? lead.phone,
+              metadata: metadata as Prisma.InputJsonValue,
+            },
+          })
+        : await tx.contact.create({
+            data: {
+              tenantId: site.tenantId,
+              name: lead.name,
+              email: lead.email,
+              phone: lead.phone,
+              source: `Site: ${site.name}`.slice(0, 120),
+              externalId: `site-form:${formId}:${email ?? phoneDigits ?? row.id}`,
+              metadata: metadata as Prisma.InputJsonValue,
+            },
+          });
+      // Conversa reutilizável: o lead entra na inbox e nos workflows CONTACT.
+      let conversation = await tx.conversation.findFirst({
+        where: { tenantId: site.tenantId, contactId: contact.id, channel: "WEBCHAT", status: { in: ["OPEN", "PENDING"] }, deletedAt: null },
+        orderBy: { createdAt: "desc" },
+      });
+      if (!conversation) {
+        conversation = await tx.conversation.create({
+          data: {
+            tenantId: site.tenantId, contactId: contact.id, channel: "WEBCHAT", status: "OPEN",
+            handlingMode: "HUMAN", subject: `Formulário do site ${site.name}`.slice(0, 160),
+            lastMessageAt: new Date(),
+          },
+        });
+      } else {
+        await tx.conversation.update({ where: { id: conversation.id }, data: { lastMessageAt: new Date() } });
+      }
+      const summary = Object.entries(values).map(([k, v]) => `${k}: ${String(v)}`).join("\n").slice(0, 4000);
+      await tx.message.create({
         data: {
-          tenantId: site.tenantId,
-          name: lead.name,
-          email: lead.email,
-          phone: lead.phone,
-          source: `Site: ${site.name}`.slice(0, 120),
-          externalId: `site-form:${row.id}`,
-          metadata: { siteId, formId, blockId } as Prisma.InputJsonValue,
+          tenantId: site.tenantId, conversationId: conversation.id, direction: "INBOUND",
+          content: summary, senderName: lead.name,
+          providerMessageId: `site-form:${row.id}`,
+          metadata: { siteId, formId, blockId, submissionId: row.id } as Prisma.InputJsonValue,
         },
       });
       await tx.auditLog.create({
@@ -201,7 +261,7 @@ export class SiteFormsService {
           action: "site.form.submitted",
           entityType: "site_form",
           entityId: formId,
-          details: { siteId, blockId, fieldCount: Object.keys(values).length } as Prisma.InputJsonValue,
+          details: { siteId, blockId, fieldCount: Object.keys(values).length, contactId: contact.id, conversationId: conversation.id, deduplicated: Boolean(existing) } as Prisma.InputJsonValue,
         },
       });
       return row;

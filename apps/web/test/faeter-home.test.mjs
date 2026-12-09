@@ -55,7 +55,7 @@ test("Faeter volta ao branding original Véxora: Lucide, cards schoolTw, sem gli
   assert.match(experience, /schoolTw\.navTile/);
 });
 
-test("Hero fixo em todas as abas, foto cover 3:1, nome/subtítulo em texto sem logo", () => {
+test("Hero fixo em todas as abas/módulos, foto cover 3:1, nome/subtítulo em texto sem logo", () => {
   assert.match(page, /segmentProfile\?\.id === "school" \? <FaeterHero/);
   assert.match(hero, /data-testid="faeter-hero"/);
   assert.match(hero, /aspect-\[3\/1\]/);

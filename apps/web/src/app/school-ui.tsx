@@ -6,7 +6,7 @@ import { ArrowRight, CalendarDays, Clock3, Music2, Sparkles, X } from "lucide-re
 
 /**
  * Design system do segmento music-school, inspirado nas referências enviadas:
- * cards brancos com ícone âmbar em destaque no mobile e botões largos brancos,
+ * cards com fundo na cor do ícone em destaque no mobile e botões largos brancos,
  * com ícone à esquerda e sombra sutil, no desktop. Um único modal por vez.
  * Suporta modo escuro: quando `data-theme="dark"` está no documento, os tokens
  * de fundo, borda e texto trocam para tons escuros coerentes com o restante do produto.
@@ -24,15 +24,15 @@ export const schoolTw = {
   cardSoft: "grid min-w-0 content-start gap-2 rounded-2xl border border-gray-200 bg-zinc-100 p-4 dark:border-slate-700 dark:bg-slate-800/50",
   grid: "grid gap-3 sm:grid-cols-2 xl:grid-cols-3",
   tileGrid: "grid grid-cols-4 gap-2.5 sm:grid-cols-4 lg:grid-cols-6",
-  tile: "grid min-h-24 place-items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token dark:border-slate-700 dark:bg-slate-800",
-  tileIcon: "grid size-12 place-items-center rounded-2xl bg-amber-100 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400",
+  tile: "grid min-h-24 place-items-center gap-2 rounded-2xl border border-gray-200 bg-white p-3 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-token dark:border-slate-700 dark:bg-slate-800",
+  tileIcon: "grid size-12 place-items-center rounded-2xl bg-blue-100 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400",
   tileLabel: "text-[11px] font-bold leading-tight text-slate-950 sm:text-xs dark:text-white",
   /** Botões de ação do card de saudação: apenas ícone, com rótulo acessível. */
-  iconButton: "grid size-11 flex-none place-items-center rounded-xl border border-gray-200 bg-white text-slate-700 shadow-token-sm transition-control duration-control ease-token hover:border-amber-600 hover:text-amber-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  iconButton: "grid size-11 flex-none place-items-center rounded-xl border border-gray-200 bg-white text-slate-700 shadow-token-sm transition-control duration-control ease-token hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
   /** Os cinco destinos principais sobem para o topo no desktop, em blocos grandes. */
   navTiles: "hidden grid-cols-6 gap-3 lg:grid",
-  navTile: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-gray-200 bg-white p-2 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token dark:border-slate-700 dark:bg-slate-800",
-  navTileActive: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-amber-600 bg-amber-50 p-2 text-center shadow-token transition-control duration-control ease-token",
+  navTile: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-gray-200 bg-white p-2 text-center shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-token dark:border-slate-700 dark:bg-slate-800",
+  navTileActive: "grid min-h-36 place-items-center gap-2 rounded-2xl border border-blue-400 bg-blue-100 p-2 text-center shadow-token transition-control duration-control ease-token",
   navTileIcon: "grid size-14 place-items-center rounded-xl sm:size-16",
   navTileLabel: "text-lg font-extrabold text-slate-950 dark:text-white",
   metricGrid: "grid grid-cols-2 gap-3 lg:grid-cols-4",
@@ -41,22 +41,22 @@ export const schoolTw = {
   metricLabel: "text-[11px] font-bold uppercase tracking-wider text-slate-600 dark:text-slate-400",
   metricValue: "text-3xl font-extrabold leading-none text-slate-950 dark:text-white",
   metricHint: "text-xs leading-snug text-slate-600 dark:text-slate-400",
-  /** Botão principal do segmento: branco, ícone âmbar à esquerda e rótulo em caixa alta. */
-  quickButton: "inline-flex min-h-14 w-full items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 text-left shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-56 dark:border-slate-700 dark:bg-slate-800",
-  quickIcon: "grid size-10 flex-none place-items-center rounded-xl bg-amber-100 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400",
+  /** Botão principal do segmento: branco, ícone azul à esquerda e rótulo em caixa alta. */
+  quickButton: "inline-flex min-h-14 w-full items-center gap-3 rounded-2xl border border-gray-200 bg-white px-4 text-left shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-blue-400 hover:shadow-token disabled:cursor-not-allowed disabled:opacity-60 sm:w-auto sm:min-w-56 dark:border-slate-700 dark:bg-slate-800",
+  quickIcon: "grid size-10 flex-none place-items-center rounded-xl bg-blue-100 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400",
   quickCopy: "grid min-w-0 flex-1 gap-0.5",
   quickLabel: "truncate text-xs font-extrabold uppercase tracking-wide text-slate-950 dark:text-white",
   quickHint: "truncate text-[11px] text-slate-600 dark:text-slate-400",
   button: "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-blue-600 px-5 text-sm font-bold text-white transition-control duration-control ease-token hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60",
-  buttonPrimary: "inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-amber-600 px-6 text-sm font-extrabold uppercase tracking-wide text-white shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:bg-amber-700 disabled:cursor-not-allowed disabled:opacity-60",
-  buttonSoft: "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-5 text-sm font-bold text-slate-700 transition-control duration-control ease-token hover:border-amber-600 hover:text-amber-600 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  buttonPrimary: "inline-flex min-h-14 items-center justify-center gap-2 rounded-2xl bg-blue-600 px-6 text-sm font-extrabold uppercase tracking-wide text-white shadow-token-sm transition-control duration-control ease-token hover:-translate-y-0.5 hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60",
+  buttonSoft: "inline-flex min-h-12 items-center justify-center gap-2 rounded-xl border border-gray-200 bg-white px-5 text-sm font-bold text-slate-700 transition-control duration-control ease-token hover:border-blue-400 hover:text-blue-700 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
   buttonGhost: "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-3 text-sm font-bold text-blue-700 transition-colors hover:bg-blue-50 dark:text-blue-400 dark:hover:bg-blue-900/20",
   buttonDanger: "inline-flex min-h-11 items-center justify-center gap-2 rounded-xl border border-red-100 bg-red-100 px-4 text-sm font-bold text-red-600 dark:border-red-900/20 dark:bg-red-900/20 dark:text-red-400",
   actions: "flex flex-wrap gap-2",
   /** No mobile, "Ver detalhes" e "Matricular" ocupam a mesma linha sem estourar o card. */
   cardActions: "flex min-w-0 flex-nowrap items-stretch gap-1 sm:flex-wrap sm:gap-1.5",
-  cardActionSoft: "inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white px-2 text-[11px] font-bold text-slate-700 transition-colors hover:border-amber-600 hover:text-amber-600 sm:min-h-12 sm:rounded-xl sm:px-4 sm:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
-  cardActionPrimary: "inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg bg-amber-600 px-2 text-[11px] font-extrabold uppercase tracking-wide text-white shadow-token-sm transition-colors hover:bg-amber-700 sm:min-h-14 sm:rounded-2xl sm:px-5 sm:text-sm",
+  cardActionSoft: "inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg border border-gray-200 bg-white px-2 text-[11px] font-bold text-slate-700 transition-colors hover:border-blue-400 hover:text-blue-700 sm:min-h-12 sm:rounded-xl sm:px-4 sm:text-xs dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300",
+  cardActionPrimary: "inline-flex min-h-9 min-w-0 flex-1 items-center justify-center gap-1 rounded-lg bg-blue-600 px-2 text-[11px] font-extrabold uppercase tracking-wide text-white shadow-token-sm transition-colors hover:bg-blue-700 sm:min-h-14 sm:rounded-2xl sm:px-5 sm:text-sm",
   label: "grid gap-1.5 text-xs font-bold text-slate-600 dark:text-slate-400",
   input: "min-h-12 w-full rounded-xl border border-gray-200 bg-zinc-100 px-3.5 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500",
   textarea: "min-h-28 w-full rounded-xl border border-gray-200 bg-zinc-100 px-3.5 py-2.5 text-sm text-slate-950 placeholder:text-slate-400 focus:border-blue-600 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder:text-slate-500",
@@ -82,7 +82,7 @@ export const schoolTw = {
   panelFoot: "flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 bg-zinc-100 px-4 py-3 sm:px-6 dark:border-slate-700 dark:bg-slate-800",
   progress: "grid grid-cols-3 gap-2",
   progressStep: "h-1.5 rounded-full bg-gray-200 dark:bg-slate-600",
-  progressDone: "h-1.5 rounded-full bg-amber-600",
+  progressDone: "h-1.5 rounded-full bg-blue-600",
 } as const;
 
 export type Course = {
@@ -117,13 +117,19 @@ export function MetricTile({ icon, label, value, hint, testId, tone = "blue" }: 
   tone?: "blue" | "green" | "amber" | "red";
 }) {
   const tones = {
-    blue: "bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400",
-    green: "bg-emerald-100 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400",
-    amber: "bg-amber-100 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400",
-    red: "bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400",
+    blue: "bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
+    green: "bg-emerald-200 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
+    amber: "bg-orange-200 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
+    red: "bg-red-200 text-red-700 dark:bg-red-900/40 dark:text-red-300",
+  } as const;
+  const cardTones = {
+    blue: "border-blue-300 bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40",
+    green: "border-emerald-300 bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40",
+    amber: "border-orange-300 bg-orange-100 dark:border-orange-800 dark:bg-orange-950/40",
+    red: "border-red-300 bg-red-100 dark:border-red-800 dark:bg-red-950/40",
   } as const;
   return (
-    <article className={schoolTw.metric} data-testid={testId}>
+    <article className={`${schoolTw.metric} ${cardTones[tone]}`} data-testid={testId}>
       <span className={`${schoolTw.metricIcon} ${tones[tone]}`} aria-hidden="true">{icon}</span>
       <span className={schoolTw.metricLabel}>{label}</span>
       <strong className={schoolTw.metricValue}>{value}</strong>
@@ -132,7 +138,7 @@ export function MetricTile({ icon, label, value, hint, testId, tone = "blue" }: 
   );
 }
 
-/** Card/botão de atalho: ícone âmbar centralizado e rótulo abaixo (padrão mobile da referência). */
+/** Card/botão de atalho: ícone azul centralizado e rótulo abaixo (padrão mobile da referência). */
 export function ActionTile({ icon, label, onClick, testId }: {
   icon: ReactNode; label: string; onClick: () => void; testId?: string;
 }) {
@@ -168,14 +174,14 @@ export function BarChart({ title, values, captions, testId }: {
     <div className="grid gap-2 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm dark:border-slate-700 dark:bg-slate-800" data-testid={testId}>
       <div className="flex items-center justify-between gap-2">
         <strong className="text-sm font-bold text-slate-950 dark:text-white">{title}</strong>
-        <Sparkles size={16} aria-hidden="true" className="text-amber-600 dark:text-amber-400" />
+        <Sparkles size={16} aria-hidden="true" className="text-blue-700 dark:text-blue-400" />
       </div>
       <div className="flex h-28 items-end gap-2" role="img" aria-label={`${title}: ${values.map((value, index) => `${captions[index] || index + 1}: ${value}`).join(", ")}`}>
         {values.map((value, index) => (
           <div key={`${captions[index] || index}-${index}`} className="grid flex-1 items-end gap-1">
             <span className="text-center text-[10px] font-bold text-slate-600 dark:text-slate-400">{value}</span>
             <div
-              className="w-full rounded-t-lg bg-amber-600 transition-all duration-control"
+              className="w-full rounded-t-lg bg-blue-600 transition-all duration-control"
               style={{ height: `${Math.max(6, Math.round((value / max) * 76))}px` }}
               data-testid={`${testId || "chart"}-bar-${index}`}
             />
@@ -193,7 +199,7 @@ export function StateBadge({ state }: { state: string }) {
     : state === "FAILED" || state === "DELIVERY_FAILED"
       ? "bg-red-100 text-red-600 dark:bg-red-900/20 dark:text-red-400"
       : state === "WAITING_SIGNATURE" || state === "SIGNED_CONFIRMED"
-        ? "bg-amber-100 text-amber-600 dark:bg-amber-900/20 dark:text-amber-400"
+        ? "bg-blue-100 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400"
         : "bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400";
   return <span className={`${schoolTw.badge} ${tone}`}>{state.replaceAll("_", " ")}</span>;
 }
@@ -203,11 +209,11 @@ export function CourseCard({ course, classInfo, onOpen, onEnroll }: {
 }) {
   return (
     <article className={schoolTw.card} data-testid={`course-card-${course.id}`}>
-      <div className="grid h-64 place-items-center overflow-hidden rounded-xl border border-gray-100 bg-gradient-to-br from-amber-100 via-blue-50 to-slate-100 dark:border-slate-700 dark:from-amber-900/20 dark:via-blue-900/20 dark:to-slate-800">
+      <div className="grid h-64 place-items-center overflow-hidden rounded-xl border border-gray-100 bg-gradient-to-br from-blue-100 via-blue-50 to-slate-100 dark:border-slate-700 dark:from-blue-900/20 dark:via-blue-900/20 dark:to-slate-800">
         {course.imageUrl ? (
           <img src={course.imageUrl} alt={`Foto do curso ${course.name}`} className="size-full object-contain" />
         ) : (
-          <span className="grid place-items-center gap-1 text-amber-600 dark:text-amber-400">
+          <span className="grid place-items-center gap-1 text-blue-700 dark:text-blue-400">
             <Music2 size={34} aria-hidden="true" />
             <small className="font-bold">{course.level || "Curso"}</small>
           </span>

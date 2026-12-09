@@ -80,7 +80,7 @@ test("o perfil music-school não expõe Atendimento, CRM nem agentes de IA", () 
 });
 
 test("o app é mobile first com botões grandes, cores e uma janela por vez", () => {
-  for (const token of ["min-h-12", "min-h-14", "min-h-9", "tileGrid", "quickButton", "metricGrid", "amber-100", "amber-600"]) {
+  for (const token of ["min-h-12", "min-h-14", "min-h-9", "tileGrid", "quickButton", "metricGrid", "blue-100", "orange-100", "border-orange-300"]) {
     assert.ok(ui.includes(token), `token de design ausente: ${token}`);
   }
   assert.match(ui, /export function ActionTile/);

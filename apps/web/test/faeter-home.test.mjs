@@ -56,7 +56,7 @@ test("Faeter volta ao branding original Véxora: Lucide, cards schoolTw, sem gli
 });
 
 test("Hero fixo em todas as abas/módulos, foto cover 3:1, nome/subtítulo em texto sem logo", () => {
-  assert.match(page, /segmentProfile\?\.id === "school" \? <FaeterHero/);
+  assert.match(page, /<FaeterHero key=\{session\.tenant\.id\}[^>]*forceVisible=/);
   assert.match(hero, /data-testid="faeter-hero"/);
   assert.match(hero, /aspectRatio: "3 \/ 1"/);
   assert.match(hero, /object-cover object-center/);
@@ -65,4 +65,11 @@ test("Hero fixo em todas as abas/módulos, foto cover 3:1, nome/subtítulo em te
   assert.match(settings, /1920×640 px, proporção 3:1, JPG\/WebP/);
   assert.match(settings, /centro-direita/);
   assert.match(settings, /sem texto\/logo na foto|evite texto\/logo na foto/);
+});
+
+test("regressão: Hero configurado aparece na Visão geral e atualiza ao salvar", () => {
+  assert.match(hero, /if \(!forceVisible && !institution\?\.heroImageDataUrl\) return null/);
+  assert.match(hero, /vexora:organization-updated/);
+  assert.match(settings, /dispatchEvent\(new Event\("vexora:organization-updated"\)\)/);
+  assert.match(page, /forceVisible=\{segmentProfile\?\.id === "school" \|\| schoolProfile\}/);
 });

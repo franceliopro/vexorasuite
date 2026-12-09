@@ -417,20 +417,20 @@ export function SchoolExperience({
   // Escola acadêmica (acadêmica): poucos destinos claros — turmas/chamada,
   // alunos e mensalidades. Aula/Aulas/Matrículas separados só existem na
   // escola de aulas particulares (música).
-  const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string }> = academic
+  const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string; cardTone: string }> = academic
     ? [
-        { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
-        { id: "lesson", label: "Turmas", icon: BookOpen, tone: "bg-emerald-100 text-emerald-600" },
-        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-100 text-rose-600" },
-        { id: "finance", label: "Mensalidades", icon: Wallet, tone: "bg-violet-100 text-violet-600" },
+        { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-200 text-blue-700", cardTone: "border-blue-300 bg-blue-100 hover:border-blue-500" },
+        { id: "lesson", label: "Turmas", icon: BookOpen, tone: "bg-emerald-200 text-emerald-700", cardTone: "border-emerald-300 bg-emerald-100 hover:border-emerald-500" },
+        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-200 text-rose-700", cardTone: "border-rose-300 bg-rose-100 hover:border-rose-500" },
+        { id: "finance", label: "Mensalidades", icon: Wallet, tone: "bg-violet-200 text-violet-700", cardTone: "border-violet-300 bg-violet-100 hover:border-violet-500" },
       ]
     : [
-        { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
-        { id: "lesson", label: "Aula", icon: BookOpen, tone: "bg-amber-100 text-amber-600" },
-        { id: "history", label: "Aulas", icon: CalendarDays, tone: "bg-emerald-100 text-emerald-600" },
-        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-100 text-rose-600" },
-        { id: "finance", label: "Financeiro", icon: Wallet, tone: "bg-violet-100 text-violet-600" },
-        { id: "enrollments", label: "Matrículas", icon: Link2, tone: "bg-sky-100 text-sky-600" },
+        { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-200 text-blue-700", cardTone: "border-blue-300 bg-blue-100 hover:border-blue-500" },
+        { id: "lesson", label: "Aula", icon: BookOpen, tone: "bg-orange-200 text-orange-700", cardTone: "border-orange-300 bg-orange-100 hover:border-orange-500" },
+        { id: "history", label: "Aulas", icon: CalendarDays, tone: "bg-emerald-200 text-emerald-700", cardTone: "border-emerald-300 bg-emerald-100 hover:border-emerald-500" },
+        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-200 text-rose-700", cardTone: "border-rose-300 bg-rose-100 hover:border-rose-500" },
+        { id: "finance", label: "Financeiro", icon: Wallet, tone: "bg-violet-200 text-violet-700", cardTone: "border-violet-300 bg-violet-100 hover:border-violet-500" },
+        { id: "enrollments", label: "Matrículas", icon: Link2, tone: "bg-sky-200 text-sky-700", cardTone: "border-sky-300 bg-sky-100 hover:border-sky-500" },
       ];
 
   // Mesmo formato de cards/ícones Lucide do branding original Véxora nas
@@ -443,7 +443,7 @@ export function SchoolExperience({
           <button
             key={item.id}
             type="button"
-            className={tab === item.id ? schoolTw.navTileActive : schoolTw.navTile}
+            className={`${tab === item.id ? schoolTw.navTileActive : schoolTw.navTile} ${item.cardTone}`}
             onClick={() => { onTabChange(item.id); setSheet(null); }}
             aria-current={tab === item.id ? "page" : undefined}
             data-testid={`school-nav-tile-${item.id}`}

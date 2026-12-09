@@ -10,17 +10,31 @@ import { useEffect, useState } from "react";
  * Instituição (recomendado 1920×640 px, proporção 3:1, JPG/WebP).
  * Sem logo na interface: o logo editável continua só nos documentos.
  */
-export function FaeterHero({ companyName = "", compact = false }: { companyName?: string; compact?: boolean }) {
+export function FaeterHero({ companyName = "", compact = false, forceVisible = false }: { companyName?: string; compact?: boolean; forceVisible?: boolean }) {
   const [institution, setInstitution] = useState<{ name?: string; subtitle?: string; heroImageDataUrl?: string } | null>(null);
 
   useEffect(() => {
     let live = true;
-    fetch("/api/backend/auth/organization", { cache: "no-store" })
-      .then((response) => (response.ok ? response.json() : null))
-      .then((data) => { if (live && data) setInstitution(data); })
-      .catch(() => { /* mantém nome da empresa e fundo institucional */ });
-    return () => { live = false; };
+    const load = () => {
+      fetch("/api/backend/auth/organization", { cache: "no-store" })
+        .then((response) => (response.ok ? response.json() : null))
+        .then((data) => { if (live && data) setInstitution(data); })
+        .catch(() => { /* mantém nome da empresa e fundo institucional */ });
+    };
+    load();
+    // Salvar nas configurações atualiza o Hero sem recarregar a página.
+    window.addEventListener("vexora:organization-updated", load);
+    window.addEventListener("focus", load);
+    return () => {
+      live = false;
+      window.removeEventListener("vexora:organization-updated", load);
+      window.removeEventListener("focus", load);
+    };
   }, []);
+
+  // Hero aparece na Visão geral e em todas as abas da empresa vigente:
+  // sempre na escola acadêmica e em qualquer empresa que configurou a foto.
+  if (!forceVisible && !institution?.heroImageDataUrl) return null;
 
   const name = institution?.name || companyName || "Faculdade · EJA · Cursos teológicos";
   const subtitle = institution?.subtitle || "Faculdade · EJA · Cursos teológicos";

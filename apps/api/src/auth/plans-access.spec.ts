@@ -54,3 +54,10 @@ describe("módulos independentes por empresa", () => {
     expect(routeModules("/catalog", "GET")).toContain("CATALOG");
   });
 });
+
+describe("IA por empresa", () => {
+  it("só liga quando explicitamente habilitada", () => {
+    expect((entitlementsForModules(["AUTOMATION"], "vehicle-tracking", {}, false) as any).iaLimit).toBe(0);
+    expect((entitlementsForModules(["AUTOMATION"], "vehicle-tracking", {}, true) as any).iaLimit).toBeGreaterThan(0);
+  });
+});

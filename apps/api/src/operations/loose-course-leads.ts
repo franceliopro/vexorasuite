@@ -13,6 +13,7 @@ export type LooseCourseParticipation = {
   at: string;
   origin?: string;
   consent?: boolean;
+  completedAt?: string;
 };
 
 export type MainEnrollmentState = {
@@ -41,6 +42,7 @@ export function looseCourseParticipations(metadata: unknown): LooseCoursePartici
       at: typeof row.at === "string" ? row.at : "",
       ...(typeof row.origin === "string" && row.origin.trim() ? { origin: row.origin.trim() } : {}),
       ...(typeof row.consent === "boolean" ? { consent: row.consent } : {}),
+      ...(typeof row.completedAt === "string" && row.completedAt ? { completedAt: row.completedAt } : {}),
     }];
   });
 }
@@ -86,13 +88,20 @@ export function registerLooseCourseParticipation(
     (item) => item.courseName.toLocaleLowerCase("pt-BR") === courseName.toLocaleLowerCase("pt-BR")
       && (item.edition ?? "") === (edition ?? ""),
   );
-  const next = duplicate ? existing : [...existing, {
-    courseName,
-    ...(edition ? { edition } : {}),
-    at: participation.at ?? new Date().toISOString(),
-    ...(participation.origin ? { origin: participation.origin } : {}),
-    ...(typeof participation.consent === "boolean" ? { consent: participation.consent } : {}),
-  }];
+  // Re-registro da mesma edição atualiza conclusão/consentimento sem duplicar:
+  // é assim que a secretaria marca "concluiu" para o certificado em lote.
+  const next = duplicate
+    ? existing.map((item) => item.courseName.toLocaleLowerCase("pt-BR") === courseName.toLocaleLowerCase("pt-BR") && (item.edition ?? "") === (edition ?? "")
+      ? { ...item, ...(participation.completedAt ? { completedAt: participation.completedAt } : {}), ...(typeof participation.consent === "boolean" ? { consent: participation.consent } : {}) }
+      : item)
+    : [...existing, {
+      courseName,
+      ...(edition ? { edition } : {}),
+      at: participation.at ?? new Date().toISOString(),
+      ...(participation.origin ? { origin: participation.origin } : {}),
+      ...(typeof participation.consent === "boolean" ? { consent: participation.consent } : {}),
+      ...(participation.completedAt ? { completedAt: participation.completedAt } : {}),
+    }];
   return timeline(
     { ...meta, looseCourseParticipations: next, leadKind: "loose-course" },
     { type: "loose-course-participation", courseName, edition: edition ?? null, at: participation.at ?? new Date().toISOString() },

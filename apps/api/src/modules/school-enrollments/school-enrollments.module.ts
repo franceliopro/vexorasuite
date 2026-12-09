@@ -11,5 +11,6 @@ import { SchoolEnrollmentsService } from "./school-enrollments.service";
   imports: [AuthModule, JwtModule.register({}), PrismaModule, OperationsModule],
   controllers: [SchoolEnrollmentsController],
   providers: [SchoolEnrollmentsService],
+  exports: [SchoolEnrollmentsService],
 })
 export class SchoolEnrollmentsModule {}

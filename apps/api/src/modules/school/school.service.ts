@@ -43,6 +43,7 @@ import {
 import { COURSE_COVER_FOLDER, defaultCoverFileName, isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
 import { segmentIdFromIntegrations } from "../../operations/business-templates";
 import { lessonTitle, validateCollectiveAttendance } from "./faeter-cohorts";
+import { syncMainEnrollmentContact } from "./faeter-contact-sync";
 
 const YOUTUBE_IN_HTML = /https:\/\/(?:www\.)?(?:youtube\.com\/(?:watch\?v=|embed\/)|youtu\.be\/)[A-Za-z0-9_-]{6,20}/g;
 
@@ -320,6 +321,8 @@ export class SchoolService {
               asaasCustomerId: null, asaasSyncStatus: "PENDING", createdById: userId,
             },
           });
+          const enrollmentCourse = await tx.schoolCourse.findFirst({ where: { id: schoolClass.courseId, tenantId }, select: { name: true } });
+          await syncMainEnrollmentContact(tx, tenantId, student, enrollmentCourse?.name ?? "", "ACTIVE");
           await tx.schoolGuardian.updateMany({
             where: { tenantId, studentId },
             data: { isBillingClient: billingMode === "GUARDIAN" },
@@ -879,7 +882,7 @@ export class SchoolService {
         await this.lockTenant(tx, tenantId);
         const enrollment = await this.find(tx, "schoolEnrollment", { id: enrollmentKey, tenantId }, "Matrícula");
         if (enrollment.status === "DROPPED_OUT") return enrollment;
-        return tx.schoolEnrollment.update({
+        const updated = await tx.schoolEnrollment.update({
           where: { id: enrollment.id },
           data: {
             status: "DROPPED_OUT",
@@ -888,6 +891,8 @@ export class SchoolService {
             dropoutRecordedById: userId,
           },
         });
+        await this.syncAudience(tx, tenantId, enrollment, "DROPOUT");
+        return updated;
       });
     } catch (error) {
       this.rethrow(error);
@@ -904,14 +909,27 @@ export class SchoolService {
         await this.lockTenant(tx, tenantId);
         const enrollment = await this.find(tx, "schoolEnrollment", { id: enrollmentKey, tenantId }, "Matrícula");
         if (enrollment.status !== "DROPPED_OUT") throw new Error("Só matrícula evadida pode ser reativada por esta ação.");
-        return tx.schoolEnrollment.update({
+        const updated = await tx.schoolEnrollment.update({
           where: { id: enrollment.id },
           data: { status: "ACTIVE" },
         });
+        await this.syncAudience(tx, tenantId, enrollment, "ACTIVE");
+        return updated;
       });
     } catch (error) {
       this.rethrow(error);
     }
+  }
+
+  /** Desistência/reativação do Bacharel move o contato entre winback e aluno. */
+  private async syncAudience(tx: any, tenantId: string, enrollment: any, status: "ACTIVE" | "DROPOUT") {
+    const [student, schoolClass] = await Promise.all([
+      tx.schoolPerson.findFirst({ where: { id: enrollment.studentId, tenantId }, select: { name: true, email: true, phone: true } }),
+      tx.schoolClass.findFirst({ where: { id: enrollment.classId, tenantId }, select: { courseId: true } }),
+    ]);
+    if (!student || !schoolClass) return;
+    const course = await tx.schoolCourse.findFirst({ where: { id: schoolClass.courseId, tenantId }, select: { name: true } });
+    await syncMainEnrollmentContact(tx, tenantId, student, course?.name ?? "", status);
   }
 
   private async balanceFor(tx: any, tenantId: string, enrollmentId: string) {
@@ -1001,7 +1019,9 @@ export class SchoolService {
             asaasSyncStatus: "PENDING", createdById: userId,
           },
         });
-        return { ...row, className: cohort.name, studentName: student.name };
+        const course = await tx.schoolCourse.findFirst({ where: { id: cohort.courseId, tenantId }, select: { name: true } });
+        const linkedContactId = await syncMainEnrollmentContact(tx, tenantId, student, course?.name ?? "", "ACTIVE");
+        return { ...row, className: cohort.name, studentName: student.name, linkedContactId };
       });
     } catch (error) {
       this.rethrow(error);

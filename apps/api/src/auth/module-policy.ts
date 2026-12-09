@@ -115,6 +115,9 @@ export function routeModules(path: string, method: string): string[] {
   if (/^school-registry(?:\/|$)/.test(p)) return ["SCHOOL"];
   // Configuração de links/modelos de matrícula também exige SCHOOL e é tenant-scoped.
   if (/^school-enrollments(?:\/|$)/.test(p)) return ["SCHOOL"];
+  // Painel do professor e prova do aluno: mesmo módulo SCHOOL. Só o controle
+  // público da apresentação (pareamento por código) fica anônimo, acima.
+  if (/^school-(?:teacher|library)(?:\/|$)/.test(p)) return ["SCHOOL"];
   if (/^calendar|^google-calendar/.test(p)) return ["CALENDAR"];
   if (/^tasks(?:\/|$)/.test(p)) return ["TASKS"];
   // Geração de imagem por bloco já existia sob MARKETING antes do módulo SITES; manter a

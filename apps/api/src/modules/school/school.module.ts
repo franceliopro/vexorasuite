@@ -4,6 +4,7 @@ import { AuthModule } from "../../auth/auth.module";
 import { OperationsModule } from "../../operations/operations.module";
 import { PrismaModule } from "../../prisma/prisma.module";
 import { SchoolController } from "./school.controller";
+import { FaeterOpsController } from "./faeter-ops.controller";
 import { SchoolImageController } from "./school-image.controller";
 import { SchoolReadService } from "./school-read.service";
 import { SchoolService } from "./school.service";
@@ -13,7 +14,7 @@ import { SchoolTuitionBillingScheduler } from "./school-tuition-billing.schedule
 /** Rotas /api/school* exigem SCHOOL pela política de rotas. */
 @Module({
   imports: [AuthModule, JwtModule.register({}), PrismaModule, OperationsModule],
-  controllers: [SchoolController, SchoolImageController],
+  controllers: [SchoolController, SchoolImageController, FaeterOpsController],
   providers: [SchoolService, SchoolReadService, SchoolTuitionBillingService, SchoolTuitionBillingScheduler],
 })
 export class SchoolModule {}

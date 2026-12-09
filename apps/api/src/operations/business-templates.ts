@@ -109,6 +109,7 @@ const ACADEMIC_SCHOOL_PROFILE_OVERRIDES: Partial<SegmentProfile> = {
       { label: 'Professores', target: 'Professores', icon: 'users' },
       { label: 'Painel do professor', target: 'Painel do professor', icon: 'presentation' },
       { label: 'Prova da matéria', target: 'Prova da matéria', icon: 'file-text' },
+      { label: 'Área do aluno', target: 'Área do aluno', icon: 'book-open' },
     ] },
     { section: 'ATENDIMENTO', items: [
       { label: 'Secretaria', target: 'Atendimento', icon: 'messages' },

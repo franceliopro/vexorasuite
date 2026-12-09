@@ -15,7 +15,7 @@ import { accessiblePipeline, contactPipelineAccess } from "./crm-pipelines.contr
 import { bindContactIdentity } from "./contact-identity";
 import { nextCardPosition, parseCardPosition, placeCrmCard } from "./crm-card-position";
 import { applyLeadAttribution, buildLeadTimeline, leadIdentityKeys, nextLeadAction, normalizeEmail, normalizePhoneDigits } from "./lead-foundation";
-import { campaignEligible, dropoutMainCourse, enrollMainCourse, leadAudience, prospectSegment, registerLooseCourseParticipation, setCampaignOptOut } from "./loose-course-leads";
+import { campaignEligible, dropoutMainCourse, enrollMainCourse, leadAudience, looseCourseParticipations, mainEnrollment, prospectSegment, registerLooseCourseParticipation, setCampaignOptOut } from "./loose-course-leads";
 
 const CRM_STAGES = ["new", "qualification", "proposal"] as const;
 type CrmStage = (typeof CRM_STAGES)[number];
@@ -196,6 +196,7 @@ export class ContactsController {
         edition: typeof input?.edition === "string" ? input.edition : undefined,
         origin: typeof input?.origin === "string" ? input.origin : undefined,
         consent: typeof input?.consent === "boolean" ? input.consent : undefined,
+        completedAt: input?.completed === true ? new Date().toISOString() : undefined,
       }) as Prisma.InputJsonObject);
     return { contact, audience: leadAudience(contact.metadata) };
   }
@@ -222,7 +223,7 @@ export class ContactsController {
     const selected = audience === "winback"
       ? contacts.filter((contact) => campaignEligible(contact.metadata, "winback"))
       : course ? prospectSegment(contacts, course, edition) : contacts.filter((contact) => campaignEligible(contact.metadata, "prospect"));
-    return { audience: audience === "winback" ? "winback" : "prospect", course: course ?? null, total: selected.length, contacts: selected.map(({ metadata: _metadata, ...contact }) => contact) };
+    return { audience: audience === "winback" ? "winback" : "prospect", course: course ?? null, total: selected.length, contacts: selected.map(({ metadata, ...contact }) => ({ ...contact, participations: looseCourseParticipations(metadata), mainEnrollment: mainEnrollment(metadata) })) };
   }
 
   @Get("brand-settings")

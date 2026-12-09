@@ -39,8 +39,8 @@ export class PublicApiController {
   async createToken(@Req() req: AuthenticatedRequest, @Body() body: any) {
     this.admin(req);
     const name = cleanName(body?.name);
-    const scopes = Array.isArray(body?.scopes)
-      ? [...new Set(body.scopes.filter((x: unknown) => x === "read" || x === "write"))]
+    const scopes: string[] = Array.isArray(body?.scopes)
+      ? [...new Set((body.scopes as unknown[]).filter((x): x is string => x === "read" || x === "write"))]
       : ["read"];
     if (!scopes.length) throw new BadRequestException("Informe ao menos um escopo: read ou write.");
     const expiresAt = body?.expiresAt ? new Date(body.expiresAt) : null;

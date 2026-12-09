@@ -126,6 +126,7 @@ model Tenant {
   zernioProfiles       ZernioProfile[]
   zernioOAuthAttempts  ZernioOAuthAttempt[]
   workTasks            WorkTask[]
+  appointments         Appointment[]
   calendarAssignments  CalendarAssignment[]
   creativeReferences   CreativeReference[]
   publicApiTokens      PublicApiToken[]
@@ -186,6 +187,7 @@ model Tenant {
   instagramConversations InstagramConversation[]
   reviewAudits         ReviewAudit[]
   creatives            Creative[]
+  browserTasks         BrowserTask[]
   aiActionProposals    AiActionProposal[]
 
   @@map("tenants")
@@ -213,9 +215,13 @@ model User {
   departmentMemberships      DepartmentMember[]
   conversationParticipations ConversationParticipant[]
   assignedWorkTasks          WorkTask[]                @relation("WorkTaskAssignee")
+  assignedAppointments       Appointment[]             @relation("AppointmentAssignee")
+  createdAppointments        Appointment[]             @relation("AppointmentCreator")
   createdWorkTasks           WorkTask[]                @relation("WorkTaskCreator")
   passwordResetTokens        PasswordResetToken[]
   refreshTokens              RefreshToken[]
+  createdBrowserTasks        BrowserTask[] @relation("BrowserTaskCreator")
+  approvedBrowserTasks       BrowserTask[] @relation("BrowserTaskApprover")
   authoredAiActionProposals  AiActionProposal[]            @relation("AiActionProposalAuthor")
   decidedAiActionProposals   AiActionProposal[]            @relation("AiActionProposalApprover")
 
@@ -258,6 +264,7 @@ model Contact {
   updatedAt        DateTime            @updatedAt @map("updated_at")
   tenant           Tenant              @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   conversations    Conversation[]
+  appointments     Appointment[]
   documentFormLinks DocumentFormLink[]
   identities       ContactIdentity[]
   authorizedPeople AuthorizedContact[]
@@ -324,6 +331,7 @@ model Conversation {
   serviceProtocol     ServiceProtocol?
   supportContext      Json                      @default("{}") @map("support_context")
   supportRequests     SupportRequest[]
+  appointments        Appointment[]
 
   @@index([tenantId, status, lastMessageAt])
   @@index([tenantId, contactId])
@@ -372,6 +380,7 @@ model Department {
   updatedAt            DateTime           @updatedAt @map("updated_at")
   tenant               Tenant             @relation(fields: [tenantId], references: [id], onDelete: Cascade)
   conversations        Conversation[]
+  appointments         Appointment[]
   members              DepartmentMember[]
   trackDevices         TrackDevice[]
   supportRequests      SupportRequest[]
@@ -683,6 +692,54 @@ model CalendarAssignment {
   @@index([tenantId, userId])
   @@index([tenantId, departmentId])
   @@map("calendar_assignments")
+}
+
+/// Compromisso local da empresa (agenda própria, independente do Google Calendar).
+/// O lembrete é persistente: `reminderAt` + `reminderSentAt`/`reminderTaskId` tornam a
+/// geração da tarefa idempotente; cancelar/concluir/faltar encerra o lembrete e, quando
+/// `followUpEnabled`, gera uma única tarefa de follow-up (`followUpTaskId`).
+model Appointment {
+  id                    String    @id @default(uuid()) @db.Uuid
+  tenantId              String    @map("tenant_id") @db.Uuid
+  contactId             String?   @map("contact_id") @db.Uuid
+  conversationId        String?   @map("conversation_id") @db.Uuid
+  departmentId          String?   @map("department_id") @db.Uuid
+  assigneeId            String?   @map("assignee_id") @db.Uuid
+  createdById           String    @map("created_by_id") @db.Uuid
+  title                 String
+  description           String    @default("")
+  location              String?
+  /// SCHEDULED | CONFIRMED | COMPLETED | CANCELLED | NO_SHOW
+  status                String    @default("SCHEDULED")
+  /// MANUAL | INBOX | SITE_FORM | CHATBOT | API (texto livre normalizado, sem enum rígido)
+  source                String    @default("MANUAL")
+  startsAt              DateTime  @map("starts_at")
+  endsAt                DateTime  @map("ends_at")
+  reminderMinutesBefore Int?      @map("reminder_minutes_before")
+  reminderAt            DateTime? @map("reminder_at")
+  reminderSentAt        DateTime? @map("reminder_sent_at")
+  reminderTaskId        String?   @map("reminder_task_id") @db.Uuid
+  followUpEnabled       Boolean   @default(true) @map("follow_up_enabled")
+  followUpTaskId        String?   @map("follow_up_task_id") @db.Uuid
+  completedAt           DateTime? @map("completed_at")
+  cancelledAt           DateTime? @map("cancelled_at")
+  noShowAt              DateTime? @map("no_show_at")
+  metadata              Json      @default("{}")
+  createdAt             DateTime  @default(now()) @map("created_at")
+  updatedAt             DateTime  @updatedAt @map("updated_at")
+  tenant                Tenant        @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  contact               Contact?      @relation(fields: [contactId], references: [id], onDelete: SetNull)
+  conversation          Conversation? @relation(fields: [conversationId], references: [id], onDelete: SetNull)
+  department            Department?   @relation(fields: [departmentId], references: [id], onDelete: SetNull)
+  assignee              User?         @relation("AppointmentAssignee", fields: [assigneeId], references: [id], onDelete: SetNull)
+  creator               User          @relation("AppointmentCreator", fields: [createdById], references: [id])
+
+  @@index([tenantId, startsAt])
+  @@index([tenantId, status, startsAt])
+  @@index([tenantId, contactId, startsAt])
+  @@index([tenantId, assigneeId, startsAt])
+  @@index([status, reminderAt])
+  @@map("appointments")
 }
 
 model AuthorizedContact {
@@ -3311,6 +3368,47 @@ model SchoolExamAttempt {
   @@unique([examId, studentId])
   @@index([tenantId, studentId])
   @@map("school_exam_attempts")
+}
+
+enum BrowserTaskStatus {
+  QUEUED
+  RUNNING
+  WAITING_APPROVAL
+  DONE
+  FAILED
+  CANCELLED
+}
+
+/// Fila do agente de navegador somente-leitura (isolado por empresa).
+/// O worker nunca submete formulário, faz login, resolve CAPTCHA nem compra/publica:
+/// ao detectar essa barreira, para em WAITING_APPROVAL com evidência.
+model BrowserTask {
+  id           String            @id @default(uuid()) @db.Uuid
+  tenantId     String            @map("tenant_id") @db.Uuid
+  createdById  String            @map("created_by_id") @db.Uuid
+  objective    String
+  url          String
+  status       BrowserTaskStatus @default(QUEUED)
+  result       Json?
+  evidence     Json?
+  error        String?
+  approvedById String?           @map("approved_by_id") @db.Uuid
+  approvedAt   DateTime?         @map("approved_at")
+  approvalNote String?           @map("approval_note")
+  attempts     Int               @default(0)
+  lockedBy     String?           @map("locked_by")
+  lockedAt     DateTime?         @map("locked_at")
+  startedAt    DateTime?         @map("started_at")
+  finishedAt   DateTime?         @map("finished_at")
+  createdAt    DateTime          @default(now()) @map("created_at")
+  updatedAt    DateTime          @updatedAt @map("updated_at")
+  tenant       Tenant            @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  createdBy    User              @relation("BrowserTaskCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  approvedBy   User?             @relation("BrowserTaskApprover", fields: [approvedById], references: [id], onDelete: SetNull)
+
+  @@index([tenantId, createdAt])
+  @@index([status, createdAt])
+  @@map("browser_tasks")
 }
 
 model SchoolDocumentIssuance {

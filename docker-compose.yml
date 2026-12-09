@@ -266,7 +266,9 @@ services:
     cpus: 0.25
 
   searxng:
-    image: docker.io/searxng/searxng:latest
+    # Pin verificável (tag datada + digest do índice OCI). Atualizar só
+    # trocando tag E digest juntos e rodando o smoke infra/searxng/smoke.py.
+    image: docker.io/searxng/searxng:2026.12.6-fb4f59582@sha256:64f0f6704d451030105159e37ed0fc68facbdddfd94bed09efefaf63ea99353a
     restart: unless-stopped
     entrypoint: ["/bin/sh", "/opt/vexora/start.sh"]
     environment:
@@ -299,6 +301,9 @@ services:
       - postgres_data:/var/lib/postgresql/data
     expose:
       - "5432"
+    networks:
+      - default
+      - browser
     healthcheck:
       test: ["CMD-SHELL", "pg_isready -U ${POSTGRES_USER:-vexora} -d ${POSTGRES_DB:-vexorasuite}"]
       interval: 10s
@@ -361,6 +366,40 @@ services:
       - "3000"
     volumes:
       - waha_sessions:/app/.sessions
+
+
+  # Agente de navegador somente-leitura: sem porta, env mínima, rede própria
+  # (só Postgres + egress HTTPS público; interceptação aborta qualquer não-GET).
+  browser-worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.browser-worker
+    restart: unless-stopped
+    environment:
+      NODE_ENV: production
+      DATABASE_URL: postgresql://${POSTGRES_USER:-vexora}:${POSTGRES_PASSWORD:?Configure POSTGRES_PASSWORD no Dokploy}@postgres:5432/${POSTGRES_DB:-vexorasuite}
+      BROWSER_WORKER_INTERVAL_MS: ${BROWSER_WORKER_INTERVAL_MS:-3000}
+      WORKER_HEARTBEAT_FILE: /tmp/vexora-worker-heartbeat
+    networks:
+      - browser
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp
+    depends_on:
+      migration:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "node", "-e", "const fs=require('node:fs');const p=process.env.WORKER_HEARTBEAT_FILE;try{const age=Date.now()-fs.statSync(p).mtimeMs;process.exit(Number.isFinite(age)&&age>=0&&age<=60000?0:1)}catch{process.exit(1)}"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      start_period: 30s
+
+networks:
+  browser:
 
 volumes:
   searxng_config:

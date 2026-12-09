@@ -104,6 +104,57 @@ function allowedFields(block: FormNode): string[] {
   return [...new Set(raw.map(normalizeField).filter(Boolean))].slice(0, 20);
 }
 
+/**
+ * Destino de roteamento do formulário (`SiteForm.targets`).
+ * Formato gravado: [{ kind: "DEPARTMENT", departmentId } | { kind: "USER", userId }].
+ * A origem declarada é o bloco do SiteDocument (`props.targets`, ou os atalhos
+ * `props.departmentId` / `props.assigneeId`); a configuração autenticada
+ * (`PUT sites/:siteId/forms/:blockId/targets`) grava o mesmo formato. Na submissão
+ * os targets são relidos e validados dentro da empresa — destino removido/inativo
+ * é ignorado e a captação segue para a entrada geral, nunca quebra.
+ */
+export type SiteFormTarget =
+  | { kind: "DEPARTMENT"; departmentId: string }
+  | { kind: "USER"; userId: string };
+
+const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+export function normalizeTargets(raw: unknown): SiteFormTarget[] {
+  const items: unknown[] = Array.isArray(raw) ? raw : isRecord(raw) ? [raw] : [];
+  const targets: SiteFormTarget[] = [];
+  const seen = new Set<string>();
+  for (const item of items) {
+    if (!isRecord(item)) continue;
+    const kind = String(item.kind ?? item.type ?? "").trim().toUpperCase();
+    const departmentId = typeof item.departmentId === "string" ? item.departmentId.trim() : "";
+    const userId = typeof item.userId === "string" ? item.userId.trim() : "";
+    let target: SiteFormTarget | null = null;
+    if ((kind === "DEPARTMENT" || (!kind && departmentId)) && UUID_RE.test(departmentId)) {
+      target = { kind: "DEPARTMENT", departmentId };
+    } else if ((kind === "USER" || kind === "ASSIGNEE" || (!kind && userId)) && UUID_RE.test(userId)) {
+      target = { kind: "USER", userId };
+    }
+    if (!target) continue;
+    const key = target.kind === "DEPARTMENT" ? `D:${target.departmentId}` : `U:${target.userId}`;
+    if (seen.has(key)) continue;
+    seen.add(key);
+    targets.push(target);
+    if (targets.length >= 5) break;
+  }
+  return targets;
+}
+
+/** Targets declarados no bloco do documento publicado (props.targets/departmentId/assigneeId). */
+export function declaredTargets(block: FormNode): SiteFormTarget[] {
+  const props = block.props && typeof block.props === "object" ? (block.props as AnyRecord) : {};
+  const fromList = normalizeTargets(props.targets);
+  if (fromList.length) return fromList;
+  return normalizeTargets([
+    ...(typeof props.departmentId === "string" ? [{ kind: "DEPARTMENT", departmentId: props.departmentId }] : []),
+    ...(typeof props.assigneeId === "string" ? [{ kind: "USER", userId: props.assigneeId }] : []),
+  ]);
+}
+
 function cleanValues(input: unknown, allowed: string[]): AnyRecord {
   if (!input || typeof input !== "object" || Array.isArray(input)) {
     throw new BadRequestException("Preencha os campos do formulário.");
@@ -170,10 +221,15 @@ export class SiteFormsService {
 
     const fields = allowedFields(block);
     const values = cleanValues(input?.values, fields);
+    const declared = declaredTargets(block);
     const formId = formUuid(`${siteId}:${blockId}`);
     const lead = leadOf(values);
 
     const submission = await this.prisma.$transaction(async (tx) => {
+      // Targets reais: o que o bloco declara tem precedência e é gravado; sem
+      // declaração no bloco, preserva o que foi configurado na Véxora (PUT targets).
+      const existingForm = await tx.siteForm.findUnique({ where: { id: formId }, select: { targets: true } });
+      const targets = declared.length ? declared : normalizeTargets(existingForm?.targets);
       await tx.siteForm.upsert({
         where: { id: formId },
         create: {
@@ -181,10 +237,34 @@ export class SiteFormsService {
           siteId,
           name: `form:${blockId}`,
           fields: fields as Prisma.InputJsonValue,
-          targets: [] as Prisma.InputJsonValue,
+          targets: targets as unknown as Prisma.InputJsonValue,
         },
-        update: { fields: fields as Prisma.InputJsonValue, isActive: true },
+        update: {
+          fields: fields as Prisma.InputJsonValue,
+          isActive: true,
+          ...(declared.length ? { targets: targets as unknown as Prisma.InputJsonValue } : {}),
+        },
       });
+      // Roteamento: primeiro departamento ativo e primeiro atendente membro da
+      // empresa; destino inválido/removido é ignorado (entrada geral).
+      let routedDepartmentId: string | null = null;
+      let routedAssigneeId: string | null = null;
+      for (const target of targets) {
+        if (target.kind === "DEPARTMENT" && !routedDepartmentId) {
+          const department = await tx.department.findFirst({
+            where: { id: target.departmentId, tenantId: site.tenantId, isActive: true },
+            select: { id: true },
+          });
+          if (department) routedDepartmentId = department.id;
+        }
+        if (target.kind === "USER" && !routedAssigneeId) {
+          const membership = await tx.membership.findFirst({
+            where: { tenantId: site.tenantId, userId: target.userId, isActive: true },
+            select: { userId: true },
+          });
+          if (membership) routedAssigneeId = membership.userId;
+        }
+      }
       const row = await tx.siteFormSubmission.create({
         data: { formId, siteId, pageSlug: located.pageSlug, values: values as Prisma.InputJsonValue },
       });
@@ -240,11 +320,20 @@ export class SiteFormsService {
           data: {
             tenantId: site.tenantId, contactId: contact.id, channel: "WEBCHAT", status: "OPEN",
             handlingMode: "HUMAN", subject: `Formulário do site ${site.name}`.slice(0, 160),
+            departmentId: routedDepartmentId, assigneeId: routedAssigneeId,
             lastMessageAt: new Date(),
           },
         });
       } else {
-        await tx.conversation.update({ where: { id: conversation.id }, data: { lastMessageAt: new Date() } });
+        // Conversa existente: só preenche destino vazio, nunca rouba de quem já atende.
+        await tx.conversation.update({
+          where: { id: conversation.id },
+          data: {
+            lastMessageAt: new Date(),
+            ...(routedDepartmentId && !conversation.departmentId ? { departmentId: routedDepartmentId } : {}),
+            ...(routedAssigneeId && !conversation.assigneeId ? { assigneeId: routedAssigneeId } : {}),
+          },
+        });
       }
       const summary = Object.entries(values).map(([k, v]) => `${k}: ${String(v)}`).join("\n").slice(0, 4000);
       await tx.message.create({
@@ -261,13 +350,88 @@ export class SiteFormsService {
           action: "site.form.submitted",
           entityType: "site_form",
           entityId: formId,
-          details: { siteId, blockId, fieldCount: Object.keys(values).length, contactId: contact.id, conversationId: conversation.id, deduplicated: Boolean(existing) } as Prisma.InputJsonValue,
+          details: { siteId, blockId, fieldCount: Object.keys(values).length, contactId: contact.id, conversationId: conversation.id, deduplicated: Boolean(existing), targets, routedDepartmentId, routedAssigneeId } as unknown as Prisma.InputJsonValue,
         },
       });
       return row;
     });
 
     return { ok: true, id: submission.id, message: "Mensagem enviada. Obrigado pelo contato!" };
+  }
+
+  /**
+   * Configuração autenticada dos destinos de um formulário do site.
+   * Valida site da empresa, bloco existente no documento e cada destino dentro
+   * da empresa antes de gravar em `SiteForm.targets`.
+   */
+  async setTargets(siteId: string, tenantId: string, blockId: string, rawTargets: unknown, userId?: string) {
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(blockId)) throw new BadRequestException("Formulário inválido.");
+    const site = await this.prisma.site.findFirst({ where: { id: siteId, tenantId }, select: { id: true } });
+    if (!site) throw new NotFoundException("Site não encontrado");
+    const doc = await this.prisma.siteDocument.findUnique({ where: { siteId }, select: { document: true } });
+    const located = findFormBlockInDocument(doc?.document, blockId);
+    if (!located) throw new NotFoundException("Formulário não encontrado neste site.");
+    const targets = normalizeTargets(rawTargets);
+    if (Array.isArray(rawTargets) && rawTargets.length && !targets.length) {
+      throw new BadRequestException("Informe destinos válidos (departamento ou atendente).");
+    }
+    for (const target of targets) {
+      if (target.kind === "DEPARTMENT") {
+        const department = await this.prisma.department.findFirst({
+          where: { id: target.departmentId, tenantId, isActive: true },
+          select: { id: true },
+        });
+        if (!department) throw new BadRequestException("Departamento de destino não encontrado nesta empresa.");
+      } else {
+        const membership = await this.prisma.membership.findFirst({
+          where: { tenantId, userId: target.userId, isActive: true },
+          select: { id: true },
+        });
+        if (!membership) throw new BadRequestException("Atendente de destino não pertence a esta empresa.");
+      }
+    }
+    const formId = formUuid(`${siteId}:${blockId}`);
+    const fields = allowedFields(located.block);
+    const form = await this.prisma.$transaction(async (tx) => {
+      const saved = await tx.siteForm.upsert({
+        where: { id: formId },
+        create: {
+          id: formId,
+          siteId,
+          name: `form:${blockId}`,
+          fields: fields as Prisma.InputJsonValue,
+          targets: targets as unknown as Prisma.InputJsonValue,
+        },
+        update: { targets: targets as unknown as Prisma.InputJsonValue, isActive: true },
+        select: { id: true, name: true, targets: true },
+      });
+      await tx.auditLog.create({
+        data: {
+          tenantId,
+          userId: userId ?? null,
+          action: "site.form.targets_updated",
+          entityType: "site_form",
+          entityId: formId,
+          details: { siteId, blockId, targets } as unknown as Prisma.InputJsonValue,
+        },
+      });
+      return saved;
+    });
+    return { ok: true, formId: form.id, blockId, targets: normalizeTargets(form.targets) };
+  }
+
+  /** Destinos atuais: gravados em SiteForm, ou os declarados no bloco se ainda não gravados. */
+  async getTargets(siteId: string, tenantId: string, blockId: string) {
+    if (!/^[a-zA-Z0-9_-]{1,80}$/.test(blockId)) throw new BadRequestException("Formulário inválido.");
+    const site = await this.prisma.site.findFirst({ where: { id: siteId, tenantId }, select: { id: true } });
+    if (!site) throw new NotFoundException("Site não encontrado");
+    const doc = await this.prisma.siteDocument.findUnique({ where: { siteId }, select: { document: true } });
+    const located = findFormBlockInDocument(doc?.document, blockId);
+    if (!located) throw new NotFoundException("Formulário não encontrado neste site.");
+    const formId = formUuid(`${siteId}:${blockId}`);
+    const form = await this.prisma.siteForm.findUnique({ where: { id: formId }, select: { targets: true } });
+    const stored = normalizeTargets(form?.targets);
+    return { formId, blockId, targets: stored.length ? stored : declaredTargets(located.block) };
   }
 
   async list(siteId: string, tenantId: string, limit: number) {

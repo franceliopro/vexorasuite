@@ -25,9 +25,11 @@ import { SchoolModule } from "./modules/school/school.module";
 import { SchoolEnrollmentsModule } from "./modules/school-enrollments/school-enrollments.module";
 import { SchoolRegistryModule } from "./modules/school-registry/school-registry.module";
 import { SchoolLibraryModule } from "./modules/school-library/school-library.module";
+import { BrowserAgentModule } from "./modules/browser-agent/browser-agent.module";
+import { AppointmentsModule } from "./modules/appointments/appointments.module";
 
 @Module({
-  imports: [PrismaModule, AuthModule, OperationsModule, AiModule, TrafficModule, CommunicationsModule, MailModule, SitesModule, SitesImportModule, SitesDeployModule, SiteEditorModule, SiteFormsModule, SiteHubModule, CreativeBriefsModule, VexoraStudioModule, PresenceModule, MusicSchoolModule, SchoolModule, SchoolEnrollmentsModule, SchoolRegistryModule, SchoolLibraryModule],
+  imports: [PrismaModule, AuthModule, OperationsModule, AiModule, TrafficModule, CommunicationsModule, MailModule, SitesModule, SitesImportModule, SitesDeployModule, SiteEditorModule, SiteFormsModule, SiteHubModule, CreativeBriefsModule, VexoraStudioModule, PresenceModule, MusicSchoolModule, SchoolModule, SchoolEnrollmentsModule, SchoolRegistryModule, SchoolLibraryModule, AppointmentsModule, BrowserAgentModule],
   controllers: [HealthController],
   providers: [
     RateLimitService,

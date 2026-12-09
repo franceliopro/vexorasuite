@@ -1,0 +1,25 @@
+# Browser-worker isolado: imagem Playwright pinada (Chromium + deps do SO).
+# A versão da imagem DEVE acompanhar playwright-core em apps/api/package.json.
+FROM mcr.microsoft.com/playwright:v1.51.0-jammy AS base
+WORKDIR /workspace
+
+FROM base AS dependencies
+RUN npm install --global pnpm@12.22.0
+COPY package.json pnpm-workspace.yaml tsconfig.base.json ./
+COPY apps/api/package.json ./apps/api/package.json
+RUN pnpm install --no-frozen-lockfile
+
+FROM dependencies AS build
+COPY apps/api ./apps/api
+RUN pnpm --filter @vexorasuite/api build
+
+FROM base AS runtime
+ENV NODE_ENV=production
+WORKDIR /workspace/apps/api
+COPY --from=build --chown=pwuser:pwuser /workspace/node_modules /workspace/node_modules
+COPY --from=build --chown=pwuser:pwuser /workspace/apps/api/node_modules ./node_modules
+COPY --from=build --chown=pwuser:pwuser /workspace/apps/api/dist ./dist
+COPY --from=build --chown=pwuser:pwuser /workspace/apps/api/package.json ./package.json
+# Sem porta exposta: o processo só consome a fila no Postgres e navega (GET).
+USER pwuser
+CMD ["node", "dist/browser-worker.js"]

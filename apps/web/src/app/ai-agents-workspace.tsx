@@ -22,8 +22,10 @@ import {
   RefreshCw,
   Link2,
   Plug,
+  Globe,
 } from "lucide-react";
 import { PlatformIcon } from "./platform-icon";
+import { BrowserTasksPanel } from "./browser-tasks-panel";
 import { applyPhoneMask } from "../hooks/useGlobalPhoneMask";
 
 type KnowledgeDocument = { id: string; name: string; content: string };
@@ -188,7 +190,7 @@ export function AiAgentsWorkspace() {
   const [configAvailable,setConfigAvailable] = useState(false);
   const [saving, setSaving] = useState(false);
   const [tab, setTab] = useState("Perfil");
-  const [workspaceTab,setWorkspaceTab]=useState<"Agentes"|"Assistentes"|"Conexões de IA"|"Configurações de IA"|"Testar">("Agentes");
+  const [workspaceTab,setWorkspaceTab]=useState<"Agentes"|"Assistentes"|"Conexões de IA"|"Configurações de IA"|"Navegador"|"Testar">("Agentes");
   const [engineStatus,setEngineStatus]=useState<EngineStatus|null>(null);
   type InboxOption = { id:string; name:string; provider?:string; platform?:string; accountName?:string; handle?:string; status?:string };
   const [inboxes,setInboxes]=useState<InboxOption[]>([]);
@@ -380,6 +382,7 @@ export function AiAgentsWorkspace() {
         { name: "Assistentes", icon: Sparkles },
         { name: "Conexões de IA", icon: Plug },
         { name: "Configurações de IA", icon: Cpu },
+        { name: "Navegador", icon: Globe },
         { name: "Testar", icon: Zap },
       ] as const).map(({ name: item, icon: Icon }) => {
         const tabId="ai-workspace-tab-"+item.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -676,6 +679,7 @@ export function AiAgentsWorkspace() {
       </section>
     </div>}
 
+    {workspaceTab==="Navegador"&&<BrowserTasksPanel />}
     {workspaceTab==="Testar"&&<section className={adminCardTw} style={{marginTop:16}}>
       <h2><Sparkles size={19}/> Teste privado do agente</h2>
       <p className={adminNoteTw}>Converse com o modelo configurado, revise a resposta e teste a voz. A prévia não altera conversas nem envia mensagens a clientes. Os testes de texto e áudio usam o limite diário de IA.</p>

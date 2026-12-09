@@ -119,6 +119,8 @@ export function routeModules(path: string, method: string): string[] {
   // público da apresentação (pareamento por código) fica anônimo, acima.
   if (/^school-(?:teacher|library)(?:\/|$)/.test(p)) return ["SCHOOL"];
   if (/^calendar|^google-calendar/.test(p)) return ["CALENDAR"];
+  // Agenda local (Appointment) usa o mesmo módulo da agenda Google.
+  if (/^appointments(?:\/|$)/.test(p)) return ["CALENDAR"];
   if (/^tasks(?:\/|$)/.test(p)) return ["TASKS"];
   // Geração de imagem por bloco já existia sob MARKETING antes do módulo SITES; manter a
   // alternativa evita quebrar empresas que já usam esse endpoint.

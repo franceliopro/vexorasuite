@@ -2,8 +2,8 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
-  AlertTriangle, ArrowDown, ArrowUp, FileUp, GripVertical, Heading1, ListPlus,
-  PenLine, Plus, Trash2, Type,
+  AlertTriangle, ArrowDown, ArrowLeft, ArrowRight, ArrowUp, FileUp, GripVertical, Heading1, ListPlus,
+  PenLine, Plus, Trash2, Type, X,
 } from "lucide-react";
 import {
   VARIABLE_CATALOG, VARIABLE_GROUPS, appendVariable, blocksToBody, exampleValues,
@@ -277,6 +277,42 @@ export function ContractBuilder({
               <span className={hintTw}>Use dados como {"{{empresa_nome}}"} e {"{{empresa_endereco}}"}.</span>
             </label>
             <div className="grid content-start gap-2">
+              <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-500">Cores e dados do cabeçalho</strong>
+              <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-600">
+                <label className="flex items-center gap-1">Fundo <input type="color" aria-label="Cor de fundo do cabeçalho" className="h-7 w-9 cursor-pointer rounded border border-slate-200" value={header.backgroundColor || "#162a45"} onChange={(e) => updateHeader({ backgroundColor: e.target.value })} /></label>
+                <label className="flex items-center gap-1">Texto <input type="color" aria-label="Cor do texto do cabeçalho" className="h-7 w-9 cursor-pointer rounded border border-slate-200" value={header.textColor || "#ffffff"} onChange={(e) => updateHeader({ textColor: e.target.value })} /></label>
+                <label className="flex items-center gap-1">Detalhe <input type="color" aria-label="Cor de detalhe do cabeçalho" className="h-7 w-9 cursor-pointer rounded border border-slate-200" value={header.accentColor || "#c59b27"} onChange={(e) => updateHeader({ accentColor: e.target.value })} /></label>
+                <button type="button" className={smallBtnTw} onClick={() => updateHeader({ backgroundColor: "", textColor: "", accentColor: "" })}>Voltar à cor da empresa</button>
+              </div>
+              <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs font-bold text-slate-700">
+                {([["showLogo", "Logo"], ["showName", "Nome"], ["showSubtitle", "Subtítulo"], ["showContacts", "Contatos"], ["showAddress", "Endereço"]] as const).map(([key, label]) => (
+                  <label key={key} className="inline-flex items-center gap-1.5">
+                    <input type="checkbox" checked={header[key] !== false} onChange={(e) => updateHeader({ [key]: e.target.checked })} /> {label}
+                  </label>
+                ))}
+              </div>
+              <div className="flex flex-wrap items-center gap-3 text-xs font-bold text-slate-600">
+                <label className="flex items-center gap-1">Logo
+                  <select className="rounded-md border border-slate-200 px-1.5 py-1" value={header.logoAlign ?? "left"} onChange={(e) => updateHeader({ logoAlign: e.target.value as DocumentHeader["logoAlign"] })}>
+                    <option value="left">à esquerda</option><option value="center">no centro</option><option value="right">à direita</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-1">Texto
+                  <select className="rounded-md border border-slate-200 px-1.5 py-1" value={header.textAlign ?? "left"} onChange={(e) => updateHeader({ textAlign: e.target.value as DocumentHeader["textAlign"] })}>
+                    <option value="left">à esquerda</option><option value="center">no centro</option><option value="right">à direita</option>
+                  </select>
+                </label>
+                <label className="flex items-center gap-1">Fonte {header.fontScale ?? 100}%
+                  <input type="range" min={80} max={140} value={header.fontScale ?? 100} onChange={(e) => updateHeader({ fontScale: Number(e.target.value) })} />
+                </label>
+              </div>
+              <div className="flex flex-wrap gap-1">
+                <button type="button" className={smallBtnTw} onClick={() => updateHeader({ companyText: applyRich(header.companyText, "bold") })}><strong>N</strong> nos dados</button>
+                <button type="button" className={smallBtnTw} onClick={() => updateHeader({ companyText: applyRich(header.companyText, "italic") })}><em>I</em> nos dados</button>
+                <button type="button" className={smallBtnTw} onClick={() => updateHeader({ companyText: applyRich(header.companyText, "underline") })}><u>S</u> nos dados</button>
+              </div>
+            </div>
+            <div className="grid content-start gap-2">
               <strong className="text-xs font-extrabold uppercase tracking-wide text-slate-500">3ª coluna · Número</strong>
               <label className="inline-flex items-center gap-1.5 text-xs font-bold text-slate-700">
                 <input type="checkbox" checked={header.showNumber} onChange={(event) => updateHeader({ showNumber: event.target.checked })} />
@@ -360,11 +396,11 @@ export function ContractBuilder({
                     <span key={`${row}-${segment}`} className="flex items-center gap-0.5 rounded-md border border-slate-200 px-1 py-0.5 text-xs text-slate-500">
                       Coluna {segment + 1}
                       <span className="flex h-2 w-10 overflow-hidden rounded bg-slate-100" aria-hidden="true"><span className="bg-blue-500" style={{ width: `${Math.min(100, (width / 12) * 100)}%` }} /></span>
-                      <button type="button" className={smallBtnTw} aria-label={`Mover coluna ${segment + 1} para a esquerda`} onClick={() => updateBlock(block.id, { text: moveSegment(block.text, row, segment, -1) })}>←</button>
-                      <button type="button" className={smallBtnTw} aria-label={`Mover coluna ${segment + 1} para a direita`} onClick={() => updateBlock(block.id, { text: moveSegment(block.text, row, segment, 1) })}>→</button>
+                      <button type="button" className={smallBtnTw} aria-label={`Mover coluna ${segment + 1} para a esquerda`} onClick={() => updateBlock(block.id, { text: moveSegment(block.text, row, segment, -1) })}><ArrowLeft size={12} /></button>
+                      <button type="button" className={smallBtnTw} aria-label={`Mover coluna ${segment + 1} para a direita`} onClick={() => updateBlock(block.id, { text: moveSegment(block.text, row, segment, 1) })}><ArrowRight size={12} /></button>
                       <button type="button" className={smallBtnTw} aria-label={`Diminuir largura da coluna ${segment + 1}`} onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, -1) })}>-</button>
                       <button type="button" className={smallBtnTw} aria-label={`Aumentar largura da coluna ${segment + 1}`} onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, 1) })}>+</button>
-                      <button type="button" className={smallBtnTw} aria-label={`Remover coluna ${segment + 1}`} onClick={() => updateBlock(block.id, { text: removeSegment(block.text, row, segment) })}>×</button>
+                      <button type="button" className={smallBtnTw} aria-label={`Remover coluna ${segment + 1}`} onClick={() => updateBlock(block.id, { text: removeSegment(block.text, row, segment) })}><X size={12} /></button>
                     </span>
                     );
                   }) : null)}
@@ -413,7 +449,7 @@ export function ContractBuilder({
             {isFaeterEnrollmentContent(renderPreviewText(body, examples)) ? (
               <FaeterEnrollmentPreview content={renderPreviewText(body, examples)} companyValues={examples} logoDataUrl={header.logoDataUrl} />
             ) : (
-              <DocumentSheetPreview content={renderPreviewText(body, examples)} companyValues={examples} logoDataUrl={header.logoDataUrl} />
+              <DocumentSheetPreview content={renderPreviewText(body, examples)} companyValues={examples} logoDataUrl={header.logoDataUrl} header={header} />
             )}
           </section>
 

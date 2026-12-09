@@ -11,6 +11,14 @@ const INFINITEPAY_API = "https://api.checkout.infinitepay.io";
 
 class CheckoutRequestRejected extends ServiceUnavailableException {}
 
+export function infinitePayCaptureMethod(value: unknown): string {
+  const normalized = String(value || "").trim().toUpperCase();
+  if (normalized.includes("PIX")) return "PIX";
+  if (normalized.includes("DEBIT")) return "DEBIT_CARD";
+  if (normalized.includes("CREDIT") || normalized.includes("CARD")) return "CREDIT_CARD";
+  return "INFINITEPAY";
+}
+
 /** O webhook não tem assinatura; paid:true só é aceito após /payment_check com valor original conferido. */
 export function infinitepayPaymentApproved(check: unknown, expectedAmountCents: number): boolean {
   const result = objectOf(check);
@@ -385,7 +393,7 @@ export class InfinitePayService {
       const changed = await tx.schoolTuitionCharge.updateMany({
         where: { id: charge.id, tenantId, status: "PENDING" },
         data: {
-          status: "PAID", paidAt: new Date(), paidMethod: "INFINITEPAY",
+          status: "PAID", paidAt: new Date(), paidMethod: infinitePayCaptureMethod(check.capture_method),
           paidAmountCents: check.paid_amount ?? charge.amountCents,
         },
       });

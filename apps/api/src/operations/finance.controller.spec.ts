@@ -10,6 +10,8 @@ describe("FinanceController — assinaturas e exclusão no Asaas", () => {
     const providers: any = {
       list: jest.fn().mockResolvedValue([]),
       describe: jest.fn().mockResolvedValue({ provider: "ASAAS", label: "Asaas" }),
+      assertContracted: jest.fn().mockImplementation(async (_tenant: string, provider: string) => provider),
+      contractedProvider: jest.fn().mockResolvedValue("ASAAS"),
     };
     const stripe: any = {
       financeDashboard: jest.fn().mockResolvedValue({ source: "PROVIDER_LIVE", provider: "STRIPE", totals: {} }),
@@ -62,8 +64,8 @@ describe("FinanceController — assinaturas e exclusão no Asaas", () => {
   it("nega exclusão a papéis sem acesso financeiro", async () => {
     const { controller, asaas, request } = setup("MANAGER");
 
-    expect(() => controller.removeSubscription(request, "sub_test")).toThrow("Acesso financeiro restrito");
-    expect(() => controller.removeCustomer(request, "cus_test")).toThrow("Acesso financeiro restrito");
+    await expect(controller.removeSubscription(request, "sub_test")).rejects.toThrow("Acesso financeiro restrito");
+    await expect(controller.removeCustomer(request, "cus_test")).rejects.toThrow("Acesso financeiro restrito");
     expect(asaas.removeSubscription).not.toHaveBeenCalled();
     expect(asaas.removeCustomer).not.toHaveBeenCalled();
   });
@@ -95,6 +97,8 @@ describe("FinanceController — superfície multi-provedor", () => {
     const providers: any = {
       list: jest.fn().mockResolvedValue([{ provider: "ASAAS", verification: { status: "NOT_VERIFIED" } }]),
       describe: jest.fn().mockResolvedValue({ provider: "ASAAS", verification: { status: "NOT_VERIFIED" } }),
+      assertContracted: jest.fn().mockImplementation(async (_tenant: string, provider: string) => provider),
+      contractedProvider: jest.fn().mockResolvedValue("ASAAS"),
     };
     const controller = new FinanceController({} as any, asaas, {} as any, providers, stripe, infinitePayFinance);
     const request: any = { user: { tenantId: "tenant-a", sub: "user-1", role } };

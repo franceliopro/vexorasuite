@@ -29,7 +29,7 @@ const header = (numberLabel: string): DocumentHeaderConfig => ({
   columns: 3,
   logoDataUrl: "",
   logoWidth: 120,
-  companyText: "{{empresa_nome}}\n{{empresa_endereco}}",
+  companyText: "{{empresa_nome}}\n{{empresa_subtitulo}}\n{{empresa_contatos}}\n{{empresa_endereco}}",
   numberLabel,
   showNumber: true,
 });
@@ -123,55 +123,58 @@ Valores sujeitos a confirmação no ato da matrícula/contratação.`,
 const faeterForm: DocumentSeed = {
   kind: "STUDENT_FORM",
   name: "Ficha do Aluno — Formulário de Matrícula",
-  description: "Ficha de matrícula da escola acadêmica (teologia, EJA e cursos soltos).",
+  description: "Ficha de matrícula da instituição (teologia, EJA e cursos teológicos), no modelo oficial com cabeçalho editável.",
   variables: [
     v("curso", "Curso", "text", true, "objeto"),
-    cliente("nome_cliente", "Nome completo", true),
+    cliente("nome_cliente", "Nome Completo", true),
     aluno("sexo", "Sexo"),
-    aluno("data_nascimento", "Data de nascimento", false, "date"),
+    aluno("data_nascimento", "Data de Nascimento", false, "date"),
     aluno("naturalidade", "Naturalidade"),
     aluno("nacionalidade", "Nacionalidade"),
-    aluno("nome_mae", "Nome da mãe"),
-    aluno("nome_pai", "Nome do pai"),
-    aluno("estado_civil", "Estado civil"),
-    aluno("rg", "RG"),
-    aluno("orgao_expedidor", "Órgão expedidor"),
+    aluno("estado_civil", "Estado Civil"),
+    aluno("nome_mae", "Nome da Mãe"),
+    aluno("nome_pai", "Nome do Pai"),
+    aluno("rg", "RG/Órgão Expedidor"),
+    aluno("orgao_expedidor", "Órgão expedidor (complemento)"),
     cliente("cpf_cnpj", "CPF"),
     aluno("cep", "CEP"),
     cliente("endereco", "Endereço", false, "longtext"),
-    aluno("numero_apto", "Número/apto"),
+    aluno("numero_apto", "N°/Apto"),
     aluno("bairro", "Bairro"),
     aluno("cidade", "Cidade"),
     aluno("uf", "UF"),
     cliente("telefone", "WhatsApp"),
     cliente("email", "E-mail"),
     aluno("ministerio", "Ministério a que pertence"),
-    aluno("quem_indicou", "Quem indicou"),
-    v("observacoes", "Observações", "longtext", false, "objeto"),
+    aluno("quem_indicou", "Nome de quem te indicou"),
+    v("observacoes", "Obs", "longtext", false, "objeto"),
   ],
   body: `CURSO: {{curso}}
 
 FORMULÁRIO DE MATRÍCULA
 
-Nome completo: {{nome_cliente}}
-Sexo: {{sexo}} · Data de nascimento: {{data_nascimento}}
-Naturalidade: {{naturalidade}} · Nacionalidade: {{nacionalidade}}
-Mãe: {{nome_mae}}
-Pai: {{nome_pai}}
-Estado civil: {{estado_civil}}
-RG: {{rg}} · Órgão expedidor: {{orgao_expedidor}} · CPF: {{cpf_cnpj}}
+Nome Completo: {{nome_cliente}}
+Sexo: {{sexo}}
+Data de Nascimento: {{data_nascimento}}
+Naturalidade: {{naturalidade}}
+Nacionalidade: {{nacionalidade}}
+Estado Civil: {{estado_civil}}
+Nome da Mãe: {{nome_mae}}
+Nome do Pai: {{nome_pai}}
+RG/Órgão Expedidor: {{rg}} {{orgao_expedidor}}
+CPF: {{cpf_cnpj}}
 CEP: {{cep}}
-Endereço: {{endereco}} · Número/apto: {{numero_apto}}
-Bairro: {{bairro}} · Cidade: {{cidade}} · UF: {{uf}}
-WhatsApp: {{telefone}} · E-mail: {{email}}
+Endereço: {{endereco}}
+N°/Apto: {{numero_apto}}
+Bairro: {{bairro}}
+Cidade: {{cidade}}
+UF: {{uf}}
+WhatsApp: {{telefone}}
+E-mail: {{email}}
 Ministério a que pertence: {{ministerio}}
-Quem indicou: {{quem_indicou}}
-
-Observações: {{observacoes}}
-
-Assinatura do aluno: ______________________________
-Data: {{data}}`,
-  header: header("Matrícula n.º"),
+Nome de quem te indicou: {{quem_indicou}}
+Obs: {{observacoes}}`,
+  header: { ...header("Matrícula n.º"), showNumber: false },
 };
 
 const schoolContract: DocumentSeed = {
@@ -500,7 +503,7 @@ export function documentSeedsForSegment(segmentId: string): DocumentSeed[] {
       schoolContract,
       receipt(true),
       catalog("COURSE_CATALOG", "Catálogo de Cursos", "Cursos da escola com valores do catálogo real."),
-      catalog("COURSE_CATALOG", "Cursos Soltos", "Cursos livres/soltos com valores do catálogo real."),
+      catalog("COURSE_CATALOG", "Cursos Teológicos", "Cursos teológicos com valores do catálogo real."),
       quote(true),
     ];
   }

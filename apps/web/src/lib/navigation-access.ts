@@ -157,7 +157,7 @@ export function canOpenRoute(label: string, context: AccessContext): boolean {
 export function providerVisible(label: string, paymentProvider?: string | null): boolean {
   const provider = ROUTE_ACCESS[label]?.provider;
   if (!provider) return true;
-  return provider === (paymentProvider || "ASAAS");
+  return Boolean(paymentProvider) && provider === paymentProvider;
 }
 
 export function providerForRoute(label: string): string | null {

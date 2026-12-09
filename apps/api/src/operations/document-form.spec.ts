@@ -184,7 +184,7 @@ describe("document-form — fluxo completo", () => {
     expect(link.tokenHash).not.toContain(token);
     const form: any = await controller.publicForm(token);
     expect(form.state).toBe("ACTIVE");
-    expect(form.companyName).toBe("Véxora Agência LTDA");
+    expect(form.companyName).toBe("Véxora Agência");
     expect(form.questions.map((q: any) => q.key)).toEqual(["nome_cliente", "telefone", "email", "observacoes"]);
   });
 

@@ -52,7 +52,7 @@ test("a home mantém as utilities e os marcadores funcionais", () => {
     'className="sidebar-collapse"', 'className="persistent-module-tabs"',
     'data-testid={active === "Visão geral" ? "ov-dock" : undefined}',
     'dock:"mobile-bottom-nav mobile-bottom-nav--overview"',
-    "Recolher menu", "Instalar Véxora", "workspaceTabs", "sidebarCollapsed", "applyBrandAll",
+    "Recolher menu", "Instalar aplicativo", "workspaceTabs", "sidebarCollapsed", "applyBrandAll",
     "#4F46E5", 'aria-controls="mobile-navigation-menu"', 'id="mobile-navigation-menu"',
     'aria-labelledby="sidebar-color-title"', 'id="sidebar-color-title"',
   ]) assert.ok(source.includes(marker), `faltou ${marker}`);

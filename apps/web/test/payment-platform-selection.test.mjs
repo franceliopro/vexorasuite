@@ -29,7 +29,7 @@ test("administração Véxora escolhe exatamente uma plataforma de pagamento por
 test("menu mostra somente a plataforma escolhida, mesmo para admin da plataforma", () => {
   assert.match(session, /paymentProvider\?: "ASAAS" \| "STRIPE" \| "INFINITEPAY"/);
   assert.match(authController, /paymentProvider:paymentProviderForSegment\(tenant\?\.entitlements,/);
-  assert.match(page, /const selectedPaymentProvider = session\?\.paymentProvider \|\| "ASAAS"/);
+  assert.match(page, /const selectedPaymentProvider = session\?\.paymentProvider \|\| \(segmentProfile\?\.id === "school" \? "INFINITEPAY" : "ASAAS"\)/);
   assert.match(page, /const providerVisible = \(label: string\) => routeProviderVisible\(label, effectivePaymentProvider\)/);
   assert.match(page, /providerVisible\(target\)/);
   assert.match(page, /moduleVisible\(targetOf\(child\)\)&&providerVisible\(targetOf\(child\)\)&&\(!providerForRoute\(targetOf\(child\)\)\|\|canManage\)/);

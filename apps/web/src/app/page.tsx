@@ -331,7 +331,7 @@ export default function HomePage() {
   const [schoolTab, setSchoolTab] = useState<SchoolTab>("home");
   const segmentProfile = session?.segmentProfile || null;
   const schoolProfile = segmentProfile?.overview === "SCHOOL";
-  const selectedPaymentProvider = session?.paymentProvider || "ASAAS";
+  const selectedPaymentProvider = session?.paymentProvider || (segmentProfile?.id === "school" ? "INFINITEPAY" : "ASAAS");
   // O provedor contratado vale também para o perfil escolar: Fermata pode usar
   // Asaas e Faeter InfinitePay sem o menu forçar Asaas/esconder o contratado.
   const effectivePaymentProvider = selectedPaymentProvider;
@@ -391,7 +391,7 @@ export default function HomePage() {
     const validModules = new Set(knownRouteTargets());
     const params = new URLSearchParams(window.location.search);
     const requested = params.get("module");
-    if (["Gestão", "Financeiro", "asaas", "ASAAS"].includes(requested || "")) setActive(paymentProviderLabel);
+    if (["Gestão", "Financeiro", "asaas", "ASAAS", "Asaas", "Stripe", "InfinitePay"].includes(requested || "")) setActive(paymentProviderLabel);
     else if (requested === "Gestão escolar") setActive("Cadastros");
     else if (requested === "Integrações (API)") setActive("Configurações");
     else if (requested === "Origem dos Leads") setActive("CRM");
@@ -610,7 +610,7 @@ export default function HomePage() {
     <div className="suite-app">
       <aside id="mobile-navigation-menu" className={sidebarClass(menuOpen, sidebarCollapsed)} onContextMenu={(event) => { const target = event.target as Element; if (target.closest("button,a,summary,input,select,textarea,img,details,[role=\"menuitem\"]")) return; event.preventDefault(); const padding = 300; openSidebarColorMenu(Math.max(8, Math.min(event.clientX, window.innerWidth - padding)), Math.max(8, Math.min(event.clientY, window.innerHeight - 480))); }}>
         <div className="sidebar-brand-row"><a className="brand" href="/" aria-label="Página inicial" onClick={(event) => { event.preventDefault(); setActive("Visão geral");setMenuOpen(false); }}>
-          {(theme==="light"?brandAssets.logoLight:brandAssets.logoDark)&&brandAssets.logoShape==="rectangular"?<img className={BRAND_LOGO_HORIZONTAL_IMG_TW} style={{maxWidth:brandAssets.logoMaxWidth||160,maxHeight:brandAssets.logoMaxHeight||40}} src={theme==="light"?brandAssets.logoLight:brandAssets.logoDark} alt={session?.tenant.name||"Logo da empresa"}/>:<><span className={brandMarkClass(Boolean(theme==="light"?brandAssets.logoLight:brandAssets.logoDark),brandAssets.logoShape||"")}>{(theme==="light"?brandAssets.logoLight:brandAssets.logoDark)?<img className={BRAND_LOGO_IMG_TW} src={theme==="light"?brandAssets.logoLight:brandAssets.logoDark} alt=""/>:"V"}</span>{(brandAssets.logoShape==="rectangular"||brandAssets.showCompanyName||!(theme==="light"?brandAssets.logoLight:brandAssets.logoDark))?<span className="brand-copy"><strong>{brandAssets.logoShape!=="rectangular"&&(theme==="light"?brandAssets.logoLight:brandAssets.logoDark)?session?.tenant.name||"Véxora":"véxora"}</strong><small>{brandAssets.logoShape==="rectangular"?"SUITE":""}</small></span>:null}</>}
+          {(theme==="light"?brandAssets.logoLight:brandAssets.logoDark)&&brandAssets.logoShape==="rectangular"?<img className={BRAND_LOGO_HORIZONTAL_IMG_TW} style={{maxWidth:brandAssets.logoMaxWidth||160,maxHeight:brandAssets.logoMaxHeight||40}} src={theme==="light"?brandAssets.logoLight:brandAssets.logoDark} alt={session?.tenant.name||"Logo da empresa"}/>:<><span className={brandMarkClass(Boolean(theme==="light"?brandAssets.logoLight:brandAssets.logoDark),brandAssets.logoShape||"")}>{(theme==="light"?brandAssets.logoLight:brandAssets.logoDark)?<img className={BRAND_LOGO_IMG_TW} src={theme==="light"?brandAssets.logoLight:brandAssets.logoDark} alt=""/>:(session?.tenant.name?.trim()[0]||"E").toUpperCase()}</span>{(brandAssets.logoShape==="rectangular"||brandAssets.showCompanyName||!(theme==="light"?brandAssets.logoLight:brandAssets.logoDark))?<span className="brand-copy"><strong>{session?.tenant.name||"Sua empresa"}</strong><small>{session?.tenant.kind==="PLATFORM"?"SUITE":""}</small></span>:null}</>}
         </a></div>
         <nav className="side-nav" aria-label="Navegação principal">
           {activeNavigation.map((group) => {
@@ -649,7 +649,7 @@ export default function HomePage() {
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-utilities"><button type="button" className="sidebar-collapse" aria-label={sidebarCollapsed ? "Expansir menu" : "Recolher menu"} onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}</button>{canConfigure?<button type="button" className="sidebar-icon" aria-label="Personalizar aparência" title="Personalizar aparência" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); openBrandPanel(rect.right - 320, rect.bottom + 8); }}><Palette size={18} aria-hidden="true" /></button>:null}<button type="button" className="sidebar-icon" aria-label="Instalar Véxora" title="Instalar Véxora" onClick={()=>window.dispatchEvent(new Event('vexora:install'))}><Download size={18}/></button></div>
+          <div className="sidebar-utilities"><button type="button" className="sidebar-collapse" aria-label={sidebarCollapsed ? "Expansir menu" : "Recolher menu"} onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}</button>{canConfigure?<button type="button" className="sidebar-icon" aria-label="Personalizar aparência" title="Personalizar aparência" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); openBrandPanel(rect.right - 320, rect.bottom + 8); }}><Palette size={18} aria-hidden="true" /></button>:null}<button type="button" className="sidebar-icon" aria-label="Instalar aplicativo" title="Instalar aplicativo" onClick={()=>window.dispatchEvent(new Event('vexora:install'))}><Download size={18}/></button></div>
           {session&&<SidebarProfile user={session.user} canManage={canManage&&moduleVisible("Atendentes")} onUpdated={refreshProfile} onTeam={()=>{setActive('Atendentes');setMenuOpen(false)}}/>}
           {session&&<button type="button" data-testid="logout-sidebar" className="inline-flex min-h-control w-full items-center gap-profile-gap rounded-token-sm px-profile-row-x py-profile-row-y text-sidebar-muted transition-colors hover:bg-sidebar-on hover:text-sidebar-text" onClick={()=>void signOut()}><LogOut size={16} aria-hidden="true"/><span>Sair da conta</span></button>}
         </div>
@@ -732,11 +732,11 @@ export default function HomePage() {
             {(theme === "light" ? brandAssets.logoLight : brandAssets.logoDark) ? (
               <img className="max-h-full max-w-full object-contain rounded-2xl" src={theme === "light" ? brandAssets.logoLight : brandAssets.logoDark} alt="" />
             ) : (
-              <span aria-hidden="true" className="grid size-full place-items-center rounded-2xl bg-blue-600 text-sm font-extrabold text-blue-950">V</span>
+              <span aria-hidden="true" className="grid size-full place-items-center rounded-2xl bg-blue-600 text-sm font-extrabold text-blue-950">{(session?.tenant.name?.trim()[0]||"E").toUpperCase()}</span>
             )}
           </button>
           <div className="breadcrumbs">
-            <span>Véxora Suite</span>
+            <span>{session?.tenant.name || "Sua empresa"}</span>
             {active ? <><span className={crumbSlashTw} aria-hidden="true">/</span>{active === "Atendimento"
               ? <h1 className="m-0 truncate font-display text-base font-bold leading-tight text-ink">{active}</h1>
               : <strong>{active}</strong>}</> : null}
@@ -746,7 +746,7 @@ export default function HomePage() {
             {moduleVisible("Atendimento")&&session&&<MentionNotifications key={session.tenant.id+":"+session.user.id} tenantId={session.tenant.id} userId={session.user.id}/>}
             <PwaControls tenantId={session?.tenant.id||""} userId={session?.user.id||""}/>
             {/* ReminderCenter and AlarmCenter are rendered at the app root so their fixed overlays escape the topbar stacking context. */}
-            <button type="button" className="ai-assistant-trigger" aria-label="Abrir assistente Véxora" title="Assistente pessoal (sob demanda)" onClick={() => setAssistantOpen(v => !v)}><Sparkles size={17}/><span>Assistente</span></button>
+            <button type="button" className="ai-assistant-trigger" aria-label="Abrir assistente pessoal" title="Assistente pessoal (sob demanda)" onClick={() => setAssistantOpen(v => !v)}><Sparkles size={17}/><span>Assistente</span></button>
             {session?.role==="OWNER"&&<CompanySwitcher current={session.tenant} canCreate={session.user.isPlatformAdmin===true}/>}
             {moduleVisible("CRM") ? <label className="search-box"><span><Search size={18} aria-hidden="true" /></span><input ref={searchInputRef} aria-label="Buscar contatos" placeholder="Buscar contatos…" value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&globalSearch.trim()){preloadWorkspace("CRM");setCrmSearch(globalSearch.trim());setActive("CRM");e.currentTarget.blur()}}} /><kbd>⌘ K</kbd></label> : null}
             {canConfigure ? <button className={themeToggleTw} onClick={toggleCompanyTheme} aria-label={"Tema atual: "+({light:"Claro",dark:"Escuro"}[theme])+". Clique para alternar."} title={"Tema: "+({light:"Claro",dark:"Escuro"}[theme])+" · clique para alternar"}>{theme==="light"?<Sun size={17}/>:<Moon size={17}/>}</button> : null}
@@ -803,9 +803,9 @@ export default function HomePage() {
             canConfigure ? <SchoolEnrollmentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar matrículas.</p></section>
           ) : active === "CRM" ? (
             <CrmWorkspace key={(session?.tenant.id||"")+":"+crmSearch} initialSearch={crmSearch} />
-          ) : active === "Asaas" || ((active === "Financeiro" || active === "Gestão") && effectivePaymentProvider === "ASAAS") ? (
+          ) : (active === "Asaas" && effectivePaymentProvider === "ASAAS") || ((active === "Financeiro" || active === "Gestão") && effectivePaymentProvider === "ASAAS") ? (
             canManage ? <FinanceWorkspace initialTab={financeInitialTab} /> : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente a administração pode consultar dados financeiros.</p></section>
-          ) : active === "Stripe" || active === "InfinitePay" || active === "Financeiro" || active === "Gestão" ? (
+          ) : (active === paymentProviderLabel && effectivePaymentProvider !== "ASAAS") || ((active === "Financeiro" || active === "Gestão") && effectivePaymentProvider !== "ASAAS") ? (
             canManage ? <FinanceProviderWorkspace provider={active === "Stripe" || effectivePaymentProvider === "STRIPE" ? "STRIPE" : "INFINITEPAY"} /> : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente a administração pode consultar dados financeiros.</p></section>
           ) : active === "Documentos" ? (
             <DocumentsWorkspace />
@@ -833,18 +833,18 @@ export default function HomePage() {
           ) : active === "Atendimento" ? (
             <InboxWorkspace key={session?.tenant.id} tenantId={session?.tenant.id||""} userId={session?.user.id||""} canManageChannels={canConfigure} />
           ) : active === "Conexões" || active === "Canais e integrações" ? (
-            canConfigure ? <ChannelsIntegrations /> : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela configuração da empresa podem acessar este ambiente.</p></section>
+            canConfigure ? <ChannelsIntegrations paymentProvider={effectivePaymentProvider} /> : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela configuração da empresa podem acessar este ambiente.</p></section>
           ) : active === "Catálogo" ? (
-            canConfigure ? <CatalogSettings canManage={canManage} initialItemId={catalogEditId} backLabel={catalogBackLabel} onBack={closeCatalog} /> : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela configuração da empresa podem acessar o Catálogo.</p></section>
+            canConfigure ? <CatalogSettings canManage={canManage} initialItemId={catalogEditId} backLabel={catalogBackLabel} onBack={closeCatalog} paymentProvider={effectivePaymentProvider} /> : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela configuração da empresa podem acessar o Catálogo.</p></section>
           ) : active === "Configurações" ? (
             canConfigure ? (
-              settingsAdvanced ? <><button type="button" className={settingsBackLinkTw} onClick={() => setSettingsAdvanced(false)}>← Voltar para Configurações</button><OperationsSettings canConfigureAsaas={["OWNER", "ADMIN"].includes((session?.role || "").toUpperCase())} companyName={session?.tenant.name||"Sua empresa"} isPlatformAdmin={session?.user.isPlatformAdmin===true} platformContext={platformPanel} /></>
-                : <SettingsCatalog onNavigate={(target) => { preloadWorkspace(target); setActive(target); }} onAdvanced={() => setSettingsAdvanced(true)} onCompanies={() => window.dispatchEvent(new Event("vexora:open-companies"))} onCatalog={() => { setCatalogReturnTo("settings"); setCatalogEditId(""); setActive("Catálogo"); }} />
+              settingsAdvanced ? <><button type="button" className={settingsBackLinkTw} onClick={() => setSettingsAdvanced(false)}>← Voltar para Configurações</button><OperationsSettings canConfigureAsaas={["OWNER", "ADMIN"].includes((session?.role || "").toUpperCase()) && effectivePaymentProvider === "ASAAS"} canConfigure={["OWNER", "ADMIN"].includes((session?.role || "").toUpperCase())} paymentProvider={effectivePaymentProvider} institutionProfile={schoolProfile} companyName={session?.tenant.name||"Sua empresa"} isPlatformAdmin={session?.user.isPlatformAdmin===true} platformContext={platformPanel} /></>
+                : <SettingsCatalog paymentProvider={effectivePaymentProvider} companyName={session?.tenant.name||"Sua empresa"} institutionProfile={schoolProfile} onNavigate={(target) => { preloadWorkspace(target); setActive(target); }} onAdvanced={() => setSettingsAdvanced(true)} onCompanies={() => window.dispatchEvent(new Event("vexora:open-companies"))} onCatalog={() => { setCatalogReturnTo("settings"); setCatalogEditId(""); setActive("Catálogo"); }} />
             ) : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela configuração da empresa podem acessar este ambiente.</p></section>
           ) : (
             <section className={cardTw}><h2>Acesso não permitido</h2><p>Este módulo não está habilitado para sua empresa.</p><button type="button" className={secondaryButton} onClick={() => setActive("Visão geral")}>Ir para Visão geral</button></section>
           )}
-          {active !== "Atendimento" ? <footer className="page-footer"><span>© 2026 Véxora Suite</span><span>Uma plataforma. Vários módulos.</span></footer> : null}
+          {active !== "Atendimento" ? <footer className="page-footer"><span>© 2026 {session?.tenant.name || "Sua empresa"}</span><span>{session?.tenant.kind === "PLATFORM" ? "Uma plataforma. Vários módulos." : "Gestão da instituição"}</span></footer> : null}
         </div>
       </main>
       {assistantOpen ? <PersonalAssistantPanel onClose={() => setAssistantOpen(false)} /> : null}

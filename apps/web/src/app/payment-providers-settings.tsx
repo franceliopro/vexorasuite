@@ -40,7 +40,7 @@ function WebhookUrl({ value, label }: { value: string; label: string }) {
   return <p className={noteTw}>{label}: <code className="break-all text-slate-950">{value}</code></p>;
 }
 
-export function PaymentProvidersSettings({ canConfigure }: { canConfigure: boolean }) {
+export function PaymentProvidersSettings({ canConfigure, paymentProvider }: { canConfigure: boolean; paymentProvider?: string }) {
   const [stripe, setStripe] = useState<StripeSettings>(stripeEmpty);
   const [infinite, setInfinite] = useState<InfinitePaySettings>(infiniteEmpty);
   const [stripeKey, setStripeKey] = useState("");
@@ -56,8 +56,8 @@ export function PaymentProvidersSettings({ canConfigure }: { canConfigure: boole
     setError("");
     try {
       const [s, i] = await Promise.all([
-        api<StripeSettings>("/api/backend/integrations/stripe"),
-        api<InfinitePaySettings>("/api/backend/integrations/infinitepay"),
+        paymentProvider === "INFINITEPAY" ? Promise.resolve(stripeEmpty) : api<StripeSettings>("/api/backend/integrations/stripe"),
+        paymentProvider === "STRIPE" ? Promise.resolve(infiniteEmpty) : api<InfinitePaySettings>("/api/backend/integrations/infinitepay"),
       ]);
       setStripe(s);
       setInfinite(i);
@@ -68,7 +68,7 @@ export function PaymentProvidersSettings({ canConfigure }: { canConfigure: boole
     }
   }
 
-  useEffect(() => { void load(); }, []);
+  useEffect(() => { void load(); }, [paymentProvider]);
 
   async function save(endpoint: "stripe" | "infinitepay", body: Record<string, unknown>) {
     setBusy(true);
@@ -107,7 +107,7 @@ export function PaymentProvidersSettings({ canConfigure }: { canConfigure: boole
   }
 
   return <div className="grid content-start gap-token">
-    <section className={sectionTw}>
+    {paymentProvider !== "INFINITEPAY" ? <section className={sectionTw}>
       <div className={headingTw}><span className={iconTw}><CreditCard size={16} aria-hidden="true" /></span><div><h2 className={titleTw}>Stripe</h2><p className={noteTw}>Cartões e PaymentIntent com webhook assinado.</p></div></div>
       <p className={noteTw}>Status: {stripe.configured ? `credencial configurada (${stripe.environment})` : "sem credencial configurada"}. Chave pública: {stripe.publishableKey || "não informada"}.</p>
       <WebhookUrl value={stripe.webhookUrl} label="URL do webhook" />
@@ -124,8 +124,8 @@ export function PaymentProvidersSettings({ canConfigure }: { canConfigure: boole
           })}>{stripe.enabled ? "Desativar Stripe" : "Ativar Stripe"}</button>
         </div>
       </div> : null}
-    </section>
-    <section className={sectionTw}>
+    </section> : null}
+    {paymentProvider !== "STRIPE" ? <section className={sectionTw}>
       <div className={headingTw}><span className={iconTw}><Wallet size={16} aria-hidden="true" /></span><div><h2 className={titleTw}>InfinitePay</h2><p className={noteTw}>Links de pagamento com confirmação por payment_check.</p></div></div>
       <p className={noteTw}>Status: {infinite.configured ? `configurada${infinite.handle ? ` como @${infinite.handle}` : ""}` : "sem credencial configurada"}. Sem sandbox e sem recorrência pela API.</p>
       <WebhookUrl value={infinite.webhookUrl} label="URL do webhook" />
@@ -140,7 +140,7 @@ export function PaymentProvidersSettings({ canConfigure }: { canConfigure: boole
           })}>{infinite.enabled ? "Desativar InfinitePay" : "Ativar InfinitePay"}</button>
         </div>
       </div> : null}
-    </section>
+    </section> : null}
     {error ? <p className={alertTw} role="alert">{error}</p> : null}
     {notice ? <p className={alertTw} role="status">{notice}</p> : null}
   </div>;

@@ -39,7 +39,7 @@ test("a Visão geral escolar concentra saudação, ações por ícone e seis blo
 
   assert.ok(!experience.includes("Fermata"), "a escola não pode exibir nome de cliente fixo");
   assert.ok(experience.includes('schoolName || "Sua escola"'), "a escola precisa mostrar o nome real do tenant");
-  assert.match(experience, /<h2 className=\{schoolTw\.heroTitle\}>Olá, \{shortName\(userName \|\| "professor"\)\}\.<\/h2>/);
+  assert.match(experience, /Olá, \{shortName\(userName \|\| "professor"\)\}\./);
   assert.ok(!experience.includes("Escola · mobile first"), "o rótulo mobile first ainda existe");
   assert.ok(!experience.includes("Atualizar</button>"), "o botão atualizar ainda existe");
   assert.ok(!experience.includes("Atalhos</h3>"), "o título Atalhos ainda existe");

@@ -41,6 +41,11 @@ export class FinanceController {
     private readonly infinitePayFinance: InfinitePayFinanceService,
   ) {}
 
+  private async assertProvider(req: AuthenticatedRequest, provider: PaymentProvider) {
+    await this.providers.assertContracted(req.user.tenantId, provider);
+  }
+  private async assertAsaas(req: AuthenticatedRequest) { await this.assertProvider(req, "ASAAS"); }
+
   @Get("executive")
   async executive(@Req() req:AuthenticatedRequest,@Query("months") raw?:string,@Query("from") from?:string,@Query("to") to?:string,@Query("all") all?:string){
     if(!["OWNER","ADMIN"].includes(req.user.role))throw new ForbiddenException("Acesso financeiro restrito à administração.");
@@ -48,13 +53,13 @@ export class FinanceController {
     if(![1,3,6,12].includes(months))throw new ForbiddenException("Período inválido.");
     const valid=(s:string|undefined)=>!!s&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&!Number.isNaN(Date.parse(s));
     if(all!=="true"&&(from||to)&&(!valid(from)||!valid(to)||from!>to!))throw new ForbiddenException("Intervalo inválido.");
-    return this.asaas.executiveDashboard(req.user.tenantId,months,all==="true"?undefined:from,all==="true"?undefined:to,all==="true");
+    await this.assertAsaas(req);return this.asaas.executiveDashboard(req.user.tenantId,months,all==="true"?undefined:from,all==="true"?undefined:to,all==="true");
   }
 
   @Get("debts")
   async debts(@Req() req:AuthenticatedRequest,@Query("document") document?:string){
     if(!["OWNER","ADMIN"].includes(req.user.role))throw new ForbiddenException("Consulta financeira restrita à administração.");
-    return this.asaas.debtsByDocument(req.user.tenantId,document||"");
+    await this.assertAsaas(req);return this.asaas.debtsByDocument(req.user.tenantId,document||"");
   }
 
   @Get("listings")
@@ -63,7 +68,7 @@ export class FinanceController {
     if(kind!=="subscriptions"&&kind!=="detached")throw new ForbiddenException("Tipo de listagem inválido.");
     const offset=offsetRaw===undefined?0:Number(offsetRaw),limit=limitRaw===undefined?50:Number(limitRaw);
     if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)throw new ForbiddenException("Paginação inválida.");
-    return this.asaas.financeListings(req.user.tenantId,kind,offset,limit);
+    await this.assertAsaas(req);return this.asaas.financeListings(req.user.tenantId,kind,offset,limit);
   }
 
   @Get("catalog")
@@ -71,7 +76,7 @@ export class FinanceController {
     if(!["OWNER","ADMIN"].includes(req.user.role))throw new ForbiddenException("Acesso financeiro restrito à administração.");
     const offset=offsetRaw===undefined?0:Number(offsetRaw),limit=limitRaw===undefined?50:Number(limitRaw);
     if(!Number.isSafeInteger(offset)||offset<0||!Number.isSafeInteger(limit)||limit<1||limit>100)throw new ForbiddenException("Paginação inválida.");
-    return this.asaas.listCatalog(req.user.tenantId,offset,limit);
+    await this.assertAsaas(req);return this.asaas.listCatalog(req.user.tenantId,offset,limit);
   }
 
   @Get("portfolio")
@@ -80,17 +85,21 @@ export class FinanceController {
     const offset = offsetRaw === undefined ? 0 : Number(offsetRaw);
     const limit = limitRaw === undefined ? 50 : Number(limitRaw);
     if (!Number.isSafeInteger(offset) || offset < 0 || !Number.isSafeInteger(limit) || limit < 1 || limit > 100) throw new ForbiddenException("Paginação inválida.");
-    return this.asaas.listPortfolio(req.user.tenantId, { status, dueFrom, dueTo, offset, limit });
+    await this.assertAsaas(req);return this.asaas.listPortfolio(req.user.tenantId, { status, dueFrom, dueTo, offset, limit });
   }
 
   @Get("dashboard")
   async dashboard(@Req() req: AuthenticatedRequest, @Query("months") period?: string, @Query("from") start?: string, @Query("to") end?: string, @Query("all") all?: string, @Query("provider") providerRaw?: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
-    const requestedProvider = providerRaw || "ASAAS";
+    const contractedProvider = await this.providers.contractedProvider(req.user.tenantId);
+    const requestedProvider = providerRaw || contractedProvider;
     let providerFilter: { in: string[] } | undefined;
-    if (requestedProvider.toLowerCase() !== "all") {
+    if (requestedProvider.toLowerCase() === "all") {
+      providerFilter = { in: paymentProviderAliases(contractedProvider) };
+    } else {
       const canonical = canonicalPaymentProvider(requestedProvider);
       if (!canonical) throw new ForbiddenException("Provedor financeiro inválido.");
+      await this.assertProvider(req, canonical);
       providerFilter = { in: paymentProviderAliases(canonical) };
     }
     const months = [1, 2, 3, 6, 12].includes(Number(period)) ? Number(period) : 1;
@@ -129,7 +138,7 @@ export class FinanceController {
     }
     return {
       source: "LOCAL_PAYMENT_RECORDS", partial: payments.length === 10000,
-      caveat: "Indicadores calculados somente sobre pagamentos registrados em atendimentos na Véxora. Não representam a carteira completa do Asaas; vencimento e inadimplência real exigem conciliação de cobranças.",
+      caveat: "Indicadores calculados somente sobre pagamentos registrados nesta empresa. Não representam saldo nem a carteira completa do provedor contratado; vencimento e inadimplência exigem conciliação das cobranças.",
       environment: [...new Set(payments.map(p => p.environment))],
       months: bucketCount, from: from.toISOString().slice(0,10), to: until.toISOString().slice(0,10), totals, series: buckets, outstandingContacts: outstandingByContact.size,
       collectionRate: totals.billed > 0 ? Math.round(totals.paid / totals.billed * 1000) / 10 : null,
@@ -137,51 +146,51 @@ export class FinanceController {
   }
 
   @Get("services")
-  services(@Req() req: AuthenticatedRequest) {
+  async services(@Req() req: AuthenticatedRequest) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
-    return this.asaas.listServices(req.user.tenantId);
+    await this.assertAsaas(req);return this.asaas.listServices(req.user.tenantId);
   }
 
   @Post("services")
-  createService(@Req() req: AuthenticatedRequest, @Body() body: { name?: unknown; value?: unknown }) {
+  async createService(@Req() req: AuthenticatedRequest, @Body() body: { name?: unknown; value?: unknown }) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
-    return this.asaas.createService(req.user.tenantId, body || {}, req.user.sub);
+    await this.assertAsaas(req);return this.asaas.createService(req.user.tenantId, body || {}, req.user.sub);
   }
 
   @Delete("services/:serviceId")
-  deleteService(@Req() req: AuthenticatedRequest, @Param("serviceId") serviceId: string) {
+  async deleteService(@Req() req: AuthenticatedRequest, @Param("serviceId") serviceId: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
-    return this.asaas.deleteService(req.user.tenantId, serviceId);
+    await this.assertAsaas(req);return this.asaas.deleteService(req.user.tenantId, serviceId);
   }
 
   @Get("customer-lookup")
-  customerLookup(@Req() req: AuthenticatedRequest, @Query("document") document?: string) {
+  async customerLookup(@Req() req: AuthenticatedRequest, @Query("document") document?: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
-    return this.asaas.customerLookup(req.user.tenantId, document || "");
+    await this.assertAsaas(req);return this.asaas.customerLookup(req.user.tenantId, document || "");
   }
 
   @Get("customer-search")
-  customerSearch(@Req() req: AuthenticatedRequest, @Query("q") query?: string) {
+  async customerSearch(@Req() req: AuthenticatedRequest, @Query("q") query?: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
-    return this.asaas.customerSearch(req.user.tenantId, query || "");
+    await this.assertAsaas(req);return this.asaas.customerSearch(req.user.tenantId, query || "");
   }
 
   @Post("subscriptions")
-  createSubscription(@Req() req: AuthenticatedRequest, @Body() body: { contactId?: unknown; customerId?: unknown; document?: unknown; customerName?: unknown; customerEmail?: unknown; customerPhone?: unknown; catalogItemId?: unknown; service?: unknown; value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown }) {
+  async createSubscription(@Req() req: AuthenticatedRequest, @Body() body: { contactId?: unknown; customerId?: unknown; document?: unknown; customerName?: unknown; customerEmail?: unknown; customerPhone?: unknown; catalogItemId?: unknown; service?: unknown; value?: unknown; cycle?: unknown; nextDueDate?: unknown; endDate?: unknown; billingType?: unknown }) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
-    return this.asaas.createSubscription(req.user.tenantId, { ...(body || {}), userId: req.user.sub });
+    await this.assertAsaas(req);return this.asaas.createSubscription(req.user.tenantId, { ...(body || {}), userId: req.user.sub });
   }
 
   @Delete("subscriptions/:subscriptionId")
-  removeSubscription(@Req() req: AuthenticatedRequest, @Param("subscriptionId") subscriptionId: string) {
+  async removeSubscription(@Req() req: AuthenticatedRequest, @Param("subscriptionId") subscriptionId: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
-    return this.asaas.removeSubscription(req.user.tenantId, subscriptionId, req.user.sub);
+    await this.assertAsaas(req);return this.asaas.removeSubscription(req.user.tenantId, subscriptionId, req.user.sub);
   }
 
   @Delete("customers/:customerId")
-  removeCustomer(@Req() req: AuthenticatedRequest, @Param("customerId") customerId: string) {
+  async removeCustomer(@Req() req: AuthenticatedRequest, @Param("customerId") customerId: string) {
     if (!["OWNER", "ADMIN"].includes(req.user.role)) throw new ForbiddenException("Acesso financeiro restrito à administração.");
-    return this.asaas.removeCustomer(req.user.tenantId, customerId, req.user.sub);
+    await this.assertAsaas(req);return this.asaas.removeCustomer(req.user.tenantId, customerId, req.user.sub);
   }
 
   /** Registro local para Stripe/InfinitePay. Asaas continua no fluxo existente. */
@@ -250,6 +259,7 @@ export class FinanceController {
   async providerDashboard(@Req() req: AuthenticatedRequest, @Param("provider") providerRaw: string, @Query("months") monthsRaw?: string, @Query("from") from?: string, @Query("to") to?: string, @Query("all") all?: string) {
     assertFinanceAdmin(req.user.role);
     const provider = providerOf(providerRaw);
+    await this.assertProvider(req, provider);
     if (provider === "ASAAS") {
       const range = this.dateRange(monthsRaw, from, to, all);
       const data = await this.asaas.executiveDashboard(req.user.tenantId, range.months, range.allTime ? undefined : range.from.toISOString().slice(0, 10), range.allTime ? undefined : range.until.toISOString().slice(0, 10), range.allTime);
@@ -267,6 +277,7 @@ export class FinanceController {
   async providerCharges(@Req() req: AuthenticatedRequest, @Param("provider") providerRaw: string, @Query("status") status?: string, @Query("dueFrom") dueFrom?: string, @Query("dueTo") dueTo?: string, @Query("offset") offsetRaw?: string, @Query("limit") limitRaw?: string) {
     assertFinanceAdmin(req.user.role);
     const provider = providerOf(providerRaw);
+    await this.assertProvider(req, provider);
     const { offset, limit } = parsePage(offsetRaw, limitRaw);
     if (provider === "ASAAS") {
       const data = await this.asaas.listPortfolio(req.user.tenantId, { status, dueFrom, dueTo, offset, limit });
@@ -283,6 +294,7 @@ export class FinanceController {
   async providerCustomers(@Req() req: AuthenticatedRequest, @Param("provider") providerRaw: string, @Query("offset") offsetRaw?: string, @Query("limit") limitRaw?: string) {
     assertFinanceAdmin(req.user.role);
     const provider = providerOf(providerRaw);
+    await this.assertProvider(req, provider);
     const { offset, limit } = parsePage(offsetRaw, limitRaw);
     if (provider === "ASAAS") return this.asaas.listFinanceCustomers(req.user.tenantId, offset, limit);
     if (provider === "STRIPE") {
@@ -296,6 +308,7 @@ export class FinanceController {
   async providerCatalog(@Req() req: AuthenticatedRequest, @Param("provider") providerRaw: string, @Query("offset") offsetRaw?: string, @Query("limit") limitRaw?: string) {
     assertFinanceAdmin(req.user.role);
     const provider = providerOf(providerRaw);
+    await this.assertProvider(req, provider);
     const { offset, limit } = parsePage(offsetRaw, limitRaw);
     if (provider === "ASAAS") {
       const data = await this.asaas.listCatalog(req.user.tenantId, offset, limit);
@@ -312,6 +325,7 @@ export class FinanceController {
   async providerSubscriptions(@Req() req: AuthenticatedRequest, @Param("provider") providerRaw: string, @Query("offset") offsetRaw?: string, @Query("limit") limitRaw?: string) {
     assertFinanceAdmin(req.user.role);
     const provider = providerOf(providerRaw);
+    await this.assertProvider(req, provider);
     if (!FINANCE_PROVIDER_DEFINITIONS[provider].capabilities.subscriptions) this.unsupported(provider, "Assinaturas");
     const { offset, limit } = parsePage(offsetRaw, limitRaw);
     if (provider === "ASAAS") {
@@ -327,6 +341,7 @@ export class FinanceController {
   async providerRefund(@Req() req: AuthenticatedRequest, @Param("provider") providerRaw: string, @Body() body: { paymentIntentId?: unknown; confirm?: unknown }) {
     assertFinanceAdmin(req.user.role);
     const provider = providerOf(providerRaw);
+    await this.assertProvider(req, provider);
     if (!FINANCE_PROVIDER_DEFINITIONS[provider].capabilities.refunds) this.unsupported(provider, "Estorno");
     const paymentIntentId = typeof body?.paymentIntentId === "string" ? body.paymentIntentId.trim() : "";
     if (body?.confirm !== true) throw new ForbiddenException("Confirme explicitamente o estorno antes de executar a operação.");

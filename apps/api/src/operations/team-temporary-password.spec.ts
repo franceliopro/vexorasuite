@@ -9,7 +9,7 @@ describe("team temporary passwords", () => {
       user: { findUnique: jest.fn().mockResolvedValue(null) },
       $transaction: jest.fn(async (callback: any) => callback({
         department: { count: jest.fn().mockResolvedValue(0) },
-        user: { create: userCreate },
+        user: { findUnique: jest.fn().mockResolvedValue(null), create: userCreate },
         membership: { create: jest.fn() },
         departmentMember: { createMany: jest.fn() },
         auditLog: { create: jest.fn() },

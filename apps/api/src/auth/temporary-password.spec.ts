@@ -11,7 +11,7 @@ describe("temporary administrative passwords", () => {
     const userCreate = jest.fn().mockResolvedValue(created);
     const prisma: any = {
       $transaction: jest.fn(async (callback: any) => callback({
-        user: { create: userCreate },
+        user: { findUnique: jest.fn().mockResolvedValue(null), create: userCreate },
         membership: { create: jest.fn() },
       })),
     };

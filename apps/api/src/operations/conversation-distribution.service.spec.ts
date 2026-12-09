@@ -9,6 +9,7 @@ describe("ConversationDistributionService", () => {
       tenant: { findUnique: jest.fn().mockResolvedValue({ integrations: { distributionSettings: { enabled: true } } }) },
       department: { findFirst: jest.fn().mockResolvedValue({ id: "dept", routingStrategy: "LOAD_BALANCED", maxOpenConversations: 0, members: [{ userId: "b" }, { userId: "a" }] }) },
       conversation: { groupBy: jest.fn().mockResolvedValue([{ assigneeId: "a", _count: { _all: 2 } }, { assigneeId: "b", _count: { _all: 0 } }]), updateMany },
+      membership: { findMany: jest.fn().mockResolvedValue([{ userId: "b" }, { userId: "a" }]) },
       auditLog: { findMany: jest.fn().mockResolvedValue([]), create: auditCreate },
     };
     const prisma = { $transaction: jest.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx)) } as any;
@@ -25,6 +26,7 @@ describe("ConversationDistributionService", () => {
       tenant: { findUnique: jest.fn().mockResolvedValue({ integrations: { distributionSettings: { enabled: true, strategy: "ROUND_ROBIN" } } }) },
       department: { findFirst: jest.fn().mockResolvedValue({ id: "dept", routingStrategy: "ROUND_ROBIN", maxOpenConversations: 0, members: [{ userId: "a" }, { userId: "b" }, { userId: "c" }] }) },
       conversation: { groupBy: jest.fn().mockResolvedValue([]), updateMany: jest.fn().mockResolvedValue({ count: 1 }) },
+      membership: { findMany: jest.fn().mockResolvedValue([{ userId: "a" }, { userId: "b" }, { userId: "c" }]) },
       auditLog: { findMany: jest.fn().mockResolvedValue([{ details: { departmentId: "dept", assigneeId: "b", strategy: "ROUND_ROBIN" } }]), create: jest.fn().mockResolvedValue({}) },
     };
     const prisma = { $transaction: jest.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx)) } as any;
@@ -37,6 +39,7 @@ describe("ConversationDistributionService", () => {
       tenant: { findUnique: jest.fn().mockResolvedValue({ integrations: { enabled: true } }) },
       department: { findFirst: jest.fn().mockResolvedValue({ id: "dept", routingStrategy: "ROUND_ROBIN", maxOpenConversations: 1, members: [{ userId: "a" }] }) },
       conversation: { groupBy: jest.fn().mockResolvedValue([{ assigneeId: "a", _count: { _all: 1 } }]), updateMany: jest.fn() },
+      membership: { findMany: jest.fn().mockResolvedValue([{ userId: "a" }]) },
       auditLog: { findMany: jest.fn(), create: jest.fn() },
     };
     const prisma = { $transaction: jest.fn(async (callback: (value: typeof tx) => Promise<unknown>) => callback(tx)) } as any;

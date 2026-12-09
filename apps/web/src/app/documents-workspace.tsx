@@ -71,6 +71,12 @@ const actionsTw = "flex justify-end gap-2.5 border-t border-line pt-3";
 const previewTw = "grid content-start gap-3";
 const previewActionsTw = "flex flex-wrap gap-2.5 print:hidden";
 const documentTw = "m-0 max-h-docs-document overflow-auto whitespace-pre-wrap rounded-docs-card border border-line bg-surface p-docs-pad font-ui text-docs-document text-ink print:max-h-none print:border-0 print:shadow-none";
+const fieldGroupTw = "mb-3 grid gap-2";
+const fieldBlockTw = "m-0 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 leading-relaxed";
+const fieldLabelTw = "font-bold text-slate-900";
+const fieldValueTw = "font-normal text-slate-800";
+const docTitleTw = "mb-3 mt-1 text-base font-extrabold text-slate-900";
+const docParaTw = "mb-3 leading-relaxed";
 const sendTw = "flex flex-wrap items-end gap-2.5 print:hidden";
 const sendLabelTw = "grid min-w-docs-send flex-1 gap-1.5 text-small font-bold text-ink-secondary";
 const historyTw = "grid gap-2";
@@ -571,11 +577,11 @@ function DocumentContent({ content }: { content: string }) {
         const fields = lines.map(parseFieldLine);
         if (lines.length && fields.every(Boolean)) {
           return (
-            <div key={pi} className="mb-3 grid gap-2">
+            <div key={pi} className={fieldGroupTw}>
               {(fields as Array<{ label: string; value: string }>).map((field, fi) => (
-                <p key={fi} className="m-0 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 leading-relaxed">
-                  <strong className="font-bold text-slate-900">{field.label}:</strong>{" "}
-                  <span className="font-normal text-slate-800">{field.value}</span>
+                <p key={fi} className={fieldBlockTw}>
+                  <strong className={fieldLabelTw}>{field.label}:</strong>{" "}
+                  <span className={fieldValueTw}>{field.value}</span>
                 </p>
               ))}
             </div>
@@ -584,8 +590,8 @@ function DocumentContent({ content }: { content: string }) {
         const flat = lines.join(" ");
         const isTitle = lines.length === 1 && flat.length <= 90 && flat === flat.toUpperCase() && /[A-ZÀ-Ý]/.test(flat);
         return isTitle
-          ? <p key={pi} className="mb-3 mt-1 text-base font-extrabold text-slate-900">{flat}</p>
-          : <p key={pi} className="mb-3 leading-relaxed">{flat}</p>;
+          ? <p key={pi} className={docTitleTw}>{flat}</p>
+          : <p key={pi} className={docParaTw}>{flat}</p>;
       })}
     </div>
   );

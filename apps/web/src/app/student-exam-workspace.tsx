@@ -1,6 +1,7 @@
 "use client";
 import { useCallback, useEffect, useState } from "react";
 import { ClipboardList } from "lucide-react";
+import { SchoolLibraryWorkspace } from "./school-library-workspace";
 
 async function api(path: string, body?: unknown) {
   const r = await fetch("/api/backend/" + path, {
@@ -91,6 +92,7 @@ export function StudentExamWorkspace() {
           </button>
         )}
       </article>}
+      <SchoolLibraryWorkspace />
     </section>
   );
 }

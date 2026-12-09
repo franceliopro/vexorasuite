@@ -2,6 +2,7 @@
 
 import { Award, BookOpen, ClipboardCheck, GraduationCap, UserX, UsersRound, Wallet } from "lucide-react";
 import { schoolTw } from "./school-ui";
+import { FaeterOps } from "./school-faeter-ops";
 
 /**
  * Home própria da escola acadêmica (Faeter): operação real de turmas,
@@ -142,6 +143,8 @@ export function FaeterHome({
           <button type="button" className={schoolTw.button} onClick={onOpenFinance}>Mensalidades</button>
         </div>
       </section>
+
+      <FaeterOps people={people} courses={courses} classes={data?.classes ?? []} />
     </div>
   );
 }

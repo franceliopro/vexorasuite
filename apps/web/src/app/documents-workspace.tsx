@@ -99,6 +99,8 @@ const KINDS = [
   { id: "COURSE_CATALOG", label: "Catálogo de Cursos" },
   { id: "PRODUCT_CATALOG", label: "Catálogo de Produtos" },
   { id: "WORK_ORDER", label: "Ordens de serviço" },
+  { id: "CERTIFICATE", label: "Certificados" },
+  { id: "EJA_APPROVAL", label: "EJA — Aprovação" },
 ] as const;
 
 const digits = (value: string) => value.replace(/\D/g, "");

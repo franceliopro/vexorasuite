@@ -2,6 +2,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, ClipboardList, FileText, Plus, Presentation, QrCode, Send, Trash2 } from "lucide-react";
 import { qrMatrix } from "../lib/qr-code";
+import { SchoolLibraryWorkspace } from "./school-library-workspace";
 
 async function api(path: string, body?: unknown, method?: string) {
   const r = await fetch("/api/backend/" + path, {
@@ -203,6 +204,7 @@ export function TeacherPanelWorkspace() {
           ))}
         </ul>}
       </article>
+      <SchoolLibraryWorkspace />
     </section>
   );
 }

@@ -39,6 +39,11 @@ it('aplica SCHOOL à gestão escolar sem herdar CALENDAR e sem ignorar negação
  expect(routeModules('/api/school-registry/students','GET')).toEqual(['SCHOOL']);
  expect(routeModules('/api/school-registry/courses/123','PATCH')).toEqual(['SCHOOL']);
  expect(routeModules('/api/music-school/students','GET')).toEqual(['SCHOOL']);
+ expect(routeModules('/api/school-teacher/classes','GET')).toEqual(['SCHOOL']);
+ expect(routeModules('/api/school-teacher/exams-available','GET')).toEqual(['SCHOOL']);
+ expect(routeModules('/api/school-teacher/exams/123/submit','POST')).toEqual(['SCHOOL']);
+ // Controle público da apresentação continua anônimo (código de pareamento).
+ expect(routeModules('/api/school-teacher/presentation-public/123/control','POST')).toEqual([]);
  expect(routeModules('/api/calendar/events','GET')).toEqual(['CALENDAR']);
  expect(effectiveModules('AGENT',['SCHOOL'],[{modules:['SCHOOL']}],[],['SCHOOL'])).toEqual([]);
  expect(effectiveModules('OWNER',[],[],[],['SCHOOL'])).not.toContain('SCHOOL');

@@ -87,6 +87,12 @@ model Tenant {
   catalogItems         CatalogItem[]
   catalogPublications  CatalogPublication[]
   documentTemplates    DocumentTemplate[]
+  schoolDocumentIssuances SchoolDocumentIssuance[]
+  schoolLibraryMaterials SchoolLibraryMaterial[]
+  schoolLibraryMaterialVersions SchoolLibraryMaterialVersion[]
+  schoolDriveIntegration SchoolDriveIntegration?
+  schoolStudentDriveFolders SchoolStudentDriveFolder[]
+  schoolStudentDriveFiles SchoolStudentDriveFile[]
   generatedDocuments   GeneratedDocument[]
   documentFormLinks    DocumentFormLink[]
   documentSignatureRequests DocumentSignatureRequest[]
@@ -3305,4 +3311,131 @@ model SchoolExamAttempt {
   @@unique([examId, studentId])
   @@index([tenantId, studentId])
   @@map("school_exam_attempts")
+}
+
+model SchoolDocumentIssuance {
+  id             String    @id @default(uuid()) @db.Uuid
+  tenantId       String    @map("tenant_id") @db.Uuid
+  kind           String
+  idempotencyKey String    @map("idempotency_key")
+  subjectId      String?   @map("subject_id")
+  subjectName    String    @map("subject_name")
+  courseName     String    @map("course_name")
+  competence     String?
+  status         String    @default("GENERATED")
+  messageId      String?   @map("message_id")
+  error          String?   @db.Text
+  contentHash    String?   @map("content_hash")
+  details        Json      @default("{}")
+  createdById    String?   @map("created_by_id") @db.Uuid
+  sentAt         DateTime? @map("sent_at")
+  createdAt      DateTime  @default(now()) @map("created_at")
+  updatedAt      DateTime  @updatedAt @map("updated_at")
+  tenant         Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, idempotencyKey])
+  @@index([tenantId, kind, createdAt])
+  @@index([tenantId, subjectId])
+  @@map("school_document_issuances")
+}
+
+model SchoolLibraryMaterial {
+  id             String   @id @default(uuid()) @db.Uuid
+  tenantId       String   @map("tenant_id") @db.Uuid
+  courseId       String?  @map("course_id") @db.Uuid
+  /// Matéria = SchoolCourse kind=SUBJECT (filha do curso). Online libera por pagamento.
+  subjectId      String?  @map("subject_id") @db.Uuid
+  /// WORKBOOK | SLIDES | EXAM | LESSON
+  kind           String
+  title          String
+  /// STUDENT | TEACHER | BOTH
+  visibility     String   @default("BOTH")
+  currentVersion Int      @default(1) @map("current_version")
+  active         Boolean  @default(true)
+  createdById    String   @map("created_by_id") @db.Uuid
+  createdAt      DateTime @default(now()) @map("created_at")
+  updatedAt      DateTime @updatedAt @map("updated_at")
+  tenant         Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  versions       SchoolLibraryMaterialVersion[]
+
+  @@index([tenantId, courseId, subjectId])
+  @@index([tenantId, kind, active])
+  @@map("school_library_materials")
+}
+
+model SchoolLibraryMaterialVersion {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  materialId   String   @map("material_id") @db.Uuid
+  version      Int
+  /// HTML sanitizado na escrita; NULL quando a versão é link externo.
+  html         String?  @db.Text
+  /// Link externo controlado (https público); NULL quando é HTML.
+  externalUrl  String?  @map("external_url")
+  contentHash  String   @map("content_hash")
+  createdById  String   @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  material     SchoolLibraryMaterial @relation(fields: [materialId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, materialId, version])
+  @@index([tenantId, materialId])
+  @@map("school_library_material_versions")
+}
+
+model SchoolDriveIntegration {
+  tenantId           String   @id @map("tenant_id") @db.Uuid
+  googleConnectionId String   @map("google_connection_id") @db.Uuid
+  rootFolderId       String   @map("root_folder_id")
+  rootFolderName     String?  @map("root_folder_name")
+  enabled            Boolean  @default(true)
+  configuredById     String   @map("configured_by_id") @db.Uuid
+  createdAt          DateTime @default(now()) @map("created_at")
+  updatedAt          DateTime @updatedAt @map("updated_at")
+  tenant             Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@map("school_drive_integrations")
+}
+
+model SchoolStudentDriveFolder {
+  id                 String    @id @default(uuid()) @db.Uuid
+  tenantId           String    @map("tenant_id") @db.Uuid
+  studentId          String    @map("student_id") @db.Uuid
+  googleConnectionId String    @map("google_connection_id") @db.Uuid
+  rootFolderId       String    @map("root_folder_id")
+  folderId           String    @map("folder_id")
+  folderUrl          String?   @map("folder_url")
+  lastSyncedAt       DateTime? @map("last_synced_at")
+  createdAt          DateTime  @default(now()) @map("created_at")
+  updatedAt          DateTime  @updatedAt @map("updated_at")
+  tenant             Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, studentId])
+  @@index([tenantId, folderId])
+  @@map("school_student_drive_folders")
+}
+
+model SchoolStudentDriveFile {
+  id               String    @id @default(uuid()) @db.Uuid
+  tenantId         String    @map("tenant_id") @db.Uuid
+  studentId        String    @map("student_id") @db.Uuid
+  /// ENROLLMENT_FORM | CONTRACT
+  kind             String
+  sourceDocumentId String?   @map("source_document_id") @db.Uuid
+  contentHash      String    @map("content_hash")
+  name             String
+  sizeBytes        Int       @map("size_bytes")
+  driveFileId      String?   @map("drive_file_id")
+  driveFileUrl     String?   @map("drive_file_url")
+  /// SYNCED | FAILED
+  status           String    @default("SYNCED")
+  error            String?
+  syncedAt         DateTime? @map("synced_at")
+  createdAt        DateTime  @default(now()) @map("created_at")
+  updatedAt        DateTime  @updatedAt @map("updated_at")
+  tenant           Tenant    @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, studentId, kind, contentHash])
+  @@index([tenantId, studentId])
+  @@map("school_student_drive_files")
 }

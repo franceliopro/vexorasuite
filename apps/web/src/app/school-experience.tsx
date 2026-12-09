@@ -24,7 +24,6 @@ import { SchoolStudentRecord } from "./school-student-record";
 import { SchoolHomeWorkspace } from "./school-home-workspace";
 import { SchoolCohortWorkspace } from "./school-cohort-workspace";
 import { FaeterHome } from "./school-faeter-home";
-import { FaeterGlyph, type FaeterGlyphName } from "./faeter-glyphs";
 import {
   ActionTile,
   BarChart,
@@ -148,7 +147,6 @@ export function SchoolExperience({
   const [financeDashboard, setFinanceDashboard] = useState<SchoolFinanceDashboard | null>(null);
   const [financeMonths, setFinanceMonths] = useState(6);
   const [financeLoading, setFinanceLoading] = useState(false);
-  const [institution, setInstitution] = useState<{ name?: string; subtitle?: string; heroImageDataUrl?: string; logoDataUrl?: string } | null>(null);
 
   const [sheet, setSheet] = useState<Sheet>(null);
   const [selectedCourse, setSelectedCourse] = useState<Course | null>(null);
@@ -185,14 +183,6 @@ export function SchoolExperience({
   }, [userName]);
 
   useEffect(() => { void load(); }, [load]);
-  useEffect(() => {
-    if (!academic) return;
-    let live = true;
-    api<{ name?: string; subtitle?: string; heroImageDataUrl?: string; logoDataUrl?: string }>("auth/organization")
-      .then((data) => { if (live) setInstitution(data); })
-      .catch(() => { if (live) setInstitution({ name: schoolName }); });
-    return () => { live = false; };
-  }, [academic, schoolName]);
   useEffect(() => {
     if (tab !== "finance" || !academic || snapshot?.paymentProvider !== "INFINITEPAY") return;
     let live = true;
@@ -427,12 +417,12 @@ export function SchoolExperience({
   // Escola acadêmica (acadêmica): poucos destinos claros — turmas/chamada,
   // alunos e mensalidades. Aula/Aulas/Matrículas separados só existem na
   // escola de aulas particulares (música).
-  const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string; glyph?: FaeterGlyphName; glyphColor?: string; glyphAccent?: string }> = academic
+  const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string }> = academic
     ? [
-        { id: "home", label: "Início", icon: LayoutDashboard, tone: "", glyph: "home", glyphColor: "#123B7A", glyphAccent: "#E86A17" },
-        { id: "lesson", label: "Turmas", icon: BookOpen, tone: "", glyph: "cohorts", glyphColor: "#0F766E", glyphAccent: "#E8A317" },
-        { id: "students", label: "Alunos", icon: UsersRound, tone: "", glyph: "students", glyphColor: "#BE3455", glyphAccent: "#123B7A" },
-        { id: "finance", label: "Mensalidades", icon: Wallet, tone: "", glyph: "finance", glyphColor: "#B45309", glyphAccent: "#E86A17" },
+        { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
+        { id: "lesson", label: "Turmas", icon: BookOpen, tone: "bg-emerald-100 text-emerald-600" },
+        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-100 text-rose-600" },
+        { id: "finance", label: "Mensalidades", icon: Wallet, tone: "bg-violet-100 text-violet-600" },
       ]
     : [
         { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-100 text-blue-700" },
@@ -443,26 +433,10 @@ export function SchoolExperience({
         { id: "enrollments", label: "Matrículas", icon: Link2, tone: "bg-sky-100 text-sky-600" },
       ];
 
-  const navTiles = academic ? (
-    // Faeter: destinos abertos, glifo solto e fio debaixo do ativo —
-    // sem grade de cards com fundo, que é a cara da escola de música.
-    <nav className="hidden grid-cols-4 border-y-2 border-[#123B7A]/15 dark:border-white/15 lg:grid" aria-label="Navegação principal">
-      {navigation.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          className={`grid place-items-center gap-1 px-2 py-4 text-center transition-colors hover:bg-[#123B7A]/[0.04] dark:hover:bg-white/[0.04] ${tab === item.id ? "shadow-[inset_0_-4px_0_#E86A17]" : ""}`}
-          onClick={() => { onTabChange(item.id); setSheet(null); }}
-          aria-current={tab === item.id ? "page" : undefined}
-          data-testid={`school-nav-tile-${item.id}`}
-        >
-          <FaeterGlyph name={item.glyph || "home"} size={44} color={item.glyphColor || "#123B7A"} accentColor={item.glyphAccent} />
-          <span className={`font-serif text-lg font-bold ${tab === item.id ? "text-[#123B7A] dark:text-blue-200" : "text-slate-700 dark:text-slate-300"}`}>{item.label}</span>
-        </button>
-      ))}
-    </nav>
-  ) : (
-    <nav className={schoolTw.navTiles} aria-label="Navegação principal">
+  // Mesmo formato de cards/ícones Lucide do branding original Véxora nas
+  // duas escolas; a acadêmica só tem menos destinos.
+  const navTiles = (
+    <nav className={academic ? "hidden grid-cols-4 gap-3 lg:grid" : schoolTw.navTiles} aria-label="Navegação principal">
       {navigation.map((item) => {
         const Icon = item.icon;
         return (
@@ -525,7 +499,6 @@ export function SchoolExperience({
             <>
             <FaeterHome
               data={snapshot}
-              institution={institution}
               onOpenCohorts={() => onTabChange("lesson")}
               onOpenStudents={() => onTabChange("students")}
               onOpenFinance={() => onTabChange("finance")}
@@ -740,25 +713,25 @@ export function SchoolExperience({
           </div>
           {academic && isInfinitePay ? (
             <section className="grid gap-3" data-testid="faeter-infinitepay-dashboard" aria-label="Dashboard InfinitePay">
-              <div className="overflow-hidden rounded-3xl text-white shadow-token" style={{ background: "linear-gradient(125deg,#123B7A 0%,#123B7A 58%,#E86A17 145%)" }}>
+              <div className="overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-token-sm dark:border-slate-700 dark:bg-slate-800">
                 <div className="grid gap-4 p-5 sm:grid-cols-[1fr_auto] sm:items-end">
                   <div>
-                    <p className="m-0 text-xs font-extrabold uppercase tracking-widest text-white/80">{schoolName || "Instituição"} · InfinitePay</p>
-                    <h3 className="m-0 mt-1 text-3xl font-extrabold tracking-tight">{financeSchool ? money(financeSchool.summary.receivedThisMonthCents) : "—"}</h3>
-                    <p className="m-0 mt-1 text-sm text-white/85">Recebido neste mês nas cobranças geradas aqui</p>
+                    <p className="m-0 text-xs font-extrabold uppercase tracking-widest text-blue-700 dark:text-blue-400">{schoolName || "Instituição"} · InfinitePay</p>
+                    <h3 className="m-0 mt-1 text-3xl font-extrabold tracking-tight text-slate-950 dark:text-white">{financeSchool ? money(financeSchool.summary.receivedThisMonthCents) : "—"}</h3>
+                    <p className="m-0 mt-1 text-sm text-slate-600 dark:text-slate-400">Recebido neste mês nas cobranças geradas aqui</p>
                   </div>
                   <div className="flex flex-wrap gap-2" role="group" aria-label="Período do dashboard">
-                    {[3, 6, 12].map((value) => <button key={value} type="button" aria-pressed={financeMonths === value} onClick={() => setFinanceMonths(value)} className={financeMonths === value ? "min-h-10 rounded-full bg-white px-4 text-sm font-extrabold text-blue-900" : "min-h-10 rounded-full bg-white/15 px-4 text-sm font-bold text-white"}>{value} meses</button>)}
+                    {[3, 6, 12].map((value) => <button key={value} type="button" aria-pressed={financeMonths === value} onClick={() => setFinanceMonths(value)} className={financeMonths === value ? schoolTw.chipActive : schoolTw.chip}>{value} meses</button>)}
                   </div>
                 </div>
-                {financeSchool ? <div className="grid grid-cols-2 gap-px bg-white/20 lg:grid-cols-4">
+                {financeSchool ? <div className="grid grid-cols-2 gap-px bg-gray-200 dark:bg-slate-700 lg:grid-cols-4">
                   {[
                     ["A receber", money(financeSchool.summary.receivableCents)],
                     ["Vencido", money(financeSchool.summary.overdueCents)],
                     ["Previsão 30 dias", money(financeSchool.summary.forecast30Cents)],
                     ["Conversão", financeSchool.summary.conversionRate === null ? "—" : `${financeSchool.summary.conversionRate}%`],
-                  ].map(([label, value]) => <div key={label} className="bg-[#123B7A]/35 p-4"><span className="block text-[11px] font-extrabold uppercase tracking-wider text-white/75">{label}</span><strong className="text-xl font-extrabold">{value}</strong></div>)}
-                </div> : <p className="m-0 p-5 text-sm text-white/90" role="status">{financeLoading ? "Carregando mensalidades…" : "Sem dados de mensalidades ainda. Gere o primeiro link em um aluno abaixo."}</p>}
+                  ].map(([label, value]) => <div key={label} className="bg-zinc-100 p-4 dark:bg-slate-900"><span className="block text-[11px] font-extrabold uppercase tracking-wider text-slate-600 dark:text-slate-400">{label}</span><strong className="text-xl font-extrabold text-slate-950 dark:text-white">{value}</strong></div>)}
+                </div> : <p className="m-0 p-5 text-sm text-slate-600 dark:text-slate-400" role="status">{financeLoading ? "Carregando mensalidades…" : "Sem dados de mensalidades ainda. Gere o primeiro link em um aluno abaixo."}</p>}
               </div>
               {financeSchool ? <>
                 <p className={schoolTw.note}>{financeSchool.caveat}</p>
@@ -802,7 +775,7 @@ export function SchoolExperience({
                     <h3 className="m-0 text-sm font-extrabold text-slate-950 dark:text-white">{title as string}</h3>
                     {(rows as FinanceGroup[]).length ? (rows as FinanceGroup[]).slice(0, 6).map((row) => <div key={row.label} className="grid gap-1">
                       <div className="flex items-center justify-between gap-2 text-xs"><span className="truncate font-bold text-slate-700 dark:text-slate-300">{row.label}</span><strong className="tabular-nums text-slate-950 dark:text-white">{money(row.amountCents)}</strong></div>
-                      <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-slate-700"><div className="h-full rounded-full" style={{ width: `${Math.max(4, row.amountCents / financeGroupMax(rows as FinanceGroup[]) * 100)}%`, background: "linear-gradient(90deg,#123B7A,#E86A17)" }} /></div>
+                      <div className="h-2 overflow-hidden rounded-full bg-zinc-200 dark:bg-slate-700"><div className="h-full rounded-full" style={{ width: `${Math.max(4, row.amountCents / financeGroupMax(rows as FinanceGroup[]) * 100)}%`, background: "#2563EB" }} /></div>
                       <small className="text-[11px] text-slate-500">{row.count} pagamento(s)</small>
                     </div>) : <p className={schoolTw.note}>Sem recebimentos no período.</p>}
                   </section>)}

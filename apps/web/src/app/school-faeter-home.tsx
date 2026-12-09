@@ -71,12 +71,12 @@ export function FaeterHome({
   // Cards no padrão original Véxora (schoolTw.metric): fundo branco, borda,
   // ícone Lucide em tom suave — personalização só nos dados/identidade.
   const indicators = [
-    { label: "Alunos ativos", value: activeStudents, hint: "Matrículas ativas nas turmas", icon: UsersRound, tone: "bg-blue-100 text-blue-700", onClick: onOpenStudents },
-    { label: "Turmas", value: cohorts.length, hint: "Presencial, online, EJA e cursos teológicos", icon: BookOpen, tone: "bg-emerald-100 text-emerald-600", onClick: onOpenCohorts },
-    { label: "Matérias pendentes", value: pendingSubjects, hint: "Para concluir ou repor no prontuário", icon: ClipboardCheck, tone: "bg-violet-100 text-violet-600", onClick: onOpenStudents },
-    { label: "Provas registradas", value: exams, hint: "Avaliações lançadas dos alunos", icon: GraduationCap, tone: "bg-amber-100 text-amber-600", onClick: onOpenStudents },
-    { label: "Desistentes", value: dropouts, hint: "Fila de recuperação (winback)", icon: UserX, tone: "bg-rose-100 text-rose-600", onClick: onOpenStudents },
-    { label: "Mensalidades em atraso", value: overdueCharges, hint: `Cobranças vencidas via ${providerLabel}`, icon: Wallet, tone: "bg-sky-100 text-sky-600", onClick: onOpenFinance },
+    { label: "Alunos ativos", value: activeStudents, hint: "Matrículas ativas nas turmas", icon: UsersRound, tone: "bg-blue-200 text-blue-700", cardTone: "border-blue-300 bg-blue-100 hover:border-blue-500", onClick: onOpenStudents },
+    { label: "Turmas", value: cohorts.length, hint: "Presencial, online, EJA e cursos teológicos", icon: BookOpen, tone: "bg-emerald-200 text-emerald-700", cardTone: "border-emerald-300 bg-emerald-100 hover:border-emerald-500", onClick: onOpenCohorts },
+    { label: "Matérias pendentes", value: pendingSubjects, hint: "Para concluir ou repor no prontuário", icon: ClipboardCheck, tone: "bg-violet-200 text-violet-700", cardTone: "border-violet-300 bg-violet-100 hover:border-violet-500", onClick: onOpenStudents },
+    { label: "Provas registradas", value: exams, hint: "Avaliações lançadas dos alunos", icon: GraduationCap, tone: "bg-orange-200 text-orange-700", cardTone: "border-orange-300 bg-orange-100 hover:border-orange-500", onClick: onOpenStudents },
+    { label: "Desistentes", value: dropouts, hint: "Fila de recuperação (winback)", icon: UserX, tone: "bg-rose-200 text-rose-700", cardTone: "border-rose-300 bg-rose-100 hover:border-rose-500", onClick: onOpenStudents },
+    { label: "Mensalidades em atraso", value: overdueCharges, hint: `Cobranças vencidas via ${providerLabel}`, icon: Wallet, tone: "bg-sky-200 text-sky-700", cardTone: "border-sky-300 bg-sky-100 hover:border-sky-500", onClick: onOpenFinance },
   ];
 
   return (
@@ -85,7 +85,7 @@ export function FaeterHome({
         {indicators.map((item) => {
           const Icon = item.icon;
           return (
-            <button key={item.label} type="button" onClick={item.onClick} className={`${schoolTw.metric} text-left transition-control duration-control ease-token hover:-translate-y-0.5 hover:border-amber-600 hover:shadow-token`}>
+            <button key={item.label} type="button" onClick={item.onClick} className={`${schoolTw.metric} ${item.cardTone} text-left transition-control duration-control ease-token hover:-translate-y-0.5 hover:shadow-token`}>
               <span className={`${schoolTw.metricIcon} ${item.tone}`} aria-hidden="true"><Icon size={20} /></span>
               <span className={schoolTw.metricLabel}>{item.label}</span>
               <strong className={schoolTw.metricValue}>{item.value}</strong>

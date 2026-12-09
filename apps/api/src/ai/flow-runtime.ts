@@ -42,6 +42,8 @@ export function validateRuntimeFlow(value: unknown): string[] {
       if (config.userId && !/^[a-f\d]{8}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{4}-[a-f\d]{12}$/i.test(config.userId)) errors.push(`${s.id}: atendente inválido`);
       if (config.targetMode && !['QUEUE','DEPARTMENT','PERSON','PLATFORM'].includes(config.targetMode)) errors.push(`${s.id}: modo de transferência inválido`);
       if (config.targetMode === 'DEPARTMENT' && !config.departmentKey) errors.push(`${s.id}: selecione o time de destino`);
+      if (config.targetMode === 'PLATFORM' && (!['FINANCE', 'SUPPORT'].includes(config.routingCategory || '') || !config.routingPlatform?.trim())) errors.push(`${s.id}: selecione setor e plataforma de destino`);
+      if (config.targetMode === 'PLATFORM' && (config.departmentKey || config.userId)) errors.push(`${s.id}: destino por plataforma não pode conter time ou atendente`);
       if (config.targetMode === 'PERSON' && !config.userId) errors.push(`${s.id}: selecione o atendente de destino`);
       if (config.targetMode === 'QUEUE' && (config.departmentKey || config.userId)) errors.push(`${s.id}: fila geral não pode conter time ou atendente`);
       if (config.targetMode === 'DEPARTMENT' && config.userId) errors.push(`${s.id}: use destino Atendente para atribuição individual`);

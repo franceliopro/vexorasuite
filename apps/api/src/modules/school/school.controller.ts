@@ -6,6 +6,7 @@ import { FinanceProvidersService } from "../../operations/finance-providers.serv
 import { SchoolReadService } from "./school-read.service";
 import { SchoolService } from "./school.service";
 import { SchoolTuitionBillingService } from "./school-tuition-billing.service";
+import { MusicSchoolRemindersService } from "./music-school-reminders.service";
 
 /**
  * Gestão escolar no banco principal. Leituras e escritas usam somente o tenant
@@ -21,6 +22,7 @@ export class SchoolController {
     private readonly asaas: AsaasService,
     private readonly tuitionBilling: SchoolTuitionBillingService,
     private readonly financeProviders: FinanceProvidersService,
+    private readonly reminders: MusicSchoolRemindersService,
   ) {}
 
   private assertManager(req: AuthenticatedRequest) {
@@ -153,6 +155,17 @@ export class SchoolController {
     return this.tuitionBilling.reverseCashPayment(
       req.user.tenantId, req.user.role, req.user.sub, id, body?.reason,
     );
+  }
+
+  /** Opt-out dos lembretes de mensalidade/aula (empresa music-school). */
+  @Post("reminders/opt-out")
+  remindersOptOut(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.reminders.setTenantOptOut(req.user.tenantId, req.user.role, body?.enabled);
+  }
+
+  @Post("reminders/person-opt-out")
+  remindersPersonOptOut(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
+    return this.reminders.setPersonOptOut(req.user.tenantId, req.user.role, body?.personId, body?.optOut);
   }
 
   @Post("enrollments/:id/subscription")

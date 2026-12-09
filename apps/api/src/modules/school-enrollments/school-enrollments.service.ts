@@ -11,6 +11,7 @@ import { PrismaService } from "../../prisma/prisma.service";
 import { buildPdf } from "../../operations/document-helpers";
 import { WahaService } from "../../operations/waha.service";
 import { isManager } from "../school/school-rules";
+import { segmentIdFromIntegrations } from "../../operations/business-templates";
 import {
   TEMPLATE_KINDS,
   WEEKDAYS,
@@ -30,9 +31,8 @@ import {
   variablesOf,
 } from "./enrollment-rules";
 import {
-  FERMATA_COMPANY_DEFAULTS,
-  FERMATA_CONTRACT_TEMPLATE,
-  FERMATA_STUDENT_FORM_TEMPLATE,
+  MUSIC_SCHOOL_CONTRACT_TEMPLATE,
+  MUSIC_SCHOOL_STUDENT_FORM_TEMPLATE,
 } from "./fermata-default-templates";
 import {
   availabilityOf,
@@ -285,6 +285,12 @@ export class SchoolEnrollmentsService {
     };
   }
 
+  /**
+   * Dados da contratada para os modelos: vêm do cadastro da própria empresa
+   * (integrations.organization), qualquer que seja o nome dela. Nenhum dado
+   * de um cliente específico é constante no código — a migração
+   * 20261209130000 moveu os defaults históricos para o tenant dono deles.
+   */
   private companyDefaults(tenantName: string, integrations: unknown): {
     companyCnpj: string;
     companyPhone: string;
@@ -293,19 +299,23 @@ export class SchoolEnrollmentsService {
     teacherCpf: string;
     teacherFormation: string;
   } {
-    const brand = this.brandOf(integrations);
-    const normalized = String(brand.schoolName || tenantName || "").trim().toLowerCase();
-    if (normalized.includes("fermata")) {
-      return {
-        companyCnpj: FERMATA_COMPANY_DEFAULTS.cnpj,
-        companyPhone: FERMATA_COMPANY_DEFAULTS.phone,
-        companyAddress: FERMATA_COMPANY_DEFAULTS.address,
-        teacherName: FERMATA_COMPANY_DEFAULTS.teacherName,
-        teacherCpf: FERMATA_COMPANY_DEFAULTS.teacherCpf,
-        teacherFormation: FERMATA_COMPANY_DEFAULTS.teacherFormation,
-      };
-    }
-    return { companyCnpj: "", companyPhone: "", companyAddress: "", teacherName: tenantName, teacherCpf: "", teacherFormation: "" };
+    const root = integrations && typeof integrations === "object" && !Array.isArray(integrations)
+      ? integrations as Record<string, any>
+      : {};
+    const org = root.organization && typeof root.organization === "object" && !Array.isArray(root.organization)
+      ? root.organization as Record<string, unknown>
+      : {};
+    const text = (value: unknown) => typeof value === "string" ? value.trim().slice(0, 240) : "";
+    const address = text(org.address) || [text(org.street), text(org.number), text(org.district), text(org.city), text(org.state), text(org.zipCode)]
+      .filter(Boolean).join(", ");
+    return {
+      companyCnpj: text(org.cnpj),
+      companyPhone: text(org.phone),
+      companyAddress: address,
+      teacherName: text(org.teacherName) || tenantName,
+      teacherCpf: text(org.teacherCpf),
+      teacherFormation: text(org.teacherFormation),
+    };
   }
 
   private parseAvailableSlots(value: unknown): Array<{ weekday: number; startTime: string; durationMinutes: number }> {
@@ -558,7 +568,7 @@ export class SchoolEnrollmentsService {
 
   async overview(tenantId: string, userId: string) {
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { name: true, integrations: true } });
-    if (tenant) await this.ensureFermataTemplates(tenantId, tenant.name, tenant.integrations, userId);
+    if (tenant) await this.ensureMusicSchoolTemplates(tenantId, tenant.integrations, userId);
     const [courses, teachers, templates, links, submissions, scheduleSlots, reservations, enrollments] = await Promise.all([
       this.prisma.schoolCourse.findMany({ where: { tenantId, active: true }, orderBy: { name: "asc" }, take: 200 }),
       this.prisma.schoolPerson.findMany({
@@ -754,22 +764,19 @@ export class SchoolEnrollmentsService {
     };
   }
 
-  async loadFermataTemplates(tenantId: string, role: string, userId: string) {
+  async loadMusicSchoolTemplates(tenantId: string, role: string, userId: string) {
     this.assertManager(role);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true, integrations: true } });
     if (!tenant) throw new NotFoundException("Empresa indisponível.");
-    const brand = this.brandOf(tenant.integrations);
-    const normalizedCompany = String(brand.schoolName || tenant.name || "").trim().toLowerCase();
-    const allowedCompany = normalizedCompany.includes("fermata");
-    if (!allowedCompany) {
-      throw new ForbiddenException("Modelos da Fermata estão disponíveis apenas para a empresa Fermata Music.");
+    if (segmentIdFromIntegrations(tenant.integrations) !== "music-school") {
+      throw new ForbiddenException("Modelos de aulas particulares estão disponíveis apenas para o segmento escola de música.");
     }
     const saved: Array<{ kind: string; name: string; variables: string[] }> = [];
     for (const [kind, bodyHtml] of [
-      ["CONTRACT", FERMATA_CONTRACT_TEMPLATE],
-      ["ENROLLMENT_FORM", FERMATA_STUDENT_FORM_TEMPLATE],
+      ["CONTRACT", MUSIC_SCHOOL_CONTRACT_TEMPLATE],
+      ["ENROLLMENT_FORM", MUSIC_SCHOOL_STUDENT_FORM_TEMPLATE],
     ] as const) {
-      const name = kind === "CONTRACT" ? "Contrato Fermata Music" : "Ficha de matrícula Fermata Music";
+      const name = kind === "CONTRACT" ? "Contrato de aulas particulares" : "Ficha de matrícula de aulas particulares";
       const variables = variablesOf(bodyHtml);
       await this.prisma.schoolEnrollmentTemplate.upsert({
         where: { tenantId_kind_name: { tenantId, kind, name } },
@@ -782,9 +789,9 @@ export class SchoolEnrollmentsService {
       saved.push({ kind, name, variables });
     }
     return {
-      company: FERMATA_COMPANY_DEFAULTS,
+      company: this.companyDefaults(tenant.name, tenant.integrations),
       saved,
-      message: "Modelos da Fermata carregados para esta empresa. Revise antes de usar em matrículas.",
+      message: "Modelos de aulas particulares carregados para esta empresa. Revise antes de usar em matrículas.",
     };
   }
 
@@ -979,24 +986,23 @@ export class SchoolEnrollmentsService {
     return { bytes: Buffer.from(asset.bytes), mimeType: asset.mimeType };
   }
 
-  /** Deixa a matrícula da Fermata pronta antes de o link chegar ao aluno.
-   * Só cria os modelos que ainda não existem; personalizações da escola são preservadas.
+  /** Deixa a matrícula de aulas particulares pronta antes de o link chegar ao aluno.
+   * Gate é o segmento music-school (não o nome da empresa). Só cria os
+   * modelos que ainda não existem; personalizações da escola são preservadas.
    */
-  private async ensureFermataTemplates(tenantId: string, tenantName: string, integrations: unknown, userId: string) {
-    const brand = this.brandOf(integrations);
-    const company = [brand.schoolName, tenantName].filter(Boolean).join(" ").trim().toLowerCase();
-    if (!company.includes("fermata")) return;
+  private async ensureMusicSchoolTemplates(tenantId: string, integrations: unknown, userId: string) {
+    if (segmentIdFromIntegrations(integrations) !== "music-school") return;
 
     for (const [kind, bodyHtml] of [
-      ["CONTRACT", FERMATA_CONTRACT_TEMPLATE],
-      ["ENROLLMENT_FORM", FERMATA_STUDENT_FORM_TEMPLATE],
+      ["CONTRACT", MUSIC_SCHOOL_CONTRACT_TEMPLATE],
+      ["ENROLLMENT_FORM", MUSIC_SCHOOL_STUDENT_FORM_TEMPLATE],
     ] as const) {
       const configured = await this.prisma.schoolEnrollmentTemplate.findFirst({
         where: { tenantId, kind, configuredAt: { not: null } },
         select: { id: true },
       });
       if (configured) continue;
-      const name = kind === "CONTRACT" ? "Contrato Fermata Music" : "Ficha de matrícula Fermata Music";
+      const name = kind === "CONTRACT" ? "Contrato de aulas particulares" : "Ficha de matrícula de aulas particulares";
       const variables = variablesOf(bodyHtml);
       await this.prisma.schoolEnrollmentTemplate.upsert({
         where: { tenantId_kind_name: { tenantId, kind, name } },
@@ -1010,7 +1016,7 @@ export class SchoolEnrollmentsService {
     const link = await this.findActiveLink(token);
     const tenant = await this.prisma.tenant.findUnique({ where: { id: link.tenantId }, select: { id: true, name: true, slug: true, status: true, integrations: true } });
     if (!tenant || tenant.status !== "ACTIVE") throw new NotFoundException("Link de matrícula indisponível.");
-    await this.ensureFermataTemplates(link.tenantId, tenant.name, tenant.integrations, link.createdById);
+    await this.ensureMusicSchoolTemplates(link.tenantId, tenant.integrations, link.createdById);
     const [course, teacher, templates, availability] = await Promise.all([
       this.tenantCourse(link.tenantId, link.courseId),
       link.teacherId

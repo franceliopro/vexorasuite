@@ -53,3 +53,39 @@ describe("Rastreabem bot policy", () => {
     expect(administrative.effects).toEqual([{ type: "EXTERNAL_CONTACT", sector: "ADMINISTRATIVO" }]);
   });
 });
+
+import { buildVehicleTrackingTriageFlow } from "./rastreabem-bot";
+import { validateRuntimeFlow } from "../ai/flow-runtime";
+import { templateFlow } from "./business-templates";
+
+describe("triagem ligada ao fluxo real de conversa", () => {
+  const platforms = ["Link", "Ceeb Vision", "Rastreabem"];
+
+  it("gera fluxo publicável setor -> plataforma -> handoff por routingCategory+routingPlatform", () => {
+    const flow = buildVehicleTrackingTriageFlow(platforms);
+    expect(validateRuntimeFlow({ ...flow, channelIds: ["channel-1"] })).toEqual([]);
+    const menu = flow.steps.find((step) => step.id === "menu")!;
+    expect(menu.transitions).toMatchObject({
+      "Financeiro": "financeiro_plataforma",
+      "Suporte Técnico": "suporte_plataforma",
+    });
+    const financePlatform = flow.steps.find((step) => step.id === "financeiro_plataforma")!;
+    expect(financePlatform.options).toEqual(platforms);
+    const handoffs = flow.steps.filter((step) => step.action === "human.handoff")
+      .map((step) => JSON.parse(step.config!));
+    expect(handoffs).toEqual(expect.arrayContaining([
+      { targetMode: "PLATFORM", routingCategory: "FINANCE", routingPlatform: "Ceeb Vision" },
+      { targetMode: "PLATFORM", routingCategory: "SUPPORT", routingPlatform: "Link" },
+      { targetMode: "DEPARTMENT", departmentKey: "SALES" },
+      { targetMode: "DEPARTMENT", departmentKey: "ADMINISTRATION" },
+    ]));
+    // Financeiro oferece Asaas pelo passo real do runtime, não efeito morto.
+    expect(flow.steps.some((step) => step.action === "asaas.payment.lookup")).toBe(true);
+  });
+
+  it("templateFlow só gera triagem com as plataformas da própria empresa", () => {
+    expect(templateFlow("vehicle-tracking", undefined, platforms).name).toBe("Triagem de atendimento");
+    expect(templateFlow("vehicle-tracking").name).not.toBe("Triagem de atendimento");
+    expect(() => buildVehicleTrackingTriageFlow([])).toThrow();
+  });
+});

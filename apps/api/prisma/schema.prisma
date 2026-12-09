@@ -153,6 +153,7 @@ model Tenant {
   schoolCourses        SchoolCourse[]
   schoolPeople         SchoolPerson[]
   schoolTuitionCharges SchoolTuitionCharge[]
+  schoolReminderDispatches SchoolReminderDispatch[]
   schoolSubjectProgress SchoolSubjectProgress[]
   schoolRooms          SchoolRoom[]
   schoolClasses        SchoolClass[]
@@ -2133,6 +2134,26 @@ model SchoolTuitionCharge {
   @@index([tenantId, status, dueDate])
   @@index([tenantId, enrollmentId])
   @@map("school_tuition_charges")
+}
+
+/// Disparo de lembrete escolar (mensalidade/aula) idempotente por dedupeKey.
+model SchoolReminderDispatch {
+  id                String   @id @default(uuid()) @db.Uuid
+  tenantId          String   @map("tenant_id") @db.Uuid
+  dedupeKey         String   @map("dedupe_key")
+  kind              String
+  recipientPersonId String?  @map("recipient_person_id") @db.Uuid
+  status            String   @default("CLAIMED")
+  attempts          Int      @default(1)
+  messageId         String?  @map("message_id")
+  error             String?
+  createdAt         DateTime @default(now()) @map("created_at")
+  updatedAt         DateTime @updatedAt @map("updated_at")
+  tenant            Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+
+  @@unique([tenantId, dedupeKey])
+  @@index([tenantId, status])
+  @@map("school_reminder_dispatches")
 }
 
 /// Link público de matrícula. O token é a única credencial do visitante e o

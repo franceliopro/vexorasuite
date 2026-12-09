@@ -113,6 +113,9 @@ export function routeModules(path: string, method: string): string[] {
   if (/^school(?:\/|$)/.test(p)) return ["SCHOOL"];
   // Cadastro escolar dedicado: alunos e cursos próprios do tenant, sem contatos genéricos.
   if (/^school-registry(?:\/|$)/.test(p)) return ["SCHOOL"];
+  // Painel do professor/provas (acadêmica): sem mapeamento caía em UNKNOWN e
+  // negava até a Faeter; o segmento é travado no segment-policy.
+  if (/^school-teacher(?:\/|$)/.test(p)) return ["SCHOOL"];
   // Configuração de links/modelos de matrícula também exige SCHOOL e é tenant-scoped.
   if (/^school-enrollments(?:\/|$)/.test(p)) return ["SCHOOL"];
   // Painel do professor e prova do aluno: mesmo módulo SCHOOL. Só o controle

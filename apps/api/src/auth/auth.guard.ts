@@ -1,6 +1,8 @@
 import {assertProductRoute} from './product-scope';
 import {administrative,effectiveModules,routeModules,patternModules} from './module-policy';
 import {allowedModulesOf} from './entitlements';
+import {effectiveSegmentId,segmentRouteDenial} from './segment-policy';
+import {segmentIdFromIntegrations} from '../operations/business-templates';
 import { CanActivate, ExecutionContext, Injectable, ForbiddenException, UnauthorizedException, SetMetadata } from "@nestjs/common";
 
 export const PUBLIC_ROUTE = "public_route";
@@ -89,7 +91,15 @@ export class AuthGuard implements CanActivate {
     if(agencyOnly&&membership.tenant?.kind!=="PLATFORM")throw new ForbiddenException('Studio e Traffic são exclusivos da agência Véxora.');
     if(needed.length&&!needed.some(m=>allowedModules.includes(m)))throw new ForbiddenException('Este módulo não está habilitado para seu perfil e departamento.');
     assertProductRoute(path,request.method||'GET');
-    request.user = { ...payload, role: membership.role, isPlatformAdmin:membership.user?.isPlatformAdmin===true,mustChangePassword:membership.user?.mustChangePassword===true, allowedModules, departmentIds:departments.map(d=>d.department.id) };
+    // Isolamento por segmento escolar: SCHOOL é compartilhado, mas endpoint
+    // exclusivo do outro segmento (turma/prova/InfinitePay x plano
+    // individual/catálogo de música/Asaas) é negado no backend, não só no menu.
+    if(!membership.user?.isPlatformAdmin){
+      const segmentId=effectiveSegmentId(segmentIdFromIntegrations(membership.tenant?.integrations),tenantModules);
+      const denial=segmentRouteDenial(segmentId,{path,method:request.method||'GET',recordKind:request.body?.kind,pairedAttendance:request.body?.paired,financeProvider:request.query?.provider});
+      if(denial)throw new ForbiddenException(denial);
+    }
+    request.user = { ...payload, role: membership.role, isPlatformAdmin:membership.user?.isPlatformAdmin===true,mustChangePassword:membership.user?.mustChangePassword===true, allowedModules, segmentId:effectiveSegmentId(segmentIdFromIntegrations(membership.tenant?.integrations),tenantModules), departmentIds:departments.map(d=>d.department.id) };
     return true;
   }
 }

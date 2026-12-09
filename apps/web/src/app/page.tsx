@@ -794,7 +794,7 @@ export default function HomePage() {
           ) : active === "Calendários" || active === "Agenda" ? (
             <CalendarWorkspace />
           ) : active === "Cadastros" || active === "Alunos" || active === "Cursos" || active === "Professores" ? (
-            canConfigure ? <SchoolRegistryWorkspace key={active} paymentProvider={effectivePaymentProvider} schoolName={session?.tenant.name || ""} initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : active === "Professores" ? "professores" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar cadastros escolares.</p></section>
+            canConfigure ? <SchoolRegistryWorkspace key={active} segmentId={segmentProfile?.id || ""} paymentProvider={effectivePaymentProvider} schoolName={session?.tenant.name || ""} initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : active === "Professores" ? "professores" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar cadastros escolares.</p></section>
           ) : active === "Painel do professor" ? (
             canConfigure ? <TeacherPanelWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
           ) : active === "Prova da matéria" ? (
@@ -802,7 +802,7 @@ export default function HomePage() {
           ) : active === "Área do aluno" ? (
             <StudentAreaWorkspace />
           ) : active === "Matrículas" ? (
-            canConfigure ? <SchoolEnrollmentsWorkspace paymentProvider={effectivePaymentProvider} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar matrículas.</p></section>
+            canConfigure ? <SchoolEnrollmentsWorkspace paymentProvider={effectivePaymentProvider} segmentId={segmentProfile?.id || ""} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar matrículas.</p></section>
           ) : active === "CRM" ? (
             <CrmWorkspace key={(session?.tenant.id||"")+":"+crmSearch} initialSearch={crmSearch} />
           ) : (active === "Asaas" && effectivePaymentProvider === "ASAAS") || ((active === "Financeiro" || active === "Gestão") && effectivePaymentProvider === "ASAAS") ? (

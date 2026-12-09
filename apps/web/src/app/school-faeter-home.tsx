@@ -88,14 +88,12 @@ export function FaeterHome({
     <div className="grid gap-3" data-testid="faeter-home">
       <section className="relative isolate overflow-hidden rounded-[1.75rem] bg-[#0A2547] text-white shadow-lg" aria-label="Hero da instituição">
         {institution?.heroImageDataUrl ? (
-          // eslint-disable-next-line @next/next/no-img-element
           <img src={institution.heroImageDataUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
         ) : null}
         <div className="absolute inset-0 bg-gradient-to-r from-[#0A2547] via-[#123B7A]/92 to-[#123B7A]/25" aria-hidden="true" />
         <div className="relative grid min-h-56 content-end gap-2 p-5 sm:min-h-64 sm:p-7 lg:min-h-72">
           {institution?.logoDataUrl ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={institution.logoDataUrl} alt="" className="mb-1 h-12 w-auto max-w-40 object-contain object-left" />
+              <img src={institution.logoDataUrl} alt="" className="mb-1 h-12 w-auto max-w-40 object-contain object-left" />
           ) : (
             <FaeterGlyph name="home" size={46} color="#FFFFFF" accentColor="#F59E0B" />
           )}

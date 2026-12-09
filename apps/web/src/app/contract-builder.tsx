@@ -8,7 +8,7 @@ import {
 import {
   VARIABLE_CATALOG, VARIABLE_GROUPS, appendVariable, blocksToBody, exampleValues,
   extractVariableKeys, groupLabel, importTextToTemplate, inferVariable, moveBlock,
-  parseBodyToBlocks, parseFieldLine, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables,
+  parseBodyToBlocks, parseFieldLine, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables, setBlockColumns, adjustSegmentWidth, applyRich, applyColor,
   DEFAULT_DOCUMENT_HEADER, type ContractBlock, type ContractBlockKind, type ContractVariable, type DocumentHeader,
 } from "../lib/contract-blocks";
 import { FaeterEnrollmentPreview, isFaeterEnrollmentContent } from "./faeter-enrollment-preview";
@@ -333,6 +333,30 @@ export function ContractBuilder({
                   value={block.text}
                   onFocus={() => setSelectedId(block.id)}
                   onChange={(event) => updateBlock(block.id, { text: event.target.value })} />
+                <div className="flex flex-wrap items-center gap-1" aria-label="Formatação e colunas do bloco">
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "bold") })}><strong>N</strong></button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "italic") })}><em>I</em></button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "underline") })}><u>S</u></button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "heading") })}>Título</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "list") })}>Lista</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "left") })}>Esq.</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "center") })}>Centro</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "right") })}>Dir.</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "smaller") })}>A-</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "bigger") })}>A+</button>
+                  <input type="color" aria-label="Cor do texto" className="h-7 w-9 cursor-pointer rounded border border-slate-200" onChange={(event) => updateBlock(block.id, { text: applyColor(block.text, event.target.value) })} />
+                  <span className="ml-2 text-xs font-bold text-slate-500">Colunas:</span>
+                  {[1, 2, 3, 4].map((cols) => (
+                    <button key={cols} type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: setBlockColumns(block.text, cols) })}>{cols}</button>
+                  ))}
+                  {block.text.split("\n").map((line, row) => line.includes("||") ? line.split("||").map((_, segment) => (
+                    <span key={`${row}-${segment}`} className="flex items-center gap-0.5 text-xs text-slate-500">
+                      Largura {segment + 1}
+                      <button type="button" className={smallBtnTw} aria-label="Diminuir largura" onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, -1) })}>-</button>
+                      <button type="button" className={smallBtnTw} aria-label="Aumentar largura" onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, 1) })}>+</button>
+                    </span>
+                  )) : null)}
+                </div>
               </article>
             ))}
           </div>

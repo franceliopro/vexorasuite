@@ -22,6 +22,27 @@ function fieldLine(line: string): { label: string; value: string } | null {
   return { label: match[1]!.trim(), value: match[2]!.trim() };
 }
 
+
+function Rich({ text }: { text: string }) {
+  const parts = text.split(/(\*\*[^*]+\*\*|\*[^*]+\*|\+\+[^+]+\+\+)/g).filter(Boolean);
+  return <>{parts.map((part, i) => part.startsWith("**") ? <strong key={i}>{part.slice(2, -2)}</strong>
+    : part.startsWith("++") ? <u key={i}>{part.slice(2, -2)}</u>
+    : part.startsWith("*") ? <em key={i}>{part.slice(1, -1)}</em> : <span key={i}>{part}</span>)}</>;
+}
+function Line({ line }: { line: string }) {
+  let rest = line.trim(); let align: "left" | "center" | "right" = "left"; let size = ".94rem"; let color: string | undefined;
+  const alignMatch = rest.match(/^\[(left|center|right)\]\s*/i); if (alignMatch) { align = alignMatch[1]!.toLowerCase() as typeof align; rest = rest.slice(alignMatch[0].length); }
+  const sizeMatch = rest.match(/^\[size:(sm|md|lg|xl)\]\s*/i); if (sizeMatch) { size = { sm: ".82rem", md: ".94rem", lg: "1.1rem", xl: "1.3rem" }[sizeMatch[1]!.toLowerCase() as "sm"] ?? size; rest = rest.slice(sizeMatch[0].length); }
+  const colorMatch = rest.match(/^\[color:(#[0-9a-f]{6})\]\s*/i); if (colorMatch) { color = colorMatch[1]; rest = rest.slice(colorMatch[0].length); }
+  const style = { textAlign: align, fontSize: size, color } as const;
+  if (rest.startsWith("## ")) return <div className="doc-section" style={style}><Rich text={rest.slice(3)} /></div>;
+  if (rest.startsWith("# ")) return <div className="doc-banner-title" style={style}><Rich text={rest.slice(2)} /></div>;
+  if (rest.startsWith("- ")) return <div className="doc-text" style={style}>• <Rich text={rest.slice(2)} /></div>;
+  const field = fieldLine(rest.replace(/\*\*/g, ""));
+  if (field) return <div className="doc-field"><span className="doc-label">{field.label}</span><div className="doc-value" style={style}><Rich text={field.value} /></div></div>;
+  return <div className="doc-text" style={style}><Rich text={rest} /></div>;
+}
+
 export function DocumentSheetPreview({ content, title, companyValues = {}, logoDataUrl = "", institutionName = "" }: {
   content: string; title?: string; companyValues?: Record<string, string>; logoDataUrl?: string; institutionName?: string;
 }) {
@@ -78,15 +99,20 @@ export function DocumentSheetPreview({ content, title, companyValues = {}, logoD
         {body.map((lines, index) => {
           const flat = lines.join(" ");
           if (/^_{5,}/.test(flat)) return <div key={index} className="doc-sign"><div className="doc-sign-line">Assinatura</div></div>;
-          const fields = lines.map(fieldLine);
-          if (fields.every(Boolean)) return (
-            <div key={index} className="doc-grid">{(fields as Array<{ label: string; value: string }>).map((f, i) => (
-              <div key={i} className="doc-field"><span className="doc-label">{f.label}</span><div className="doc-value">{f.value}</div></div>
-            ))}</div>
-          );
-          if (lines.length === 1 && flat.length <= 90 && flat === flat.toUpperCase() && /[A-ZÀ-Ý]/.test(flat))
-            return <div key={index} className="doc-section">{flat}</div>;
-          return <div key={index} className="doc-text">{lines.join("\n")}</div>;
+          return <div key={index} className="doc-body" style={{ padding: 0, gap: 14 }}>{lines.map((line, li) => {
+            const segments = line.split(/\s*\|\|\s*/);
+            if (segments.length > 1) return (
+              <div key={li} style={{ display: "grid", gridTemplateColumns: "repeat(12, 1fr)", gap: 14 }}>
+                {segments.map((segment, si) => {
+                  const m = segment.match(/^\[(\d{1,2})\]\s*(.*)$/);
+                  const span = Math.min(12, Math.max(1, m ? Number(m[1]) : Math.floor(12 / segments.length)));
+                  return <div key={si} style={{ gridColumn: `span ${span}` }}><Line line={m ? m[2]! : segment} /></div>;
+                })}
+              </div>
+            );
+            const single = line.match(/^\[(\d{1,2})\]\s*(.*)$/);
+            return <Line key={li} line={single ? single[2]! : line} />;
+          })}</div>;
         })}
       </div>
     </div>

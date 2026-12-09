@@ -505,6 +505,9 @@ export function documentSeedsForSegment(segmentId: string): DocumentSeed[] {
       catalog("COURSE_CATALOG", "Catálogo de Cursos", "Cursos da escola com valores do catálogo real."),
       catalog("COURSE_CATALOG", "Cursos Teológicos", "Cursos teológicos com valores do catálogo real."),
       quote(true),
+      clientForm,
+      catalog("PRODUCT_CATALOG", "Catálogo de Produtos", "Produtos e serviços com preços do catálogo real."),
+      workOrder,
     ];
   }
   if (segmentId === "music-school") {
@@ -515,6 +518,9 @@ export function documentSeedsForSegment(segmentId: string): DocumentSeed[] {
       catalog("COURSE_CATALOG", "Catálogo de Cursos", "Modalidades e cursos com valores do catálogo real."),
       catalog("COURSE_CATALOG", "Cursos Soltos", "Cursos livres/oficinas com valores do catálogo real."),
       quote(true),
+      clientForm,
+      catalog("PRODUCT_CATALOG", "Catálogo de Produtos", "Produtos e serviços com preços do catálogo real."),
+      workOrder,
     ];
   }
   return [
@@ -522,6 +528,7 @@ export function documentSeedsForSegment(segmentId: string): DocumentSeed[] {
     genericContract,
     receipt(false),
     quote(false),
+    catalog("COURSE_CATALOG", "Catálogo de Cursos", "Cursos com valores do catálogo real."),
     catalog("PRODUCT_CATALOG", "Catálogo de Produtos", "Produtos e serviços com preços do catálogo real."),
     workOrder,
   ];

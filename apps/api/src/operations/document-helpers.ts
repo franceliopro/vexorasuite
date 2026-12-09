@@ -414,45 +414,55 @@ export function parseFieldLine(line: string): { label: string; value: string } |
   return { label, value: match[2]!.trim() };
 }
 
-/** Corpo do documento: campos em blocos arredondados, rótulo negrito, resposta normal. */
+/** Corpo: colunas [largura] a || b e rich text seguro (**negrito** *itálico* ++sublinhado++ # título - lista [center] [size:lg] [color:#hex]). */
 export function drawDocumentBody(doc: any, content: string) {
-  const left = 52; const width = 491;
+  const left = 52; const width = 491; const gap = 10;
+  const drawSegment = (raw: string, x: number, w: number, y: number): number => {
+    let rest = raw.trim(); let align = "left"; let size = 10.5; let color = "#1f2a44";
+    const a = rest.match(/^\[(left|center|right)\]\s*/i); if (a) { align = a[1]!.toLowerCase(); rest = rest.slice(a[0].length); }
+    const sz = rest.match(/^\[size:(sm|md|lg|xl)\]\s*/i); if (sz) { size = { sm: 9, md: 10.5, lg: 13, xl: 16 }[sz[1]!.toLowerCase() as "sm"] ?? size; rest = rest.slice(sz[0].length); }
+    const c = rest.match(/^\[color:(#[0-9a-f]{6})\]\s*/i); if (c) { color = c[1]!; rest = rest.slice(c[0].length); }
+    const heading = rest.startsWith("# "); const section = rest.startsWith("## ");
+    if (heading || section) rest = rest.replace(/^#{1,2}\s+/, "");
+    if (rest.startsWith("- ")) rest = `• ${rest.slice(2)}`;
+    const bold = heading || section || /\*\*[^*]+\*\*/.test(rest);
+    const italic = !bold && /\*[^*]+\*/.test(rest);
+    const underline = /\+\+[^+]+\+\+/.test(rest);
+    const clean = rest.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1").replace(/\+\+([^\+]+)\+\+/g, "$1");
+    const field = parseFieldLine(clean);
+    const font = bold ? "Helvetica-Bold" : italic ? "Helvetica-Oblique" : "Helvetica";
+    if (field && !heading && !section) {
+      doc.font("Helvetica").fontSize(size);
+      const h = Math.max(38, doc.heightOfString(field.value, { width: w - 24, lineGap: 2 }) + 28);
+      doc.roundedRect(x, y, w, h, 10).fillAndStroke("#f9fafc", "#e2e8f0");
+      doc.fillColor("#64748b").font("Helvetica-Bold").fontSize(7.5).text(field.label.toUpperCase(), x + 12, y + 8, { width: w - 24 });
+      doc.fillColor(color).font(font).fontSize(size).text(field.value, x + 12, y + 20, { width: w - 24, lineGap: 2, underline });
+      return h;
+    }
+    doc.fillColor(heading || section ? "#16243a" : color).font(font).fontSize(heading ? 15 : section ? 12 : size);
+    const h = doc.heightOfString(clean, { width: w, lineGap: 3 }) + 4;
+    doc.text(clean, x, y, { width: w, align, lineGap: 3, underline });
+    return h;
+  };
   for (const paragraph of content.split(/\n{2,}/)) {
-    const lines = paragraph.split(/\n/).map((l) => l.trim()).filter(Boolean);
-    if (!lines.length) continue;
-    const flat = lines.join(" ");
-    if (/^CURSO:/i.test(flat)) {
-      doc.fillColor("#123a7a").font("Helvetica-Bold").fontSize(17).text(flat.replace(/^CURSO:\s*/i, ""), { align: "center" });
-      const lineY = doc.y + 4;
-      doc.strokeColor("#f59e0b").lineWidth(2.4).moveTo(227, lineY).lineTo(368, lineY).stroke();
-      doc.y = lineY + 10;
-      continue;
+    for (const line of paragraph.split(/\n/).map((l) => l.trim()).filter(Boolean)) {
+      if (/^CURSO:/i.test(line)) continue;
+      const segments = line.split(/\s*\|\|\s*/);
+      const widths = segments.map((seg) => { const m = seg.match(/^\[(\d{1,2})\]\s*/); return m ? Number(m[1]) : Math.floor(12 / segments.length); });
+      const total = widths.reduce((sum, w) => sum + w, 0) || 12;
+      if (doc.y > 720) doc.addPage();
+      const y = doc.y; let x = left; let maxH = 0;
+      segments.forEach((seg, idx) => {
+        const w = (width - gap * (segments.length - 1)) * (widths[idx]! / total);
+        const text = seg.replace(/^\[\d{1,2}\]\s*/, "");
+        maxH = Math.max(maxH, drawSegment(text, x, w, y));
+        x += w + gap;
+      });
+      doc.x = left; doc.y = y + maxH + 8;
     }
-    const fields = lines.map(parseFieldLine);
-    if (fields.every(Boolean)) {
-      for (const field of fields as Array<{ label: string; value: string }>) {
-        doc.font("Helvetica").fontSize(10.5);
-        const valueHeight = doc.heightOfString(`${field.label}: ${field.value}`, { width: width - 24, lineGap: 2 });
-        const height = Math.max(34, valueHeight + 16);
-        if (doc.y + height > 786) doc.addPage();
-        const y = doc.y;
-        doc.roundedRect(left, y, width, height, 10).fillAndStroke("#f9fafc", "#e2e8f0");
-        doc.fillColor("#16243a").font("Helvetica-Bold").fontSize(10.5)
-          .text(`${field.label}:`, left + 12, y + 8, { width: width - 24, continued: true });
-        doc.font("Helvetica").fillColor("#1f2a44").text(` ${field.value}`, { width: width - 24, lineGap: 2 });
-        doc.y = y + height + 6;
-        doc.x = left;
-      }
-      doc.moveDown(0.3);
-      continue;
-    }
-    const isTitle = lines.length === 1 && flat.length <= 90 && flat === flat.toUpperCase() && /[A-ZÀ-Ý]/.test(flat);
-    doc.fillColor(isTitle ? "#16243a" : "#1f2a44").font(isTitle ? "Helvetica-Bold" : "Helvetica")
-      .fontSize(isTitle ? 12.5 : 11).text(flat, { lineGap: 3.5, paragraphGap: 4 });
-    doc.moveDown(0.35);
+    doc.y += 4;
   }
 }
-
 
 /** Paleta da empresa vigente para o padrão visual único dos documentos. */
 export function documentPalette(segment?: string) {

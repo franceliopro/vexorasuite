@@ -13,8 +13,10 @@ const dialogHeaderTw='flex min-w-0 items-center justify-between gap-3 pr-1';
 const companyListTw='grid max-h-60 gap-2 overflow-y-auto pr-1';
 const companyOptionTw='flex w-full items-center gap-3 rounded-token border border-line bg-surface-2 px-3 py-2.5 text-left text-ink transition-colors hover:border-line-strong hover:bg-hover disabled:cursor-not-allowed disabled:opacity-60';
 const actionsTw='flex flex-wrap items-center gap-2';
+const MODULE_CHOICES=[['INBOX','Atendimento'],['FINANCE','Financeiro'],['AUTOMATION','Chatbot e automações'],['CHANNELS','Canais'],['CRM','CRM'],['CALENDAR','Agenda'],['TASKS','Tarefas'],['SCHOOL','Escola'],['EMAIL','E-mails'],['REPORTS','Relatórios'],['CATALOG','Catálogo'],['MARKETING','Marketing'],['SITES','Sites']] as const;
+const SEGMENT_MODULES:Record<string,string[]>={'vehicle-tracking':['INBOX','FINANCE','AUTOMATION','CHANNELS'],'music-school':['SCHOOL','CALENDAR','FINANCE','AUTOMATION'],'school':['SCHOOL','INBOX','CALENDAR','FINANCE','AUTOMATION','CHANNELS']};
 export function CompanySwitcher({current,canCreate=false}:{current:Company;canCreate?:boolean}){
-  const [companies,setCompanies]=useState<Company[]>([]),[segments,setSegments]=useState<{id:string;name:string}[]>([]),[open,setOpen]=useState(false),[creating,setCreating]=useState(false),[platforms,setPlatforms]=useState(''),[name,setName]=useState(''),[segmentId,setSegmentId]=useState('vehicle-tracking'),[requestId]=useState(()=>crypto.randomUUID()),[busy,setBusy]=useState(false),[error,setError]=useState('');
+  const [companies,setCompanies]=useState<Company[]>([]),[segments,setSegments]=useState<{id:string;name:string}[]>([]),[open,setOpen]=useState(false),[creating,setCreating]=useState(false),[platforms,setPlatforms]=useState(''),[name,setName]=useState(''),[segmentId,setSegmentId]=useState('vehicle-tracking'),[requestId]=useState(()=>crypto.randomUUID()),[busy,setBusy]=useState(false),[error,setError]=useState(''),[step,setStep]=useState(1),[modules,setModules]=useState<string[]>(SEGMENT_MODULES['vehicle-tracking']||[]),[aiEnabled,setAiEnabled]=useState(false),[memberEmail,setMemberEmail]=useState(''),[memberName,setMemberName]=useState(''),[memberRole,setMemberRole]=useState('AGENT');
   const anchorRef=useRef<HTMLButtonElement>(null),panelRef=useRef<HTMLDivElement>(null);
   const [position,setPosition]=useState({left:0,top:0});
   const place=useCallback(()=>{
@@ -69,12 +71,22 @@ export function CompanySwitcher({current,canCreate=false}:{current:Company;canCr
       {!creating?<>
         {companies.length>1?<div className={companyListTw}>{companies.map(c=><button type="button" className={companyOptionTw} key={c.id} disabled={busy||c.id===current.id} onClick={()=>void act('switch',{tenantId:c.id})}><Building2 size={16}/><span><strong>{c.name}</strong><small>{c.kind==='PLATFORM'?'Administração da Véxora':c.id===current.id?'Empresa cliente atual':c.slug}</small></span></button>)}</div>:<p>Você possui uma empresa vinculada. As empresas clientes têm ambientes separados.</p>}
         {canCreate&&<button className={primaryTw} disabled={busy} onClick={()=>setCreating(true)}><Plus size={16}/> Criar empresa cliente</button>}
-      </>:<form onSubmit={e=>{e.preventDefault();void act('companies',{name,segmentId,requestId,platforms:platforms.split(',').map(p=>p.trim()).filter(Boolean)})}}>
-        <label>Nome da empresa<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} autoComplete="organization"/></label>
-        <label>Segmento<select value={segmentId} onChange={e=>setSegmentId(e.target.value)}>{segments.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
-        <details><summary>Plataformas ou carteiras internas</summary><label>Nomes separados por vírgula<input maxLength={650} value={platforms} onChange={e=>setPlatforms(e.target.value)} placeholder="Ex.: Link, Ceeb Vision, Rastreabem"/></label><p>Cada plataforma recebe seu Financeiro e seu Suporte. Comercial e Administrativo são compartilhados. Todas pertencem à mesma empresa cliente.</p></details>
-        <details><summary>O que será preparado</summary><p>Departamentos, pipelines e modelos de chatbot e IA do segmento. Contatos, credenciais e conexões da empresa atual não são copiados. Agentes de IA ficam prontos para configurar e ativar.</p></details>
-        <div className={actionsTw}><button type="button" className={secondaryTw} disabled={busy} onClick={()=>setCreating(false)}>Voltar</button><button className={primaryTw} disabled={busy}>{busy?'Preparando empresa…':'Criar empresa e entrar'}</button></div>
+      </>:<form onSubmit={e=>{e.preventDefault();if(step<4){setStep(step+1);return}void act('companies',{name,segmentId,requestId,modules,aiEnabled,members:memberEmail.trim()?[{email:memberEmail.trim(),name:memberName.trim(),role:memberRole,modules}]:[],platforms:platforms.split(',').map(p=>p.trim()).filter(Boolean)})}}>
+        <p aria-label="Etapa do cadastro">Etapa {step} de 4: {['Dados da empresa','Módulos','Usuários e permissões','Revisão'][step-1]}</p>
+        {step===1&&<><label>Nome da empresa<input required minLength={2} maxLength={100} value={name} onChange={e=>setName(e.target.value)} autoComplete="organization"/></label>
+        <label>Segmento<select value={segmentId} onChange={e=>{setSegmentId(e.target.value);setModules(SEGMENT_MODULES[e.target.value]||[]);setAiEnabled(e.target.value!=='vehicle-tracking')}}>{segments.map(s=><option key={s.id} value={s.id}>{s.name}</option>)}</select></label>
+        <details><summary>Plataformas ou carteiras internas</summary><label>Nomes separados por vírgula<input maxLength={650} value={platforms} onChange={e=>setPlatforms(e.target.value)} placeholder="Ex.: Link, Ceeb Vision, Rastreabem"/></label></details></>}
+        {step===2&&<fieldset><legend>Módulos desta empresa</legend>{MODULE_CHOICES.map(([id,label])=><label key={id}><input type="checkbox" checked={modules.includes(id)} onChange={e=>setModules(e.target.checked?[...modules,id]:modules.filter(m=>m!==id))}/> {label}</label>)}
+        <label><input type="checkbox" checked={aiEnabled} onChange={e=>setAiEnabled(e.target.checked)}/> IA ligada (chatbot funciona sem IA)</label></fieldset>}
+        {step===3&&<><p>Adicione um usuário agora ou depois em Atendentes. Quem já tem conta usa o mesmo login, com papel só nesta empresa.</p>
+        <label>Nome<input value={memberName} onChange={e=>setMemberName(e.target.value)}/></label>
+        <label>E-mail<input type="email" value={memberEmail} onChange={e=>setMemberEmail(e.target.value)}/></label>
+        <label>Papel nesta empresa<select value={memberRole} onChange={e=>setMemberRole(e.target.value)}><option value="AGENT">Atendente</option><option value="MANAGER">Gerente</option><option value="ADMIN">Administrador</option></select></label></>}
+        {step===4&&<><p><strong>{name}</strong> · {segments.find(s=>s.id===segmentId)?.name||segmentId}</p>
+        <p>Módulos: {MODULE_CHOICES.filter(([id])=>modules.includes(id)).map(([,label])=>label).join(', ')||'nenhum'} · IA {aiEnabled?'ligada':'desligada'}</p>
+        <p>{memberEmail.trim()?`Usuário: ${memberEmail.trim()} (${memberRole})`:'Sem usuário adicional agora.'}</p>
+        <p>Dados, credenciais e conexões de outras empresas não são copiados.</p></>}
+        <div className={actionsTw}>{step>1?<button type="button" className={secondaryTw} disabled={busy} onClick={()=>setStep(step-1)}>Voltar</button>:<button type="button" className={secondaryTw} disabled={busy} onClick={()=>setCreating(false)}>Voltar</button>}<button className={primaryTw} disabled={busy||(step===1&&name.trim().length<2)}>{busy?'Preparando empresa…':step<4?'Continuar':'Criar empresa e entrar'}</button></div>
       </form>}
       {error&&<p role="alert">{error}</p>}
     </div>,document.body)}

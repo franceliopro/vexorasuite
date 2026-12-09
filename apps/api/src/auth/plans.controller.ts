@@ -2,7 +2,8 @@ import { BadRequestException, Body, Controller, Delete, ForbiddenException, Get,
 import { AuthGuard } from "./auth.guard";
 import { AuthenticatedRequest } from "./auth.types";
 import { PrismaService } from "../prisma/prisma.service";
-import { FULL_ENTITLEMENTS, entitlementsFromPlanLimits, resolveEntitlements, entitlementsView, preservePlansAccess, withPlansAccess, paymentProviderOf, preservePaymentProvider, withPaymentProvider } from "./entitlements";
+import { FULL_ENTITLEMENTS, entitlementsFromPlanLimits, resolveEntitlements, entitlementsView, preservePlansAccess, withPlansAccess, paymentProviderOf, preservePaymentProvider, withPaymentProvider, entitlementsForModules, sanitizeModules, MODULE_CATALOG } from "./entitlements";
+import { segmentIdFromIntegrations } from "../operations/business-templates";
 import { canonicalPaymentProvider } from "../operations/payment-providers";
 import { monthWindowSaoPaulo } from "../common/month-window";
 const PRICE_MIN = 0, PRICE_MAX = 99999000;
@@ -73,7 +74,7 @@ export class PlansController {
   }
   @Get("customers") async customers(@Req() req: AuthenticatedRequest) {
     this.admin(req);
-    const tenants = await this.prisma.tenant.findMany({ where: { kind: { not: "PLATFORM" } }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, slug: true, status: true, createdAt: true, planId: true, entitlements: true, _count: { select: { memberships: true, channelConnections: true, conversations: true } } } });
+    const tenants = await this.prisma.tenant.findMany({ where: { kind: { not: "PLATFORM" } }, orderBy: { createdAt: "asc" }, select: { id: true, name: true, slug: true, status: true, createdAt: true, planId: true, entitlements: true, integrations: true, _count: { select: { memberships: true, channelConnections: true, conversations: true } } } });
     const plans = await this.prisma.plan.findMany({ select: { id: true, code: true, name: true, priceCents: true, cycle: true } });
     const byId = new Map(plans.map(p => [p.id, p]));
     // Uso de IA no mês corrente (mesma contagem das execuções reservadas que o limite diário usa).
@@ -84,7 +85,7 @@ export class PlansController {
     const rows = tenants.map(t => {
       const plan = t.planId ? byId.get(t.planId) || null : null;
       const view = entitlementsView(t.entitlements);
-      return { id: t.id, name: t.name, slug: t.slug, status: t.status, createdAt: t.createdAt, plan, seats: t._count.memberships, channels: t._count.channelConnections, conversations: t._count.conversations, entitlements: view, paymentProvider: paymentProviderOf(t.entitlements), aiMonth: aiByTenant.get(t.id) ?? 0, monthlyPriceCents: plan ? (plan.cycle === "YEAR" ? Math.round(plan.priceCents / 12) : plan.priceCents) : 0 };
+      return { id: t.id, name: t.name, slug: t.slug, segmentId: segmentIdFromIntegrations(t.integrations), status: t.status, createdAt: t.createdAt, plan, seats: t._count.memberships, channels: t._count.channelConnections, conversations: t._count.conversations, entitlements: view, paymentProvider: paymentProviderOf(t.entitlements), aiMonth: aiByTenant.get(t.id) ?? 0, monthlyPriceCents: plan ? (plan.cycle === "YEAR" ? Math.round(plan.priceCents / 12) : plan.priceCents) : 0 };
     });
     const mrr = rows.filter(r => r.status === "ACTIVE").reduce((sum, r) => sum + r.monthlyPriceCents, 0);
     return { customers: rows, mrrCents: mrr, total: rows.length };
@@ -120,6 +121,18 @@ export class PlansController {
    * Plataforma de pagamento por empresa. A Véxora escolhe exatamente uma; as outras saem do menu.
    * Nenhuma credencial é copiada e nenhuma cobrança é criada por aqui — é apenas configuração local.
    */
+  /** Liga/desliga cada módulo/menu de uma empresa, sem tocar nas outras. */
+  @Patch("customers/:id/modules") async setModules(@Req() req: AuthenticatedRequest, @Param("id", ParseUUIDPipe) tenantId: string, @Body() body: any) {
+    this.admin(req);
+    if (!Array.isArray(body?.modules)) throw new BadRequestException("Informe a lista de módulos.");
+    const modules = sanitizeModules(body.modules);
+    if (modules.length !== new Set(body.modules).size) throw new BadRequestException("Módulo inválido. Válidos: " + MODULE_CATALOG.join(", ") + ".");
+    const current = await this.prisma.tenant.findUnique({ where: { id: tenantId }, select: { id: true, name: true, slug: true, entitlements: true, integrations: true } });
+    if (!current) throw new NotFoundException("Cliente não encontrado.");
+    const segmentId = segmentIdFromIntegrations(current.integrations);
+    const entitlements = entitlementsForModules(modules, segmentId, current.entitlements, typeof body.aiEnabled === "boolean" ? body.aiEnabled : undefined);
+    return this.prisma.tenant.update({ where: { id: tenantId }, data: { entitlements: entitlements as any }, select: { id: true, name: true, slug: true, entitlements: true } });
+  }
   @Patch("customers/:id/payment-provider") async setPaymentProvider(@Req() req: AuthenticatedRequest, @Param("id", ParseUUIDPipe) tenantId: string, @Body() body: any) {
     this.admin(req);
     const provider = canonicalPaymentProvider(body?.paymentProvider ?? body?.provider);

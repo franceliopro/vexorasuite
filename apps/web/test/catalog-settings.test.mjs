@@ -27,7 +27,7 @@ test("a gestão do catálogo respeita OWNER e ADMIN", () => {
 
 test("o Catálogo é um processo próprio na navegação", () => {
   assert.ok(navigationAccess.includes('{ label: "Catálogo", icon: "package" }'));
-  assert.ok(navigationAccess.includes('"Catálogo": { module: "SETTINGS"'));
+  assert.ok(navigationAccess.includes('"Catálogo": { module: "CATALOG"'));
   assert.ok(home.includes('"Catálogo":()=>import("./catalog-settings")'));
   assert.match(home, /active === "Catálogo" \?/);
   assert.match(home, /setActive\("Catálogo"\)/);

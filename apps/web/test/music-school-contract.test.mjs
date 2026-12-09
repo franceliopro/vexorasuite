@@ -16,7 +16,7 @@ test("Cadastros é a navegação escolar canônica, preserva SCHOOL e redirecion
   assert.ok(navigationAccess.includes('"Cadastros": { module: "SCHOOL"'));
   assert.doesNotMatch(page, /active === "Gestão escolar" \?/);
   assert.ok(
-    navigationAccess.includes('EXPLICIT_CAPABILITIES = new Set(["SCHOOL", "PLANS"])') && navigationAccess.includes('context.tenantKind !== "PLATFORM" && allowed.includes(access.module)'),
+    navigationAccess.includes('EXPLICIT_CAPABILITIES = new Set(["SCHOOL", "PLANS", "REPORTS", "CATALOG", "EMAIL"])') && navigationAccess.includes('context.tenantKind !== "PLATFORM" && allowed.includes(access.module)'),
     "a home deve negar SCHOOL à PLATFORM e a quem não o possui",
   );
   assert.ok(policy.includes('/^music-school(?:\\/|$)/'), "a política legada deve mapear music-school para SCHOOL");

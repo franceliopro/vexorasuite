@@ -94,7 +94,7 @@ describe('segment-scoped entitlements',()=>{
   const fermata=entitlementsForSegment(null,'music-school') as any;
   expect(fermata.modules).toEqual(expect.arrayContaining(['SCHOOL','CALENDAR','FINANCE','AUTOMATION','SETTINGS']));
   expect(fermata.modules).not.toEqual(expect.arrayContaining(['CRM','MARKETING','SITES','TASKS']));
-  expect(entitlementsForSegment(null,'vehicle-tracking')).toBeNull();
+  expect((entitlementsForSegment(null,'vehicle-tracking') as any).modules).toEqual(['INBOX','FINANCE','AUTOMATION','CHANNELS','SETTINGS']);
   expect(entitlementsForSegment({modules:['INBOX','CRM'],bots:2},'music-school')).toMatchObject({modules:expect.arrayContaining(['INBOX','CRM','SCHOOL','SETTINGS']),bots:2});
  });
  it('materializes only the contracted academic modules for school (Faeter)',()=>{

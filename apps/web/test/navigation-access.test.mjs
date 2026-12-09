@@ -83,3 +83,20 @@ test('widgets decorativos e artefatos acessórios foram removidos', () => {
   assert.doesNotMatch(page, /DashboardWidgets|dashboard-widgets/);
   assert.match(page, /navigation-access/);
 });
+
+test('matriz por empresa: Rastreabem enxuta, escolas sem CRM, Studio só Véxora', () => {
+  const rastreabem = contracted(['INBOX','FINANCE','AUTOMATION','CHANNELS','SETTINGS'], { paymentProvider: 'ASAAS' });
+  for (const ok of ['Atendimento','Financeiro','Asaas','Chatbots','Conexões']) assert.equal(canOpenRoute(ok, rastreabem), true, ok);
+  for (const no of ['CRM','Documentos','Relatórios','Catálogo','Curso','InfinitePay','Stripe','Véxora Studio','Cadastros']) assert.equal(canSeeRoute(no, rastreabem), false, no);
+  const faeter = contracted(['SCHOOL','INBOX','CALENDAR','FINANCE','AUTOMATION','CHANNELS','SETTINGS'], { paymentProvider: 'INFINITEPAY' });
+  assert.equal(canOpenRoute('Documentos', faeter), true);
+  assert.equal(canSeeRoute('Asaas', faeter), false);
+  assert.equal(canSeeRoute('CRM', faeter), false);
+  assert.equal(canSeeRoute('Véxora Studio', faeter), false);
+  const fermata = contracted(['SCHOOL','CALENDAR','FINANCE','AUTOMATION','SETTINGS'], { paymentProvider: 'ASAAS' });
+  assert.equal(canOpenRoute('Asaas', fermata), true);
+  assert.equal(canSeeRoute('InfinitePay', fermata), false);
+  const vexora = { allowedModules: ['INBOX','CRM','AUTOMATION','CHANNELS','CALENDAR','TASKS','FINANCE','MARKETING','SITES','EMAIL','REPORTS','CATALOG','PLANS','SETTINGS'], tenantKind: 'PLATFORM', paymentProvider: 'ASAAS' };
+  assert.equal(canSeeRoute('Véxora Studio', vexora), true);
+  assert.equal(canSeeRoute('Cadastros', vexora), false);
+});

@@ -4,7 +4,8 @@ import {BadRequestException,ForbiddenException,Optional} from '@nestjs/common';
 import {isUUID} from 'class-validator';
 import {SEGMENTS} from '../operations/business-templates';
 import {provisionCompany} from './company-blueprint';
-import {entitlementsForSegment} from './entitlements';
+import {entitlementsForSegment,entitlementsForModules,sanitizeModules} from './entitlements';
+import {modulesForSegment} from '../operations/business-templates';
 import { ConflictException, Injectable, InternalServerErrorException, UnauthorizedException } from "@nestjs/common";
 import { JwtService } from "@nestjs/jwt";
 import { MembershipRole } from "../generated/prisma/client";
@@ -525,6 +526,7 @@ export class AuthService {
     if(planCode&&!/^[a-z0-9_-]{2,40}$/.test(planCode))throw new BadRequestException('Plano inválido.');
     const platforms=Array.isArray(input.platforms)?input.platforms:[];
     if(input.platforms!==undefined&&!Array.isArray(input.platforms)||platforms.length>10||platforms.some((p:any)=>typeof p!=='string'||p.trim().length<2||p.trim().length>60)||new Set(platforms.map((p:string)=>p.trim().toLocaleLowerCase('pt-BR'))).size!==platforms.length)throw new BadRequestException('Informe até dez plataformas com nomes diferentes.');
+    const createdMembers:{email:string;temporaryPassword?:string;linkedExisting?:boolean}[]=[];
     const tenant=await this.prisma.$transaction(async tx=>{
       await tx.$queryRaw`SELECT id FROM users WHERE id = ${userId}::uuid FOR UPDATE`;
       if(!await tx.membership.findFirst({where:{userId,tenantId:sourceTenantId,role:'OWNER',user:{isActive:true,isPlatformAdmin:true},tenant:{status:'ACTIVE'}},select:{id:true}}))throw new ForbiddenException('Somente a administração da Véxora pode criar empresas.');
@@ -534,14 +536,29 @@ export class AuthService {
       if(existing)return existing;
       if(await tx.membership.count({where:{userId,role:'OWNER'}})>=25)throw new BadRequestException('Limite de empresas atingido. Entre em contato com a administração.');
       const base=input.name.normalize('NFKD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z0-9]+/g,'-').replace(/^-|-$/g,'').slice(0,50)||'empresa';
-      const entitlementSnapshot=entitlementsForSegment(plan?.limits as any,input.segmentId);
+      const chosenModules=Array.isArray(input.modules)?sanitizeModules(input.modules):null;
+      if(chosenModules&&chosenModules.length!==new Set(input.modules).size)throw new BadRequestException('Módulo inválido.');
+      const entitlementSnapshot=chosenModules?entitlementsForModules(chosenModules,input.segmentId,plan?.limits as any,typeof input.aiEnabled==='boolean'?input.aiEnabled:undefined):entitlementsForSegment(plan?.limits as any,input.segmentId);
       const tenant=await tx.tenant.create({data:{name:input.name.trim(),slug:base+'-'+randomBytes(5).toString('hex'),...(plan?{planId:plan.id}:{}),...(entitlementSnapshot?{entitlements:entitlementSnapshot as any}:{})}});
       await tx.membership.create({data:{tenantId:tenant.id,userId,role:'OWNER'}});
       await provisionCompany(tx,tenant,userId,input.segmentId,input.requestId,platforms.map((p:string)=>p.trim()));
+      const members=Array.isArray(input.members)?input.members.slice(0,20):[];
+      for(const member of members){
+        const email=String(member?.email||'').trim().toLowerCase();
+        if(!/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email))continue;
+        const role=['ADMIN','MANAGER','AGENT'].includes(member?.role)?member.role:'AGENT';
+        const memberModules=Array.isArray(member?.modules)?sanitizeModules(member.modules):(chosenModules||modulesForSegment(input.segmentId));
+        let person=await tx.user.findUnique({where:{email}});
+        if(!person){const tp=generateTemporaryPassword();person=await tx.user.create({data:{name:String(member?.name||email.split('@')[0]).slice(0,100),email,passwordHash:await hash(tp,12),mustChangePassword:true}});createdMembers.push({email,temporaryPassword:tp});}
+        else if(!person.isActive){const tp=generateTemporaryPassword();await tx.user.update({where:{id:person.id},data:{isActive:true,mustChangePassword:true,passwordHash:await hash(tp,12),authVersion:{increment:1}}});createdMembers.push({email,temporaryPassword:tp});}
+        else createdMembers.push({email,linkedExisting:true});
+        await tx.membership.upsert({where:{tenantId_userId:{tenantId:tenant.id,userId:person.id}},create:{tenantId:tenant.id,userId:person.id,role:role as MembershipRole,modules:memberModules,isActive:true},update:{role:role as MembershipRole,modules:memberModules,isActive:true}});
+      }
       await tx.auditLog.create({data:{tenantId:tenant.id,userId,action:'company.created',entityType:'tenant',entityId:tenant.id,details:{segmentId:input.segmentId}}});
       return tenant;
     });
-    return this.companySession(userId,tenant.id);
+    const session=await this.companySession(userId,tenant.id);
+    return createdMembers.length?{...session,createdMembers}:session;
   }
 
   private isUniqueViolation(error: unknown): boolean {

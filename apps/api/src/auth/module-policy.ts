@@ -19,6 +19,8 @@ export const MODULES = [
   "SETTINGS",
   "SCHOOL",
   "PLANS",
+  "REPORTS",
+  "CATALOG",
 ] as const;
 export type ModuleKey = (typeof MODULES)[number];
 /**
@@ -83,7 +85,9 @@ export function routeModules(path: string, method: string): string[] {
   if (/^contacts\/profile-config/.test(p))
     return ["INBOX", "CRM", "SETTINGS", "MARKETING"];
   if(/^contacts\/[^/]+\/(profile|history|timeline)$/.test(p))return ['INBOX','CRM'];
-  if (/^contacts(?:\/|$)|^crm(?:\/|$)|^reports(?:\/|$)/.test(p)) return ["CRM"];
+  if (/^reports(?:\/|$)/.test(p)) return ["REPORTS"];
+  if (/^catalog(?:\/|$)|^catalog-images(?:\/|$)/.test(p)) return ["CATALOG", "CRM", "SCHOOL"];
+  if (/^contacts(?:\/|$)|^crm(?:\/|$)/.test(p)) return ["CRM"];
   // Fichas e contratos também são capacidade da escola, sem conceder o módulo CRM.
   if (/^documents(?:\/|$)/.test(p)) return ["CRM", "SCHOOL"];
   if (/^track(?:\/|$)/.test(p)) return ["INBOX"];
@@ -134,7 +138,7 @@ export function routeModules(path: string, method: string): string[] {
   // Prefixos legados conhecidos que historicamente caíam no catch-all SETTINGS.
   // Listados explicitamente para preservar o acesso atual sem reabrir o catch-all:
   // rota nova fora desta lista é negada até declarar o módulo correto.
-  if (/^(?:admin|business-templates|catalog|catalog-images|department-resources|inbound|mailboxes|notification-preferences|notification-settings|notifications|operations\/demo|presence|public-api\/tokens|reminders|storefront|supervision|telephony|webhooks)(?:\/|$)/.test(p)) return ["SETTINGS"];
+  if (/^(?:admin|business-templates|department-resources|inbound|mailboxes|notification-preferences|notification-settings|notifications|operations\/demo|presence|public-api\/tokens|reminders|storefront|supervision|telephony|webhooks)(?:\/|$)/.test(p)) return ["SETTINGS"];
   if (/^api\/(?:creatives|instagram|reviews|traffic)(?:\/|$)/.test(p)) return ["SETTINGS"];
   return [UNKNOWN_ROUTE_MODULE];
 }

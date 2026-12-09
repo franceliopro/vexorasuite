@@ -34,7 +34,7 @@ test("menu mostra somente a plataforma escolhida, mesmo para admin da plataforma
   assert.match(page, /providerVisible\(target\)/);
   assert.match(page, /moduleVisible\(targetOf\(child\)\)&&providerVisible\(targetOf\(child\)\)&&\(!providerForRoute\(targetOf\(child\)\)\|\|canManage\)/);
   assert.match(page, /!canOpenRoute\(active, accessContext\)/);
-  assert.match(navigationAccess, /EXPLICIT_CAPABILITIES = new Set\(\["SCHOOL", "PLANS"\]\)/);
+  assert.match(navigationAccess, /EXPLICIT_CAPABILITIES = new Set\(\["SCHOOL", "PLANS", "REPORTS", "CATALOG", "EMAIL"\]\)/);
   assert.match(navigationAccess, /context\.tenantKind !== "PLATFORM" && allowed\.includes\(access\.module\)/);
 });
 

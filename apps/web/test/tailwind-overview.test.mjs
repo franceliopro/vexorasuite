@@ -178,30 +178,12 @@ test("a Visão geral usa apenas a paleta documentada mapeada no preset", () => {
   }
 });
 
-test("o bloco de boas-vindas traz vídeo opcional e atalhos úteis", () => {
-  assert.match(page, /import \{ DashboardWelcome \} from "\.\/dashboard-welcome";/);
-  assert.match(page, /<DashboardWelcome onNavigate=/);
-  for (const token of [
-    'aria-label="Comece por aqui"',
-    'aria-label="Alterar vídeo de boas-vindas"',
-    'aria-label="Link do YouTube do vídeo de boas-vindas"',
-    "Atalhos úteis",
-    "vx:welcome-video", "youtubeEmbed", "youtube.com/embed/",
-    "Abrir atendimento", "CRM comercial", "Relatórios", "Documentos",
-    "bg-sky-400/20 text-sky-700", "bg-violet-400/20 text-violet-700",
-    "bg-orange-400/20 text-orange-700", "bg-emerald-400/20 text-emerald-700",
-  ]) {
-    assert.ok(welcome.includes(token), `o bloco de boas-vindas perdeu ${token}`);
-  }
-  assert.doesNotMatch(welcome, /\[[a-z-]+:\s*[^]\s]+\]/);
-  assert.doesNotMatch(welcome, /className=\{`/);
+test("Visão geral sem Conheça/Triagem inicial", () => {
+  assert.doesNotMatch(page, /DashboardWelcome|OnboardingChecklist/);
 });
 
 test("as seções da Visão geral são planas e os blocos de boas-vindas ficam lado a lado", () => {
   assert.ok(page.includes('const pageHeadingTw="flex flex-wrap items-start justify-between gap-4 bg-transparent hover:bg-transparent"'));
-  assert.ok(page.includes('const [welcomeExpanded, setWelcomeExpanded] = useState(false);'));
-  assert.ok(page.includes('welcomeExpanded ? "grid w-full gap-4 bg-transparent hover:bg-transparent lg:grid-cols-1" : "grid w-full gap-4 bg-transparent hover:bg-transparent lg:grid-cols-2"'));
-  assert.ok(page.includes('<OnboardingChecklist profile={segmentProfile} onNavigate={(target) => { preloadWorkspace(target); setActive(target); setMenuOpen(false); }} onDismiss={() => setWelcomeExpanded(true)} />'));
   assert.ok(page.includes('{isOverview && !schoolProfile ? <section className={pageHeadingTw}>'));
   assert.ok(page.includes('<div className="bg-transparent"><h1>{greeting+'));
 

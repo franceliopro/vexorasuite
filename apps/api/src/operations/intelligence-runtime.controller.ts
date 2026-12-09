@@ -84,7 +84,7 @@ export class IntelligenceRuntimeController {
   async destinations(@Req() req:AuthenticatedRequest){
     this.authorize(req);
     const [departments,memberships]=await Promise.all([
-      this.prisma.department.findMany({where:{tenantId:req.user.tenantId,isActive:true},select:{id:true,key:true,name:true,routingCategory:true,members:{where:{tenantId:req.user.tenantId,isActive:true,user:{isActive:true}},select:{userId:true}}},orderBy:{name:'asc'}}),
+      this.prisma.department.findMany({where:{tenantId:req.user.tenantId,isActive:true},select:{id:true,key:true,name:true,routingCategory:true,members:{where:{tenantId:req.user.tenantId,user:{isActive:true,memberships:{some:{tenantId:req.user.tenantId,isActive:true}}}},select:{userId:true}}},orderBy:{name:'asc'}}),
       this.prisma.membership.findMany({where:{tenantId:req.user.tenantId,isActive:true,user:{isActive:true}},select:{user:{select:{id:true,name:true}}}}),
     ]);
     return {departments:departments.map(d=>({...d,members:d.members.map(m=>m.userId)})),agents:memberships.map(m=>m.user).sort((a,b)=>a.name.localeCompare(b.name,'pt-BR'))};

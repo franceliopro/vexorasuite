@@ -603,7 +603,7 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
             if (!assistant.enabled || !agent || !providers.length) { reason = 'agent_unavailable'; await handoff(); step = undefined; break; }
             try {
               await reserveAiExecution(tx,channel.tenantId,dailyAiLimit(assistant.dailyAiLimit),'customer_agent');
-              const ecosystem=await tx.department.findMany({where:{tenantId:channel.tenantId,isActive:true,...(runtimeScope.departmentId?{id:runtimeScope.departmentId}:{})},select:{name:true,routingCategory:true,routingPlatform:true,modules:true,members:{where:{tenantId:channel.tenantId,isActive:true,user:{isActive:true}},select:{user:{select:{name:true}}}}}});
+              const ecosystem=await tx.department.findMany({where:{tenantId:channel.tenantId,isActive:true,...(runtimeScope.departmentId?{id:runtimeScope.departmentId}:{})},select:{name:true,routingCategory:true,routingPlatform:true,modules:true,members:{where:{tenantId:channel.tenantId,user:{isActive:true,memberships:{some:{tenantId:channel.tenantId,isActive:true}}}},select:{user:{select:{name:true}}}}}});
               const history = await tx.message.findMany({ where: { tenantId: channel.tenantId, conversationId, direction: { in: ['INBOUND','OUTBOUND'] }, occurredAt: { lte: inbound.occurredAt } }, orderBy: { occurredAt: 'desc' }, take: 6, select: { direction: true, content: true } });
               let research='';
               const designSkill=agent.allowedActions?.includes('creative.design.director')===true;

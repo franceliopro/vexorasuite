@@ -436,7 +436,7 @@ export function SchoolExperience({
 
   const navTiles = academic ? (
     // Faeter: destinos abertos, glifo solto e fio debaixo do ativo —
-    // sem grade de cards com fundo, que é a cara da Fermata.
+    // sem grade de cards com fundo, que é a cara da escola de música.
     <nav className="hidden grid-cols-4 border-y-2 border-[#123B7A]/15 dark:border-white/15 lg:grid" aria-label="Navegação principal">
       {navigation.map((item) => (
         <button

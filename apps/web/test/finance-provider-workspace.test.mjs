@@ -19,7 +19,7 @@ test("Financeiro é o menu; Asaas, InfinitePay e Stripe são o submenu e herdam 
     assert.ok(navigationAccess.includes(`"${label}": { module: "FINANCE"`), `falta a permissão de ${label}`);
     assert.ok(page.includes(`"${label}":()=>import("./${label === "Asaas" ? "finance-workspace" : "finance-provider-workspace"}")`), `falta o preload de ${label}`);
   }
-  assert.match(page, /active === "Stripe" \|\| active === "InfinitePay"/);
+  assert.match(page, /active === paymentProviderLabel && effectivePaymentProvider !== "ASAAS"/);
   assert.match(page, /<FinanceProviderWorkspace provider=\{active === "Stripe" \|\| effectivePaymentProvider === "STRIPE" \? "STRIPE" : "INFINITEPAY"\} \/>/);
   assert.match(source, /fetch\("\/api\/backend\/finance\/catalog-provider"/);
   assert.match(source, /item\.id !== "catalog" \|\| catalogProvider === provider/);

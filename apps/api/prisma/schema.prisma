@@ -157,6 +157,9 @@ model Tenant {
   schoolGuardians      SchoolGuardian[]
   schoolNotices        SchoolNotice[]
   schoolMaterials      SchoolMaterial[]
+  schoolPresentationSessions SchoolPresentationSession[]
+  schoolExams          SchoolExam[]
+  schoolExamAttempts   SchoolExamAttempt[]
   schoolBillingPolicies SchoolBillingPolicy[]
   schoolPaymentReceipts SchoolPaymentReceipt[]
   schoolEnrollmentLinks     SchoolEnrollmentLink[]
@@ -3197,4 +3200,58 @@ model Creative {
   @@index([tenantId])
   @@index([tenantId, type])
   @@map("creatives")
+}
+
+model SchoolPresentationSession {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  title        String
+  materialUrl  String?  @map("material_url")
+  slideCount   Int      @default(1) @map("slide_count")
+  currentSlide Int      @default(1) @map("current_slide")
+  notes        Json     @default("[]")
+  codeHash     String   @map("code_hash")
+  expiresAt    DateTime @map("expires_at")
+  createdById  String   @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  @@index([tenantId, expiresAt])
+  @@map("school_presentation_sessions")
+}
+
+model SchoolExam {
+  id           String   @id @default(uuid()) @db.Uuid
+  tenantId     String   @map("tenant_id") @db.Uuid
+  classId      String?  @map("class_id") @db.Uuid
+  subjectTitle String   @map("subject_title")
+  title        String
+  questions    Json     @default("[]")
+  status       String   @default("DRAFT")
+  releasedAt   DateTime? @map("released_at")
+  closedAt     DateTime? @map("closed_at")
+  createdById  String   @map("created_by_id") @db.Uuid
+  createdAt    DateTime @default(now()) @map("created_at")
+  updatedAt    DateTime @updatedAt @map("updated_at")
+  tenant       Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  attempts     SchoolExamAttempt[]
+  @@index([tenantId, status])
+  @@map("school_exams")
+}
+
+model SchoolExamAttempt {
+  id          String   @id @default(uuid()) @db.Uuid
+  tenantId    String   @map("tenant_id") @db.Uuid
+  examId      String   @map("exam_id") @db.Uuid
+  studentId   String   @map("student_id") @db.Uuid
+  answers     Json     @default("{}")
+  score       Float?
+  submittedAt DateTime? @map("submitted_at")
+  createdAt   DateTime @default(now()) @map("created_at")
+  updatedAt   DateTime @updatedAt @map("updated_at")
+  tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)
+  exam        SchoolExam @relation(fields: [examId], references: [id], onDelete: Cascade)
+  @@unique([examId, studentId])
+  @@index([tenantId, studentId])
+  @@map("school_exam_attempts")
 }

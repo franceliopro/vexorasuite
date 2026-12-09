@@ -1,3 +1,4 @@
+import { formatFieldValueBR } from "./br-masks";
 import { BadRequestException } from "@nestjs/common";
 import PDFDocument from "pdfkit";
 
@@ -217,7 +218,7 @@ export function renderTemplate(body: string, values: Record<string, string>) {
   // para o documento/PDF: vira texto vazio. Obrigatória faltante é
   // barrada antes, na geração.
   return body.replace(/\{\{([a-z0-9_]{1,40})\}\}/gi, (_, key: string) => {
-    return values[String(key).toLowerCase()] ?? "";
+    const k=String(key).toLowerCase(); return formatFieldValueBR(k, values[k] ?? "");
   });
 }
 

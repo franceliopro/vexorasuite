@@ -1,4 +1,5 @@
 "use client";
+import { formatFieldValueBR, formatPhoneBR } from "../lib/br-masks";
 
 /**
  * Padrão visual único dos documentos (ficha, contrato, recibo, orçamento,
@@ -39,7 +40,7 @@ function Line({ line }: { line: string }) {
   if (rest.startsWith("# ")) return <div className="doc-banner-title" style={style}><Rich text={rest.slice(2)} /></div>;
   if (rest.startsWith("- ")) return <div className="doc-text" style={style}>• <Rich text={rest.slice(2)} /></div>;
   const field = fieldLine(rest.replace(/\*\*/g, ""));
-  if (field) return <div className="doc-field"><span className="doc-label">{field.label}</span><div className="doc-value" style={style}><Rich text={field.value} /></div></div>;
+  if (field) return <div className="doc-field"><span className="doc-label">{field.label}</span><div className="doc-value" style={style}><Rich text={formatFieldValueBR(field.label, field.value)} /></div></div>;
   return <div className="doc-text" style={style}><Rich text={rest} /></div>;
 }
 
@@ -78,7 +79,7 @@ export function DocumentSheetPreview({ content, title, companyValues = {}, logoD
   const bannerTitle = title || (first.length <= 90 ? first : "Documento");
   const body = title || first.length > 90 ? paragraphs : paragraphs.slice(1);
   const contacts = ([
-    ["Tel", companyValues.empresa_telefone], ["Cel", companyValues.empresa_celular],
+    ["Tel", companyValues.empresa_telefone ? formatPhoneBR(companyValues.empresa_telefone) : undefined], ["Cel", companyValues.empresa_celular ? formatPhoneBR(companyValues.empresa_celular) : undefined],
     ["E-mail", companyValues.empresa_email], ["REDES SOCIAIS", companyValues.empresa_social],
     ["SITE", companyValues.empresa_site],
   ] as Array<[string, string | undefined]>).filter(([, v]) => v?.trim());

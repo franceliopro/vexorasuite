@@ -455,14 +455,11 @@ export function removeSegment(text: string, row: number, segment: number): strin
   return lines.join("\n");
 }
 export function adjustSegmentWidth(text: string, row: number, segment: number, delta: number): string {
-  const lines = text.split(/\n/);
-  const parts = (lines[row] ?? "").split(/\s*\|\|\s*/);
+  const parts = (text.split(/\n/)[row] ?? "").split(/\s*\|\|\s*/).filter(Boolean);
   if (!parts[segment]) return text;
-  const match = parts[segment].match(/^\[(\d{1,2})\]\s*(.*)$/);
-  const width = Math.min(12, Math.max(1, (match ? Number(match[1]) : Math.floor(12 / parts.length)) + delta));
-  parts[segment] = `[${width}] ${match ? match[2] : parts[segment].trim()}`;
-  lines[row] = parts.join(" || ");
-  return lines.join("\n");
+  const m = parts[segment].match(/^\[(\d{1,2})\]/);
+  const width = m ? Number(m[1]) : Math.floor(12 / parts.length);
+  return parts.length < 2 ? text : resizeSegment(text, row, segment, width + delta);
 }
 export type RichAction = "bold" | "italic" | "underline" | "heading" | "list" | "left" | "center" | "right" | "bigger" | "smaller";
 export function applyRich(text: string, action: RichAction, color?: string): string {
@@ -479,4 +476,41 @@ export function applyRich(text: string, action: RichAction, color?: string): str
 }
 export function applyColor(text: string, color: string): string {
   return /^#[0-9a-f]{6}$/i.test(color) ? `[color:${color}] ${text.replace(/^\[color:#[0-9a-f]{6}\]\s*/i, "")}` : text;
+}
+
+/** Largura mínima (grade 12) pelo campo: UF estreita, Cidade/nome largos. */
+export function minWidthForSegment(segment: string): number {
+  const key = segment.toLowerCase().normalize("NFKD").replace(/[\u0300-\u036f]/g, "");
+  if (/\buf\b|estado/.test(key)) return 1;
+  if (/cep|data|numero|n[ºo]\b/.test(key)) return 2;
+  if (/cidade|nome|email|endereco|rua|bairro|responsavel|aluno|cliente|professor/.test(key)) return 3;
+  if (/cpf|cnpj|telefone|celular|whatsapp|valor/.test(key)) return 3;
+  return 1;
+}
+/**
+ * Arrastar a divisória: fixa a nova largura da parte e redistribui o restante
+ * proporcionalmente entre as demais, respeitando os mínimos de cada campo.
+ * Soma sempre 12; até 8 partes.
+ */
+export function resizeSegment(text: string, row: number, segment: number, newWidth: number): string {
+  const lines = text.split(/\n/);
+  const parts = (lines[row] ?? "").split(/\s*\|\|\s*/).filter(Boolean);
+  if (!parts[segment] || parts.length < 2) return text;
+  const clean = parts.map((s) => s.replace(/^\[\d{1,2}\]\s*/, "").trim());
+  const current = parts.map((s, j) => { const m = s.match(/^\[(\d{1,2})\]/); return m ? Number(m[1]) : columnWidths(parts.length)[j]!; });
+  const mins = clean.map(minWidthForSegment);
+  const othersMin = mins.reduce((a, b, j) => a + (j === segment ? 0 : b), 0);
+  const target = Math.max(mins[segment]!, Math.min(12 - othersMin, Math.round(newWidth)));
+  const rest = 12 - target;
+  const othersCurrent = current.reduce((a, b, j) => a + (j === segment ? 0 : b), 0) || 1;
+  const widths = current.map((w, j) => j === segment ? target : Math.max(mins[j]!, Math.round((w / othersCurrent) * rest)));
+  let diff = 12 - widths.reduce((a, b) => a + b, 0);
+  for (let j = 0; diff !== 0 && j < widths.length * 3; j++) {
+    const i = j % widths.length;
+    if (i === segment) continue;
+    if (diff > 0) { widths[i]!++; diff--; }
+    else if (widths[i]! > mins[i]!) { widths[i]!--; diff++; }
+  }
+  lines[row] = clean.map((s, j) => `[${widths[j]}] ${s}`).join(" || ");
+  return lines.join("\n");
 }

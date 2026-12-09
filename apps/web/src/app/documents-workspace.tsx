@@ -446,7 +446,7 @@ export function DocumentsWorkspace() {
                   <button type="button" className={secondaryTw} onClick={() => startSignature(generated.id)}><PenLine size={15} /> Preparar assinatura</button>
                   <button type="button" className={secondaryTw} onClick={() => window.print()}><Printer size={15} /> Imprimir</button>
                 </div>
-                <DocumentContent content={generated.content} />
+                <DocumentContent content={generated.content || ""} />
                 <div className={sendTw}>
                   <label className={sendLabelTw}>Enviar por e-mail<input className={controlTw} type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="e-mail do cliente" /></label>
                   <button type="button" className={secondaryTw} disabled={busy} onClick={() => void sendEmail()}><Mail size={15} /> Enviar</button>

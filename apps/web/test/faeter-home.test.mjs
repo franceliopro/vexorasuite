@@ -4,7 +4,10 @@ import test from "node:test";
 
 const home = readFileSync(new URL("../src/app/school-faeter-home.tsx", import.meta.url), "utf8");
 const experience = readFileSync(new URL("../src/app/school-experience.tsx", import.meta.url), "utf8");
-const glyphs = readFileSync(new URL("../src/app/faeter-glyphs.tsx", import.meta.url), "utf8");
+const hero = readFileSync(new URL("../src/app/faeter-hero.tsx", import.meta.url), "utf8");
+const page = readFileSync(new URL("../src/app/page.tsx", import.meta.url), "utf8");
+const settings = readFileSync(new URL("../src/app/operations-settings.tsx", import.meta.url), "utf8");
+const pkg = readFileSync(new URL("../package.json", import.meta.url), "utf8");
 
 test("home Faeter mostra operação acadêmica real, sem cópia da Fermata", () => {
   for (const label of [
@@ -42,15 +45,24 @@ test("Matrículas/Aulas da Fermata não vazam para a Faeter", () => {
   assert.match(experience, /\(tab === "lesson" \|\| tab === "history" \|\| tab === "enrollments"\) && academic/);
 });
 
-test("Faeter tem família de glifos própria, sem quadradinho de fundo", () => {
-  for (const name of ["home", "cohorts", "students", "finance", "subjects", "exams", "certificate"]) {
-    assert.match(glyphs, new RegExp(`${name}: \{`));
-  }
-  assert.match(home, /FaeterGlyph/);
-  assert.doesNotMatch(home, /lucide-react/);
-  assert.match(home, /Hero da instituição/);
-  assert.match(home, /heroImageDataUrl/);
-  assert.match(home, /rounded-3xl/);
-  assert.match(experience, /FaeterGlyph name=\{item\.glyph/);
+test("Faeter volta ao branding original Véxora: Lucide, cards schoolTw, sem glifos/logo/fonte serifada", () => {
+  assert.match(pkg, /"tailwindcss": "4\.3\.5"/);
+  assert.match(pkg, /"@tailwindcss\/postcss": "4\.3\.5"/);
+  assert.match(home, /from "lucide-react"/);
+  assert.match(home, /schoolTw\.metric/);
+  assert.doesNotMatch(home, /FaeterGlyph|faeter-glyphs|font-serif|logoDataUrl|linear-gradient/);
+  assert.doesNotMatch(experience, /FaeterGlyph|faeter-glyphs|font-serif/);
+  assert.match(experience, /schoolTw\.navTile/);
 });
 
+test("Hero fixo em todas as abas/módulos, foto cover 3:1, nome/subtítulo em texto sem logo", () => {
+  assert.match(page, /segmentProfile\?\.id === "school" \? <FaeterHero/);
+  assert.match(hero, /data-testid="faeter-hero"/);
+  assert.match(hero, /aspectRatio: "3 \/ 1"/);
+  assert.match(hero, /object-cover object-center/);
+  assert.match(hero, /heroImageDataUrl/);
+  assert.doesNotMatch(hero, /logoDataUrl|<img[^>]*logo/i);
+  assert.match(settings, /1920×640 px, proporção 3:1, JPG\/WebP/);
+  assert.match(settings, /centro-direita/);
+  assert.match(settings, /sem texto\/logo na foto|evite texto\/logo na foto/);
+});

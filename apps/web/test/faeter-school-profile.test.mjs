@@ -56,6 +56,6 @@ test('perfil acadêmico da API tem navegação própria e alvos válidos', () =>
 test('home escolar distingue Faeter de Fermata sem semear música', () => {
   assert.match(page, /segmentId=\{segmentProfile\?\.id \|\| ""\}/);
   assert.match(experience, /const academic = segmentId === "school";/);
-  assert.match(experience, /institution=\{institution\}/);
+  assert.match(page, /<FaeterHero companyName=/);
   assert.match(experience, /academic \? "Ex\.: Introdução ao tema da aula" : "Ex\.: Ritmo e afinação/);
 });

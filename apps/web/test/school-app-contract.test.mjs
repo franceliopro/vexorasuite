@@ -51,7 +51,7 @@ test("a Visão geral escolar concentra saudação, ações por ícone e seis blo
   assert.match(experience, /<Palette size=\{18\} aria-hidden="true" \/>/);
   assert.match(experience, /<MessageSquare size=\{18\} aria-hidden="true" \/>/);
 
-  assert.match(experience, /<nav className=\{schoolTw\.navTiles\} aria-label="Navegação principal">/);
+  assert.match(experience, /<nav className=\{academic \? "hidden grid-cols-4 gap-3 lg:grid" : schoolTw\.navTiles\} aria-label="Navegação principal">/);
   for (const label of ["Início", "Aula", "Aulas", "Alunos", "Financeiro", "Matrículas"]) {
     assert.ok(experience.includes(`label: "${label}"`), `destino ausente: ${label}`);
   }

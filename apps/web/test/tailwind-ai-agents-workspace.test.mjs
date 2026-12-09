@@ -119,7 +119,7 @@ test("os blocos das abas do agente têm respiro entre si", () => {
 });
 
 test("a navegação interna de IA separa Agentes, Assistentes, Conexões e Configurações", () => {
-  assert.ok(ai.includes('useState<"Agentes"|"Assistentes"|"Conexões de IA"|"Configurações de IA"|"Testar">("Agentes")'));
+  assert.ok(ai.includes('useState<"Agentes"|"Assistentes"|"Conexões de IA"|"Configurações de IA"|"Navegador"|"Testar">("Agentes")'));
   for (const tab of ["Assistentes","Conexões de IA","Configurações de IA"]) assert.ok(ai.includes('name: "'+tab+'"'), 'aba ausente: '+tab);
   assert.ok(ai.includes('{workspaceTab==="Conexões de IA"&&'));
   assert.ok(ai.includes('{workspaceTab==="Assistentes"&&'));

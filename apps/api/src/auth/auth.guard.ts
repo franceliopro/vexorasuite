@@ -85,7 +85,9 @@ export class AuthGuard implements CanActivate {
     const effective=effectiveModules(membership.role,membership.modules||[],departments.map(d=>d.department),patternModules(membership.tenant?.integrations,payload.sub,departments.map(d=>d.department.id)),membership.deniedModules||[]).filter(m=>tenantModules.includes(m));
     const allowedModules=effective;
     const needed=typeof request.path==='string'?routeModules(request.path,request.method||'GET'):[];
-    if(!membership.user?.isPlatformAdmin&&needed.length&&!needed.some(m=>allowedModules.includes(m)))throw new ForbiddenException('Este módulo não está habilitado para seu perfil e departamento.');
+    const agencyOnly=/^(?:studio(?:\/|$)|api\/(?:traffic|creatives|instagram)(?:\/|$))/.test(path)&&!/^api\/traffic\/webhooks(?:\/|$)/.test(path);
+    if(agencyOnly&&membership.tenant?.kind!=="PLATFORM")throw new ForbiddenException('Studio e Traffic são exclusivos da agência Véxora.');
+    if(needed.length&&!needed.some(m=>allowedModules.includes(m)))throw new ForbiddenException('Este módulo não está habilitado para seu perfil e departamento.');
     assertProductRoute(path,request.method||'GET');
     request.user = { ...payload, role: membership.role, isPlatformAdmin:membership.user?.isPlatformAdmin===true,mustChangePassword:membership.user?.mustChangePassword===true, allowedModules, departmentIds:departments.map(d=>d.department.id) };
     return true;

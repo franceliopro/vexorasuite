@@ -1,7 +1,8 @@
-import { Body, Controller, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
+import { Body, Controller, ForbiddenException, Get, Param, Patch, Post, Req, UseGuards } from "@nestjs/common";
 import { AuthGuard } from "../../auth/auth.guard";
 import { AuthenticatedRequest } from "../../auth/auth.types";
 import { AsaasService } from "../../operations/asaas.service";
+import { FinanceProvidersService } from "../../operations/finance-providers.service";
 import { SchoolReadService } from "./school-read.service";
 import { SchoolService } from "./school.service";
 import { SchoolTuitionBillingService } from "./school-tuition-billing.service";
@@ -19,11 +20,27 @@ export class SchoolController {
     private readonly read: SchoolReadService,
     private readonly asaas: AsaasService,
     private readonly tuitionBilling: SchoolTuitionBillingService,
+    private readonly financeProviders: FinanceProvidersService,
   ) {}
+
+  private assertManager(req: AuthenticatedRequest) {
+    if (!["OWNER", "ADMIN", "MANAGER"].includes(req.user.role)) throw new ForbiddenException("Somente a equipe gestora acessa o panorama escolar completo.");
+  }
 
   @Get("snapshot")
   snapshot(@Req() req: AuthenticatedRequest) {
+    this.assertManager(req);
     return this.read.snapshot(req.user.tenantId);
+  }
+
+  @Get("student/record")
+  studentSelfRecord(@Req() req: AuthenticatedRequest) {
+    return this.read.studentSelfRecord(req.user.tenantId, req.user.sub);
+  }
+
+  @Get("student/materials")
+  studentSelfMaterials(@Req() req: AuthenticatedRequest) {
+    return this.read.studentSelfMaterials(req.user.tenantId, req.user.sub);
   }
 
   @Get("default-courses")
@@ -76,6 +93,7 @@ export class SchoolController {
   /** Prontuário do aluno: presença/faltas, matérias e matrículas. */
   @Get("students/:id/record")
   studentRecord(@Req() req: AuthenticatedRequest, @Param("id") id: string) {
+    this.assertManager(req);
     return this.read.studentRecord(req.user.tenantId, id);
   }
 
@@ -117,6 +135,11 @@ export class SchoolController {
   }
 
   /** "Recebi em espécie": baixa manual que marca a mensalidade como paga. */
+  @Patch("tuition-charges/:id/amount")
+  adjustTuitionAmount(@Req() req: AuthenticatedRequest, @Param("id") id: string, @Body() body: Record<string, unknown>) {
+    return this.tuitionBilling.adjustChargeAmount(req.user.tenantId, req.user.role, req.user.sub, id, body ?? {});
+  }
+
   @Post("tuition-charges/cash-payment")
   recordCashPayment(@Req() req: AuthenticatedRequest, @Body() body: Record<string, unknown>) {
     return this.tuitionBilling.recordCashPayment(req.user.tenantId, req.user.role, req.user.sub, body ?? {});
@@ -133,11 +156,12 @@ export class SchoolController {
   }
 
   @Post("enrollments/:id/subscription")
-  createEnrollmentSubscription(
+  async createEnrollmentSubscription(
     @Req() req: AuthenticatedRequest,
     @Param("id") id: string,
     @Body() body: Record<string, unknown>,
   ) {
+    await this.financeProviders.assertContracted(req.user.tenantId, "ASAAS");
     return this.asaas.createEnrollmentSubscription(req.user.tenantId, id, body, req.user.sub);
   }
 }

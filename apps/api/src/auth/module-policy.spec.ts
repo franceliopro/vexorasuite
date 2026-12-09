@@ -69,3 +69,5 @@ it('nega rota autenticada desconhecida em vez de cair em SETTINGS, preservando p
  expect(routeModules('/api/notifications/push/subscribe','POST')).toEqual(['SETTINGS']);
  expect(routeModules('/api/public/design-approvals/token','GET')).toEqual([]);
 });
+
+it('Studio/Traffic exigem MARKETING no backend (além da trava PLATFORM no guard)',()=>{expect(routeModules('/api/studio/projects','GET')).toEqual(['MARKETING']);expect(routeModules('/api/api/traffic/campaigns','GET')).toEqual(['MARKETING']);expect(routeModules('/api/api/creatives','GET')).toEqual(['MARKETING']);expect(routeModules('/api/api/instagram/automations','GET')).toEqual(['MARKETING']);});

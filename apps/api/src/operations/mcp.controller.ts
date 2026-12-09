@@ -219,8 +219,8 @@ export class McpController {
     if (!value) throw new UnauthorizedException("Token da API obrigatório.");
     const token = value.startsWith("Bearer ") ? value.slice(7).trim() : value.trim();
     const row = await this.prisma.publicApiToken.findFirst({
-      where: { tokenHash: hashToken(token), revokedAt: null, tenant: { status: "ACTIVE" } },
-      select: { id: true, tenantId: true },
+      where: { tokenHash: hashToken(token), revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }], tenant: { status: "ACTIVE" } },
+      select: { id: true, tenantId: true, scopes: true },
     });
     if (!row) throw new UnauthorizedException("Token da API inválido ou revogado.");
     await this.prisma.publicApiToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } });
@@ -263,7 +263,7 @@ export class McpController {
     return isBatch ? out : out[0] ?? null;
   }
 
-  private async handleMessage(msg: unknown, token: { id: string; tenantId: string }) {
+  private async handleMessage(msg: unknown, token: { id: string; tenantId: string; scopes?: string[] }) {
     if (!msg || typeof msg !== "object") return this.error(null, -32600, "Requisição inválida.");
     const rpc = msg as Record<string, any>;
     const id = Object.prototype.hasOwnProperty.call(rpc, "id") ? rpc.id : null;
@@ -283,13 +283,22 @@ export class McpController {
         });
       case "ping":
         return this.reply(id, {});
-      case "tools/list":
-        return this.reply(id, { tools: TOOLS });
+      case "tools/list": {
+        const writeTools = new Set(["add_internal_note", "create_task", "move_card_stage", "create_document"]);
+        const scopes = token.scopes ?? ["read", "write"];
+        return this.reply(id, { tools: TOOLS.filter((t) => scopes.includes(writeTools.has(t.name) ? "write" : "read")) });
+      }
       case "tools/call": {
         const name = typeof params.name === "string" ? params.name : "";
         const args = object(params.arguments);
         if (!TOOLS.some((tool) => tool.name === name)) {
           return this.error(id, -32602, `Ferramenta desconhecida: ${trimText(name, 80)}`);
+        }
+        const writeTools = new Set(["add_internal_note", "create_task", "move_card_stage", "create_document"]);
+        const requiredScope = writeTools.has(name) ? "write" : "read";
+        if (!(token.scopes ?? ["read", "write"]).includes(requiredScope)) {
+          await this.audit(token, "mcp.tool_denied", name, { ok: false, requiredScope });
+          return this.error(id, -32003, `Token sem escopo ${requiredScope} para esta ferramenta.`);
         }
         this.rateLimit(`tool:${token.id}:${name}`, name === "draft_reply" ? 20 : 60);
         try {

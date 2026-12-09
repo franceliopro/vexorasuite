@@ -2,7 +2,7 @@ import { Body, Controller, Header, Param, Post, Req } from '@nestjs/common';
 import type { Request } from 'express';
 import { SiteFormsService } from './site-forms.service';
 
-type SubmitBody = { values?: unknown; website?: unknown; startedAt?: unknown };
+type SubmitBody = { values?: unknown; website?: unknown; startedAt?: unknown; attribution?: unknown; consent?: unknown };
 
 /**
  * Endpoint público usado pelo formulário do site publicado. Não há AuthGuard: o

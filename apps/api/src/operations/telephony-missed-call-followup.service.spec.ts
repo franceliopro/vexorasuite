@@ -27,6 +27,9 @@ describe("MissedCallFollowupService", () => {
       channelConnection: {
         findFirst: jest.fn().mockResolvedValue({ id: "11111111-1111-4111-8111-111111111111", tenantId: "tenant-1", provider: "WAHA", isActive: true }),
       },
+      contact: {
+        findFirst: jest.fn().mockResolvedValue(null),
+      },
       $transaction: jest.fn(async (cb: any) => cb({
         $executeRaw: jest.fn().mockResolvedValue(0),
         $queryRaw: jest.fn().mockResolvedValue([]),
@@ -97,6 +100,15 @@ describe("MissedCallFollowupService", () => {
     expect(waha.sendText).toHaveBeenCalledWith(expect.objectContaining({ id: "11111111-1111-4111-8111-111111111111" }), "5511999999999@c.us", "Oi");
     expect(events.publish).toHaveBeenCalledWith("tenant-1", "message.sent", expect.any(Object));
     expect(prisma.telephonyMissedCallFollowup.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ status: "SENT" }) }));
+  });
+
+  it("marca SKIPPED quando contato fez opt-out", async () => {
+    const { service, waha } = makeService({
+      prisma: { contact: { findFirst: jest.fn().mockResolvedValue({ metadata: { campaignOptOut: true } }) } },
+    });
+    const result = await service.handleMissedCall(baseInput);
+    expect(result).toMatchObject({ ok: true, status: "SKIPPED", error: "OPT_OUT" });
+    expect(waha.sendText).not.toHaveBeenCalled();
   });
 
   it("marca FAILED quando envio WAHA falha", async () => {

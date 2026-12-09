@@ -29,7 +29,7 @@ export class PublicApiController {
     this.admin(req);
     return this.prisma.publicApiToken.findMany({
       where: { tenantId: req.user.tenantId },
-      select: { id: true, name: true, lastUsedAt: true, revokedAt: true, createdAt: true },
+      select: { id: true, name: true, scopes: true, expiresAt: true, createdById: true, lastUsedAt: true, revokedAt: true, createdAt: true },
       orderBy: { createdAt: "desc" },
     });
   }
@@ -39,10 +39,17 @@ export class PublicApiController {
   async createToken(@Req() req: AuthenticatedRequest, @Body() body: any) {
     this.admin(req);
     const name = cleanName(body?.name);
+    const scopes: string[] = Array.isArray(body?.scopes)
+      ? [...new Set((body.scopes as unknown[]).filter((x): x is string => x === "read" || x === "write"))]
+      : ["read"];
+    if (!scopes.length) throw new BadRequestException("Informe ao menos um escopo: read ou write.");
+    const expiresAt = body?.expiresAt ? new Date(body.expiresAt) : null;
+    if (expiresAt && (Number.isNaN(expiresAt.getTime()) || expiresAt <= new Date()))
+      throw new BadRequestException("Data de expiração inválida.");
     const token = "vx_live_" + randomBytes(32).toString("base64url");
     const row = await this.prisma.publicApiToken.create({
-      data: { tenantId: req.user.tenantId, name, tokenHash: hashToken(token) },
-      select: { id: true, name: true, createdAt: true },
+      data: { tenantId: req.user.tenantId, name, tokenHash: hashToken(token), scopes, expiresAt, createdById: req.user.sub },
+      select: { id: true, name: true, scopes: true, expiresAt: true, createdAt: true },
     });
     return { ...row, token, warning: "Guarde este token agora. Ele não será exibido novamente." };
   }
@@ -63,8 +70,8 @@ export class PublicApiController {
     if (!value) throw new UnauthorizedException("Token da API obrigatório.");
     const token = value.startsWith("Bearer ") ? value.slice(7).trim() : value.trim();
     const row = await this.prisma.publicApiToken.findFirst({
-      where: { tokenHash: hashToken(token), revokedAt: null, tenant: { status: "ACTIVE" } },
-      select: { id: true, tenantId: true },
+      where: { tokenHash: hashToken(token), revokedAt: null, OR: [{ expiresAt: null }, { expiresAt: { gt: new Date() } }], tenant: { status: "ACTIVE" } },
+      select: { id: true, tenantId: true, scopes: true },
     });
     if (!row) throw new UnauthorizedException("Token da API inválido ou revogado.");
     await this.prisma.publicApiToken.update({ where: { id: row.id }, data: { lastUsedAt: new Date() } });

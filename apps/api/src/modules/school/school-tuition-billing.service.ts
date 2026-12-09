@@ -289,6 +289,31 @@ export class SchoolTuitionBillingService {
     };
   }
 
+  /** Ajuste auditável do valor de UMA competência (ex.: mês de curso teológico). */
+  async adjustChargeAmount(tenantId: string, role: string, userId: string, chargeId: string, input: { amountCents?: unknown; reason?: unknown }) {
+    this.assertManager(role);
+    await this.assertInfinitePayTenant(tenantId);
+    const amountCents = Number(input.amountCents);
+    if (!Number.isSafeInteger(amountCents) || amountCents < 100) throw new BadRequestException("Informe o novo valor da mensalidade (mínimo R$ 1,00).");
+    const reason = typeof input.reason === "string" ? input.reason.trim().slice(0, 240) : "";
+    if (!reason) throw new BadRequestException("Informe o motivo do ajuste da mensalidade.");
+    const charge = await this.prisma.schoolTuitionCharge.findFirst({ where: { id: chargeId, tenantId } });
+    if (!charge) throw new NotFoundException("Cobrança não encontrada nesta empresa.");
+    if (charge.status !== "PENDING") throw new BadRequestException("Somente mensalidade em aberto pode ter o valor ajustado.");
+    const updated = await this.prisma.$transaction(async (tx) => {
+      const row = await tx.schoolTuitionCharge.update({
+        where: { id: charge.id },
+        data: { amountCents, checkoutUrl: null, deliveryStatus: null, deliveryError: null, lastReminderStage: null },
+      });
+      await tx.auditLog.create({
+        data: { tenantId, userId, action: "school_tuition.amount_adjusted", entityType: "school_tuition_charge", entityId: charge.id,
+          details: { periodKey: charge.periodKey, oldAmountCents: charge.amountCents, newAmountCents: amountCents, reason, checkoutInvalidated: Boolean(charge.checkoutUrl) } },
+      });
+      return row;
+    });
+    return { charge: updated, message: "Valor ajustado somente nesta competência; link anterior invalidado e novo link será gerado no próximo envio." };
+  }
+
   /** Lembrete manual de uma cobrança já gerada, sem criar outra competência. */
   async remindCharge(tenantId: string, role: string, chargeId: string) {
     this.assertManager(role);

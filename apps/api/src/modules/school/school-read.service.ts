@@ -1,4 +1,4 @@
-import { Injectable, Logger, NotFoundException } from "@nestjs/common";
+import { ForbiddenException, Injectable, Logger, NotFoundException } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { paymentProviderForSegment } from "../../auth/entitlements";
 import {
@@ -13,6 +13,8 @@ import {
 } from "./school-rules";
 import { defaultCoverFileName, isPlaceholderCourseImage, musicSchoolDefaultCourses } from "./music-school-defaults";
 import { segmentIdFromIntegrations } from "../../operations/business-templates";
+import { onlineUnlock } from "./faeter-cohorts";
+import { youtubeEmbed } from "./school-rules";
 
 /** Leituras da gestão escolar: toda consulta começa pelo tenant da sessão. */
 @Injectable()
@@ -349,6 +351,58 @@ export class SchoolReadService {
         ...grade,
         courseName: courseLabel(classById.get(grade.classId)?.courseId),
       })),
+    };
+  }
+
+  private async linkedStudent(tenantId: string, userId: string) {
+    const user = await this.prisma.user.findUnique({ where: { id: userId }, select: { email: true } });
+    if (!user?.email) return null;
+    return this.prisma.schoolPerson.findFirst({
+      where: { tenantId, kind: "STUDENT", active: true, email: { equals: user.email, mode: "insensitive" } },
+    });
+  }
+
+  /** X-ray do próprio aluno: identidade derivada do login, nunca de :id livre. */
+  async studentSelfRecord(tenantId: string, userId: string) {
+    const student = await this.linkedStudent(tenantId, userId);
+    if (!student) throw new ForbiddenException("Seu login não está vinculado a um cadastro de aluno nesta empresa (mesmo e-mail).");
+    const record = await this.studentRecord(tenantId, student.id);
+    const enrollmentIds = record.enrollments.map((e: any) => e.id);
+    const [tuitionCharges, receipts, examAttempts] = await Promise.all([
+      this.prisma.schoolTuitionCharge.findMany({ where: { tenantId, enrollmentId: { in: enrollmentIds } }, orderBy: { dueDate: "desc" }, take: 200 }),
+      this.prisma.schoolPaymentReceipt.findMany({ where: { tenantId, enrollmentId: { in: enrollmentIds } }, orderBy: { createdAt: "desc" }, take: 200 }),
+      this.prisma.schoolExamAttempt.findMany({ where: { tenantId, studentId: student.id }, orderBy: { createdAt: "desc" }, take: 200 }).catch(() => []),
+    ]);
+    return { ...record, entryDate: record.enrollments.at(-1)?.createdAt ?? student.createdAt, tuitionCharges, receipts, examAttempts };
+  }
+
+  /** Materiais/YouTube somente dos cursos das matrículas ativas; online libera por mensalidade paga. */
+  async studentSelfMaterials(tenantId: string, userId: string) {
+    const student = await this.linkedStudent(tenantId, userId);
+    if (!student) throw new ForbiddenException("Seu login não está vinculado a um cadastro de aluno nesta empresa (mesmo e-mail).");
+    const enrollments = await this.prisma.schoolEnrollment.findMany({ where: { tenantId, studentId: student.id, status: "ACTIVE" }, take: 100 });
+    const classes = await this.prisma.schoolClass.findMany({ where: { tenantId, id: { in: enrollments.map((e) => e.classId) } }, take: 100 });
+    const courseIds = [...new Set(classes.map((c) => c.courseId))];
+    const subjects = await this.prisma.schoolCourse.findMany({ where: { tenantId, parentId: { in: courseIds }, active: true }, orderBy: { createdAt: "asc" }, take: 500 });
+    const charges = await this.prisma.schoolTuitionCharge.findMany({ where: { tenantId, enrollmentId: { in: enrollments.map((e) => e.id) } }, take: 500 });
+    const progress = await this.prisma.schoolSubjectProgress.findMany({ where: { tenantId, enrollmentId: { in: enrollments.map((e) => e.id) }, status: "COMPLETED" }, take: 500 });
+    const completedNames = subjects.filter((s) => progress.some((p) => p.subjectId === s.id)).map((s) => s.name);
+    const onlineClassIds = new Set(classes.filter((c) => c.modality === "ONLINE").map((c) => c.id));
+    const hasOnline = enrollments.some((e) => onlineClassIds.has(e.classId));
+    const unlock = hasOnline ? onlineUnlock(subjects.map((s) => s.name), charges as any, completedNames) : null;
+    const allowedCourseIds = new Set(courseIds);
+    if (unlock) for (const s of subjects) if (unlock.unlockedSubjects.includes(s.name)) allowedCourseIds.add(s.id);
+    else for (const s of subjects) allowedCourseIds.add(s.id);
+    const materials = await this.prisma.schoolMaterial.findMany({
+      where: { tenantId, OR: [{ courseId: { in: [...allowedCourseIds] } }, { courseId: null, lessonPlanId: null }] },
+      orderBy: { createdAt: "desc" }, take: 500,
+    });
+    return {
+      student: { id: student.id, name: student.name },
+      online: unlock,
+      materials: materials
+        .filter((m) => !m.courseId || allowedCourseIds.has(m.courseId))
+        .map((m) => ({ ...m, embedUrl: m.kind === "YOUTUBE" ? youtubeEmbed(m.url) : null })),
     };
   }
 

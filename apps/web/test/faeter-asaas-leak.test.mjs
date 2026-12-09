@@ -36,3 +36,8 @@ test("nenhum componente assume Asaas por padrão", () => {
     assert.doesNotMatch(read(`../src/app/${file}.tsx`), /paymentProvider ?[=:] ?"ASAAS"/, file);
   }
 });
+
+test("rota escolar duplicada de assinatura também exige Asaas contratado", () => {
+  const controller = read("../../api/src/modules/school/school.controller.ts");
+  assert.match(controller, /assertContracted\(req\.user\.tenantId, "ASAAS"\)/);
+});

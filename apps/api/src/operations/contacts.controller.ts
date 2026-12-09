@@ -15,7 +15,7 @@ import { accessiblePipeline, contactPipelineAccess } from "./crm-pipelines.contr
 import { bindContactIdentity } from "./contact-identity";
 import { nextCardPosition, parseCardPosition, placeCrmCard } from "./crm-card-position";
 import { applyLeadAttribution, buildLeadTimeline, leadIdentityKeys, nextLeadAction, normalizeEmail, normalizePhoneDigits } from "./lead-foundation";
-import { campaignEligible, dropoutMainCourse, enrollMainCourse, leadAudience, prospectSegment, registerLooseCourseParticipation } from "./loose-course-leads";
+import { campaignEligible, dropoutMainCourse, enrollMainCourse, leadAudience, prospectSegment, registerLooseCourseParticipation, setCampaignOptOut } from "./loose-course-leads";
 
 const CRM_STAGES = ["new", "qualification", "proposal"] as const;
 type CrmStage = (typeof CRM_STAGES)[number];
@@ -124,6 +124,65 @@ export class ContactsController {
       take: 100,
     });
     return contacts.map((contact) => { const metadata = contact.metadata && typeof contact.metadata === "object" && !Array.isArray(contact.metadata) ? contact.metadata as Prisma.JsonObject : {}; return { ...contact, crmStage: readCrmStage(contact.metadata), crmFinalization: metadata.crmFinalization ?? null }; });
+  }
+
+  /** Importação de CSV fornecido pelo usuário (sem extração de Maps), com dedupe. */
+  @Post("import-csv")
+  async importCsv(@Req() request: AuthenticatedRequest, @Body() input: any) {
+    if (!["OWNER", "ADMIN", "MANAGER"].includes(request.user.role)) throw new ForbiddenException("Somente gestores importam contatos.");
+    const csv = typeof input?.csv === "string" ? input.csv : "";
+    if (!csv.trim() || csv.length > 2_000_000) throw new BadRequestException("Envie um CSV válido de até 2 MB.");
+    const lines = csv.replace(/^\uFEFF/, "").split(/\r?\n/).filter((l) => l.trim());
+    if (lines.length < 2 || lines.length > 5001) throw new BadRequestException("CSV deve ter cabeçalho e até 5.000 linhas.");
+    const delimiter = lines[0]!.includes(";") ? ";" : ",";
+    const split = (line: string) => {
+      const out: string[] = []; let cur = ""; let quoted = false;
+      for (let i = 0; i < line.length; i++) {
+        const ch = line[i]!;
+        if (ch === '"') { if (quoted && line[i + 1] === '"') { cur += '"'; i++; } else quoted = !quoted; }
+        else if (ch === delimiter && !quoted) { out.push(cur.trim()); cur = ""; }
+        else cur += ch;
+      }
+      out.push(cur.trim()); return out;
+    };
+    const headers = split(lines[0]!).map((h) => h.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, ""));
+    const idx = (...names: string[]) => headers.findIndex((h) => names.includes(h));
+    const nameI = idx("nome", "name", "empresa", "razao social");
+    const emailI = idx("email", "e-mail");
+    const phoneI = idx("telefone", "celular", "whatsapp", "phone", "fone");
+    if (nameI < 0 || (emailI < 0 && phoneI < 0)) throw new BadRequestException("CSV precisa de nome e e-mail ou telefone.");
+    let created = 0, updated = 0, skipped = 0;
+    for (const line of lines.slice(1)) {
+      const cols = split(line);
+      const name = (cols[nameI] || "").slice(0, 160);
+      const email = emailI >= 0 ? normalizeEmail(cols[emailI]) : null;
+      const phone = phoneI >= 0 ? normalizePhoneDigits(cols[phoneI]) : null;
+      if (!name || (!email && !phone)) { skipped++; continue; }
+      const existing = await this.prisma.contact.findFirst({
+        where: { tenantId: request.user.tenantId, OR: [...(email ? [{ email: { equals: email, mode: "insensitive" as const } }] : []), ...(phone ? [{ phone: { contains: phone.slice(-9) } }] : [])] },
+        orderBy: { createdAt: "asc" },
+      });
+      const metadata = applyLeadAttribution(
+        { ...(existing?.metadata && typeof existing.metadata === "object" && !Array.isArray(existing.metadata) ? existing.metadata as object : {}), importSource: "user-csv" },
+        { consent: input?.consent === true, source: "user-csv" },
+      );
+      if (existing) {
+        await this.prisma.contact.update({ where: { id: existing.id }, data: { name: existing.name || name, email: existing.email ?? email, phone: existing.phone ?? phone, metadata: metadata as Prisma.InputJsonValue } });
+        updated++;
+      } else {
+        await this.prisma.contact.create({ data: { tenantId: request.user.tenantId, name, email, phone, source: "CSV do usuário", externalId: `user-csv:${email ?? phone}`, metadata: metadata as Prisma.InputJsonValue } });
+        created++;
+      }
+    }
+    await this.prisma.auditLog.create({ data: { tenantId: request.user.tenantId, userId: request.user.sub, action: "contacts.csv_imported", entityType: "contact", details: { created, updated, skipped } } });
+    return { created, updated, skipped, note: "Nenhuma mensagem foi enviada aos contatos importados." };
+  }
+
+  @Post(":id/campaign-opt-out")
+  async campaignOptOut(@Req() request: AuthenticatedRequest, @Param("id", ParseUUIDPipe) id: string, @Body() input: any) {
+    const contact = await mutateContactMetadata(this.prisma, request.user.tenantId, id, (current) =>
+      setCampaignOptOut(current, input?.optOut !== false) as Prisma.InputJsonObject);
+    return { contact, audience: leadAudience(contact.metadata) };
   }
 
   /** Curso solto: participante vira lead sem login (nome/e-mail/WhatsApp no contato). */

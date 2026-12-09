@@ -143,7 +143,6 @@ export function BrowserTasksPanel() {
             )}
             {task.evidence?.screenshotJpegBase64 && (
               // Evidência da própria tarefa, gerada pelo worker isolado.
-              // eslint-disable-next-line @next/next/no-img-element
               <img
                 alt="Captura da página visitada pelo agente"
                 src={`data:image/jpeg;base64,${task.evidence.screenshotJpegBase64}`}

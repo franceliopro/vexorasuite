@@ -21,8 +21,8 @@ export class SchoolEnrollmentsController {
   }
 
   @Post("templates/fermata")
-  loadFermataTemplates(@Req() req: AuthenticatedRequest) {
-    return this.service.loadFermataTemplates(req.user.tenantId, req.user.role, req.user.sub);
+  loadMusicSchoolTemplates(@Req() req: AuthenticatedRequest) {
+    return this.service.loadMusicSchoolTemplates(req.user.tenantId, req.user.role, req.user.sub);
   }
 
   @Post("links")

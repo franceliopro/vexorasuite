@@ -1,4 +1,5 @@
 import { RuntimeFlow } from '../ai/flow-runtime';
+import { buildVehicleTrackingTriageFlow } from './rastreabem-bot';
 export const DEPARTMENT_PRESETS = {
  FINANCE: {name:'Financeiro',modules:['INBOX','CRM','FINANCE','TASKS'],category:'FINANCE'},
  SUPPORT: {name:'Suporte',modules:['INBOX','CRM','TASKS'],category:'SUPPORT'},
@@ -193,7 +194,10 @@ export function segmentAgentPrompt(id:string, department?:keyof typeof DEPARTMEN
   'Mantenha o atendimento dentro do escopo da empresa. Para solicitações fora da área, encaminhe com gentileza à equipe apropriada.',
  ].join('\n\n');
 }
-export function templateFlow(id:string, department?:keyof typeof DEPARTMENT_PRESETS):RuntimeFlow {
+export function templateFlow(id:string, department?:keyof typeof DEPARTMENT_PRESETS, platforms:string[]=[]):RuntimeFlow {
+ // Triagem setor->plataforma do rastreamento veicular: só com as plataformas
+ // da própria empresa; draft para publicar, nunca fluxo compulsório.
+ if(id==='vehicle-tracking'&&!department&&platforms.length)return buildVehicleTrackingTriageFlow(platforms);
  const segment=SEGMENTS.find(s=>s.id===id);
  if(id==='music-school'){
   const options=[...(segment?.requests||[]),'Voltar ao menu'];

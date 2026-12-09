@@ -85,7 +85,11 @@ describe('multiple platforms inside one client company',()=>{
   expect(departments.filter((d:any)=>d.routingCategory==='FINANCE').map((d:any)=>d.routingPlatform)).toEqual(['Link','Ceeb Vision','Rastreabem']);
   expect(departments.filter((d:any)=>d.routingCategory==='SUPPORT')).toHaveLength(3);
   const root=tx.tenant.update.mock.calls[0][0].data.integrations;
-  for(const value of Object.values(root.businessFlows) as any[]){for(const step of value.draft.steps.filter((s:any)=>s.action==='human.handoff'))expect(departments.some((d:any)=>d.key===JSON.parse(step.config).departmentKey)).toBe(true);}
+  for(const value of Object.values(root.businessFlows) as any[]){for(const step of value.draft.steps.filter((s:any)=>s.action==='human.handoff')){const config=JSON.parse(step.config);expect(config.targetMode==='PLATFORM'
+    ? departments.some((d:any)=>d.routingCategory===config.routingCategory&&d.routingPlatform===config.routingPlatform)
+    : departments.some((d:any)=>d.key===config.departmentKey)).toBe(true);}}
+  // Triagem setor->plataforma nasce como draft publicável, não ativada.
+  expect(root.businessFlows['segment:vehicle-tracking'].draft.name).toBe('Triagem de atendimento');
  });
 });
 

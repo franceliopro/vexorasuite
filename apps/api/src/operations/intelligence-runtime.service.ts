@@ -427,6 +427,7 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
             } else {
               if (step.id.startsWith('financeiro')) variables.setor = 'FINANCEIRO';
               if (step.id.startsWith('suporte')) variables.setor = 'SUPORTE';
+              if (step.id.endsWith('_plataforma')) variables.plataforma = option;
               step = followStep(step, option);
             }
           }
@@ -738,10 +739,24 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
           if (['human.handoff','assignment'].includes(type)) {
             const platform = variables.plataforma;
             const sector = variables.setor;
-            const candidates = config.targetMode==='QUEUE'||(config.userId&&!config.departmentKey) ? [] : config.departmentKey ? [config.departmentKey] : sector ? [...(platform ? [sector+'_'+platform, platform+'_'+sector] : []), sector] : [];
             const departments = await tx.department.findMany({ where: { tenantId: channel.tenantId, isActive: true } });
-            const key = config.targetMode==='QUEUE'?undefined:config.departmentKey||candidates.find(k => departments.some(d => d.key === k));
-            await handoff(key,config.targetMode==='QUEUE'?undefined:config.userId,step.message); step = undefined as unknown as RuntimeStep; break;
+            let key: string | undefined;
+            if (config.targetMode === 'PLATFORM') {
+              // Triagem setor->plataforma: resolve pelo cadastro do
+              // departamento (routingCategory+routingPlatform), nunca por
+              // índice de chave. Sem departamento correspondente, fila geral.
+              const wantedPlatform = normalize(config.routingPlatform || '');
+              const target = departments.find(d => d.routingCategory === config.routingCategory
+                && normalize(d.routingPlatform || '') === wantedPlatform);
+              key = target?.key;
+              if (config.routingPlatform) variables.plataforma = config.routingPlatform;
+              variables.setor = config.routingCategory === 'FINANCE' ? 'FINANCEIRO' : 'SUPORTE';
+              if (!target) reason = 'handoff_target_unavailable';
+            } else {
+              const candidates = config.targetMode==='QUEUE'||(config.userId&&!config.departmentKey) ? [] : config.departmentKey ? [config.departmentKey] : sector ? [...(platform ? [sector+'_'+platform, platform+'_'+sector] : []), sector] : [];
+              key = config.targetMode==='QUEUE'?undefined:config.departmentKey||candidates.find(k => departments.some(d => d.key === k));
+            }
+            await handoff(key,config.targetMode==='QUEUE'||config.targetMode==='PLATFORM'?undefined:config.userId,step.message); step = undefined as unknown as RuntimeStep; break;
           }
           if (type === 'contact.lookup') {
             const phoneCandidates = [conversation.contact.phone, conversation.contact.externalId?.split('@')[0]]

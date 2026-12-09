@@ -85,6 +85,50 @@ export const schoolTw = {
   progressDone: "h-1.5 rounded-full bg-blue-600",
 } as const;
 
+/**
+ * Paleta por segmento: music-school (Fermata) é somente preto/branco.
+ * Os tokens compartilhados nasceram coloridos (azul/vermelho) e vazavam
+ * para a Fermata fora dos nav tiles. schoolTwFor devolve a variante mono
+ * (toda cor cromática e cinza azulado viram neutral) para music-school e
+ * os tokens originais para a escola acadêmica (Faeter colorida).
+ */
+const CHROMATIC = /\b(blue|sky|cyan|teal|emerald|green|lime|yellow|amber|orange|red|rose|pink|fuchsia|purple|violet|indigo|slate|gray|zinc|stone)-(?=\d)/g;
+export function monoClassName(className: string): string {
+  return className.replace(CHROMATIC, "neutral-");
+}
+export type SchoolTw = { [K in keyof typeof schoolTw]: string };
+export const monoSchoolTw: SchoolTw = Object.fromEntries(
+  Object.entries(schoolTw).map(([key, value]) => [key, monoClassName(value)]),
+) as SchoolTw;
+export function schoolTwFor(segmentId?: string): SchoolTw {
+  return segmentId === "music-school" ? monoSchoolTw : schoolTw;
+}
+/** Classe inline ciente de segmento: mono na Fermata, original na Faeter. */
+export function segmentClassName(segmentId: string | undefined, className: string): string {
+  return segmentId === "music-school" ? monoClassName(className) : className;
+}
+
+/**
+ * Safelist literal das classes mono geradas em runtime por monoClassName:
+ * o scanner do Tailwind só gera utilities que aparecem no fonte, então
+ * cada variante neutral usada pelos arquivos escolares compartilhados
+ * precisa constar literalmente aqui (senão o botão mono fica sem fundo).
+ */
+export const MONO_CLASS_SAFELIST = [
+  "bg-neutral-100 bg-neutral-100/80 bg-neutral-200 bg-neutral-50 bg-neutral-50/40 bg-neutral-500 bg-neutral-600",
+  "bg-neutral-700 bg-neutral-950/60 border-neutral-100 border-neutral-200 border-neutral-300 border-neutral-600",
+  "dark:bg-neutral-600 dark:bg-neutral-700 dark:bg-neutral-800 dark:bg-neutral-800/50 dark:bg-neutral-900",
+  "dark:bg-neutral-900/20 dark:bg-neutral-900/40 dark:bg-neutral-950/40 dark:border-neutral-700 dark:border-",
+  "neutral-800 dark:border-neutral-900/20 dark:from-neutral-900/20 dark:hover:bg-neutral-900/20",
+  "dark:hover:border-neutral-300 dark:hover:border-neutral-400 dark:hover:text-neutral-400 dark:placeholder:text-",
+  "neutral-500 dark:text-neutral-300 dark:text-neutral-400 dark:text-neutral-500 dark:to-neutral-800 dark:via-",
+  "neutral-900/20 focus:border-neutral-600 from-neutral-100 hover:bg-neutral-50 hover:bg-neutral-700",
+  "hover:border-neutral-400 hover:border-neutral-500 hover:border-neutral-600 hover:text-neutral-600 hover:text-",
+  "neutral-700 placeholder:text-neutral-400 ring-neutral-950/10 text-neutral-300 text-neutral-400 text-",
+  "neutral-500 text-neutral-600 text-neutral-700 text-neutral-800 text-neutral-900 text-neutral-950 to-",
+  "neutral-100 via-neutral-50",
+].join(" ");
+
 export type Course = {
   id: string;
   name: string;
@@ -112,10 +156,12 @@ export const dateLabel = (value?: string | null) => {
   return Number.isNaN(parsed.getTime()) ? "—" : parsed.toLocaleDateString("pt-BR");
 };
 
-export function MetricTile({ icon, label, value, hint, testId, tone = "blue" }: {
-  icon: ReactNode; label: string; value: ReactNode; hint: string; testId?: string;
+export function MetricTile({ icon, label, value, hint, testId, tone = "blue", segmentId }: {
+  icon: ReactNode; label: string; value: ReactNode; hint: string; testId?: string; segmentId?: string;
   tone?: "blue" | "green" | "orange" | "red" | "mono";
 }) {
+  const tw = schoolTwFor(segmentId);
+  const effectiveTone = segmentId === "music-school" ? "mono" : tone;
   const tones = {
     blue: "bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
     green: "bg-emerald-200 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
@@ -131,63 +177,66 @@ export function MetricTile({ icon, label, value, hint, testId, tone = "blue" }: 
     mono: "border-neutral-900 bg-white dark:border-white dark:bg-neutral-900",
   } as const;
   return (
-    <article className={`${schoolTw.metric} ${cardTones[tone]}`} data-testid={testId}>
-      <span className={`${schoolTw.metricIcon} ${tones[tone]}`} aria-hidden="true">{icon}</span>
-      <span className={schoolTw.metricLabel}>{label}</span>
-      <strong className={schoolTw.metricValue}>{value}</strong>
-      <span className={schoolTw.metricHint}>{hint}</span>
+    <article className={`${tw.metric} ${cardTones[effectiveTone]}`} data-testid={testId}>
+      <span className={`${tw.metricIcon} ${tones[effectiveTone]}`} aria-hidden="true">{icon}</span>
+      <span className={tw.metricLabel}>{label}</span>
+      <strong className={tw.metricValue}>{value}</strong>
+      <span className={tw.metricHint}>{hint}</span>
     </article>
   );
 }
 
 /** Card/botão de atalho: ícone azul centralizado e rótulo abaixo (padrão mobile da referência). */
-export function ActionTile({ icon, label, onClick, testId }: {
-  icon: ReactNode; label: string; onClick: () => void; testId?: string;
+export function ActionTile({ icon, label, onClick, testId, segmentId }: {
+  icon: ReactNode; label: string; onClick: () => void; testId?: string; segmentId?: string;
 }) {
+  const tw = schoolTwFor(segmentId);
   return (
-    <button type="button" className={schoolTw.tile} onClick={onClick} data-testid={testId}>
-      <span className={schoolTw.tileIcon} aria-hidden="true">{icon}</span>
-      <span className={schoolTw.tileLabel}>{label}</span>
+    <button type="button" className={tw.tile} onClick={onClick} data-testid={testId}>
+      <span className={tw.tileIcon} aria-hidden="true">{icon}</span>
+      <span className={tw.tileLabel}>{label}</span>
     </button>
   );
 }
 
 /** Botão largo com ícone à esquerda (padrão desktop da referência). */
-export function QuickAction({ icon, label, hint, onClick, testId }: {
-  icon: ReactNode; label: string; hint?: string; onClick: () => void; testId?: string;
+export function QuickAction({ icon, label, hint, onClick, testId, segmentId }: {
+  icon: ReactNode; label: string; hint?: string; onClick: () => void; testId?: string; segmentId?: string;
 }) {
+  const tw = schoolTwFor(segmentId);
   return (
-    <button type="button" className={schoolTw.quickButton} onClick={onClick} data-testid={testId}>
-      <span className={schoolTw.quickIcon} aria-hidden="true">{icon}</span>
-      <span className={schoolTw.quickCopy}>
-        <span className={schoolTw.quickLabel}>{label}</span>
-        {hint ? <span className={schoolTw.quickHint}>{hint}</span> : null}
+    <button type="button" className={tw.quickButton} onClick={onClick} data-testid={testId}>
+      <span className={tw.quickIcon} aria-hidden="true">{icon}</span>
+      <span className={tw.quickCopy}>
+        <span className={tw.quickLabel}>{label}</span>
+        {hint ? <span className={tw.quickHint}>{hint}</span> : null}
       </span>
-      <ArrowRight size={16} aria-hidden="true" className="text-slate-400 dark:text-slate-500" />
+      <ArrowRight size={16} aria-hidden="true" className={segmentClassName(segmentId, "text-slate-400 dark:text-slate-500")} />
     </button>
   );
 }
 
-export function BarChart({ title, values, captions, testId }: {
-  title: string; values: number[]; captions: string[]; testId?: string;
+export function BarChart({ title, values, captions, testId, segmentId }: {
+  title: string; values: number[]; captions: string[]; testId?: string; segmentId?: string;
 }) {
+  const tw = schoolTwFor(segmentId);
   const max = Math.max(1, ...values);
   return (
-    <div className="grid gap-2 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm dark:border-slate-700 dark:bg-slate-800" data-testid={testId}>
-      <div className="flex items-center justify-between gap-2">
-        <strong className="text-sm font-bold text-slate-950 dark:text-white">{title}</strong>
-        <Sparkles size={16} aria-hidden="true" className="text-blue-700 dark:text-blue-400" />
+    <div className={segmentClassName(segmentId, "grid gap-2 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm dark:border-slate-700 dark:bg-slate-800")} data-testid={testId}>
+      <div className={segmentClassName(segmentId, "flex items-center justify-between gap-2")}>
+        <strong className={segmentClassName(segmentId, "text-sm font-bold text-slate-950 dark:text-white")}>{title}</strong>
+        <Sparkles size={16} aria-hidden="true" className={segmentClassName(segmentId, "text-blue-700 dark:text-blue-400")} />
       </div>
-      <div className="flex h-28 items-end gap-2" role="img" aria-label={`${title}: ${values.map((value, index) => `${captions[index] || index + 1}: ${value}`).join(", ")}`}>
+      <div className={segmentClassName(segmentId, "flex h-28 items-end gap-2")} role="img" aria-label={`${title}: ${values.map((value, index) => `${captions[index] || index + 1}: ${value}`).join(", ")}`}>
         {values.map((value, index) => (
-          <div key={`${captions[index] || index}-${index}`} className="grid flex-1 items-end gap-1">
-            <span className="text-center text-[10px] font-bold text-slate-600 dark:text-slate-400">{value}</span>
+          <div key={`${captions[index] || index}-${index}`} className={segmentClassName(segmentId, "grid flex-1 items-end gap-1")}>
+            <span className={segmentClassName(segmentId, "text-center text-[10px] font-bold text-slate-600 dark:text-slate-400")}>{value}</span>
             <div
-              className="w-full rounded-t-lg bg-blue-600 transition-all duration-control"
+              className={segmentClassName(segmentId, "w-full rounded-t-lg bg-blue-600 transition-all duration-control")}
               style={{ height: `${Math.max(6, Math.round((value / max) * 76))}px` }}
               data-testid={`${testId || "chart"}-bar-${index}`}
             />
-            <span className="truncate text-center text-[10px] text-slate-500 dark:text-slate-400">{captions[index] || index + 1}</span>
+            <span className={segmentClassName(segmentId, "truncate text-center text-[10px] text-slate-500 dark:text-slate-400")}>{captions[index] || index + 1}</span>
           </div>
         ))}
       </div>
@@ -195,7 +244,8 @@ export function BarChart({ title, values, captions, testId }: {
   );
 }
 
-export function StateBadge({ state }: { state: string }) {
+export function StateBadge({ state, segmentId }: { state: string; segmentId?: string }) {
+  const tw = schoolTwFor(segmentId);
   const tone = state === "COMPLETED" || state === "SENT"
     ? "bg-emerald-100 text-emerald-600 dark:bg-emerald-900/20 dark:text-emerald-400"
     : state === "FAILED" || state === "DELIVERY_FAILED"
@@ -203,39 +253,40 @@ export function StateBadge({ state }: { state: string }) {
       : state === "WAITING_SIGNATURE" || state === "SIGNED_CONFIRMED"
         ? "bg-blue-100 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400"
         : "bg-blue-50 text-blue-700 dark:bg-blue-900/20 dark:text-blue-400";
-  return <span className={`${schoolTw.badge} ${tone}`}>{state.replaceAll("_", " ")}</span>;
+  return <span className={`${tw.badge} ${segmentClassName(segmentId, tone)}`}>{state.replaceAll("_", " ")}</span>;
 }
 
-export function CourseCard({ course, classInfo, onOpen, onEnroll }: {
-  course: Course; classInfo?: string | null; onOpen?: () => void; onEnroll?: () => void;
+export function CourseCard({ course, classInfo, onOpen, onEnroll, segmentId }: {
+  course: Course; classInfo?: string | null; onOpen?: () => void; onEnroll?: () => void; segmentId?: string;
 }) {
+  const tw = schoolTwFor(segmentId);
   return (
-    <article className={schoolTw.card} data-testid={`course-card-${course.id}`}>
-      <div className="grid h-64 place-items-center overflow-hidden rounded-xl border border-gray-100 bg-gradient-to-br from-blue-100 via-blue-50 to-slate-100 dark:border-slate-700 dark:from-blue-900/20 dark:via-blue-900/20 dark:to-slate-800">
+    <article className={tw.card} data-testid={`course-card-${course.id}`}>
+      <div className={segmentClassName(segmentId, "grid h-64 place-items-center overflow-hidden rounded-xl border border-gray-100 bg-gradient-to-br from-blue-100 via-blue-50 to-slate-100 dark:border-slate-700 dark:from-blue-900/20 dark:via-blue-900/20 dark:to-slate-800")}>
         {course.imageUrl ? (
-          <img src={course.imageUrl} alt={`Foto do curso ${course.name}`} className="size-full object-contain" />
+          <img src={course.imageUrl} alt={`Foto do curso ${course.name}`} className={segmentClassName(segmentId, "size-full object-contain")} />
         ) : (
-          <span className="grid place-items-center gap-1 text-blue-700 dark:text-blue-400">
+          <span className={segmentClassName(segmentId, "grid place-items-center gap-1 text-blue-700 dark:text-blue-400")}>
             <Music2 size={34} aria-hidden="true" />
-            <small className="font-bold">{course.level || "Curso"}</small>
+            <small className={segmentClassName(segmentId, "font-bold")}>{course.level || "Curso"}</small>
           </span>
         )}
       </div>
-      <div className="grid gap-1">
-        <h3 className="m-0 text-base font-extrabold text-slate-950 dark:text-white">{course.name}</h3>
-        <p className="m-0 text-sm leading-snug text-slate-600 dark:text-slate-400">{course.summary || "Detalhes e materiais deste curso ficam disponíveis na aula."}</p>
-        {course.whatWillBeTaught ? <p className="m-0 line-clamp-2 text-xs leading-snug text-slate-500 dark:text-slate-500"><strong className="font-semibold text-slate-700 dark:text-slate-300">O que será ensinado:</strong> {course.whatWillBeTaught}</p> : null}
+      <div className={segmentClassName(segmentId, "grid gap-1")}>
+        <h3 className={segmentClassName(segmentId, "m-0 text-base font-extrabold text-slate-950 dark:text-white")}>{course.name}</h3>
+        <p className={segmentClassName(segmentId, "m-0 text-sm leading-snug text-slate-600 dark:text-slate-400")}>{course.summary || "Detalhes e materiais deste curso ficam disponíveis na aula."}</p>
+        {course.whatWillBeTaught ? <p className={segmentClassName(segmentId, "m-0 line-clamp-2 text-xs leading-snug text-slate-500 dark:text-slate-500")}><strong className={segmentClassName(segmentId, "font-semibold text-slate-700 dark:text-slate-300")}>O que será ensinado:</strong> {course.whatWillBeTaught}</p> : null}
       </div>
-      <div className="flex flex-wrap gap-1.5">
-        {course.level ? <span className={schoolTw.chip}>{course.level}</span> : null}
-        {course.durationLabel ? <span className={schoolTw.chip}><Clock3 size={13} aria-hidden="true" /> {course.durationLabel}</span> : null}
-        {classInfo ? <span className={schoolTw.chip}><CalendarDays size={13} aria-hidden="true" /> {classInfo}</span> : null}
-        <span className={schoolTw.chip}>{money(course.tuitionAmountCents)}</span>
+      <div className={segmentClassName(segmentId, "flex flex-wrap gap-1.5")}>
+        {course.level ? <span className={tw.chip}>{course.level}</span> : null}
+        {course.durationLabel ? <span className={tw.chip}><Clock3 size={13} aria-hidden="true" /> {course.durationLabel}</span> : null}
+        {classInfo ? <span className={tw.chip}><CalendarDays size={13} aria-hidden="true" /> {classInfo}</span> : null}
+        <span className={tw.chip}>{money(course.tuitionAmountCents)}</span>
       </div>
       {onOpen || onEnroll ? (
-        <div className={schoolTw.cardActions} data-testid="school-course-actions">
-          {onOpen ? <button type="button" className={schoolTw.cardActionSoft} onClick={onOpen}>Ver detalhes <ArrowRight size={14} aria-hidden="true" /></button> : null}
-          {onEnroll ? <button type="button" className={schoolTw.cardActionPrimary} onClick={onEnroll}>Matricular</button> : null}
+        <div className={tw.cardActions} data-testid="school-course-actions">
+          {onOpen ? <button type="button" className={tw.cardActionSoft} onClick={onOpen}>Ver detalhes <ArrowRight size={14} aria-hidden="true" /></button> : null}
+          {onEnroll ? <button type="button" className={tw.cardActionPrimary} onClick={onEnroll}>Matricular</button> : null}
         </div>
       ) : null}
     </article>
@@ -243,9 +294,10 @@ export function CourseCard({ course, classInfo, onOpen, onEnroll }: {
 }
 
 /** Modal único: o pai garante no máximo um `activeSheet` por vez. */
-export function SchoolSheet({ title, subtitle, logo, onClose, children, footer, testId }: {
-  title: string; subtitle?: string; logo?: string | null; onClose: () => void; children: ReactNode; footer?: ReactNode; testId?: string;
+export function SchoolSheet({ title, subtitle, logo, onClose, children, footer, testId, segmentId }: {
+  title: string; subtitle?: string; logo?: string | null; onClose: () => void; children: ReactNode; footer?: ReactNode; testId?: string; segmentId?: string;
 }) {
+  const tw = schoolTwFor(segmentId);
   useEffect(() => {
     const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
     window.addEventListener("keydown", onKey);
@@ -254,7 +306,7 @@ export function SchoolSheet({ title, subtitle, logo, onClose, children, footer, 
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
-      className={schoolTw.backdrop}
+      className={tw.backdrop}
       style={{ zIndex: 260 }}
       onClick={onClose}
       data-testid={`${testId || "sheet"}-backdrop`}
@@ -263,7 +315,7 @@ export function SchoolSheet({ title, subtitle, logo, onClose, children, footer, 
         role="dialog"
         aria-modal="true"
         aria-label={title}
-        className={schoolTw.panel}
+        className={tw.panel}
         style={{
           isolation: "isolate",
           zIndex: 261,
@@ -273,21 +325,21 @@ export function SchoolSheet({ title, subtitle, logo, onClose, children, footer, 
         onClick={(event) => event.stopPropagation()}
         data-testid={testId || "sheet"}
       >
-        <header className={schoolTw.panelHead}>
-          <div className="flex min-w-0 items-center gap-3">
-            {logo ? <img src={logo} alt="Logo da empresa" className="h-9 max-w-24 flex-none object-contain" /> : null}
-            <div className="grid min-w-0 gap-0.5">
-              <h2 className="m-0 truncate text-lg font-extrabold text-slate-950 dark:text-white">{title}</h2>
-              {subtitle ? <p className="m-0 text-xs text-slate-500 dark:text-slate-400">{subtitle}</p> : null}
+        <header className={tw.panelHead}>
+          <div className={segmentClassName(segmentId, "flex min-w-0 items-center gap-3")}>
+            {logo ? <img src={logo} alt="Logo da empresa" className={segmentClassName(segmentId, "h-9 max-w-24 flex-none object-contain")} /> : null}
+            <div className={segmentClassName(segmentId, "grid min-w-0 gap-0.5")}>
+              <h2 className={segmentClassName(segmentId, "m-0 truncate text-lg font-extrabold text-slate-950 dark:text-white")}>{title}</h2>
+              {subtitle ? <p className={segmentClassName(segmentId, "m-0 text-xs text-slate-500 dark:text-slate-400")}>{subtitle}</p> : null}
             </div>
           </div>
-          <button type="button" className={schoolTw.buttonSoft} onClick={onClose} aria-label="Fechar janela" data-testid="school-sheet-close">
+          <button type="button" className={tw.buttonSoft} onClick={onClose} aria-label="Fechar janela" data-testid="school-sheet-close">
             <X size={18} aria-hidden="true" /> Fechar
           </button>
         </header>
-        <div className={schoolTw.panelBody}>{children}</div>
+        <div className={tw.panelBody}>{children}</div>
         {footer ? (
-          <footer className={schoolTw.panelFoot} style={{ position: "sticky", bottom: 0, zIndex: 1 }}>
+          <footer className={tw.panelFoot} style={{ position: "sticky", bottom: 0, zIndex: 1 }}>
             {footer}
           </footer>
         ) : null}

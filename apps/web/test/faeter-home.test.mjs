@@ -29,7 +29,7 @@ test("home Faeter mostra operação acadêmica real, sem cópia da Fermata", () 
 
 test("Faeter usa home própria e poucos destinos; Fermata mantém a dela", () => {
   assert.match(experience, /academic \? \(\s*<>\s*<FaeterHome/);
-  assert.match(experience, /<SchoolHomeWorkspace onOpenTeam=\{onOpenTeam\} \/>/);
+  assert.match(experience, /<SchoolHomeWorkspace onOpenTeam=\{onOpenTeam\} segmentId=\{segmentId\} \/>/);
   const academicNav = experience.slice(experience.indexOf("const navigation"), experience.indexOf("const navTiles"));
   assert.match(academicNav, /label: "Turmas"/);
   assert.match(academicNav, /label: "Mensalidades"/);
@@ -51,7 +51,7 @@ test("Faeter volta ao branding original Véxora: Lucide, cards schoolTw, sem gli
   assert.match(home, /schoolTw\.metric/);
   assert.doesNotMatch(home, /FaeterGlyph|faeter-glyphs|font-serif|logoDataUrl|linear-gradient/);
   assert.doesNotMatch(experience, /FaeterGlyph|faeter-glyphs|font-serif/);
-  assert.match(experience, /schoolTw\.navTile/);
+  assert.match(experience, /tw\.navTile/);
 });
 
 test("sem Hero no topo: Visão geral e abas sem banner, sem configuração órfã", () => {

@@ -5,6 +5,7 @@ export interface AuthPayload {
   mustChangePassword?:boolean;
   sessionVersion?:number;
   allowedModules?:string[];
+  segmentId?:string;
   departmentIds?:string[];
   sub: string;
   tenantId: string;

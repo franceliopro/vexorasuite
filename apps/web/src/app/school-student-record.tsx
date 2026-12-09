@@ -2,7 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { AlertTriangle, BookOpen, CheckCircle2, ClipboardCheck, GraduationCap, RotateCcw, UserX } from "lucide-react";
-import { MetricTile, dateLabel, schoolTw, type Course } from "./school-ui";
+import { MetricTile, dateLabel, schoolTwFor, type Course } from "./school-ui";
 
 type Person = { id: string; kind: string; name: string; active: boolean; email?: string | null; phone?: string | null };
 type ClassRow = { id: string; courseId: string; teacherId: string; name: string };
@@ -70,13 +70,16 @@ export function SchoolStudentRecord({
   classes,
   enrollments,
   onChanged,
+  segmentId = "",
 }: {
   people: Person[];
   courses: Course[];
   classes: ClassRow[];
   enrollments: Enrollment[];
   onChanged: () => Promise<void> | void;
+  segmentId?: string;
 }) {
+  const tw = schoolTwFor(segmentId);
   const students = useMemo(
     () => people.filter((person) => person.kind === "STUDENT").sort((a, b) => a.name.localeCompare(b.name, "pt-BR")),
     [people],
@@ -127,18 +130,18 @@ export function SchoolStudentRecord({
   const fallbackEnrollments = enrollments.filter((item) => item.studentId === selectedStudentId);
 
   return (
-    <section className={schoolTw.section} aria-label="Prontuário do aluno">
-      <div className={schoolTw.hero}>
+    <section className={tw.section} aria-label="Prontuário do aluno">
+      <div className={tw.hero}>
         <div>
-          <h2 className={schoolTw.heroTitle}>Alunos e prontuário</h2>
-          <p className={schoolTw.heroCopy}>
+          <h2 className={tw.heroTitle}>Alunos e prontuário</h2>
+          <p className={tw.heroCopy}>
             Presença, faltas, matérias estudadas, pendências de reposição e evasão — sem apagar histórico nem financeiro.
           </p>
         </div>
-        <label className={schoolTw.label}>
+        <label className={tw.label}>
           Aluno
           <select
-            className={schoolTw.select}
+            className={tw.select}
             value={selectedStudentId}
             onChange={(event) => setStudentId(event.target.value)}
             data-testid="student-record-select"
@@ -153,58 +156,58 @@ export function SchoolStudentRecord({
         </label>
       </div>
 
-      {error ? <p className={schoolTw.empty} role="alert">{error}</p> : null}
-      {notice ? <p className={schoolTw.empty} role="status">{notice}</p> : null}
-      {busy && !record ? <p className={schoolTw.empty}>Carregando prontuário…</p> : null}
+      {error ? <p className={tw.empty} role="alert">{error}</p> : null}
+      {notice ? <p className={tw.empty} role="status">{notice}</p> : null}
+      {busy && !record ? <p className={tw.empty}>Carregando prontuário…</p> : null}
 
       {record ? (
         <>
-          <div className={schoolTw.metricGrid}>
-            <MetricTile icon={<ClipboardCheck size={20} />} label="Presenças" value={record.attendance.present} hint={`${record.attendance.percentage}% de presença`} testId="record-present" tone="green" />
-            <MetricTile icon={<AlertTriangle size={20} />} label="Faltas" value={record.attendance.absences} hint="Inclui faltas justificadas" testId="record-absences" tone="red" />
-            <MetricTile icon={<BookOpen size={20} />} label="Matérias pendentes" value={record.subjectSummary.pending} hint="Falta cumprir/repor" testId="record-pending-subjects" tone="orange" />
-            <MetricTile icon={<GraduationCap size={20} />} label="Matérias cumpridas" value={record.subjectSummary.completed} hint="Estudadas/concluídas" testId="record-completed-subjects" tone="blue" />
+          <div className={tw.metricGrid}>
+            <MetricTile segmentId={segmentId} icon={<ClipboardCheck size={20} />} label="Presenças" value={record.attendance.present} hint={`${record.attendance.percentage}% de presença`} testId="record-present" tone="green" />
+            <MetricTile segmentId={segmentId} icon={<AlertTriangle size={20} />} label="Faltas" value={record.attendance.absences} hint="Inclui faltas justificadas" testId="record-absences" tone="red" />
+            <MetricTile segmentId={segmentId} icon={<BookOpen size={20} />} label="Matérias pendentes" value={record.subjectSummary.pending} hint="Falta cumprir/repor" testId="record-pending-subjects" tone="orange" />
+            <MetricTile segmentId={segmentId} icon={<GraduationCap size={20} />} label="Matérias cumpridas" value={record.subjectSummary.completed} hint="Estudadas/concluídas" testId="record-completed-subjects" tone="blue" />
           </div>
 
-          <div className={schoolTw.section}>
-            <div className={schoolTw.sectionHead}>
-              <h3 className={schoolTw.sectionTitle}>Matrículas e matérias</h3>
-              <p className={schoolTw.sectionHint}>Aluno que entrou depois: marque o que falta cumprir como pendente.</p>
+          <div className={tw.section}>
+            <div className={tw.sectionHead}>
+              <h3 className={tw.sectionTitle}>Matrículas e matérias</h3>
+              <p className={tw.sectionHint}>Aluno que entrou depois: marque o que falta cumprir como pendente.</p>
             </div>
             {record.enrollments.length ? record.enrollments.map((enrollment) => {
               const subjects = subjectsFor(enrollment);
               return (
-                <article key={enrollment.id} className={schoolTw.card}>
-                  <div className={schoolTw.sectionHead}>
+                <article key={enrollment.id} className={tw.card}>
+                  <div className={tw.sectionHead}>
                     <div>
-                      <h4 className={schoolTw.sectionTitle}>{enrollment.courseName || enrollment.className || "Matrícula"}</h4>
-                      <p className={schoolTw.sectionHint}>
+                      <h4 className={tw.sectionTitle}>{enrollment.courseName || enrollment.className || "Matrícula"}</h4>
+                      <p className={tw.sectionHint}>
                         {ENROLLMENT_LABEL[enrollment.status] || enrollment.status}
                         {enrollment.dropoutAt ? ` · evasão em ${dateLabel(enrollment.dropoutAt)}` : ""}
                         {enrollment.dropoutReason ? ` · ${enrollment.dropoutReason}` : ""}
                       </p>
                     </div>
-                    <span className={schoolTw.badge}>{enrollment.subjectSummary.pending} pendente(s)</span>
+                    <span className={tw.badge}>{enrollment.subjectSummary.pending} pendente(s)</span>
                   </div>
 
                   {subjects.length ? (
-                    <div className={schoolTw.list}>
+                    <div className={tw.list}>
                       {subjects.map((subject) => {
                         const progress = enrollment.subjectProgress.find((item) => item.subjectId === subject.id);
                         const status = progress?.status || "UNRECORDED";
                         return (
-                          <div key={subject.id} className={schoolTw.row}>
+                          <div key={subject.id} className={tw.row}>
                             <div>
                               <strong>{subject.name}</strong>
-                              <p className={schoolTw.note}>
+                              <p className={tw.note}>
                                 {status === "PENDING" ? "Pendente — falta cumprir/repor" : status === "COMPLETED" ? `Cumprida${progress?.completedAt ? ` em ${dateLabel(progress.completedAt)}` : ""}` : "Sem registro"}
                                 {progress?.note ? ` · ${progress.note}` : ""}
                               </p>
                             </div>
-                            <div className={schoolTw.actions}>
+                            <div className={tw.actions}>
                               <button
                                 type="button"
-                                className={schoolTw.buttonSoft}
+                                className={tw.buttonSoft}
                                 disabled={busy || status === "PENDING"}
                                 onClick={() => void mutate(
                                   `school/enrollments/${enrollment.id}/subject-progress`,
@@ -216,7 +219,7 @@ export function SchoolStudentRecord({
                               </button>
                               <button
                                 type="button"
-                                className={schoolTw.button}
+                                className={tw.button}
                                 disabled={busy || status === "COMPLETED"}
                                 onClick={() => void mutate(
                                   `school/enrollments/${enrollment.id}/subject-progress`,
@@ -232,14 +235,14 @@ export function SchoolStudentRecord({
                       })}
                     </div>
                   ) : (
-                    <p className={schoolTw.empty}>Este curso ainda não tem matérias cadastradas. Cadastre matérias no curso para controlar pendências.</p>
+                    <p className={tw.empty}>Este curso ainda não tem matérias cadastradas. Cadastre matérias no curso para controlar pendências.</p>
                   )}
 
                   {enrollment.status === "DROPPED_OUT" ? (
-                    <div className={schoolTw.actions}>
+                    <div className={tw.actions}>
                       <button
                         type="button"
-                        className={schoolTw.buttonSoft}
+                        className={tw.buttonSoft}
                         disabled={busy}
                         onClick={() => void mutate(
                           `school/enrollments/${enrollment.id}/reactivate`,
@@ -251,9 +254,9 @@ export function SchoolStudentRecord({
                       </button>
                     </div>
                   ) : (
-                    <div className={schoolTw.actions}>
+                    <div className={tw.actions}>
                       <input
-                        className={schoolTw.input}
+                        className={tw.input}
                         placeholder="Motivo da evasão (opcional)"
                         value={dropoutReason[enrollment.id] || ""}
                         onChange={(event) => setDropoutReason((current) => ({ ...current, [enrollment.id]: event.target.value }))}
@@ -261,7 +264,7 @@ export function SchoolStudentRecord({
                       />
                       <button
                         type="button"
-                        className={schoolTw.buttonDanger}
+                        className={tw.buttonDanger}
                         disabled={busy}
                         onClick={() => {
                           if (!window.confirm("Registrar evasão/desistência desta matrícula? Histórico e financeiro serão preservados.")) return;
@@ -278,40 +281,40 @@ export function SchoolStudentRecord({
                   )}
                 </article>
               );
-            }) : <p className={schoolTw.empty}>Este aluno ainda não tem matrícula.</p>}
+            }) : <p className={tw.empty}>Este aluno ainda não tem matrícula.</p>}
           </div>
 
-          <div className={schoolTw.grid}>
-            <article className={schoolTw.card}>
-              <h3 className={schoolTw.sectionTitle}>Presença e faltas</h3>
+          <div className={tw.grid}>
+            <article className={tw.card}>
+              <h3 className={tw.sectionTitle}>Presença e faltas</h3>
               {record.attendance.history.length ? (
-                <div className={schoolTw.list}>
+                <div className={tw.list}>
                   {record.attendance.history.slice(0, 30).map((item) => (
-                    <div key={item.id} className={schoolTw.row}>
+                    <div key={item.id} className={tw.row}>
                       <span>{dateLabel(item.sessionDate)} · {item.courseName || "Aula"}</span>
                       <strong>{ATTENDANCE_LABEL[item.status] || item.status}</strong>
                     </div>
                   ))}
                 </div>
-              ) : <p className={schoolTw.empty}>Nenhuma presença registrada.</p>}
+              ) : <p className={tw.empty}>Nenhuma presença registrada.</p>}
             </article>
-            <article className={schoolTw.card}>
-              <h3 className={schoolTw.sectionTitle}>Notas</h3>
+            <article className={tw.card}>
+              <h3 className={tw.sectionTitle}>Notas</h3>
               {record.grades.length ? (
-                <div className={schoolTw.list}>
+                <div className={tw.list}>
                   {record.grades.slice(0, 30).map((grade) => (
-                    <div key={grade.id} className={schoolTw.row}>
+                    <div key={grade.id} className={tw.row}>
                       <span>{dateLabel(grade.evaluationDate)} · {grade.courseName || grade.title}</span>
                       <strong>{grade.score}/{grade.maxScore}</strong>
                     </div>
                   ))}
                 </div>
-              ) : <p className={schoolTw.empty}>Nenhuma nota registrada.</p>}
+              ) : <p className={tw.empty}>Nenhuma nota registrada.</p>}
             </article>
           </div>
         </>
       ) : !busy && selectedStudentId ? (
-        <p className={schoolTw.empty}>
+        <p className={tw.empty}>
           {fallbackEnrollments.length ? "Não foi possível carregar o prontuário agora." : "Selecione um aluno com matrícula para ver o prontuário."}
         </p>
       ) : null}

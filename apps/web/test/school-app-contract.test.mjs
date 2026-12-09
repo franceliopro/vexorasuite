@@ -51,7 +51,7 @@ test("a Visão geral escolar concentra saudação, ações por ícone e seis blo
   assert.match(experience, /<Palette size=\{18\} aria-hidden="true" \/>/);
   assert.match(experience, /<MessageSquare size=\{18\} aria-hidden="true" \/>/);
 
-  assert.match(experience, /<nav className=\{academic \? "hidden grid-cols-4 gap-3 lg:grid" : schoolTw\.navTiles\} aria-label="Navegação principal">/);
+  assert.match(experience, /<nav className=\{academic \? "hidden grid-cols-4 gap-3 lg:grid" : tw\.navTiles\} aria-label="Navegação principal">/);
   for (const label of ["Início", "Aula", "Aulas", "Alunos", "Financeiro", "Matrículas"]) {
     assert.ok(experience.includes(`label: "${label}"`), `destino ausente: ${label}`);
   }
@@ -113,7 +113,7 @@ test("o catálogo mostra foto, nome e detalhes com o mesmo padrão do formulári
   assert.match(ui, /cardActionPrimary/);
   assert.match(experience, /school-course-sheet/);
   const publicForm = read("../src/app/m/[token]/page.tsx");
-  for (const token of ["schoolTw.card", "schoolTw.tile", "schoolTw.buttonPrimary", "data.course?.imageUrl", "Foto do curso"]) {
+  for (const token of ["tw.card", "tw.tile", "tw.buttonPrimary", "data.course?.imageUrl", "Foto do curso"]) {
     assert.ok(publicForm.includes(token), `padrão visual ausente no formulário: ${token}`);
   }
 });
@@ -171,7 +171,7 @@ test("baixas e atrasos permanecem como ações humanas, sem cobrança automátic
 test("a área escolar unificada reúne widgets úteis, drive e documentos do tenant", () => {
   const wahaSource = read("../../api/src/operations/waha-webhook.controller.ts");
   const home = read("../src/app/school-home-workspace.tsx");
-  assert.ok(experience.includes('<SchoolHomeWorkspace onOpenTeam={onOpenTeam} />'));
+  assert.ok(experience.includes('<SchoolHomeWorkspace onOpenTeam={onOpenTeam} segmentId={segmentId} />'));
   for (const token of ["school-home-workspace", "channels/waha", "documents/recent", "FileManager"]) {
     assert.ok(home.includes(token), "recurso ausente na área unificada: " + token);
   }

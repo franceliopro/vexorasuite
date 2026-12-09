@@ -24,8 +24,8 @@ test("telas escolares e chatbot só mostram Asaas com Asaas contratado", () => {
     assert.match(src, /const isAsaas = paymentProvider === "ASAAS"/);
   }
   const page = read("../src/app/page.tsx");
-  assert.match(page, /SchoolRegistryWorkspace key=\{active\} paymentProvider=\{effectivePaymentProvider\}/);
-  assert.match(page, /SchoolEnrollmentsWorkspace paymentProvider=\{effectivePaymentProvider\}/);
+  assert.match(page, /SchoolRegistryWorkspace key=\{active\}[^>]*paymentProvider=\{effectivePaymentProvider\}/);
+  assert.match(page, /SchoolEnrollmentsWorkspace paymentProvider=\{effectivePaymentProvider\} segmentId=/);
   assert.match(page, /ChatbotWorkspace[^>]*paymentProvider=\{effectivePaymentProvider\}/);
   const chatbot = read("../src/app/chatbot-workspace.tsx");
   assert.match(chatbot, /paymentProvider==="ASAAS"\|\|!kind\.startsWith\("asaas\."\)/);

@@ -6,6 +6,7 @@ import { canonicalPaymentProvider, paymentProviderAliases } from "./payment-prov
 import { resolveEntitlements } from "../auth/entitlements";
 import { WEB_DESIGNER_AGENT_ID } from "../ai/web-designer-agent";
 import {inboxRouting} from "./inbox-routing";
+import {canUseAi,canUseChatbot,resolveAutomationControls} from "./automation-controls";
 import {selectPublication,selectMessageAutomation,isAutomationPublicationKey,scopedPresetInstructions,publicationKey,RuntimeScope} from './runtime-scope';
 import { ConversationDistributionService } from "./conversation-distribution.service";
 import { searxngSearch } from "../ai/local-services";
@@ -21,7 +22,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { EventsService } from './events.service';
 import { WahaService } from './waha.service';
 import { ZernioService } from './zernio.service';
-import { RuntimeFlow, RuntimeStep, normalize, renderStep, selectedOption, settings, interpolateVariables, isPreferredName, matchesChatbotTrigger } from '../ai/flow-runtime';
+import { RuntimeFlow, RuntimeStep, normalize, renderStep, selectedOption, settings, interpolateVariables, isPreferredName, matchedChatbotTrigger } from '../ai/flow-runtime';
 import { JobLeaseService } from '../common/job-lease.service';
 import { schedulersEnabled } from '../common/scheduler-mode';
 import { isSchedulerWorkerAlive, INTELLIGENCE_LEASE } from '../common/worker-health';
@@ -195,16 +196,24 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
       crmContactId=conversation.contactId;
       const metadata = object(inbound.metadata);
       if (metadata.isGroup || conversation.contact.externalId?.endsWith('@g.us')) return null;
-      // Instância não conectada não roda automação: CHATBOT/IA precisam estar anexos para esta conexão.
-      const attachmentRows=await tx.channelAttachment.findMany({where:{channelConnectionId:channel.id},select:{service:true,attached:true}});
+      // Revalida canal ativo da própria empresa: anexo de outra empresa nunca autoriza este fluxo.
+      const currentChannel=tx.channelConnection?.findFirst?await tx.channelConnection.findFirst({where:{id:channel.id,tenantId:channel.tenantId,isActive:true},select:{id:true,settings:true}}):{id:channel.id,settings:channel.settings};
+      if(!currentChannel)return {messages:[],handled:true,handoff:false};
+      const attachmentRows=await tx.channelAttachment.findMany({where:{channelConnectionId:channel.id,channelConnection:{tenantId:channel.tenantId,isActive:true}},select:{service:true,attached:true}});
       const attached=new Set(attachmentRows.filter(a=>a.attached).map(a=>a.service));
-      if(!attached.has("CHATBOT")&&!attached.has("IA")){this.logger.warn(`Mensagem do motor ignorada: canal ${channel.id} sem Chatbot/IA ativo (instância desconectada do atendimento).`);return null;}
-      // The established, identity-checked Asaas dialogue owns its subsequent messages.
       const previous = object(conversation.botState);
-      
       const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: channel.tenantId }, select: { name: true, integrations: true, entitlements: true } });
       const root=object(tenant.integrations);
-      const entry=inboxRouting(channel.settings);
+      const controls=resolveAutomationControls(root);
+      const queueHuman=async(why:string)=>{
+        await tx.conversation.update({where:{id:conversation.id},data:{handlingMode:'HUMAN',status:'OPEN',assigneeId:null,botState:{flow:'INTELLIGENCE',completed:true,degraded:why}}});
+        await tx.auditLog.create({data:{tenantId:channel.tenantId,action:'engine.processed',entityType:'message',entityId:inbound.id,details:{conversationId,reason:why,decision:'human'}}});
+        return {messages:[],handled:true,handoff:false,assigned:true};
+      };
+      // Fluxo de chatbot exige anexo CHATBOT e interruptores ligados; sem isso, humano/fila sem resposta automática.
+      if(!canUseChatbot(controls))return queueHuman('automation_disabled');
+      if(!attached.has("CHATBOT"))return queueHuman('chatbot_detached');
+      const entry=inboxRouting(currentChannel.settings);
       // Última linha de defesa: quando o motor não consegue processar a conversa,
       // encaminha deterministicamente para um atendente em vez de deixar o cliente sem resposta.
       const degradeToHuman = async (why: string) => {
@@ -247,7 +256,7 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
         previousKey:resumable?previous.scopeKey:undefined,previousRevision:resumable?previous.revision:undefined,
         requiredScopeKey:entry.mode==="AUTOMATION"&&!conversation.assigneeId&&(conversation.departmentId||null)===entry.departmentId?publicationKey({departmentId:entry.departmentId}):undefined,
       }) : null;
-      const selection=namedSelection||legacySelection;
+      const selection=namedSelection||(channelAutomations.length&&!keepsLegacy?null:legacySelection);
       if(!selection&&channelAutomations.length)return {messages:[],handled:true,handoff:false};
       if(!selection){const degraded=await degradeToHuman('no_publication');return {messages:degraded,handled:true,handoff:true,assigned:true};}
       if(entry.mode==="AUTOMATION"&&!conversation.assigneeId&&(conversation.departmentId||null)===entry.departmentId&&(isAutomationPublicationKey(selection.key)?publicationKey(selection.publication.scope):selection.key)!==publicationKey({departmentId:entry.departmentId})){const degraded=await degradeToHuman('automation_publication_missing');return {messages:degraded,handled:true,handoff:true,assigned:true};}
@@ -281,7 +290,9 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
           select: { id: true },
         })
         : null);
-      const triggerMatched = matchesChatbotTrigger(flow.triggers, inbound.content, true, firstInbound?.id === inbound.id);
+      const matchedTrigger = matchedChatbotTrigger(flow.triggers, inbound.content, true, firstInbound?.id === inbound.id);
+      const triggerMatched = Boolean(matchedTrigger);
+      if (!active && matchedTrigger?.action === 'human') return queueHuman('trigger_human');
       if (!active && !triggerMatched) { this.logger.warn(`Gatilho do fluxo "${flow.name}" não correspondeu à mensagem ${inbound.id} (canal ${channel.id}, provider ${channel.provider})`); return { messages: [], handled: true, handoff: false }; }
       let step: RuntimeStep | undefined = flow.steps.find(s => s.id === (active ? previous.stepId : 'menu')) || flow.steps[0];
       if (!step) return null;
@@ -558,6 +569,7 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
             step = followStep(step, option); continue;
           }
           if (type === 'agent') {
+            if (!canUseAi(controls) || !attached.has('IA')) { reason = canUseAi(controls) ? 'ai_detached' : 'ai_disabled'; await handoff(); step = undefined; break; }
             const assistant = object(object(tenant.integrations).assistant);
             const agent = Array.isArray(assistant.agents) ? assistant.agents.find((a: any) => String(config.agentId) !== WEB_DESIGNER_AGENT_ID && a.id === config.agentId && a.enabled === true) : null;
             const assignedInboxes = Array.isArray(agent?.bindings?.inboxes) ? agent.bindings.inboxes.filter((id: unknown): id is string => typeof id === "string") : [];
@@ -937,6 +949,8 @@ export class IntelligenceRuntimeService implements OnModuleInit, OnModuleDestroy
       const currentPublication=claimed.scopeKey==='default'?object(deliveryRoot.intelligencePublished):object(object(deliveryRoot.intelligencePublications)[claimed.scopeKey]);
       if(claimed.scopeKey!=='default'&&!await this.validContext(this.prisma,channel.tenantId,claimed.runtimeScope))throw new Error('Context no longer available');
       if (!currentChannel || currentChannel.provider !== channel.provider || !currentPublication.active || currentPublication.revision !== claimed.revision || !currentPublication.flow?.channelIds?.includes(channel.id)) throw new Error('Engine or channel no longer authorized');
+      const deliveryAttachments=await this.prisma.channelAttachment.findMany({where:{channelConnectionId:channel.id,channelConnection:{tenantId:channel.tenantId,isActive:true}},select:{service:true,attached:true}});
+      if(!canUseChatbot(resolveAutomationControls(deliveryRoot))||!deliveryAttachments.some(a=>a.service==='CHATBOT'&&a.attached))throw new Error('Automation disabled or chatbot detached');
       if(inboxRouting(currentChannel.settings).revision!==claimed.inboxRoutingRevision||inboxRouting(currentChannel.settings).mode==="HUMAN")throw new Error("Inbox routing changed");
       channel = currentChannel;
       const conversation = await this.prisma.conversation.findFirstOrThrow({ where: { id: conversationId, tenantId: channel.tenantId, channelConnectionId: channel.id }, include: { contact: true } });

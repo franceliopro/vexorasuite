@@ -44,6 +44,7 @@ function fixture(handlingMode: "BOT" | "HUMAN" = "HUMAN", intelligenceEnabled = 
       findFirst: jest.fn().mockResolvedValue(conversation),
       update: jest.fn().mockResolvedValue(conversation),
     },
+    auditLog: { create: jest.fn().mockResolvedValue({}) },
     message: {
       findFirst: jest.fn().mockResolvedValue(null),
       create: jest.fn().mockResolvedValue(savedMessage),
@@ -72,7 +73,9 @@ function fixture(handlingMode: "BOT" | "HUMAN" = "HUMAN", intelligenceEnabled = 
         occurredAt: new Date("2026-11-24T12:01:00.000Z"),
       }),
     },
-    conversation: { update: jest.fn().mockResolvedValue(conversation) },
+    conversation: { findFirst: jest.fn().mockResolvedValue(conversation), update: jest.fn().mockResolvedValue(conversation) },
+    channelAttachment: { findMany: jest.fn().mockResolvedValue([]) },
+    department: { upsert: jest.fn(), findMany: jest.fn().mockResolvedValue([]) },
     $transaction: jest.fn((callback: any) => callback(tx)),
   };
   const waha: any = {
@@ -169,5 +172,16 @@ describe("WAHA inbound characterization", () => {
     expect(topics).toEqual(["message.queued", "message.sent"]);
     expect(topics).not.toContain("message.received");
     expect(waha.sendText).toHaveBeenCalled();
+  });
+
+  it("without generic-menu opt-in, engine miss queues human with no automatic reply or generic departments", async () => {
+    const { controller, prisma, waha, engine, tx } = fixture("BOT");
+    engine.receive.mockResolvedValue(false);
+    const result = await controller.receive(CHANNEL_ID, "token", envelope());
+    expect(result).toEqual({ ok: true });
+    expect(tx.conversation.update).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ handlingMode: "HUMAN" }) }));
+    expect(tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({ data: expect.objectContaining({ action: "conversation.automation_disabled" }) }));
+    expect(prisma.department.upsert).not.toHaveBeenCalled();
+    expect(waha.sendText).not.toHaveBeenCalled();
   });
 });

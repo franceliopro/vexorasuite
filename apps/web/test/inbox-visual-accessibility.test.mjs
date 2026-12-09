@@ -19,8 +19,9 @@ test("handoff controls have explicit accessible names", () => {
 
 test("human conversations expose the return-to-chatbot action", () => {
   assert.match(inbox, /selected\.handlingMode === "HUMAN"/);
-  assert.match(inbox, /aria-label="Devolver ao chatbot"/);
-  assert.match(inbox, /\/return-to-bot\?view=/);
+  assert.match(inbox, /aria-label="Ligar chatbot nesta conversa"/);
+  assert.match(inbox, /aria-label="Desligar chatbot nesta conversa"/);
+  assert.match(inbox, /\/automation\?view=/);
 });
 
 test("mobile thread leaves room for the dock and the scrollable thread", () => {

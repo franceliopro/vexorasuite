@@ -4,7 +4,7 @@ import {isUUID} from 'class-validator';
 import {automationPublicationKey,isAutomationPublicationKey,publicationKey,RuntimeScope} from './runtime-scope';
 import {resolveEntitlements} from '../auth/entitlements';
 import { isSchedulerWorkerAlive } from '../common/worker-health';
-import { BadRequestException, Body, Controller, ForbiddenException, Get, Post, Req, UseGuards } from '@nestjs/common';
+import { BadRequestException, Body, Controller, ForbiddenException, Get, Patch, Post, Req, UseGuards } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { Prisma } from '../generated/prisma/client';
@@ -14,6 +14,7 @@ import { PrismaService } from '../prisma/prisma.service';
 import { executableActions, executableKinds, RuntimeFlow, normalize, settings, validateRuntimeFlow } from '../ai/flow-runtime';
 import { object } from './intelligence-runtime.service';
 import { economicalProviders } from '../ai/economical-providers';
+import { resolveAutomationControls } from './automation-controls';
 
 type PublishTarget = RuntimeScope & {flowId?:string};
 
@@ -56,7 +57,28 @@ export class IntelligenceRuntimeController {
     const defaultActive=published.source === 'ui' && published.active === true;
     const active=defaultActive||publications.some(publication=>publication.active);
     const workerAlive = await isSchedulerWorkerAlive(this.prisma as any);
-    return { engine: 'Véxora Intelligence Engine', active, revision: published.source === 'ui' ? published.revision || null : null, publishedAt: published.source === 'ui' ? published.publishedAt || null : null, flowName: published.source === 'ui' ? published.flow?.name || null : null, executableKinds, executableActions, executions, publications, defaultActive, activeBots: Number(defaultActive)+publications.filter(item=>item.active).length, botLimit:resolveEntitlements(tenant.entitlements).bots, draftMatchesPublication: draftMatches(published), llmExecution: true, scheduler: { mode: (process.env.SCHEDULER_MODE || 'in-process'), workerAlive } };
+    return { engine: 'Véxora Intelligence Engine', controls: resolveAutomationControls(root), active, revision: published.source === 'ui' ? published.revision || null : null, publishedAt: published.source === 'ui' ? published.publishedAt || null : null, flowName: published.source === 'ui' ? published.flow?.name || null : null, executableKinds, executableActions, executions, publications, defaultActive, activeBots: Number(defaultActive)+publications.filter(item=>item.active).length, botLimit:resolveEntitlements(tenant.entitlements).bots, draftMatchesPublication: draftMatches(published), llmExecution: true, scheduler: { mode: (process.env.SCHEDULER_MODE || 'in-process'), workerAlive } };
+  }
+  @Patch('controls')
+  async updateControls(@Req() req: AuthenticatedRequest, @Body() body: {enabled?:unknown;chatbot?:unknown;ai?:unknown} = {}) {
+    this.authorize(req);
+    const patch: Record<string, boolean> = {};
+    for (const key of ['enabled','chatbot','ai'] as const) {
+      if (body?.[key] === undefined) continue;
+      if (typeof body[key] !== 'boolean') throw new BadRequestException(key + ' deve ser booleano');
+      patch[key] = body[key] as boolean;
+    }
+    if (!Object.keys(patch).length) throw new BadRequestException('Informe ao menos um interruptor');
+    return this.prisma.$transaction(async tx => {
+      await tx.$queryRaw`SELECT id FROM tenants WHERE id = ${req.user.tenantId}::uuid FOR UPDATE`;
+      const tenant = await tx.tenant.findUniqueOrThrow({ where: { id: req.user.tenantId }, select: { integrations: true } });
+      const root = object(tenant.integrations);
+      const previous = resolveAutomationControls(root);
+      const controls = { ...previous, ...patch };
+      await tx.tenant.update({ where: { id: req.user.tenantId }, data: { integrations: { ...root, automationControls: controls } as Prisma.InputJsonValue } });
+      await tx.auditLog.create({ data: { tenantId: req.user.tenantId, userId: req.user.sub, action: 'automation.controls.updated', entityType: 'tenant', entityId: req.user.tenantId, details: { previous, controls } } });
+      return { controls };
+    });
   }
   @Get('destinations')
   async destinations(@Req() req:AuthenticatedRequest){
@@ -90,10 +112,10 @@ export class IntelligenceRuntimeController {
       if(current.active!==true&&activeCount>=limit)throw new BadRequestException(`Seu plano permite ${limit} chatbots ativos. Pause um fluxo antes de ativar outro.`);
       if(namedKey){
         const triggerKey=(trigger:NonNullable<RuntimeFlow['triggers']>[number])=>trigger.kind==='keyword'?'keyword:'+normalize(trigger.keyword||''):trigger.kind==='first_message'?'first_message':'message';
-        const triggers=new Set((flow.triggers||[]).map(triggerKey));
+        const triggers=new Set((flow.triggers||[]).filter(trigger=>trigger.enabled!==false).map(triggerKey));
         const overlap=Object.entries(publications).some(([otherKey,raw])=>{
           const other=object(raw);
-          return otherKey!==key&&isAutomationPublicationKey(otherKey)&&other.active===true&&publicationKey(other.scope)===publicationKey(scope)&&other.flow?.channelIds?.some((id:string)=>flow.channelIds?.includes(id))&&Array.isArray(other.flow?.triggers)&&other.flow.triggers.some((trigger:NonNullable<RuntimeFlow['triggers']>[number])=>triggers.has(triggerKey(trigger)));
+          return otherKey!==key&&isAutomationPublicationKey(otherKey)&&other.active===true&&publicationKey(other.scope)===publicationKey(scope)&&other.flow?.channelIds?.some((id:string)=>flow.channelIds?.includes(id))&&Array.isArray(other.flow?.triggers)&&other.flow.triggers.some((trigger:NonNullable<RuntimeFlow['triggers']>[number])=>trigger.enabled!==false&&triggers.has(triggerKey(trigger)));
         });
         if(overlap)throw new BadRequestException('Já existe uma automação ativa com o mesmo gatilho neste canal e destino.');
       }

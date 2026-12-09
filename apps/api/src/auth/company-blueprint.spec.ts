@@ -23,6 +23,7 @@ describe('company onboarding and switching',()=>{
   expect(root.assistant.agents.some((a:any)=>String(a.instructions||'').includes('não há equipe de atendimento humano'))).toBe(true);
   expect(Object.keys(root.businessFlows)).toHaveLength(1);
   for(const flow of Object.values(root.businessFlows) as any[])expect(flow.draft.steps.some((s:any)=>s.action==='human.handoff')).toBe(false);
+  expect(root.automationControls).toBeUndefined();
   expect(root.assistant.agents).toHaveLength(7);expect(root.assistant.agents.some((a:any)=>a.id==='vexora:web-designer')).toBe(true);expect(root.assistant.enabled).toBe(false);
   expect(root.google).toBeUndefined();expect(root.asaas).toBeUndefined();
   const saved:any={$queryRaw:jest.fn(),tenant:{findUniqueOrThrow:jest.fn(async()=>({integrations:root})),update:jest.fn()}};
@@ -43,7 +44,9 @@ describe('company onboarding and switching',()=>{
   const preset=root.businessPresets['segment:school'];
   expect(preset.modules).toEqual(expect.arrayContaining(['SCHOOL','INBOX','FINANCE','AUTOMATION','CHANNELS']));
   expect(preset.modules).not.toEqual(expect.arrayContaining(['CRM','MARKETING','SITES']));
-  expect(root.assistant.agents.some((a:any)=>a.name==='Assistente da secretaria')).toBe(true);
+  expect(root.assistant.enabled).toBe(true);
+  expect(root.automationControls).toEqual({enabled:true,chatbot:true,ai:true});
+  expect(root.assistant.agents.some((a:any)=>a.name==='Assistente da secretaria'&&a.enabled===true)).toBe(true);
   expect(root.assistant.agents.some((a:any)=>String(a.instructions||'').includes('secretaria acadêmica'))).toBe(true);
   expect(Object.keys(root.businessFlows)).toEqual(['segment:school']);
   expect(root.businessFlows['segment:school'].draft.name).toBe('Secretaria acadêmica');

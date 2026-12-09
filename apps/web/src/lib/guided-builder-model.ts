@@ -58,7 +58,7 @@ export type GuidedBuilderModel = {
   name: string;
   welcome: string;
   askPreferredName?: boolean;
-  trigger: { kind: GuidedTriggerKind; keyword?: string };
+  trigger: { kind: GuidedTriggerKind; keyword?: string; enabled?: boolean; action?: "flow" | "human" };
   channelIds: string[];
   cards: GuidedCard[];
 };
@@ -285,6 +285,8 @@ export function compileGuidedModel(model: GuidedBuilderModel): GuidedFlow {
     triggers: [
       {
         kind: model.trigger.kind,
+        ...(model.trigger.enabled === false ? { enabled: false } : {}),
+        ...(model.trigger.action === "human" ? { action: "human" as const } : {}),
         ...(model.trigger.kind === "keyword" && model.trigger.keyword
           ? { keyword: model.trigger.keyword }
           : {}),
@@ -326,6 +328,8 @@ export function decompileGuidedFlow(flow: GuidedFlow): DecompileResult {
   const modelTrigger: GuidedBuilderModel["trigger"] = {
     kind: trigger?.kind === "keyword" || trigger?.kind === "first_message" ? trigger.kind : "message",
     ...(trigger?.keyword ? { keyword: trigger.keyword } : {}),
+    ...(trigger?.enabled === false ? { enabled: false } : {}),
+    ...(trigger?.action === "human" ? { action: "human" as const } : {}),
   };
 
   const steps = flow.steps ?? [];

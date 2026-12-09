@@ -18,9 +18,9 @@ export async function provisionCompany(tx:any,tenant:any,ownerId:string,segmentI
   const instructions=segmentAgentPrompt(segmentId);
   presets[id]={version:1,bundleVersion:2,segment:segment.name,modules,agentId,flowId:id,agentInstructions:instructions};
   flows[id]={version:1,draft:flow};
-  agents.push({id:agentId,name:academic?'Assistente da secretaria':'Assistente da escola',role:academic?'Secretaria acadêmica':'Rotina escolar',tier:'Econômico',enabled:false,instructions,profile:{tone:'Natural e objetivo',channels:[]},behavior:{rules:'Consulte os dados cadastrados antes de responder e confirme o que foi encontrado.',prohibitions:'Não invente pagamento, envio, cancelamento, disponibilidade ou vaga.'},allowedActions:[],bindings:{mode:'specialist',specialists:[],flows:[id],pipelines:[],externalSystems:[],modules}});
+  agents.push({id:agentId,name:academic?'Assistente da secretaria':'Assistente da escola',role:academic?'Secretaria acadêmica':'Rotina escolar',tier:'Econômico',enabled:academic,instructions,profile:{tone:'Natural e objetivo',channels:[]},behavior:{rules:'Consulte os dados cadastrados antes de responder e confirme o que foi encontrado.',prohibitions:'Não invente pagamento, envio, cancelamento, disponibilidade ou vaga.'},allowedActions:[],bindings:{mode:'specialist',specialists:[],flows:[id],pipelines:[],externalSystems:[],modules}});
   agents.push(webDesignerAgent());agents.push(...ASSISTANT_SPECIALISTS);
-  await tx.tenant.update({where:{id:tenant.id},data:{integrations:{onboarding:{requestId,segmentId,platforms,version:3},segment:{id:segment.id,name:segment.name,vocabulary:vocabularyForSegment(segment.id)},businessPresets:presets,businessFlows:flows,assistant:{name:'Véxora',wakeWord:'Olá Véxora',enabled:false,agents,dailyAiLimit:100}}}});
+  await tx.tenant.update({where:{id:tenant.id},data:{integrations:{onboarding:{requestId,segmentId,platforms,version:3},segment:{id:segment.id,name:segment.name,vocabulary:vocabularyForSegment(segment.id)},businessPresets:presets,businessFlows:flows,...(academic?{automationControls:{enabled:true,chatbot:true,ai:true}}:{}),assistant:{name:'Véxora',wakeWord:'Olá Véxora',enabled:academic,agents,dailyAiLimit:100}}}});
   return;
  }
  const entries:{presetKey:keyof typeof DEPARTMENT_PRESETS;key:string;name:string;platform?:string}[]=platforms.length?[

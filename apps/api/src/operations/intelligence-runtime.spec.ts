@@ -575,4 +575,33 @@ describe('AI generated preferred-name and triage flow',()=>{
   const sent = x.tx.message.create.mock.calls.map(([call]: any[]) => call.data.content as string);
   expect(sent).toContain('Item do catálogo indisponível. Escolha outro item ou fale com um atendente.');
  });
+
+ it('IA attachment alone never runs a chatbot flow: human queue, no automatic reply', async () => {
+  const x=setup(); x.tx.channelAttachment.findMany.mockResolvedValue([{service:'IA',attached:true}]);
+  await expect(x.service.receive(x.channel,'conversation','inbound')).resolves.toBe(true);
+  expect(x.tx.channelAttachment.findMany).toHaveBeenCalledWith(expect.objectContaining({where:{channelConnectionId:'channel',channelConnection:{tenantId:'tenant',isActive:true}}}));
+  expect(x.tx.conversation.update).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({handlingMode:'HUMAN'})}));
+  expect(x.tx.message.create).not.toHaveBeenCalled(); expect(x.waha.sendText).not.toHaveBeenCalled();
+ });
+ it('company chatbot switch off queues human without automatic reply', async () => {
+  const x=setup(); x.tx.tenant.findUniqueOrThrow.mockResolvedValue({name:'Empresa',integrations:{intelligencePublished:x.published,automationControls:{chatbot:false}}});
+  await expect(x.service.receive(x.channel,'conversation','inbound')).resolves.toBe(true);
+  expect(x.tx.auditLog.create).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({details:expect.objectContaining({reason:'automation_disabled'})})}));
+  expect(x.tx.message.create).not.toHaveBeenCalled();
+ });
+ it('channel from another tenant or inactive never runs automation', async () => {
+  const x=setup(); x.tx.channelConnection={findFirst:jest.fn().mockResolvedValue(null)};
+  await expect(x.service.receive(x.channel,'conversation','inbound')).resolves.toBe(true);
+  expect(x.tx.channelConnection.findFirst).toHaveBeenCalledWith(expect.objectContaining({where:{id:'channel',tenantId:'tenant',isActive:true}}));
+  expect(x.tx.message.create).not.toHaveBeenCalled(); expect(x.waha.sendText).not.toHaveBeenCalled();
+ });
+ it('human trigger queues human and disabled trigger does not start the flow', async () => {
+  const x=setup(); x.flow.triggers=[{kind:'keyword',keyword:'humano',action:'human'}]; x.inbound.content='humano';
+  await x.service.receive(x.channel,'conversation','inbound');
+  expect(x.tx.conversation.update).toHaveBeenCalledWith(expect.objectContaining({data:expect.objectContaining({handlingMode:'HUMAN'})}));
+  expect(x.tx.message.create).not.toHaveBeenCalled();
+  const y=setup(); y.flow.triggers=[{kind:'message',enabled:false}];
+  await y.service.receive(y.channel,'conversation','inbound');
+  expect(y.tx.message.create).not.toHaveBeenCalled(); expect(y.waha.sendText).not.toHaveBeenCalled();
+ });
 });

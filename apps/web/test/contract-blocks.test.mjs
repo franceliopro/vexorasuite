@@ -116,3 +116,9 @@ test("prévia resolve empresa vigente, nunca exemplo Véxora", async () => {
     assert.ok(DEFAULT_DOCUMENT_HEADER.companyText.includes(`{{${key}}}`), key);
   }
 });
+
+test("campo bonito: rótulo e resposta separados", async () => {
+  const { parseFieldLine } = await import("../src/lib/contract-blocks.ts");
+  assert.deepEqual(parseFieldLine("Nome: Francélio Alves da Silva"), { label: "Nome", value: "Francélio Alves da Silva" });
+  assert.equal(parseFieldLine("Texto corrido"), null);
+});

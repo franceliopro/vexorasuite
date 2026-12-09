@@ -8,7 +8,7 @@ import {
 import {
   VARIABLE_CATALOG, VARIABLE_GROUPS, appendVariable, blocksToBody, exampleValues,
   extractVariableKeys, groupLabel, importTextToTemplate, inferVariable, moveBlock,
-  parseBodyToBlocks, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables,
+  parseBodyToBlocks, parseFieldLine, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables,
   DEFAULT_DOCUMENT_HEADER, type ContractBlock, type ContractBlockKind, type ContractVariable, type DocumentHeader,
 } from "../lib/contract-blocks";
 
@@ -387,16 +387,29 @@ export function ContractBuilder({
                   ) : null}
                 </div>
               ) : null}
-              <p className="m-0 whitespace-pre-wrap font-serif text-sm leading-relaxed text-slate-900">
-                {preview.segments.map((segment, index) =>
-                  segment.missing ? (
-                    <mark key={index} className="rounded bg-red-100 px-1 font-bold text-red-700">{segment.text}</mark>
-                  ) : segment.key ? (
-                    <span key={index} className="rounded bg-blue-50 px-0.5 text-blue-900" title={inferVariable(segment.key).label}>{segment.text}</span>
-                  ) : (
-                    <span key={index}>{segment.text}</span>
-                  ))}
-              </p>
+              <div className="grid gap-2 text-sm leading-relaxed text-slate-900">
+                {renderPreviewText(body, examples).split(/\n{2,}/).map((paragraph, pi) => {
+                  const lines = paragraph.split(/\n/).map((l) => l.trim()).filter(Boolean);
+                  const fields = lines.map(parseFieldLine);
+                  if (lines.length && fields.every(Boolean)) {
+                    return (
+                      <div key={pi} className="grid gap-2">
+                        {(fields as Array<{ label: string; value: string }>).map((field, fi) => (
+                          <p key={fi} className="m-0 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">
+                            <strong className="font-bold text-slate-900">{field.label}:</strong>{" "}
+                            <span className="font-normal text-slate-800">{field.value}</span>
+                          </p>
+                        ))}
+                      </div>
+                    );
+                  }
+                  const flat = lines.join(" ");
+                  const isTitle = lines.length === 1 && flat.length <= 90 && flat === flat.toUpperCase() && /[A-ZÀ-Ý]/.test(flat);
+                  return isTitle
+                    ? <p key={pi} className="m-0 text-base font-extrabold text-slate-900">{flat}</p>
+                    : <p key={pi} className="m-0">{flat}</p>;
+                })}
+              </div>
             </div>
           </section>
 

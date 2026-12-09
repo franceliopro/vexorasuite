@@ -1,7 +1,7 @@
 import { BadRequestException } from "@nestjs/common";
 import { createHash, randomBytes } from "node:crypto";
 import PDFDocument from "pdfkit";
-import type { CompanyPdfHeader } from "../../operations/document-helpers";
+import { drawDocumentBody, type CompanyPdfHeader } from "../../operations/document-helpers";
 
 export const SIGNER_ROLES = ["CONTRACTOR", "CONTRACTED"] as const;
 export type SignerRole = (typeof SIGNER_ROLES)[number];
@@ -114,7 +114,7 @@ export async function buildSignedPdf(input: {
       doc.strokeColor("#204f9c").lineWidth(1.1).moveTo(52, doc.y).lineTo(543, doc.y).stroke();
       doc.moveDown(0.6);
     } else {
-      doc.fillColor("#2456a7").fontSize(10).text("VÉXORA SUITE", { align: "left" });
+      doc.fillColor("#2456a7").fontSize(10).text(input.title, { align: "left" });
       doc.moveDown(0.4);
     }
     doc.fillColor("#16243a").fontSize(20).text(input.title, { lineGap: 4 });
@@ -123,10 +123,7 @@ export async function buildSignedPdf(input: {
       doc.strokeColor("#204f9c").lineWidth(1.2).moveTo(52, doc.y).lineTo(543, doc.y).stroke();
       doc.moveDown(0.6);
     }
-    doc.fillColor("#1f2a44").fontSize(11);
-    for (const paragraph of input.content.split(/\n{2,}/)) {
-      doc.text(paragraph.replace(/\n/g, " "), { lineGap: 3.5, paragraphGap: 4 });
-    }
+    drawDocumentBody(doc, input.content);
 
     const bufferedDoc = doc as typeof doc & {
       bufferedPageRange: () => { start: number; count: number };

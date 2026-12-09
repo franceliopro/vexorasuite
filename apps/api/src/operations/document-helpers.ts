@@ -376,6 +376,54 @@ function drawFaeterEnrollmentPdf(doc: any, _name: string, content: string, heade
   }
 }
 
+/** Linha de campo "Rótulo: resposta" -> bloco bonito no PDF/prévia. */
+export function parseFieldLine(line: string): { label: string; value: string } | null {
+  const match = line.trim().match(/^([^:\n]{2,60}):\s+(\S.*)$/);
+  if (!match) return null;
+  const label = match[1]!.trim();
+  if (/^(https?|www)$/i.test(label) || label.split(/\s+/).length > 7) return null;
+  return { label, value: match[2]!.trim() };
+}
+
+/** Corpo do documento: campos em blocos arredondados, rótulo negrito, resposta normal. */
+export function drawDocumentBody(doc: any, content: string) {
+  const left = 52; const width = 491;
+  for (const paragraph of content.split(/\n{2,}/)) {
+    const lines = paragraph.split(/\n/).map((l) => l.trim()).filter(Boolean);
+    if (!lines.length) continue;
+    const flat = lines.join(" ");
+    if (/^CURSO:/i.test(flat)) {
+      doc.fillColor("#123a7a").font("Helvetica-Bold").fontSize(17).text(flat.replace(/^CURSO:\s*/i, ""), { align: "center" });
+      const lineY = doc.y + 4;
+      doc.strokeColor("#f59e0b").lineWidth(2.4).moveTo(227, lineY).lineTo(368, lineY).stroke();
+      doc.y = lineY + 10;
+      continue;
+    }
+    const fields = lines.map(parseFieldLine);
+    if (fields.every(Boolean)) {
+      for (const field of fields as Array<{ label: string; value: string }>) {
+        doc.font("Helvetica").fontSize(10.5);
+        const valueHeight = doc.heightOfString(`${field.label}: ${field.value}`, { width: width - 24, lineGap: 2 });
+        const height = Math.max(34, valueHeight + 16);
+        if (doc.y + height > 786) doc.addPage();
+        const y = doc.y;
+        doc.roundedRect(left, y, width, height, 10).fillAndStroke("#fbfcfe", "#e2e8f0");
+        doc.fillColor("#16243a").font("Helvetica-Bold").fontSize(10.5)
+          .text(`${field.label}:`, left + 12, y + 8, { width: width - 24, continued: true });
+        doc.font("Helvetica").fillColor("#1f2a44").text(` ${field.value}`, { width: width - 24, lineGap: 2 });
+        doc.y = y + height + 6;
+        doc.x = left;
+      }
+      doc.moveDown(0.3);
+      continue;
+    }
+    const isTitle = lines.length === 1 && flat.length <= 90 && flat === flat.toUpperCase() && /[A-ZÀ-Ý]/.test(flat);
+    doc.fillColor(isTitle ? "#16243a" : "#1f2a44").font(isTitle ? "Helvetica-Bold" : "Helvetica")
+      .fontSize(isTitle ? 12.5 : 11).text(flat, { lineGap: 3.5, paragraphGap: 4 });
+    doc.moveDown(0.35);
+  }
+}
+
 export async function buildPdf(name: string, content: string, header?: CompanyPdfHeader | null, options?: { headerConfig?: DocumentHeaderConfig | null; values?: Record<string, string> }): Promise<Buffer> {
   return new Promise((resolve, reject) => {
     const isFaeterForm = Boolean(parseFaeterForm(content));
@@ -443,19 +491,7 @@ export async function buildPdf(name: string, content: string, header?: CompanyPd
       doc.strokeColor("#204f9c").lineWidth(1.2).moveTo(52, doc.y).lineTo(543, doc.y).stroke();
       doc.moveDown(0.6);
     }
-    doc.fillColor("#1f2a44").fontSize(11);
-    for (const paragraph of content.split(/\n{2,}/)) {
-      const flat = paragraph.replace(/\n/g, " ").trim();
-      if (/^CURSO:/i.test(flat)) {
-        doc.fillColor("#123a7a").fontSize(17).text(flat.replace(/^CURSO:\s*/i, ""), { align: "center" });
-        const lineY = doc.y + 4;
-        doc.strokeColor("#f59e0b").lineWidth(2.4).moveTo(227, lineY).lineTo(368, lineY).stroke();
-        doc.y = lineY + 10;
-        doc.fillColor("#1f2a44").fontSize(11);
-        continue;
-      }
-      doc.text(paragraph.replace(/\n/g, " "), { lineGap: 3.5, paragraphGap: 4 });
-    }
+    drawDocumentBody(doc, content);
     doc.moveDown(1);
     doc.fontSize(9).fillColor("#5a6b86").text("Documento gerado em " + new Date().toLocaleDateString("pt-BR"), { align: "left" });
     doc.end();

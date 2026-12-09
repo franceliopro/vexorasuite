@@ -3247,6 +3247,11 @@ model SchoolExamAttempt {
   answers     Json     @default("{}")
   score       Float?
   submittedAt DateTime? @map("submitted_at")
+  pdfDeliveryStatus String? @map("pdf_delivery_status")
+  pdfDeliveryError  String? @map("pdf_delivery_error")
+  pdfDeliveryKey    String? @map("pdf_delivery_key")
+  pdfMessageId      String? @map("pdf_message_id")
+  pdfSentAt         DateTime? @map("pdf_sent_at")
   createdAt   DateTime @default(now()) @map("created_at")
   updatedAt   DateTime @updatedAt @map("updated_at")
   tenant      Tenant   @relation(fields: [tenantId], references: [id], onDelete: Cascade)

@@ -1,17 +1,25 @@
 "use client";
-import { use, useState } from "react";
+import { use, useEffect, useRef, useState } from "react";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 /** Controle mobile da apresentação: poucos botões, sessão segura por código. */
 export default function ControleApresentacao({ params }: { params: Promise<{ id: string }> }) {
   const { id } = use(params);
   const [code, setCode] = useState(""), [state, setState] = useState<any>(null), [error, setError] = useState("");
+  const autoTried = useRef(false);
+  // Pareamento por QR: o link traz ?code= e conecta sem digitar.
   const call = async (body: unknown) => {
     const r = await fetch(`/api/backend/school-teacher/presentation-public/${id}/control`, { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
     const d = await r.json().catch(() => ({}));
     if (!r.ok) { setError(typeof d.message === "string" ? d.message : "Código inválido."); return; }
     setError(""); setState(d);
   };
+  useEffect(() => {
+    if (autoTried.current) return;
+    const fromQr = new URLSearchParams(window.location.search).get("code")?.replace(/\D/g, "").slice(0, 6) || "";
+    if (fromQr.length === 6) { autoTried.current = true; setCode(fromQr); void call({ code: fromQr }); }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
   return (
     <main className="mx-auto grid min-h-dvh max-w-md content-center gap-4 p-4">
       <h1 className="text-center text-xl font-bold">Controle da apresentação</h1>

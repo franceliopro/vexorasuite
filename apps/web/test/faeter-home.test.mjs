@@ -26,7 +26,7 @@ test("home Faeter mostra operação acadêmica real, sem cópia da Fermata", () 
 });
 
 test("Faeter usa home própria e poucos destinos; Fermata mantém a dela", () => {
-  assert.match(experience, /academic \? \(\s*<FaeterHome/);
+  assert.match(experience, /academic \? \(\s*<>\s*<FaeterHome/);
   assert.match(experience, /<SchoolHomeWorkspace onOpenTeam=\{onOpenTeam\} \/>/);
   const academicNav = experience.slice(experience.indexOf("const navigation"), experience.indexOf("const navTiles"));
   assert.match(academicNav, /label: "Turmas"/);
@@ -47,6 +47,9 @@ test("Faeter tem família de glifos própria, sem quadradinho de fundo", () => {
     assert.match(glyphs, new RegExp(`${name}: \{`));
   }
   assert.match(home, /FaeterGlyph/);
-  assert.doesNotMatch(home, /lucide-react|rounded-2xl border/);
+  assert.doesNotMatch(home, /lucide-react/);
+  assert.match(home, /Hero da instituição/);
+  assert.match(home, /heroImageDataUrl/);
+  assert.match(home, /rounded-3xl/);
   assert.match(experience, /FaeterGlyph name=\{item\.glyph/);
 });

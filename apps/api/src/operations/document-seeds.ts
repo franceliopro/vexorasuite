@@ -136,7 +136,7 @@ const faeterForm: DocumentSeed = {
     aluno("nome_pai", "Nome do Pai"),
     aluno("rg", "RG/Órgão Expedidor"),
     aluno("orgao_expedidor", "Órgão expedidor (complemento)"),
-    cliente("cpf_cnpj", "CPF"),
+    cliente("cpf_cnpj", "CPF/CNPJ"),
     aluno("cep", "CEP"),
     cliente("endereco", "Endereço", false, "longtext"),
     aluno("numero_apto", "N°/Apto"),
@@ -161,8 +161,8 @@ Nacionalidade: {{nacionalidade}}
 Estado Civil: {{estado_civil}}
 Nome da Mãe: {{nome_mae}}
 Nome do Pai: {{nome_pai}}
-RG/Órgão Expedidor: {{rg}} {{orgao_expedidor}}
-CPF: {{cpf_cnpj}}
+RG/Órgão Expedidor: {{rg}} - {{orgao_expedidor}}
+CPF/CNPJ: {{cpf_cnpj}}
 CEP: {{cep}}
 Endereço: {{endereco}}
 N°/Apto: {{numero_apto}}
@@ -505,6 +505,9 @@ export function documentSeedsForSegment(segmentId: string): DocumentSeed[] {
       catalog("COURSE_CATALOG", "Catálogo de Cursos", "Cursos da escola com valores do catálogo real."),
       catalog("COURSE_CATALOG", "Cursos Teológicos", "Cursos teológicos com valores do catálogo real."),
       quote(true),
+      clientForm,
+      catalog("PRODUCT_CATALOG", "Catálogo de Produtos", "Produtos e serviços com preços do catálogo real."),
+      workOrder,
     ];
   }
   if (segmentId === "music-school") {
@@ -515,6 +518,9 @@ export function documentSeedsForSegment(segmentId: string): DocumentSeed[] {
       catalog("COURSE_CATALOG", "Catálogo de Cursos", "Modalidades e cursos com valores do catálogo real."),
       catalog("COURSE_CATALOG", "Cursos Soltos", "Cursos livres/oficinas com valores do catálogo real."),
       quote(true),
+      clientForm,
+      catalog("PRODUCT_CATALOG", "Catálogo de Produtos", "Produtos e serviços com preços do catálogo real."),
+      workOrder,
     ];
   }
   return [
@@ -522,6 +528,7 @@ export function documentSeedsForSegment(segmentId: string): DocumentSeed[] {
     genericContract,
     receipt(false),
     quote(false),
+    catalog("COURSE_CATALOG", "Catálogo de Cursos", "Cursos com valores do catálogo real."),
     catalog("PRODUCT_CATALOG", "Catálogo de Produtos", "Produtos e serviços com preços do catálogo real."),
     workOrder,
   ];

@@ -377,3 +377,39 @@ export function parseFieldLine(line: string): { label: string; value: string } |
   if (/^(https?|www)$/i.test(label) || label.split(/\s+/).length > 7) return null;
   return { label, value: (match[2] ?? "").trim() };
 }
+
+/** Layout/rich text seguro (sem HTML): [largura] segmento || segmento; **negrito** *itálico* ++sublinhado++ # título - lista [center] [size:lg] [color:#162a45] */
+export function setBlockColumns(text: string, columns: number): string {
+  const items = text.split(/\n/).flatMap((line) => line.split(/\s*\|\|\s*/)).map((s) => s.replace(/^\[\d{1,2}\]\s*/, "").trim()).filter(Boolean);
+  const cols = Math.min(4, Math.max(1, columns));
+  const width = Math.floor(12 / cols);
+  const rows: string[] = [];
+  for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols).map((s) => `[${width}] ${s}`).join(" || "));
+  return rows.join("\n");
+}
+export function adjustSegmentWidth(text: string, row: number, segment: number, delta: number): string {
+  const lines = text.split(/\n/);
+  const parts = (lines[row] ?? "").split(/\s*\|\|\s*/);
+  if (!parts[segment]) return text;
+  const match = parts[segment].match(/^\[(\d{1,2})\]\s*(.*)$/);
+  const width = Math.min(12, Math.max(1, (match ? Number(match[1]) : Math.floor(12 / parts.length)) + delta));
+  parts[segment] = `[${width}] ${match ? match[2] : parts[segment].trim()}`;
+  lines[row] = parts.join(" || ");
+  return lines.join("\n");
+}
+export type RichAction = "bold" | "italic" | "underline" | "heading" | "list" | "left" | "center" | "right" | "bigger" | "smaller";
+export function applyRich(text: string, action: RichAction, color?: string): string {
+  const clean = text.replace(/^\[(left|center|right)\]\s*/i, "").replace(/^\[size:(sm|md|lg|xl)\]\s*/i, "").replace(/^\[color:#[0-9a-f]{6}\]\s*/i, "");
+  if (action === "bold") return `**${clean}**`;
+  if (action === "italic") return `*${clean}*`;
+  if (action === "underline") return `++${clean}++`;
+  if (action === "heading") return clean.split(/\n/).map((l) => l.startsWith("#") ? l : `## ${l}`).join("\n");
+  if (action === "list") return clean.split(/\n/).map((l) => l.startsWith("- ") ? l : `- ${l}`).join("\n");
+  if (action === "left" || action === "center" || action === "right") return `[${action}] ${clean}`;
+  if (action === "bigger") return `[size:lg] ${clean}`;
+  if (action === "smaller") return `[size:sm] ${clean}`;
+  return color && /^#[0-9a-f]{6}$/i.test(color) ? `[color:${color}] ${clean}` : text;
+}
+export function applyColor(text: string, color: string): string {
+  return /^#[0-9a-f]{6}$/i.test(color) ? `[color:${color}] ${text.replace(/^\[color:#[0-9a-f]{6}\]\s*/i, "")}` : text;
+}

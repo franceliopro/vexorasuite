@@ -8,9 +8,11 @@ import {
 import {
   VARIABLE_CATALOG, VARIABLE_GROUPS, appendVariable, blocksToBody, exampleValues,
   extractVariableKeys, groupLabel, importTextToTemplate, inferVariable, moveBlock,
-  parseBodyToBlocks, parseFieldLine, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables,
+  parseBodyToBlocks, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables, setBlockColumns, adjustSegmentWidth, applyRich, applyColor,
   DEFAULT_DOCUMENT_HEADER, type ContractBlock, type ContractBlockKind, type ContractVariable, type DocumentHeader,
 } from "../lib/contract-blocks";
+import { FaeterEnrollmentPreview, isFaeterEnrollmentContent } from "./faeter-enrollment-preview";
+import { DocumentSheetPreview } from "./document-sheet-preview";
 
 const panelTw = "grid content-start gap-3 rounded-xl border border-slate-200 bg-white p-4";
 const titleTw = "m-0 text-sm font-extrabold text-slate-950";
@@ -331,6 +333,30 @@ export function ContractBuilder({
                   value={block.text}
                   onFocus={() => setSelectedId(block.id)}
                   onChange={(event) => updateBlock(block.id, { text: event.target.value })} />
+                <div className="flex flex-wrap items-center gap-1" aria-label="Formatação e colunas do bloco">
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "bold") })}><strong>N</strong></button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "italic") })}><em>I</em></button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "underline") })}><u>S</u></button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "heading") })}>Título</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "list") })}>Lista</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "left") })}>Esq.</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "center") })}>Centro</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "right") })}>Dir.</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "smaller") })}>A-</button>
+                  <button type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: applyRich(block.text, "bigger") })}>A+</button>
+                  <input type="color" aria-label="Cor do texto" className="h-7 w-9 cursor-pointer rounded border border-slate-200" onChange={(event) => updateBlock(block.id, { text: applyColor(block.text, event.target.value) })} />
+                  <span className="ml-2 text-xs font-bold text-slate-500">Colunas:</span>
+                  {[1, 2, 3, 4].map((cols) => (
+                    <button key={cols} type="button" className={smallBtnTw} onClick={() => updateBlock(block.id, { text: setBlockColumns(block.text, cols) })}>{cols}</button>
+                  ))}
+                  {block.text.split("\n").map((line, row) => line.includes("||") ? line.split("||").map((_, segment) => (
+                    <span key={`${row}-${segment}`} className="flex items-center gap-0.5 text-xs text-slate-500">
+                      Largura {segment + 1}
+                      <button type="button" className={smallBtnTw} aria-label="Diminuir largura" onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, -1) })}>-</button>
+                      <button type="button" className={smallBtnTw} aria-label="Aumentar largura" onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, 1) })}>+</button>
+                    </span>
+                  )) : null)}
+                </div>
               </article>
             ))}
           </div>
@@ -372,45 +398,11 @@ export function ContractBuilder({
                 Faltando preencher: {preview.missing.map((key) => variables.find((v) => v.key === key)?.label ?? inferVariable(key).label).join(", ")}
               </p>
             ) : null}
-            <div className="mx-auto aspect-[210/297] w-full max-w-xl overflow-auto rounded-md border border-slate-300 bg-white p-8 shadow-md">
-              {header.enabled ? (
-                <div className="mb-4 grid items-start gap-3 border-b-2 border-blue-900 pb-3"
-                  style={{ gridTemplateColumns: header.columns === 1 ? "1fr" : header.columns === 2 ? "2fr 3fr" : "3fr 4.5fr 2.5fr" }}>
-                  <div>
-                    {header.logoDataUrl ? (
-                            <img src={header.logoDataUrl} alt="" style={{ width: header.logoWidth }} className="max-w-full" />
-                    ) : <strong className="text-blue-950">{examples.empresa_nome || "Empresa"}</strong>}
-                  </div>
-                  {header.columns >= 2 ? <p className="m-0 whitespace-pre-wrap text-xs text-slate-800">{renderPreviewText(header.companyText, examples)}</p> : null}
-                  {header.columns >= 3 && header.showNumber ? (
-                    <p className="m-0 text-right text-xs text-slate-600">{header.numberLabel}<br /><strong className="text-base text-slate-950">{examples.documento || "123456"}</strong></p>
-                  ) : null}
-                </div>
-              ) : null}
-              <div className="grid gap-2 text-sm leading-relaxed text-slate-900">
-                {renderPreviewText(body, examples).split(/\n{2,}/).map((paragraph, pi) => {
-                  const lines = paragraph.split(/\n/).map((l) => l.trim()).filter(Boolean);
-                  const fields = lines.map(parseFieldLine);
-                  if (lines.length && fields.every(Boolean)) {
-                    return (
-                      <div key={pi} className="grid gap-2">
-                        {(fields as Array<{ label: string; value: string }>).map((field, fi) => (
-                          <p key={fi} className="m-0 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2">
-                            <strong className="font-bold text-slate-900">{field.label}:</strong>{" "}
-                            <span className="font-normal text-slate-800">{field.value}</span>
-                          </p>
-                        ))}
-                      </div>
-                    );
-                  }
-                  const flat = lines.join(" ");
-                  const isTitle = lines.length === 1 && flat.length <= 90 && flat === flat.toUpperCase() && /[A-ZÀ-Ý]/.test(flat);
-                  return isTitle
-                    ? <p key={pi} className="m-0 text-base font-extrabold text-slate-900">{flat}</p>
-                    : <p key={pi} className="m-0">{flat}</p>;
-                })}
-              </div>
-            </div>
+            {isFaeterEnrollmentContent(renderPreviewText(body, examples)) ? (
+              <FaeterEnrollmentPreview content={renderPreviewText(body, examples)} companyValues={examples} logoDataUrl={header.logoDataUrl} />
+            ) : (
+              <DocumentSheetPreview content={renderPreviewText(body, examples)} companyValues={examples} logoDataUrl={header.logoDataUrl} />
+            )}
           </section>
 
           <section className={panelTw} aria-label="De onde vem cada dado">

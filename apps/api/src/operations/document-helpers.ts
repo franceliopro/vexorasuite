@@ -46,6 +46,7 @@ export interface CompanyPdfHeader {
   line?: string;
   contacts?: string;
   logoDataUrl?: string;
+  segment?: string;
 }
 
 /** Bloco de cabeçalho do modelo: colunas configuráveis acima do documento. */
@@ -93,7 +94,7 @@ export function companyHeader(integrations: unknown, tenantName: string): Compan
   const contacts = [org.phone, org.mobile, org.email, org.social, org.website]
     .filter((v) => typeof v === "string" && v.trim()).map((v) => String(v).trim()).join(" · ") || undefined;
   const logoDataUrl = typeof org.logoDataUrl === "string" && /^data:image\/(png|jpeg);base64,/.test(org.logoDataUrl) ? org.logoDataUrl : undefined;
-  return { title, line: addressLine || undefined, subtitle, contacts, logoDataUrl };
+  return { title, line: addressLine || undefined, subtitle, contacts, logoDataUrl, segment: trim(org.segmentId, 60) || trim(org.segment, 60) || undefined };
 }
 
 /** Variáveis exclusivas da empresa (nome, CNPJ, endereço…) para auto-preenchimento. */
@@ -277,48 +278,66 @@ function drawFaeterEnrollmentPdf(doc: any, _name: string, content: string, heade
   const values = options?.values ?? {};
   const headerConfig = options?.headerConfig?.enabled ? options.headerConfig : null;
   const institution = values.empresa_nome || header?.title || "Instituição";
-  const subtitle = values.empresa_subtitulo || header?.subtitle || "";
-  const contacts = values.empresa_contatos || header?.contacts || "";
   const logo = headerConfig?.logoDataUrl || header?.logoDataUrl || "";
   const left = 42; const width = 511; const top = 42;
-  // Folha do modelo: cartão branco, cabeçalho azul-marinho, faixa dourada.
+  // Folha do modelo oficial: cartão branco, cabeçalho azul-marinho em
+  // degradê, filete dourado, faixa do curso e grade de campos.
   doc.roundedRect(left, top, width, 758, 18).fillAndStroke("#ffffff", "#e2e8f0");
   doc.save();
   doc.roundedRect(left, top, width, 112, 18).clip();
-  doc.rect(left, top, width, 112).fill("#162a45");
-  doc.rect(left, top + 62, width, 50).fill("#1f3b61");
+  try {
+    const gradient = doc.linearGradient(left, top, left + width, top + 112);
+    gradient.stop(0, "#162a45").stop(1, "#1f3b61");
+    doc.rect(left, top, width, 112).fill(gradient);
+  } catch {
+    doc.rect(left, top, width, 112).fill("#162a45");
+  }
   doc.restore();
   doc.rect(left, top + 109, width, 3).fill("#c59b27");
-  let titleX = left + 24;
+  // Selo do logotipo translúcido, como no HTML (54x54, raio 14).
+  doc.save();
+  doc.fillOpacity(0.12).roundedRect(left + 22, top + 16, 54, 54, 14).fill("#ffffff");
+  doc.restore();
+  doc.save();
+  doc.strokeOpacity(0.25).roundedRect(left + 22, top + 16, 54, 54, 14).stroke("#ffffff");
+  doc.restore();
   if (logo) {
     try {
       const buffer = Buffer.from(logo.split(",")[1] ?? "", "base64");
-      doc.roundedRect(left + 22, top + 14, 54, 54, 14).fill("#ffffff");
-      doc.image(buffer, left + 25, top + 17, { fit: [48, 48], align: "center", valign: "center" });
-      titleX = left + 90;
+      doc.image(buffer, left + 25, top + 19, { fit: [48, 48], align: "center", valign: "center" });
     } catch { /* logo inválida não quebra a ficha */ }
   } else {
-    doc.roundedRect(left + 22, top + 14, 54, 54, 14).fill("#ffffff");
-    doc.fillColor("#162a45").fontSize(22).text((institution.trim()[0] || "F").toUpperCase(), left + 22, top + 29, { width: 54, align: "center" });
-    titleX = left + 90;
+    doc.fillColor("#f8e3a1").font("Helvetica-Bold").fontSize(11).text("LOGO", left + 22, top + 37, { width: 54, align: "center" });
   }
   const headerText = headerConfig?.companyText ? renderTemplate(headerConfig.companyText, values).split(/\n/).map((line) => line.trim()).filter(Boolean) : [];
   const displayTitle = headerText[0] || institution;
-  const displaySubtitle = headerText[1] || subtitle;
-  doc.fillColor("#ffffff").fontSize(17).text(displayTitle, titleX, top + 20, { width: width - (titleX - left) - 22 });
-  if (displaySubtitle) doc.fillColor("#dbeafe").fontSize(8.5).text(displaySubtitle.toUpperCase(), titleX, top + 46, { width: width - (titleX - left) - 22 });
+  // No modelo, a linha sob o nome é o endereço da instituição.
+  const displaySubtitle = values.empresa_endereco || headerText[3] || values.empresa_subtitulo || header?.subtitle || "";
+  const titleX = left + 90;
+  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(15).text(displayTitle, titleX, top + 24, { width: width - (titleX - left) - 22 });
+  if (displaySubtitle) doc.fillColor("#cbd5e1").font("Helvetica-Bold").fontSize(7.5).text(displaySubtitle.toUpperCase(), titleX, top + 46, { width: width - (titleX - left) - 22 });
+  const contactItems = [
+    ["Tel", values.empresa_telefone], ["Cel", values.empresa_celular],
+    ["E-mail", values.empresa_email], ["REDES SOCIAIS", values.empresa_social],
+    ["SITE", values.empresa_site],
+  ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`);
+  const contacts = contactItems.join("   ") || values.empresa_contatos || header?.contacts || "";
   if (contacts) {
-    doc.strokeColor("rgba(255,255,255,0.25)").lineWidth(0.7).moveTo(left + 22, top + 80).lineTo(left + width - 22, top + 80).stroke();
-    doc.fillColor("#e2e8f0").fontSize(8).text(contacts, left + 22, top + 88, { width: width - 44, align: "center" });
+    doc.save();
+    doc.strokeOpacity(0.14).lineWidth(0.7).moveTo(left + 22, top + 82).lineTo(left + width - 22, top + 82).stroke("#ffffff");
+    doc.restore();
+    doc.fillColor("#e2e8f0").font("Helvetica").fontSize(7.5).text(contacts, left + 22, top + 90, { width: width - 44 });
   }
-  let y = top + 126;
-  doc.roundedRect(left + 18, y, width - 36, 58, 12).fill("#eef2f7");
-  doc.fillColor("#162a45").fontSize(11).text((parsed.course || values.curso || "Curso").toUpperCase(), left + 28, y + 10, { width: width - 56, align: "center" });
-  doc.fillColor("#162a45").fontSize(19).text("Formulário de Matrícula", left + 28, y + 28, { width: width - 56, align: "center" });
-  y += 72;
+  // Faixa do curso em largura total, como no HTML.
+  let y = top + 112;
+  doc.rect(left, y, width, 62).fill("#eef2f7");
+  doc.strokeColor("#e2e8f0").lineWidth(0.7).moveTo(left, y + 62).lineTo(left + width, y + 62).stroke();
+  doc.fillColor("#1f3b61").font("Helvetica-Bold").fontSize(10).text((parsed.course || values.curso || "Curso").toUpperCase(), left + 22, y + 13, { width: width - 44, align: "center" });
+  doc.fillColor("#162a45").font("Helvetica-Bold").fontSize(15).text("Formulário de Matrícula", left + 22, y + 29, { width: width - 44, align: "center" });
+  y += 62 + 16;
   const f = parsed.fields;
   const get = (...labels: string[]) => labels.map((label) => f[label.toLocaleLowerCase("pt-BR")] || "").find(Boolean) || "";
-  const rows: Array<Array<{ label: string; value: string; weight: number; height?: number }>> = [
+  const rows: Array<Array<{ label: string; value: string; weight: number; height?: number; dashed?: boolean }>> = [
     [{ label: "Nome Completo", value: get("Nome Completo"), weight: 1 }],
     [
       { label: "Sexo", value: get("Sexo"), weight: 1 },
@@ -334,14 +353,14 @@ function drawFaeterEnrollmentPdf(doc: any, _name: string, content: string, heade
       { label: "Nome do Pai", value: get("Nome do Pai"), weight: 1 },
     ],
     [
-      { label: "RG/Órgão Expedidor", value: get("RG/Órgão Expedidor"), weight: 1.25 },
-      { label: "CPF", value: get("CPF"), weight: 1 },
-      { label: "CEP", value: get("CEP"), weight: 0.8 },
+      { label: "RG/Órgão Expedidor", value: get("RG/Órgão Expedidor"), weight: 1.5 },
+      { label: "CPF/CNPJ", value: get("CPF/CNPJ", "CPF"), weight: 1 },
+      { label: "CEP", value: get("CEP"), weight: 0.7 },
     ],
     [
-      { label: "Endereço", value: get("Endereço"), weight: 2 },
+      { label: "Endereço", value: get("Endereço"), weight: 1.6 },
       { label: "N°/Apto", value: get("N°/Apto", "Número/apto"), weight: 0.7 },
-      { label: "Bairro", value: get("Bairro"), weight: 1.1 },
+      { label: "Bairro", value: get("Bairro"), weight: 1.2 },
     ],
     [
       { label: "Cidade", value: get("Cidade"), weight: 1 },
@@ -356,20 +375,30 @@ function drawFaeterEnrollmentPdf(doc: any, _name: string, content: string, heade
       { label: "Nome de quem te indicou", value: get("Nome de quem te indicou", "Quem indicou"), weight: 1 },
     ],
     [
-      { label: "Assinatura", value: "", weight: 1, height: 76 },
-      { label: "Obs", value: get("Obs", "Observações"), weight: 1.6, height: 76 },
+      { label: "Assinatura", value: get("Assinatura"), weight: 1, height: 72, dashed: true },
+      { label: "Obs:", value: get("Obs", "Observações"), weight: 1.35, height: 72 },
     ],
   ];
-  const innerLeft = left + 18; const innerWidth = width - 36; const gap = 10;
+  const innerLeft = left + 18; const innerWidth = width - 36; const gap = 8;
   for (const row of rows) {
-    const height = Math.max(...row.map((cell) => cell.height || 48));
+    const height = Math.max(...row.map((cell) => cell.height || 44));
     const totalWeight = row.reduce((sum, cell) => sum + cell.weight, 0);
     let x = innerLeft;
     for (const cell of row) {
       const cellWidth = (innerWidth - gap * (row.length - 1)) * (cell.weight / totalWeight);
-      doc.roundedRect(x, y, cellWidth, height, 12).fillAndStroke("#fbfcfe", "#e2e8f0");
-      doc.fillColor("#64748b").fontSize(7).text(cell.label.toUpperCase(), x + 10, y + 8, { width: cellWidth - 20 });
-      if (cell.value) doc.fillColor("#1e293b").fontSize(10).text(cell.value, x + 10, y + 22, { width: cellWidth - 20, height: height - 26 });
+      if (cell.dashed) {
+        doc.roundedRect(x, y, cellWidth, height, 14).fill("#f9fafc");
+        doc.save();
+        doc.dash(3, { space: 3 }).roundedRect(x, y, cellWidth, height, 14).stroke("#cbd5e1");
+        doc.restore();
+        if (cell.value) doc.fillColor("#1e293b").font("Helvetica").fontSize(9.5).text(cell.value, x + 12, y + 12, { width: cellWidth - 24, align: "center" });
+        doc.strokeColor("#475569").lineWidth(1.1).moveTo(x + 14, y + height - 24).lineTo(x + cellWidth - 14, y + height - 24).stroke();
+        doc.fillColor("#64748b").font("Helvetica-Bold").fontSize(6.5).text("ASSINATURA", x + 10, y + height - 18, { width: cellWidth - 20, align: "center" });
+      } else {
+        doc.roundedRect(x, y, cellWidth, height, 12).fillAndStroke("#f9fafc", "#e2e8f0");
+        doc.fillColor("#64748b").font("Helvetica-Bold").fontSize(6.5).text(cell.label.toUpperCase(), x + 11, y + 8, { width: cellWidth - 22 });
+        if (cell.value) doc.fillColor("#1e293b").font("Helvetica").fontSize(9.5).text(cell.value, x + 11, y + 20, { width: cellWidth - 22, height: height - 24 });
+      }
       x += cellWidth + gap;
     }
     y += height + gap;
@@ -385,43 +414,93 @@ export function parseFieldLine(line: string): { label: string; value: string } |
   return { label, value: match[2]!.trim() };
 }
 
-/** Corpo do documento: campos em blocos arredondados, rótulo negrito, resposta normal. */
+/** Corpo: colunas [largura] a || b e rich text seguro (**negrito** *itálico* ++sublinhado++ # título - lista [center] [size:lg] [color:#hex]). */
 export function drawDocumentBody(doc: any, content: string) {
-  const left = 52; const width = 491;
+  const left = 52; const width = 491; const gap = 10;
+  const drawSegment = (raw: string, x: number, w: number, y: number): number => {
+    let rest = raw.trim(); let align = "left"; let size = 10.5; let color = "#1f2a44";
+    const a = rest.match(/^\[(left|center|right)\]\s*/i); if (a) { align = a[1]!.toLowerCase(); rest = rest.slice(a[0].length); }
+    const sz = rest.match(/^\[size:(sm|md|lg|xl)\]\s*/i); if (sz) { size = { sm: 9, md: 10.5, lg: 13, xl: 16 }[sz[1]!.toLowerCase() as "sm"] ?? size; rest = rest.slice(sz[0].length); }
+    const c = rest.match(/^\[color:(#[0-9a-f]{6})\]\s*/i); if (c) { color = c[1]!; rest = rest.slice(c[0].length); }
+    const heading = rest.startsWith("# "); const section = rest.startsWith("## ");
+    if (heading || section) rest = rest.replace(/^#{1,2}\s+/, "");
+    if (rest.startsWith("- ")) rest = `• ${rest.slice(2)}`;
+    const bold = heading || section || /\*\*[^*]+\*\*/.test(rest);
+    const italic = !bold && /\*[^*]+\*/.test(rest);
+    const underline = /\+\+[^+]+\+\+/.test(rest);
+    const clean = rest.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1").replace(/\+\+([^\+]+)\+\+/g, "$1");
+    const field = parseFieldLine(clean);
+    const font = bold ? "Helvetica-Bold" : italic ? "Helvetica-Oblique" : "Helvetica";
+    if (field && !heading && !section) {
+      doc.font("Helvetica").fontSize(size);
+      const h = Math.max(38, doc.heightOfString(field.value, { width: w - 24, lineGap: 2 }) + 28);
+      doc.roundedRect(x, y, w, h, 10).fillAndStroke("#f9fafc", "#e2e8f0");
+      doc.fillColor("#64748b").font("Helvetica-Bold").fontSize(7.5).text(field.label.toUpperCase(), x + 12, y + 8, { width: w - 24 });
+      doc.fillColor(color).font(font).fontSize(size).text(field.value, x + 12, y + 20, { width: w - 24, lineGap: 2, underline });
+      return h;
+    }
+    doc.fillColor(heading || section ? "#16243a" : color).font(font).fontSize(heading ? 15 : section ? 12 : size);
+    const h = doc.heightOfString(clean, { width: w, lineGap: 3 }) + 4;
+    doc.text(clean, x, y, { width: w, align, lineGap: 3, underline });
+    return h;
+  };
   for (const paragraph of content.split(/\n{2,}/)) {
-    const lines = paragraph.split(/\n/).map((l) => l.trim()).filter(Boolean);
-    if (!lines.length) continue;
-    const flat = lines.join(" ");
-    if (/^CURSO:/i.test(flat)) {
-      doc.fillColor("#123a7a").font("Helvetica-Bold").fontSize(17).text(flat.replace(/^CURSO:\s*/i, ""), { align: "center" });
-      const lineY = doc.y + 4;
-      doc.strokeColor("#f59e0b").lineWidth(2.4).moveTo(227, lineY).lineTo(368, lineY).stroke();
-      doc.y = lineY + 10;
-      continue;
+    for (const line of paragraph.split(/\n/).map((l) => l.trim()).filter(Boolean)) {
+      if (/^CURSO:/i.test(line)) continue;
+      const segments = line.split(/\s*\|\|\s*/);
+      const widths = segments.map((seg) => { const m = seg.match(/^\[(\d{1,2})\]\s*/); return m ? Number(m[1]) : Math.floor(12 / segments.length); });
+      const total = widths.reduce((sum, w) => sum + w, 0) || 12;
+      if (doc.y > 720) doc.addPage();
+      const y = doc.y; let x = left; let maxH = 0;
+      segments.forEach((seg, idx) => {
+        const w = (width - gap * (segments.length - 1)) * (widths[idx]! / total);
+        const text = seg.replace(/^\[\d{1,2}\]\s*/, "");
+        maxH = Math.max(maxH, drawSegment(text, x, w, y));
+        x += w + gap;
+      });
+      doc.x = left; doc.y = y + maxH + 8;
     }
-    const fields = lines.map(parseFieldLine);
-    if (fields.every(Boolean)) {
-      for (const field of fields as Array<{ label: string; value: string }>) {
-        doc.font("Helvetica").fontSize(10.5);
-        const valueHeight = doc.heightOfString(`${field.label}: ${field.value}`, { width: width - 24, lineGap: 2 });
-        const height = Math.max(34, valueHeight + 16);
-        if (doc.y + height > 786) doc.addPage();
-        const y = doc.y;
-        doc.roundedRect(left, y, width, height, 10).fillAndStroke("#fbfcfe", "#e2e8f0");
-        doc.fillColor("#16243a").font("Helvetica-Bold").fontSize(10.5)
-          .text(`${field.label}:`, left + 12, y + 8, { width: width - 24, continued: true });
-        doc.font("Helvetica").fillColor("#1f2a44").text(` ${field.value}`, { width: width - 24, lineGap: 2 });
-        doc.y = y + height + 6;
-        doc.x = left;
-      }
-      doc.moveDown(0.3);
-      continue;
-    }
-    const isTitle = lines.length === 1 && flat.length <= 90 && flat === flat.toUpperCase() && /[A-ZÀ-Ý]/.test(flat);
-    doc.fillColor(isTitle ? "#16243a" : "#1f2a44").font(isTitle ? "Helvetica-Bold" : "Helvetica")
-      .fontSize(isTitle ? 12.5 : 11).text(flat, { lineGap: 3.5, paragraphGap: 4 });
-    doc.moveDown(0.35);
+    doc.y += 4;
   }
+}
+
+/** Paleta da empresa vigente para o padrão visual único dos documentos. */
+export function documentPalette(segment?: string) {
+  if (segment === "music-school") return { from: "#111111", to: "#2b2b2b", accent: "#ffffff", banner: "#f4f4f5" };
+  if (segment === "vehicle-tracking") return { from: "#0b1e3a", to: "#1d4ed8", accent: "#f97316", banner: "#fff7ed" };
+  if (segment === "school") return { from: "#162a45", to: "#1f3b61", accent: "#c59b27", banner: "#eef2f7" };
+  return { from: "#1e3a8a", to: "#2563eb", accent: "#93c5fd", banner: "#eff6ff" };
+}
+
+/** Cabeçalho em faixa (mesmo padrão da ficha) + banner do título no PDF. */
+function drawSheetHeader(doc: any, name: string, header?: CompanyPdfHeader | null, headerConfig?: DocumentHeaderConfig | null, values?: Record<string, string>) {
+  const palette = documentPalette(header?.segment || values?.empresa_segmento);
+  const x = 36; const width = 523; const top = 36; const height = 92;
+  try {
+    const gradient = doc.linearGradient(x, top, x + width, top + height);
+    gradient.stop(0, palette.from).stop(1, palette.to);
+    doc.roundedRect(x, top, width, height, 14).fill(gradient);
+  } catch { doc.roundedRect(x, top, width, height, 14).fill(palette.from); }
+  doc.rect(x, top + height - 3, width, 3).fill(palette.accent);
+  const logo = headerConfig?.logoDataUrl || header?.logoDataUrl || "";
+  let drewLogo = false;
+  if (logo) {
+    try { doc.image(Buffer.from(logo.split(",")[1] ?? "", "base64"), x + 24, top + 18, { width: 54, height: 54 }); drewLogo = true; } catch { /* logo inválido não quebra */ }
+  }
+  if (!drewLogo) {
+    doc.roundedRect(x + 24, top + 18, 54, 54, 12).fillOpacity(0.14).fill("#ffffff").fillOpacity(1);
+    doc.fillColor("#f8e3a1").font("Helvetica-Bold").fontSize(11).text("LOGO", x + 24, top + 38, { width: 54, align: "center" });
+  }
+  const title = values?.empresa_nome || header?.title || name;
+  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(15).text(title, x + 92, top + 20, { width: width - 116 });
+  const sub = values?.empresa_endereco || header?.line || header?.subtitle || "";
+  if (sub) doc.fillColor("#cbd5e1").font("Helvetica").fontSize(8).text(sub.toUpperCase(), x + 92, doc.y + 2, { width: width - 116 });
+  const contacts = values?.empresa_contatos || header?.contacts || "";
+  if (contacts) doc.fillColor("#e2e8f0").fontSize(8.5).text(contacts, x + 24, top + height - 20, { width: width - 48 });
+  const bannerY = top + height;
+  doc.rect(x, bannerY, width, 44).fill(palette.banner);
+  doc.fillColor(palette.from).font("Helvetica-Bold").fontSize(14).text(name, x + 24, bannerY + 14, { width: width - 48, align: "center" });
+  doc.x = 52; doc.y = bannerY + 58;
 }
 
 export async function buildPdf(name: string, content: string, header?: CompanyPdfHeader | null, options?: { headerConfig?: DocumentHeaderConfig | null; values?: Record<string, string> }): Promise<Buffer> {
@@ -437,60 +516,7 @@ export async function buildPdf(name: string, content: string, header?: CompanyPd
       doc.end();
       return;
     }
-    const headerConfig = options?.headerConfig?.enabled ? options.headerConfig : null;
-    if (headerConfig) {
-      const left = 52; const totalWidth = 491; const top = doc.y;
-      const widths = headerConfig.columns === 1 ? [totalWidth]
-        : headerConfig.columns === 2 ? [totalWidth * 0.4, totalWidth * 0.6]
-        : [totalWidth * 0.3, totalWidth * 0.45, totalWidth * 0.25];
-      let x = left; let bottom = top;
-      const column = (index: number, draw: (cx: number, cw: number) => number) => {
-        if (index >= widths.length) return;
-        const height = draw(x, widths[index]! - 10);
-        bottom = Math.max(bottom, top + height);
-        x += widths[index]!;
-      };
-      column(0, (cx, cw) => {
-        const logo = headerConfig.logoDataUrl || header?.logoDataUrl || "";
-        if (logo) {
-          try {
-            const buffer = Buffer.from(logo.split(",")[1] ?? "", "base64");
-            const width = Math.min(headerConfig.logoWidth, cw);
-            doc.image(buffer, cx, top, { width });
-            return width * 0.6;
-          } catch { /* logotipo inválido não quebra o documento */ }
-        }
-        doc.fillColor("#123a7a").fontSize(13).text(header?.title || name, cx, top, { width: cw });
-        return 30;
-      });
-      if (headerConfig.columns >= 2) column(1, (cx, cw) => {
-        const text = renderTemplate(headerConfig.companyText || header?.title || "", options?.values ?? {});
-        doc.fillColor("#16243a").fontSize(10).text(text, cx, top, { width: cw, lineGap: 2 });
-        return Math.max(30, doc.y - top);
-      });
-      if (headerConfig.columns >= 3 && headerConfig.showNumber) column(2, (cx, cw) => {
-        doc.fillColor("#5a6b86").fontSize(9).text(headerConfig.numberLabel || "Documento n.º", cx, top, { width: cw, align: "right" });
-        doc.fillColor("#16243a").fontSize(13).text(options?.values?.documento || "", cx, doc.y, { width: cw, align: "right" });
-        return Math.max(30, doc.y - top);
-      });
-      doc.y = bottom + 8;
-      doc.strokeColor("#204f9c").lineWidth(1.1).moveTo(left, doc.y).lineTo(left + totalWidth, doc.y).stroke();
-      doc.moveDown(0.6);
-    } else if (header?.title) {
-      doc.fillColor("#204f9c").fontSize(13).text(header.title, { align: "left" });
-      if (header.subtitle) doc.fontSize(8).fillColor("#5a6b86").text(header.subtitle);
-      if (header.contacts) doc.fontSize(8).fillColor("#5a6b86").text(header.contacts);
-      if (header.line) doc.fontSize(8).fillColor("#5a6b86").text(header.line);
-      doc.moveDown(0.3);
-      doc.strokeColor("#204f9c").lineWidth(1.1).moveTo(52, doc.y).lineTo(543, doc.y).stroke();
-      doc.moveDown(0.6);
-    }
-    doc.fillColor("#16243a").fontSize(20).text(name, { lineGap: 4 });
-    doc.moveDown(0.4);
-    if (!header?.title && !headerConfig) {
-      doc.strokeColor("#204f9c").lineWidth(1.2).moveTo(52, doc.y).lineTo(543, doc.y).stroke();
-      doc.moveDown(0.6);
-    }
+    drawSheetHeader(doc, name, header, options?.headerConfig?.enabled ? options.headerConfig : null, options?.values);
     drawDocumentBody(doc, content);
     doc.moveDown(1);
     doc.fontSize(9).fillColor("#5a6b86").text("Documento gerado em " + new Date().toLocaleDateString("pt-BR"), { align: "left" });

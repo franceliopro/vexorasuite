@@ -3,8 +3,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom";
 import { useModalDialog } from "../lib/use-modal-dialog";
 import { ContractBuilder } from "./contract-builder";
-import { parseFieldLine } from "../lib/contract-blocks";
 import { DocumentSignaturePanel, SIGNATURE_LABELS, type SignatureSummary } from "./document-signature-panel";
+import { FaeterEnrollmentPreview, isFaeterEnrollmentContent } from "./faeter-enrollment-preview";
+import { DocumentSheetPreview } from "./document-sheet-preview";
 import type { ContractVariable, DocumentHeader } from "../lib/contract-blocks";
 import {
   FileText, Plus, RefreshCw, Printer, Mail, Trash2, Pencil, Sparkles, Link2, Copy, Ban, PenLine,
@@ -70,13 +71,6 @@ const editorControlTw = `${controlTw} w-full min-w-0`;
 const actionsTw = "flex justify-end gap-2.5 border-t border-line pt-3";
 const previewTw = "grid content-start gap-3";
 const previewActionsTw = "flex flex-wrap gap-2.5 print:hidden";
-const documentTw = "m-0 max-h-docs-document overflow-auto whitespace-pre-wrap rounded-docs-card border border-line bg-surface p-docs-pad font-ui text-docs-document text-ink print:max-h-none print:border-0 print:shadow-none";
-const fieldGroupTw = "mb-3 grid gap-2";
-const fieldBlockTw = "m-0 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 leading-relaxed";
-const fieldLabelTw = "font-bold text-slate-900";
-const fieldValueTw = "font-normal text-slate-800";
-const docTitleTw = "mb-3 mt-1 text-base font-extrabold text-slate-900";
-const docParaTw = "mb-3 leading-relaxed";
 const sendTw = "flex flex-wrap items-end gap-2.5 print:hidden";
 const sendLabelTw = "grid min-w-docs-send flex-1 gap-1.5 text-small font-bold text-ink-secondary";
 const historyTw = "grid gap-2";
@@ -94,6 +88,7 @@ const catalogLegendTw = "px-1 text-small font-bold text-ink-secondary";
 const catalogItemTw = "flex flex-wrap items-center gap-2 text-body text-ink";
 const catalogNameTw = "min-w-0 flex-1";
 const catalogQtyTw = "w-20";
+const documentTw = "m-0 max-h-docs-document overflow-auto whitespace-pre-wrap rounded-docs-card border border-line bg-surface p-docs-pad font-ui text-docs-document text-ink print:max-h-none print:border-0 print:shadow-none";
 const fieldErrorTw = "text-docs-hint font-bold text-red-600";
 const KINDS = [
   { id: "STUDENT_FORM", label: "Ficha do Aluno" },
@@ -159,6 +154,23 @@ export function DocumentsWorkspace() {
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
   const [catalogSelection, setCatalogSelection] = useState<Record<string, number>>({});
   const [autofilled, setAutofilled] = useState<Record<string, string>>({});
+  const [companyValues, setCompanyValues] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    api<any>("auth/organization").then((org) => {
+      if (!live || !org) return;
+      const contacts = [org.phone, org.mobile, org.email, org.social, org.website].filter(Boolean).join(" · ");
+      const address = [org.address, org.city, org.state].filter(Boolean).join(" · ");
+      setCompanyValues({
+        empresa_nome: org.name || "", empresa_subtitulo: org.subtitle || "",
+        empresa_contatos: contacts, empresa_endereco: address,
+        empresa_telefone: org.phone || "", empresa_celular: org.mobile || "",
+        empresa_email: org.email || "", empresa_social: org.social || "",
+        empresa_site: org.website || "", empresa_segmento: org.segmentId || org.segment || "",
+      });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     try { const preset = new URLSearchParams(window.location.search).get("conversationId"); if (preset) setConversationTo(preset); } catch {}
@@ -452,7 +464,7 @@ export function DocumentsWorkspace() {
                   <button type="button" className={secondaryTw} onClick={() => startSignature(generated.id)}><PenLine size={15} /> Preparar assinatura</button>
                   <button type="button" className={secondaryTw} onClick={() => window.print()}><Printer size={15} /> Imprimir</button>
                 </div>
-                <DocumentContent content={generated.content || ""} />
+                <DocumentContent content={generated.content || ""} companyValues={companyValues} logoDataUrl={selected?.header?.logoDataUrl || ""} />
                 <div className={sendTw}>
                   <label className={sendLabelTw}>Enviar por e-mail<input className={controlTw} type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="e-mail do cliente" /></label>
                   <button type="button" className={secondaryTw} disabled={busy} onClick={() => void sendEmail()}><Mail size={15} /> Enviar</button>
@@ -465,7 +477,7 @@ export function DocumentsWorkspace() {
             ) : preview ? (
               <>
                 {preview.missing.length ? <p role="alert" className={errorTw}>Faltando preencher: {preview.missing.map((item) => item.label + (item.required ? " (obrigatório)" : "")).join(", ")}. Campo opcional vazio não aparece no documento.</p> : null}
-                <DocumentContent content={preview.content} />
+                <DocumentContent content={preview.content} companyValues={companyValues} logoDataUrl={selected?.header?.logoDataUrl || ""} />
                 <div className={detailTw}>
                   <strong>De onde veio cada dado</strong>
                   <ul>
@@ -569,32 +581,11 @@ export function DocumentsWorkspace() {
 }
 
 /** Prévia bonita: campos em blocos arredondados, rótulo negrito, resposta normal. */
-function DocumentContent({ content }: { content: string }) {
-  return (
-    <div className={documentTw}>
-      {content.split(/\n{2,}/).map((paragraph, pi) => {
-        const lines = paragraph.split(/\n/).map((l) => l.trim()).filter(Boolean);
-        const fields = lines.map(parseFieldLine);
-        if (lines.length && fields.every(Boolean)) {
-          return (
-            <div key={pi} className={fieldGroupTw}>
-              {(fields as Array<{ label: string; value: string }>).map((field, fi) => (
-                <p key={fi} className={fieldBlockTw}>
-                  <strong className={fieldLabelTw}>{field.label}:</strong>{" "}
-                  <span className={fieldValueTw}>{field.value}</span>
-                </p>
-              ))}
-            </div>
-          );
-        }
-        const flat = lines.join(" ");
-        const isTitle = lines.length === 1 && flat.length <= 90 && flat === flat.toUpperCase() && /[A-ZÀ-Ý]/.test(flat);
-        return isTitle
-          ? <p key={pi} className={docTitleTw}>{flat}</p>
-          : <p key={pi} className={docParaTw}>{flat}</p>;
-      })}
-    </div>
-  );
+function DocumentContent({ content, companyValues = {}, logoDataUrl = "" }: { content: string; companyValues?: Record<string, string>; logoDataUrl?: string }) {
+  if (isFaeterEnrollmentContent(content)) {
+    return <FaeterEnrollmentPreview content={content} companyValues={companyValues} logoDataUrl={logoDataUrl} />;
+  }
+  return <div className={documentTw}><DocumentSheetPreview content={content} companyValues={companyValues} logoDataUrl={logoDataUrl} /></div>;
 }
 
 function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; template: Template | null; onClose: () => void; onSaved: () => void }) {
@@ -617,7 +608,7 @@ function TemplateEditor({ kind, template, onClose, onSaved }: { kind: string; te
         empresa_contatos: contacts, empresa_endereco: address,
         empresa_cnpj: org.cnpj || "", empresa_telefone: org.phone || "",
         empresa_celular: org.mobile || "", empresa_email: org.email || "",
-        empresa_social: org.social || "", empresa_site: org.website || "",
+        empresa_social: org.social || "", empresa_site: org.website || "", empresa_segmento: org.segmentId || org.segment || "",
         empresa_cidade_uf: [org.city, org.state].filter(Boolean).join("/"),
         empresa_uf: org.state || "",
       });

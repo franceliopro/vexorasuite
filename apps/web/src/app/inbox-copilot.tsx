@@ -10,7 +10,7 @@ const primaryButton = "inline-flex min-h-9 items-center justify-center gap-2 rou
 const secondaryButton = "inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-gray-200 bg-white px-3.5 text-xs font-bold text-slate-700 transition-colors hover:bg-slate-100 disabled:cursor-not-allowed disabled:opacity-60 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200 dark:hover:bg-slate-800";
 const selectTw = "min-h-9 rounded-lg border border-gray-200 bg-white px-2.5 text-xs text-slate-800 dark:border-slate-700 dark:bg-slate-900 dark:text-slate-200";
 const eyebrowTw = "inline-flex items-center gap-1.5 text-xs font-extrabold uppercase tracking-wider text-blue-800 dark:text-slate-200";
-const noticeTw = "m-0 text-xs text-amber-600 dark:text-slate-200";
+const noticeTw = "m-0 text-xs text-orange-600 dark:text-slate-200";
 const errorTw = "m-0 text-xs text-red-600 dark:text-slate-200";
 const tabTw: Record<string, string> = {
   active: "bg-blue-100 text-blue-800 dark:bg-slate-800 dark:text-slate-50",

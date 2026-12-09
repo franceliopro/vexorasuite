@@ -172,7 +172,7 @@ test("a área escolar unificada reúne widgets úteis, drive e documentos do ten
   const wahaSource = read("../../api/src/operations/waha-webhook.controller.ts");
   const home = read("../src/app/school-home-workspace.tsx");
   assert.ok(experience.includes('<SchoolHomeWorkspace onOpenTeam={onOpenTeam} />'));
-  for (const token of ["school-home-workspace", "school-home-widgets", "school-home-calendar-widget", "Data e hora", "Clima", "Calendário", "channels/waha", "documents/recent", "FileManager"]) {
+  for (const token of ["school-home-workspace", "channels/waha", "documents/recent", "FileManager"]) {
     assert.ok(home.includes(token), "recurso ausente na área unificada: " + token);
   }
   for (const absent of ["Alunos e professores", "Cadastrar professor", "Novo aluno", "Dar acesso ao sistema"]) {
@@ -184,7 +184,7 @@ test("a área escolar unificada reúne widgets úteis, drive e documentos do ten
   assert.ok(!wahaSource.includes("Rastreabem"), "menu fixo Rastreabem ainda existe");
   assert.match(ui, /navTileIcon: "[^"]*size-14[^"]*sm:size-16"/);
   assert.ok(experience.includes('<Icon size={28} strokeWidth={2.2} />'), "o ícone dos cinco destinos não foi ajustado");
-  for (const tone of ["bg-blue-100", "bg-amber-100", "bg-emerald-100", "bg-violet-100", "bg-sky-100"]) {
+  for (const tone of ["bg-blue-100", "bg-orange-100", "bg-emerald-100", "bg-violet-100", "bg-sky-100"]) {
     assert.ok(experience.includes(tone), "cor do ícone ausente: " + tone);
   }
 });

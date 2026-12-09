@@ -221,7 +221,7 @@ export function ContractBuilder({
           </button>
         </div>
         {importNotice ? (
-          <p role="status" className="m-0 flex items-start gap-2 rounded-lg border border-amber-300 bg-amber-50 px-3 py-2 text-xs text-amber-900">
+          <p role="status" className="m-0 flex items-start gap-2 rounded-lg border border-orange-300 bg-orange-50 px-3 py-2 text-xs text-orange-900">
             <AlertTriangle size={14} aria-hidden="true" /> {importNotice}
           </p>
         ) : null}
@@ -424,7 +424,7 @@ export function ContractBuilder({
                     <li key={key} className="flex flex-wrap items-baseline gap-x-2">
                       <strong>{variable?.label ?? inferred.label}</strong>
                       <span className="text-slate-500">{groupLabel(variable?.group ?? inferred.group)} · {sourceLabel(variable?.source ?? inferred.source)}</span>
-                      {variable?.unknown ? <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">revisar</span> : null}
+                      {variable?.unknown ? <span className="rounded bg-orange-100 px-1.5 py-0.5 font-bold text-orange-900">revisar</span> : null}
                     </li>
                   );
                 })}
@@ -462,7 +462,7 @@ export function ContractBuilder({
                       onChange={(event) => emit(blocks, variables.map((item) => item.key === variable.key ? { ...item, required: event.target.checked } : item))} />
                     Obrigatório
                   </label>
-                  {variable.unknown ? <span className="rounded bg-amber-100 px-1.5 py-0.5 font-bold text-amber-900">desconhecido — revise</span> : null}
+                  {variable.unknown ? <span className="rounded bg-orange-100 px-1.5 py-0.5 font-bold text-orange-900">desconhecido — revise</span> : null}
                 </div>
               </div>
             )) : <p className={hintTw}>Nenhum campo manual: tudo vem automático da empresa/sistema.</p>}

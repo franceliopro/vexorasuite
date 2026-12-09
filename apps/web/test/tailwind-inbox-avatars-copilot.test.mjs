@@ -187,7 +187,7 @@ test("constantes e variantes de estado resolvem para literais completas", () => 
     'const secondaryButton = "inline-flex min-h-9',
     'const selectTw = "min-h-9',
     'const eyebrowTw = "inline-flex items-center gap-1.5 text-xs',
-    'const noticeTw = "m-0 text-xs text-amber-600',
+    'const noticeTw = "m-0 text-xs text-orange-600',
     'const errorTw = "m-0 text-xs text-red-600',
     'active: "bg-blue-100 text-blue-800 dark:bg-slate-800 dark:text-slate-50"',
     'idle: "text-slate-600 hover:bg-slate-100 dark:text-slate-200 dark:hover:bg-slate-800"',

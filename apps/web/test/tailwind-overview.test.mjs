@@ -119,7 +119,7 @@ test("as utilities da Visão geral continuam presentes no JSX", () => {
     "duration-200", "ease-out", "transition-colors", "duration-200",
     "rounded-2xl", "rounded-lg", "border-gray-200", "bg-zinc-100",
     "bg-zinc-200", "bg-zinc-300", "bg-blue-50", "bg-blue-600", "bg-blue-700",
-    "text-blue-900", "text-slate-600", "bg-amber-600",
+    "text-blue-900", "text-slate-600", "bg-orange-600",
     "bg-red-100", "text-red-600", "shadow-md", "hover:bg-zinc-200",
     "disabled:cursor-not-allowed", "disabled:opacity-50",
     "md:h-16", "md:w-16", "h-14", "w-14",
@@ -171,8 +171,8 @@ test("a Visão geral usa apenas a paleta documentada mapeada no preset", () => {
   for (const token of [
     "text-slate-950", "text-slate-600", "text-slate-400",
     "bg-zinc-100", "bg-zinc-200", "bg-zinc-300", "border-gray-200",
-    "bg-blue-50", "bg-blue-600", "bg-blue-700", "bg-amber-600",
-    "bg-amber-600", "bg-red-100",
+    "bg-blue-50", "bg-blue-600", "bg-blue-700", "bg-orange-600",
+    "bg-orange-600", "bg-red-100",
   ]) {
     assert.ok(escopo.includes(token), `a Visão geral deve usar ${token}`);
   }
@@ -189,7 +189,7 @@ test("o bloco de boas-vindas traz vídeo opcional e atalhos úteis", () => {
     "vx:welcome-video", "youtubeEmbed", "youtube.com/embed/",
     "Abrir atendimento", "CRM comercial", "Relatórios", "Documentos",
     "bg-sky-400/20 text-sky-700", "bg-violet-400/20 text-violet-700",
-    "bg-amber-400/20 text-amber-700", "bg-emerald-400/20 text-emerald-700",
+    "bg-orange-400/20 text-orange-700", "bg-emerald-400/20 text-emerald-700",
   ]) {
     assert.ok(welcome.includes(token), `o bloco de boas-vindas perdeu ${token}`);
   }

@@ -67,7 +67,7 @@ test("as utilities TW padrão estão presentes na home", () => {
     "flex", "grid", "min-h-dvh", "min-h-10", "rounded-lg", "rounded-xl",
     "border-gray-200", "bg-zinc-50", "bg-zinc-100", "text-slate-950",
     "text-slate-600", "bg-blue-600", "hover:bg-blue-700", "text-blue-950",
-    "text-blue-700", "bg-blue-50", "border-amber-600", "bg-amber-100",
+    "text-blue-700", "bg-blue-50", "border-orange-600", "bg-orange-100",
     "text-red-600", "text-sm", "text-xs", "font-bold", "shadow-md",
     "mobile-bottom-nav", "mobile-bottom-nav--overview",
   ]) {

@@ -11,7 +11,7 @@ const config = read("tailwind.config.ts");
 const gradientesPorTom = {
   violet: "from-violet-50 to-violet-200 dark:from-violet-950 dark:to-violet-900",
   rose: "from-rose-50 to-rose-200 dark:from-rose-950 dark:to-rose-900",
-  amber: "from-amber-50 to-amber-200 dark:from-amber-950 dark:to-amber-900",
+  orange: "from-orange-50 to-orange-200 dark:from-orange-950 dark:to-orange-900",
   green: "from-blue-50 to-blue-200 dark:from-blue-800 dark:to-slate-900",
   blue: "from-blue-50 to-blue-200 dark:from-blue-800 dark:to-slate-900",
 };

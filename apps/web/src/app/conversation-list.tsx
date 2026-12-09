@@ -24,7 +24,7 @@ function timeShortLabel(value: string | undefined, now = new Date()): string {
 const presenceToneTw = {
   overdue: "bg-red-600",
   live: "bg-blue-600",
-  idle: "bg-amber-600",
+  idle: "bg-orange-600",
 } as const;
 
 type PresenceTone = keyof typeof presenceToneTw;
@@ -43,7 +43,7 @@ type OutboundMark = { glyph: string; tone: "queued" | "failed" | "sent" | "deliv
 
 /** Tons do comprovante de envio; o verde de "lida" é o do WhatsApp. */
 const tickToneTw: Record<OutboundMark["tone"], string> = {
-  queued: "text-amber-600 dark:text-amber-400",
+  queued: "text-orange-600 dark:text-orange-400",
   failed: "font-extrabold text-red-600 dark:text-red-400",
   sent: "text-slate-600 dark:text-slate-300",
   delivered: "text-slate-950 dark:text-slate-200",

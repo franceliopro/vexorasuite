@@ -114,18 +114,18 @@ export const dateLabel = (value?: string | null) => {
 
 export function MetricTile({ icon, label, value, hint, testId, tone = "blue" }: {
   icon: ReactNode; label: string; value: ReactNode; hint: string; testId?: string;
-  tone?: "blue" | "green" | "amber" | "red";
+  tone?: "blue" | "green" | "orange" | "red";
 }) {
   const tones = {
     blue: "bg-blue-200 text-blue-700 dark:bg-blue-900/40 dark:text-blue-300",
     green: "bg-emerald-200 text-emerald-700 dark:bg-emerald-900/40 dark:text-emerald-300",
-    amber: "bg-orange-200 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
+    orange: "bg-orange-200 text-orange-700 dark:bg-orange-900/40 dark:text-orange-300",
     red: "bg-red-200 text-red-700 dark:bg-red-900/40 dark:text-red-300",
   } as const;
   const cardTones = {
     blue: "border-blue-300 bg-blue-100 dark:border-blue-800 dark:bg-blue-950/40",
     green: "border-emerald-300 bg-emerald-100 dark:border-emerald-800 dark:bg-emerald-950/40",
-    amber: "border-orange-300 bg-orange-100 dark:border-orange-800 dark:bg-orange-950/40",
+    orange: "border-orange-300 bg-orange-100 dark:border-orange-800 dark:bg-orange-950/40",
     red: "border-red-300 bg-red-100 dark:border-red-800 dark:bg-red-950/40",
   } as const;
   return (

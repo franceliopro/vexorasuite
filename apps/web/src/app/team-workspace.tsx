@@ -47,7 +47,7 @@ const cardHeadTw = "flex min-w-0 items-center gap-3";
 const avatarTw = "grid size-14 shrink-0 place-items-center overflow-hidden rounded-2xl bg-linear-to-br from-blue-50 to-blue-100 font-display text-body font-extrabold text-blue-950 shadow-token-sm";
 const cardIdTw = "grid min-w-0 gap-0.5";
 const roleChipTw = "inline-flex w-max items-center gap-1 rounded-full border px-2.5 py-1 text-2xs font-extrabold uppercase tracking-wider";
-const roleChipStateTw: Record<string, string> = { owner: "border-amber-600 bg-amber-50 text-amber-800", admin: "border-blue-600 bg-blue-50 text-blue-700", manager: "border-cyan-600 bg-cyan-50 text-cyan-800", agent: "border-line-strong bg-surface-2 text-ink-secondary", inactive: "border-red-600 bg-red-50 text-red-700" };
+const roleChipStateTw: Record<string, string> = { owner: "border-orange-600 bg-orange-50 text-orange-800", admin: "border-blue-600 bg-blue-50 text-blue-700", manager: "border-cyan-600 bg-cyan-50 text-cyan-800", agent: "border-line-strong bg-surface-2 text-ink-secondary", inactive: "border-red-600 bg-red-50 text-red-700" };
 const roleChipClass = (role: string, inactive: boolean) => `${roleChipTw} ${inactive ? roleChipStateTw.inactive : roleChipStateTw[String(role).toLowerCase()] || roleChipStateTw.agent}`;
 const deptChipsTw = "flex flex-wrap gap-1.5";
 const deptChipTw = "rounded-lg border border-line bg-surface-2 px-2.5 py-1 text-2xs font-semibold text-ink";

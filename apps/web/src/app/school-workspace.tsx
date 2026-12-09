@@ -138,7 +138,7 @@ export function SchoolWorkspace() {
     <section className={schoolTw.shell} aria-label="Gestão escolar">
       <div className={schoolTw.hero}>
         <div>
-          <p className="text-xs font-extrabold uppercase tracking-widest text-amber-600">Escola de música e instrumentos</p>
+          <p className="text-xs font-extrabold uppercase tracking-widest text-orange-600">Escola de música e instrumentos</p>
           <h2 className={schoolTw.heroTitle}>Cadastros da escola</h2>
           <p className={schoolTw.heroCopy}>Cursos, professores com formação, alunos e matrículas individuais. Cobranças, lembretes e notificações ficam configurados — nenhum envio é afirmado sem evidência.</p>
         </div>
@@ -148,7 +148,7 @@ export function SchoolWorkspace() {
       {error ? <p role="status" className="rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600">{error}</p> : null}
       {notice ? <p role="status" className="rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-600">{notice}</p> : null}
       {(snapshot?.warnings || []).map((warning) => (
-        <p key={warning} role="status" className="rounded-xl border border-amber-100 bg-amber-100 px-4 py-3 text-sm font-semibold text-amber-700">{warning}</p>
+        <p key={warning} role="status" className="rounded-xl border border-orange-100 bg-orange-100 px-4 py-3 text-sm font-semibold text-orange-700">{warning}</p>
       ))}
 
       <div className={schoolTw.section}>
@@ -222,17 +222,17 @@ export function SchoolWorkspace() {
         <h3 className={schoolTw.sectionTitle}><BookOpen size={18} aria-hidden="true" /> Regras da escola</h3>
         <div className={schoolTw.grid}>
           <article className={schoolTw.cardSoft}>
-            <Wallet size={20} aria-hidden="true" className="text-amber-600" />
+            <Wallet size={20} aria-hidden="true" className="text-orange-600" />
             <strong className="text-sm font-extrabold text-slate-950">Inadimplência e contrato</strong>
             <p className={schoolTw.note}>Duas mensalidades em atraso sugerem cancelamento e inadimplência. Quebra de contrato calcula 20% sobre o saldo restante. Aprovação humana continua necessária.</p>
           </article>
           <article className={schoolTw.cardSoft}>
-            <GraduationCap size={20} aria-hidden="true" className="text-amber-600" />
+            <GraduationCap size={20} aria-hidden="true" className="text-orange-600" />
             <strong className="text-sm font-extrabold text-slate-950">Aula e presença</strong>
             <p className={schoolTw.note}>Presença de aluno e professor, resumo do que foi estudado e dias de aula contabilizados no histórico.</p>
           </article>
           <article className={schoolTw.cardSoft}>
-            <UsersRound size={20} aria-hidden="true" className="text-amber-600" />
+            <UsersRound size={20} aria-hidden="true" className="text-orange-600" />
             <strong className="text-sm font-extrabold text-slate-950">Lembretes agendados</strong>
             <p className={schoolTw.note}>Professor 30 minutos antes da aula; pagamento 5 dias antes, no vencimento e diariamente após o atraso, pelos canais consentidos. A baixa também fica configurada para avisar aluno e professor, sem disparo executado por esta tela.</p>
           </article>

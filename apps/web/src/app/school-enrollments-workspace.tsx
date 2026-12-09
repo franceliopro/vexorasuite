@@ -420,7 +420,7 @@ export function SchoolEnrollmentsWorkspace({ paymentProvider = "" }: { paymentPr
                       return (
                         <label
                           key={key}
-                          className={`flex items-center gap-2 rounded-lg border px-2 py-1 text-xs font-semibold ${full ? "border-amber-200 bg-amber-50 text-amber-700" : checked ? "border-blue-200 bg-blue-50 text-blue-700" : "border-line text-slate-500"}`}
+                          className={`flex items-center gap-2 rounded-lg border px-2 py-1 text-xs font-semibold ${full ? "border-orange-200 bg-orange-50 text-orange-700" : checked ? "border-blue-200 bg-blue-50 text-blue-700" : "border-line text-slate-500"}`}
                         >
                           <input
                             type="checkbox"
@@ -447,7 +447,7 @@ export function SchoolEnrollmentsWorkspace({ paymentProvider = "" }: { paymentPr
 
         <details className={schoolTw.card} data-testid="schedule-grid-form">
           <summary className="flex cursor-pointer list-none items-center gap-3 rounded-xl bg-slate-50 p-3 [&::-webkit-details-marker]:hidden">
-            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-amber-100 text-amber-700"><CalendarDays size={19} aria-hidden="true" /></span>
+            <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-orange-100 text-orange-700"><CalendarDays size={19} aria-hidden="true" /></span>
             <span className="grid min-w-0 flex-1 gap-0.5"><strong className="text-sm font-extrabold text-slate-950">Configurar grade de horários</strong><span className="text-xs font-medium text-slate-600">Defina quando cada professor pode receber alunos.</span></span>
             <span className="hidden items-center gap-1 rounded-lg border border-gray-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 sm:inline-flex">Abrir grade <ChevronDown size={14} aria-hidden="true" /></span>
             <ChevronDown className="sm:hidden" size={17} aria-hidden="true" />

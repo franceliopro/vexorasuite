@@ -44,3 +44,17 @@ describe("variáveis da empresa por tenant", () => {
     }
   });
 });
+
+import { parseFieldLine, buildPdf } from "./document-helpers";
+describe("formato bonito de campos", () => {
+  it("rótulo negrito/resposta normal: parse de campo", () => {
+    expect(parseFieldLine("Nome: Francélio Alves da Silva")).toEqual({ label: "Nome", value: "Francélio Alves da Silva" });
+    expect(parseFieldLine("Endereço: Rua tal nº 99")).toEqual({ label: "Endereço", value: "Rua tal nº 99" });
+    expect(parseFieldLine("Texto corrido sem campo")).toBeNull();
+  });
+  it("PDF gera com blocos de campo e cabeçalho da empresa vigente", async () => {
+    const pdf = await buildPdf("Ficha", "FICHA\n\nNome: Maria\nEndereço: Rua tal nº 99", { title: "Faeter" }, { values: { empresa_nome: "Faeter" } });
+    expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+    expect(pdf.length).toBeGreaterThan(500);
+  });
+});

@@ -3,6 +3,7 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from "react"
 import { createPortal } from "react-dom";
 import { useModalDialog } from "../lib/use-modal-dialog";
 import { ContractBuilder } from "./contract-builder";
+import { parseFieldLine } from "../lib/contract-blocks";
 import { DocumentSignaturePanel, SIGNATURE_LABELS, type SignatureSummary } from "./document-signature-panel";
 import type { ContractVariable, DocumentHeader } from "../lib/contract-blocks";
 import {
@@ -445,7 +446,7 @@ export function DocumentsWorkspace() {
                   <button type="button" className={secondaryTw} onClick={() => startSignature(generated.id)}><PenLine size={15} /> Preparar assinatura</button>
                   <button type="button" className={secondaryTw} onClick={() => window.print()}><Printer size={15} /> Imprimir</button>
                 </div>
-                <pre className={documentTw}>{generated.content}</pre>
+                <DocumentContent content={generated.content} />
                 <div className={sendTw}>
                   <label className={sendLabelTw}>Enviar por e-mail<input className={controlTw} type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="e-mail do cliente" /></label>
                   <button type="button" className={secondaryTw} disabled={busy} onClick={() => void sendEmail()}><Mail size={15} /> Enviar</button>
@@ -458,7 +459,7 @@ export function DocumentsWorkspace() {
             ) : preview ? (
               <>
                 {preview.missing.length ? <p role="alert" className={errorTw}>Faltando preencher: {preview.missing.map((item) => item.label + (item.required ? " (obrigatório)" : "")).join(", ")}. Campo opcional vazio não aparece no documento.</p> : null}
-                <pre className={documentTw}>{preview.content}</pre>
+                <DocumentContent content={preview.content} />
                 <div className={detailTw}>
                   <strong>De onde veio cada dado</strong>
                   <ul>
@@ -558,6 +559,35 @@ export function DocumentsWorkspace() {
 
       {editing ? <TemplateEditor key={editing === "new" ? "new" : editing.id} kind={kind} template={editing === "new" ? null : editing} onClose={() => setEditing(null)} onSaved={() => { setEditing(null); void load(); }} /> : null}
     </section>
+  );
+}
+
+/** Prévia bonita: campos em blocos arredondados, rótulo negrito, resposta normal. */
+function DocumentContent({ content }: { content: string }) {
+  return (
+    <div className={documentTw}>
+      {content.split(/\n{2,}/).map((paragraph, pi) => {
+        const lines = paragraph.split(/\n/).map((l) => l.trim()).filter(Boolean);
+        const fields = lines.map(parseFieldLine);
+        if (lines.length && fields.every(Boolean)) {
+          return (
+            <div key={pi} className="mb-3 grid gap-2">
+              {(fields as Array<{ label: string; value: string }>).map((field, fi) => (
+                <p key={fi} className="m-0 rounded-xl border border-slate-200 bg-slate-50/60 px-3 py-2 leading-relaxed">
+                  <strong className="font-bold text-slate-900">{field.label}:</strong>{" "}
+                  <span className="font-normal text-slate-800">{field.value}</span>
+                </p>
+              ))}
+            </div>
+          );
+        }
+        const flat = lines.join(" ");
+        const isTitle = lines.length === 1 && flat.length <= 90 && flat === flat.toUpperCase() && /[A-ZÀ-Ý]/.test(flat);
+        return isTitle
+          ? <p key={pi} className="mb-3 mt-1 text-base font-extrabold text-slate-900">{flat}</p>
+          : <p key={pi} className="mb-3 leading-relaxed">{flat}</p>;
+      })}
+    </div>
   );
 }
 

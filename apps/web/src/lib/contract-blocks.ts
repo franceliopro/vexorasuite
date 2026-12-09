@@ -368,3 +368,12 @@ export function importTextToTemplate(raw: string, filename = ""): {
     unknownKeys: variables.filter((variable) => variable.unknown).map((variable) => variable.key),
   };
 }
+
+/** Linha de campo "Rótulo: resposta" para bloco bonito na prévia. */
+export function parseFieldLine(line: string): { label: string; value: string } | null {
+  const match = line.trim().match(/^([^:\n]{2,60}):\s+(\S.*)$/);
+  if (!match) return null;
+  const label = (match[1] ?? "").trim();
+  if (/^(https?|www)$/i.test(label) || label.split(/\s+/).length > 7) return null;
+  return { label, value: (match[2] ?? "").trim() };
+}

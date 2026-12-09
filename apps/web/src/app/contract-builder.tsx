@@ -11,6 +11,7 @@ import {
   parseBodyToBlocks, parseFieldLine, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables,
   DEFAULT_DOCUMENT_HEADER, type ContractBlock, type ContractBlockKind, type ContractVariable, type DocumentHeader,
 } from "../lib/contract-blocks";
+import { FaeterEnrollmentPreview, isFaeterEnrollmentContent } from "./faeter-enrollment-preview";
 
 const panelTw = "grid content-start gap-3 rounded-xl border border-slate-200 bg-white p-4";
 const titleTw = "m-0 text-sm font-extrabold text-slate-950";
@@ -372,6 +373,13 @@ export function ContractBuilder({
                 Faltando preencher: {preview.missing.map((key) => variables.find((v) => v.key === key)?.label ?? inferVariable(key).label).join(", ")}
               </p>
             ) : null}
+            {isFaeterEnrollmentContent(renderPreviewText(body, examples)) ? (
+              <FaeterEnrollmentPreview
+                content={renderPreviewText(body, examples)}
+                companyValues={examples}
+                logoDataUrl={header.logoDataUrl}
+              />
+            ) : (
             <div className="mx-auto aspect-[210/297] w-full max-w-xl overflow-auto rounded-md border border-slate-300 bg-white p-8 shadow-md">
               {header.enabled ? (
                 <div className="mb-4 grid items-start gap-3 border-b-2 border-blue-900 pb-3"
@@ -411,6 +419,7 @@ export function ContractBuilder({
                 })}
               </div>
             </div>
+            )}
           </section>
 
           <section className={panelTw} aria-label="De onde vem cada dado">

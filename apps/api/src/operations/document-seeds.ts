@@ -136,7 +136,7 @@ const faeterForm: DocumentSeed = {
     aluno("nome_pai", "Nome do Pai"),
     aluno("rg", "RG/Órgão Expedidor"),
     aluno("orgao_expedidor", "Órgão expedidor (complemento)"),
-    cliente("cpf_cnpj", "CPF"),
+    cliente("cpf_cnpj", "CPF/CNPJ"),
     aluno("cep", "CEP"),
     cliente("endereco", "Endereço", false, "longtext"),
     aluno("numero_apto", "N°/Apto"),
@@ -161,8 +161,8 @@ Nacionalidade: {{nacionalidade}}
 Estado Civil: {{estado_civil}}
 Nome da Mãe: {{nome_mae}}
 Nome do Pai: {{nome_pai}}
-RG/Órgão Expedidor: {{rg}} {{orgao_expedidor}}
-CPF: {{cpf_cnpj}}
+RG/Órgão Expedidor: {{rg}} - {{orgao_expedidor}}
+CPF/CNPJ: {{cpf_cnpj}}
 CEP: {{cep}}
 Endereço: {{endereco}}
 N°/Apto: {{numero_apto}}

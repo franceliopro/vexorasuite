@@ -277,48 +277,66 @@ function drawFaeterEnrollmentPdf(doc: any, _name: string, content: string, heade
   const values = options?.values ?? {};
   const headerConfig = options?.headerConfig?.enabled ? options.headerConfig : null;
   const institution = values.empresa_nome || header?.title || "Instituição";
-  const subtitle = values.empresa_subtitulo || header?.subtitle || "";
-  const contacts = values.empresa_contatos || header?.contacts || "";
   const logo = headerConfig?.logoDataUrl || header?.logoDataUrl || "";
   const left = 42; const width = 511; const top = 42;
-  // Folha do modelo: cartão branco, cabeçalho azul-marinho, faixa dourada.
+  // Folha do modelo oficial: cartão branco, cabeçalho azul-marinho em
+  // degradê, filete dourado, faixa do curso e grade de campos.
   doc.roundedRect(left, top, width, 758, 18).fillAndStroke("#ffffff", "#e2e8f0");
   doc.save();
   doc.roundedRect(left, top, width, 112, 18).clip();
-  doc.rect(left, top, width, 112).fill("#162a45");
-  doc.rect(left, top + 62, width, 50).fill("#1f3b61");
+  try {
+    const gradient = doc.linearGradient(left, top, left + width, top + 112);
+    gradient.stop(0, "#162a45").stop(1, "#1f3b61");
+    doc.rect(left, top, width, 112).fill(gradient);
+  } catch {
+    doc.rect(left, top, width, 112).fill("#162a45");
+  }
   doc.restore();
   doc.rect(left, top + 109, width, 3).fill("#c59b27");
-  let titleX = left + 24;
+  // Selo do logotipo translúcido, como no HTML (54x54, raio 14).
+  doc.save();
+  doc.fillOpacity(0.12).roundedRect(left + 22, top + 16, 54, 54, 14).fill("#ffffff");
+  doc.restore();
+  doc.save();
+  doc.strokeOpacity(0.25).roundedRect(left + 22, top + 16, 54, 54, 14).stroke("#ffffff");
+  doc.restore();
   if (logo) {
     try {
       const buffer = Buffer.from(logo.split(",")[1] ?? "", "base64");
-      doc.roundedRect(left + 22, top + 14, 54, 54, 14).fill("#ffffff");
-      doc.image(buffer, left + 25, top + 17, { fit: [48, 48], align: "center", valign: "center" });
-      titleX = left + 90;
+      doc.image(buffer, left + 25, top + 19, { fit: [48, 48], align: "center", valign: "center" });
     } catch { /* logo inválida não quebra a ficha */ }
   } else {
-    doc.roundedRect(left + 22, top + 14, 54, 54, 14).fill("#ffffff");
-    doc.fillColor("#162a45").fontSize(22).text((institution.trim()[0] || "F").toUpperCase(), left + 22, top + 29, { width: 54, align: "center" });
-    titleX = left + 90;
+    doc.fillColor("#f8e3a1").font("Helvetica-Bold").fontSize(11).text("LOGO", left + 22, top + 37, { width: 54, align: "center" });
   }
   const headerText = headerConfig?.companyText ? renderTemplate(headerConfig.companyText, values).split(/\n/).map((line) => line.trim()).filter(Boolean) : [];
   const displayTitle = headerText[0] || institution;
-  const displaySubtitle = headerText[1] || subtitle;
-  doc.fillColor("#ffffff").fontSize(17).text(displayTitle, titleX, top + 20, { width: width - (titleX - left) - 22 });
-  if (displaySubtitle) doc.fillColor("#dbeafe").fontSize(8.5).text(displaySubtitle.toUpperCase(), titleX, top + 46, { width: width - (titleX - left) - 22 });
+  // No modelo, a linha sob o nome é o endereço da instituição.
+  const displaySubtitle = values.empresa_endereco || headerText[3] || values.empresa_subtitulo || header?.subtitle || "";
+  const titleX = left + 90;
+  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(15).text(displayTitle, titleX, top + 24, { width: width - (titleX - left) - 22 });
+  if (displaySubtitle) doc.fillColor("#cbd5e1").font("Helvetica-Bold").fontSize(7.5).text(displaySubtitle.toUpperCase(), titleX, top + 46, { width: width - (titleX - left) - 22 });
+  const contactItems = [
+    ["Tel", values.empresa_telefone], ["Cel", values.empresa_celular],
+    ["E-mail", values.empresa_email], ["REDES SOCIAIS", values.empresa_social],
+    ["SITE", values.empresa_site],
+  ].filter(([, value]) => value).map(([label, value]) => `${label}: ${value}`);
+  const contacts = contactItems.join("   ") || values.empresa_contatos || header?.contacts || "";
   if (contacts) {
-    doc.strokeColor("rgba(255,255,255,0.25)").lineWidth(0.7).moveTo(left + 22, top + 80).lineTo(left + width - 22, top + 80).stroke();
-    doc.fillColor("#e2e8f0").fontSize(8).text(contacts, left + 22, top + 88, { width: width - 44, align: "center" });
+    doc.save();
+    doc.strokeOpacity(0.14).lineWidth(0.7).moveTo(left + 22, top + 82).lineTo(left + width - 22, top + 82).stroke("#ffffff");
+    doc.restore();
+    doc.fillColor("#e2e8f0").font("Helvetica").fontSize(7.5).text(contacts, left + 22, top + 90, { width: width - 44 });
   }
-  let y = top + 126;
-  doc.roundedRect(left + 18, y, width - 36, 58, 12).fill("#eef2f7");
-  doc.fillColor("#162a45").fontSize(11).text((parsed.course || values.curso || "Curso").toUpperCase(), left + 28, y + 10, { width: width - 56, align: "center" });
-  doc.fillColor("#162a45").fontSize(19).text("Formulário de Matrícula", left + 28, y + 28, { width: width - 56, align: "center" });
-  y += 72;
+  // Faixa do curso em largura total, como no HTML.
+  let y = top + 112;
+  doc.rect(left, y, width, 62).fill("#eef2f7");
+  doc.strokeColor("#e2e8f0").lineWidth(0.7).moveTo(left, y + 62).lineTo(left + width, y + 62).stroke();
+  doc.fillColor("#1f3b61").font("Helvetica-Bold").fontSize(10).text((parsed.course || values.curso || "Curso").toUpperCase(), left + 22, y + 13, { width: width - 44, align: "center" });
+  doc.fillColor("#162a45").font("Helvetica-Bold").fontSize(15).text("Formulário de Matrícula", left + 22, y + 29, { width: width - 44, align: "center" });
+  y += 62 + 16;
   const f = parsed.fields;
   const get = (...labels: string[]) => labels.map((label) => f[label.toLocaleLowerCase("pt-BR")] || "").find(Boolean) || "";
-  const rows: Array<Array<{ label: string; value: string; weight: number; height?: number }>> = [
+  const rows: Array<Array<{ label: string; value: string; weight: number; height?: number; dashed?: boolean }>> = [
     [{ label: "Nome Completo", value: get("Nome Completo"), weight: 1 }],
     [
       { label: "Sexo", value: get("Sexo"), weight: 1 },
@@ -334,14 +352,14 @@ function drawFaeterEnrollmentPdf(doc: any, _name: string, content: string, heade
       { label: "Nome do Pai", value: get("Nome do Pai"), weight: 1 },
     ],
     [
-      { label: "RG/Órgão Expedidor", value: get("RG/Órgão Expedidor"), weight: 1.25 },
-      { label: "CPF", value: get("CPF"), weight: 1 },
-      { label: "CEP", value: get("CEP"), weight: 0.8 },
+      { label: "RG/Órgão Expedidor", value: get("RG/Órgão Expedidor"), weight: 1.5 },
+      { label: "CPF/CNPJ", value: get("CPF/CNPJ", "CPF"), weight: 1 },
+      { label: "CEP", value: get("CEP"), weight: 0.7 },
     ],
     [
-      { label: "Endereço", value: get("Endereço"), weight: 2 },
+      { label: "Endereço", value: get("Endereço"), weight: 1.6 },
       { label: "N°/Apto", value: get("N°/Apto", "Número/apto"), weight: 0.7 },
-      { label: "Bairro", value: get("Bairro"), weight: 1.1 },
+      { label: "Bairro", value: get("Bairro"), weight: 1.2 },
     ],
     [
       { label: "Cidade", value: get("Cidade"), weight: 1 },
@@ -356,20 +374,30 @@ function drawFaeterEnrollmentPdf(doc: any, _name: string, content: string, heade
       { label: "Nome de quem te indicou", value: get("Nome de quem te indicou", "Quem indicou"), weight: 1 },
     ],
     [
-      { label: "Assinatura", value: "", weight: 1, height: 76 },
-      { label: "Obs", value: get("Obs", "Observações"), weight: 1.6, height: 76 },
+      { label: "Assinatura", value: get("Assinatura"), weight: 1, height: 72, dashed: true },
+      { label: "Obs:", value: get("Obs", "Observações"), weight: 1.35, height: 72 },
     ],
   ];
-  const innerLeft = left + 18; const innerWidth = width - 36; const gap = 10;
+  const innerLeft = left + 18; const innerWidth = width - 36; const gap = 8;
   for (const row of rows) {
-    const height = Math.max(...row.map((cell) => cell.height || 48));
+    const height = Math.max(...row.map((cell) => cell.height || 44));
     const totalWeight = row.reduce((sum, cell) => sum + cell.weight, 0);
     let x = innerLeft;
     for (const cell of row) {
       const cellWidth = (innerWidth - gap * (row.length - 1)) * (cell.weight / totalWeight);
-      doc.roundedRect(x, y, cellWidth, height, 12).fillAndStroke("#fbfcfe", "#e2e8f0");
-      doc.fillColor("#64748b").fontSize(7).text(cell.label.toUpperCase(), x + 10, y + 8, { width: cellWidth - 20 });
-      if (cell.value) doc.fillColor("#1e293b").fontSize(10).text(cell.value, x + 10, y + 22, { width: cellWidth - 20, height: height - 26 });
+      if (cell.dashed) {
+        doc.roundedRect(x, y, cellWidth, height, 14).fill("#f9fafc");
+        doc.save();
+        doc.dash(3, { space: 3 }).roundedRect(x, y, cellWidth, height, 14).stroke("#cbd5e1");
+        doc.restore();
+        if (cell.value) doc.fillColor("#1e293b").font("Helvetica").fontSize(9.5).text(cell.value, x + 12, y + 12, { width: cellWidth - 24, align: "center" });
+        doc.strokeColor("#475569").lineWidth(1.1).moveTo(x + 14, y + height - 24).lineTo(x + cellWidth - 14, y + height - 24).stroke();
+        doc.fillColor("#64748b").font("Helvetica-Bold").fontSize(6.5).text("ASSINATURA", x + 10, y + height - 18, { width: cellWidth - 20, align: "center" });
+      } else {
+        doc.roundedRect(x, y, cellWidth, height, 12).fillAndStroke("#f9fafc", "#e2e8f0");
+        doc.fillColor("#64748b").font("Helvetica-Bold").fontSize(6.5).text(cell.label.toUpperCase(), x + 11, y + 8, { width: cellWidth - 22 });
+        if (cell.value) doc.fillColor("#1e293b").font("Helvetica").fontSize(9.5).text(cell.value, x + 11, y + 20, { width: cellWidth - 22, height: height - 24 });
+      }
       x += cellWidth + gap;
     }
     y += height + gap;

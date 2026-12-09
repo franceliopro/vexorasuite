@@ -2,6 +2,7 @@
 
 import { use, useEffect, useRef, useState, type PointerEvent as ReactPointerEvent } from "react";
 import { CheckCircle2, Eraser, FileText, PenLine, ShieldCheck, Type } from "lucide-react";
+import { FaeterEnrollmentPreview, isFaeterEnrollmentContent } from "../../faeter-enrollment-preview";
 
 type Field = { role: string; page: number; x: number; y: number; width: number; height: number };
 type SignatureData = {
@@ -131,7 +132,9 @@ export default function SignDocumentPage({ params }: { params: Promise<{ token: 
         <>
           <section className="grid gap-3 rounded-2xl border border-gray-200 bg-white p-5">
             <h2 className="m-0 flex items-center gap-2 text-base font-extrabold text-slate-950"><FileText size={18} /> Leia o contrato completo</h2>
-            <div className="max-h-[50dvh] overflow-y-auto whitespace-pre-wrap rounded-xl border border-gray-100 bg-zinc-50 p-4 text-sm leading-relaxed text-slate-800">{data.body}</div>
+            {isFaeterEnrollmentContent(data.body)
+              ? <div className="max-h-[50dvh] overflow-y-auto"><FaeterEnrollmentPreview content={data.body} institutionName={data.tenantName} /></div>
+              : <div className="max-h-[50dvh] overflow-y-auto whitespace-pre-wrap rounded-xl border border-gray-100 bg-zinc-50 p-4 text-sm leading-relaxed text-slate-800">{data.body}</div>}
             <p className="m-0 break-all text-xs text-slate-500">Hash do documento: {data.documentHash}</p>
             <div className="grid gap-2">
               <strong className="text-sm text-slate-950">Quem já assinou e quem falta</strong>

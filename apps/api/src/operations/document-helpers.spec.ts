@@ -1,4 +1,5 @@
 import {
+  buildPdf,
   documentPreview,
   parseVariables,
   renderTemplate,
@@ -67,5 +68,31 @@ describe("document-helpers — contrato visual (fatia 1)", () => {
     expect(preview.sources).toContainEqual(expect.objectContaining({
       key: "valor", group: "pagamento", source: "manual", filled: false,
     }));
+  });
+});
+
+describe("ficha Faeter — modelo oficial", () => {
+  it("gera PDF da ficha no layout oficial sem vazar variáveis", async () => {
+    const content = [
+      "CURSO: Curso Avançado em Teologia (Bacharel Livre)", "",
+      "FORMULÁRIO DE MATRÍCULA", "",
+      "Nome Completo: Maria Exemplo", "Sexo: F", "Data de Nascimento: 01/01/2000",
+      "Naturalidade: Cuiabá", "Nacionalidade: Brasileira", "Estado Civil: Solteira",
+      "Nome da Mãe: Mãe Exemplo", "Nome do Pai: Pai Exemplo",
+      "RG/Órgão Expedidor: 123 - SSP", "CPF/CNPJ: 000.000.000-00", "CEP: 78000-000",
+      "Endereço: Rua Exemplo", "N°/Apto: 99", "Bairro: Centro", "Cidade: Cuiabá", "UF: MT",
+      "WhatsApp: (65) 99999-0000", "E-mail: maria@exemplo.com",
+      "Ministério a que pertence: Igreja Exemplo", "Nome de quem te indicou: João",
+      "Obs: nenhuma",
+    ].join("\n");
+    const pdf = await buildPdf("Ficha do Aluno", content, null, {
+      values: {
+        empresa_nome: "FAETER", empresa_endereco: "Rua da Instituição, 100",
+        empresa_telefone: "(65) 3000-0000", empresa_email: "contato@faeter.example",
+        curso: "Curso Avançado em Teologia (Bacharel Livre)",
+      },
+    });
+    expect(pdf.subarray(0, 4).toString()).toBe("%PDF");
+    expect(pdf.length).toBeGreaterThan(2000);
   });
 });

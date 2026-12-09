@@ -5,6 +5,7 @@ import { useModalDialog } from "../lib/use-modal-dialog";
 import { ContractBuilder } from "./contract-builder";
 import { parseFieldLine } from "../lib/contract-blocks";
 import { DocumentSignaturePanel, SIGNATURE_LABELS, type SignatureSummary } from "./document-signature-panel";
+import { FaeterEnrollmentPreview, isFaeterEnrollmentContent } from "./faeter-enrollment-preview";
 import type { ContractVariable, DocumentHeader } from "../lib/contract-blocks";
 import {
   FileText, Plus, RefreshCw, Printer, Mail, Trash2, Pencil, Sparkles, Link2, Copy, Ban, PenLine,
@@ -159,6 +160,23 @@ export function DocumentsWorkspace() {
   const [catalogItems, setCatalogItems] = useState<CatalogItem[]>([]);
   const [catalogSelection, setCatalogSelection] = useState<Record<string, number>>({});
   const [autofilled, setAutofilled] = useState<Record<string, string>>({});
+  const [companyValues, setCompanyValues] = useState<Record<string, string>>({});
+  useEffect(() => {
+    let live = true;
+    api<any>("auth/organization").then((org) => {
+      if (!live || !org) return;
+      const contacts = [org.phone, org.mobile, org.email, org.social, org.website].filter(Boolean).join(" · ");
+      const address = [org.address, org.city, org.state].filter(Boolean).join(" · ");
+      setCompanyValues({
+        empresa_nome: org.name || "", empresa_subtitulo: org.subtitle || "",
+        empresa_contatos: contacts, empresa_endereco: address,
+        empresa_telefone: org.phone || "", empresa_celular: org.mobile || "",
+        empresa_email: org.email || "", empresa_social: org.social || "",
+        empresa_site: org.website || "",
+      });
+    }).catch(() => {});
+    return () => { live = false; };
+  }, []);
 
   useEffect(() => {
     try { const preset = new URLSearchParams(window.location.search).get("conversationId"); if (preset) setConversationTo(preset); } catch {}
@@ -452,7 +470,7 @@ export function DocumentsWorkspace() {
                   <button type="button" className={secondaryTw} onClick={() => startSignature(generated.id)}><PenLine size={15} /> Preparar assinatura</button>
                   <button type="button" className={secondaryTw} onClick={() => window.print()}><Printer size={15} /> Imprimir</button>
                 </div>
-                <DocumentContent content={generated.content || ""} />
+                <DocumentContent content={generated.content || ""} companyValues={companyValues} logoDataUrl={selected?.header?.logoDataUrl || ""} />
                 <div className={sendTw}>
                   <label className={sendLabelTw}>Enviar por e-mail<input className={controlTw} type="email" value={emailTo} onChange={(e) => setEmailTo(e.target.value)} placeholder="e-mail do cliente" /></label>
                   <button type="button" className={secondaryTw} disabled={busy} onClick={() => void sendEmail()}><Mail size={15} /> Enviar</button>
@@ -465,7 +483,7 @@ export function DocumentsWorkspace() {
             ) : preview ? (
               <>
                 {preview.missing.length ? <p role="alert" className={errorTw}>Faltando preencher: {preview.missing.map((item) => item.label + (item.required ? " (obrigatório)" : "")).join(", ")}. Campo opcional vazio não aparece no documento.</p> : null}
-                <DocumentContent content={preview.content} />
+                <DocumentContent content={preview.content} companyValues={companyValues} logoDataUrl={selected?.header?.logoDataUrl || ""} />
                 <div className={detailTw}>
                   <strong>De onde veio cada dado</strong>
                   <ul>
@@ -569,7 +587,10 @@ export function DocumentsWorkspace() {
 }
 
 /** Prévia bonita: campos em blocos arredondados, rótulo negrito, resposta normal. */
-function DocumentContent({ content }: { content: string }) {
+function DocumentContent({ content, companyValues = {}, logoDataUrl = "" }: { content: string; companyValues?: Record<string, string>; logoDataUrl?: string }) {
+  if (isFaeterEnrollmentContent(content)) {
+    return <FaeterEnrollmentPreview content={content} companyValues={companyValues} logoDataUrl={logoDataUrl} />;
+  }
   return (
     <div className={documentTw}>
       {content.split(/\n{2,}/).map((paragraph, pi) => {

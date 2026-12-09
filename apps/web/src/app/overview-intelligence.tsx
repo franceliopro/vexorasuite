@@ -231,7 +231,32 @@ function recentLabel(item: OverviewRecentItem): string {
   return `Nova ${relativeTime(item.createdAt || item.updatedAt)}`;
 }
 
-export function OverviewIntelligence({ data, onOpenQueue }: { data: OverviewSnapshot | null; onOpenQueue: () => void }) {
+export function OverviewIntelligence({ data, onOpenQueue, status = "ready", error = "", onRetry, canOpenQueue = true, canSeeFinance = true }: { data: OverviewSnapshot | null; onOpenQueue: () => void; status?: "loading" | "error" | "ready"; error?: string; onRetry?: () => void; canOpenQueue?: boolean; canSeeFinance?: boolean }) {
+  if (!data && status === "loading") {
+    return (
+      <section className="grid gap-5" aria-label="Inteligência da operação" aria-busy="true">
+        <article className="grid gap-4 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900" data-testid="ov-hero">
+          <p className="text-sm font-semibold text-slate-600 dark:text-slate-400" role="status">Carregando as prioridades da operação…</p>
+          <div className="grid gap-2" aria-hidden="true">
+            <span className="h-7 w-2/3 animate-pulse rounded-lg bg-zinc-200 dark:bg-slate-800" />
+            <span className="h-4 w-1/2 animate-pulse rounded-lg bg-zinc-200 dark:bg-slate-800" />
+            <span className="h-9 w-36 animate-pulse rounded-lg bg-zinc-200 dark:bg-slate-800" />
+          </div>
+        </article>
+      </section>
+    );
+  }
+  if (!data && status === "error") {
+    return (
+      <section className="grid gap-5" aria-label="Inteligência da operação">
+        <article className="grid gap-3 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900" data-testid="ov-hero">
+          <h2 className="text-xl font-semibold text-slate-950 dark:text-slate-50">Não foi possível carregar a visão geral</h2>
+          <p className="max-w-lg text-sm text-slate-600 dark:text-slate-400" role="alert">{error || "A conexão falhou ao buscar os indicadores. Nenhum dado foi alterado."}</p>
+          {onRetry ? <button type="button" className="inline-flex min-h-9 items-center justify-center gap-2 justify-self-start rounded-lg border border-transparent bg-blue-600 px-4 text-xs font-bold text-blue-900 shadow-sm transition-colors hover:bg-blue-700" onClick={onRetry}>Tentar de novo</button> : null}
+        </article>
+      </section>
+    );
+  }
   const waiting = data?.waiting;
   const team = data?.team || [];
   const recent = data?.recent || [];
@@ -260,7 +285,7 @@ export function OverviewIntelligence({ data, onOpenQueue }: { data: OverviewSnap
                   : "A fila acabou de começar. Os anéis mostram o tempo de espera de cada conversa."
                 : "A fila está em dia. Quando alguém precisar de uma pessoa, a conversa aparece aqui com o tempo de espera."}
             </p>
-            <button type="button" className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-transparent bg-blue-600 px-4 text-xs font-bold text-blue-900 shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 justify-self-start" onClick={onOpenQueue}>Abrir a fila <ArrowRight size={15} aria-hidden="true" /></button>
+            {canOpenQueue ? <button type="button" className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-transparent bg-blue-600 px-4 text-xs font-bold text-blue-900 shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 justify-self-start" onClick={onOpenQueue}>Abrir a fila <ArrowRight size={15} aria-hidden="true" /></button> : null}
           </div>
           <div className="flex flex-wrap items-start justify-end gap-2 md:justify-start">
             {(waiting?.items || []).slice(0, 3).map((item) => (
@@ -309,11 +334,11 @@ export function OverviewIntelligence({ data, onOpenQueue }: { data: OverviewSnap
           <strong className="text-2xl font-semibold tabular-nums text-slate-950 dark:text-slate-50">{data?.completedConversations ?? "-"}</strong>
           <em className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400"><span className="inline-block h-2 w-2 rounded-full bg-blue-700 dark:bg-blue-400" aria-hidden="true" />{kpis ? `${kpis.resolvedByAiPercent}% resolvidos pela IA` : "Sem dados ainda"}</em>
         </article>
-        <article className="grid min-w-0 content-start gap-2 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
+        {canSeeFinance ? <article className="grid min-w-0 content-start gap-2 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
           <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Receita do mês</span>
           <strong className="text-2xl font-semibold tabular-nums text-slate-950 dark:text-slate-50">{kpis && kpis.revenue > 0 ? `R$ ${kpis.revenue.toLocaleString("pt-BR", { maximumFractionDigits: 0 })}` : "-"}</strong>
           <em className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400"><span className="inline-block h-2 w-2 rounded-full bg-blue-700 dark:bg-blue-400" aria-hidden="true" />{kpis ? `${kpis.payments} ${kpis.payments === 1 ? "pagamento confirmado" : "pagamentos confirmados"}` : "Pagamentos ainda sem dados"}</em>
-        </article>
+        </article> : null}
         <article className="grid min-w-0 content-start gap-2 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
           <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">1ª resposta</span>
           <strong className="text-2xl font-semibold tabular-nums text-slate-950 dark:text-slate-50">{kpis && kpis.firstResponseSeconds !== null && kpis.firstResponseSeconds !== undefined ? formatResponseTime(kpis.firstResponseSeconds) : "-"}</strong>
@@ -338,13 +363,13 @@ export function OverviewIntelligence({ data, onOpenQueue }: { data: OverviewSnap
             ))}
           </ul>
         ) : <p className="py-6 text-center text-xs text-slate-600 dark:text-slate-400">Nenhum atendente com conversa aberta agora.</p>}
-        <p className="border-t border-gray-200 pt-2.5 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">Véxora Intelligence Engine · IA · {kpis ? `${kpis.resolvedByAi} ${kpis.resolvedByAi === 1 ? "conversa resolvida" : "conversas resolvidas"} pela IA` : "sem dados ainda"}</p>
+        <p className="border-t border-gray-200 pt-2.5 text-xs text-slate-600 dark:border-slate-800 dark:text-slate-400">IA · {kpis ? `${kpis.resolvedByAi} ${kpis.resolvedByAi === 1 ? "conversa resolvida" : "conversas resolvidas"} pela IA` : "sem dados ainda"}</p>
       </article>
 
       <article className="grid content-start gap-4 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
         <header className="flex flex-wrap items-start justify-between gap-3 border-b border-gray-200 pb-3 dark:border-slate-800">
           <div><h2 className="text-base font-semibold text-slate-950 dark:text-slate-50">Atividade recente</h2><p className="mt-0.5 text-xs text-slate-600 dark:text-slate-400">Movimentações da sua operação</p></div>
-          <button type="button" className="inline-flex min-h-8 items-center justify-center gap-2 px-1.5 text-sm font-bold text-blue-600 transition-colors hover:bg-zinc-200 hover:text-blue-700 dark:text-sky-400 dark:hover:bg-slate-800 dark:hover:text-sky-300" onClick={onOpenQueue}>Ver atendimento <ArrowRight size={13} aria-hidden="true" /></button>
+          {canOpenQueue ? <button type="button" className="inline-flex min-h-8 items-center justify-center gap-2 px-1.5 text-sm font-bold text-blue-600 transition-colors hover:bg-zinc-200 hover:text-blue-700 dark:text-sky-400 dark:hover:bg-slate-800 dark:hover:text-sky-300" onClick={onOpenQueue}>Ver atendimento <ArrowRight size={13} aria-hidden="true" /></button> : null}
         </header>
         {recent.length ? (
           <ul className="grid gap-3">

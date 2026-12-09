@@ -24,8 +24,11 @@ test("o topbar de todas as telas e a navegação inferior desviam das barras do 
   }
 });
 
-test("a Visão geral usa o menu inferior compartilhado com apenas Conversas", () => {
+test("o dock genérico tem Início, Conversas (com inbox) e Mais em todas as telas", () => {
   assert.ok(page.includes('dock:"mobile-bottom-nav mobile-bottom-nav--overview"'));
   assert.doesNotMatch(page, /max-md:pb-2/);
-  assert.match(page, /<span>Conversas<\/span><\/button>\s*\{active !== "Visão geral" && <>/);
+  assert.ok(page.includes("<span>Início</span>"));
+  assert.ok(page.includes("<span>Conversas</span>"));
+  assert.ok(page.includes("<span>Mais</span>"));
+  assert.ok(!page.includes("<span>Cadastros</span>"));
 });

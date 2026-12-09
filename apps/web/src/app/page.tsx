@@ -420,7 +420,9 @@ export default function HomePage() {
   useEffect(()=>{try{localStorage.removeItem("vexora:quick-replies")}catch{}},[]);
   const [overview,setOverview]=useState<OverviewSnapshot|null>(null);
   const [overviewError,setOverviewError]=useState("");
-  useEffect(()=>{if(!session||session.user.mustChangePassword||active!=="Visão geral"||schoolProfile)return;let live=true;setOverview(null);const load=()=>fetch("/api/backend/overview",{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{if(live){setOverview(data);setOverviewError("")}}).catch(()=>{if(live)setOverviewError("Não foi possível carregar os indicadores. O painel tenta de novo em 60 segundos; se o problema continuar, verifique a conexão do WhatsApp em Conexões.")});void load();const timer=setInterval(()=>void load(),60000);return()=>{live=false;clearInterval(timer)}},[active,session?.tenant.id,schoolProfile]);
+  const [overviewStatus,setOverviewStatus]=useState<"loading"|"error"|"ready">("loading");
+  const [overviewRetry,setOverviewRetry]=useState(0);
+  useEffect(()=>{if(!session||session.user.mustChangePassword||active!=="Visão geral"||schoolProfile)return;let live=true;setOverviewStatus(prev=>prev==="ready"?"ready":"loading");const load=()=>fetch("/api/backend/overview",{cache:"no-store"}).then(async r=>{if(!r.ok)throw Error();return r.json()}).then(data=>{if(live){setOverview(data);setOverviewError("");setOverviewStatus("ready")}}).catch(()=>{if(live){setOverviewError("A conexão falhou ao buscar os indicadores. O painel tenta de novo em 60 segundos.");setOverviewStatus(prev=>prev==="ready"?"ready":"error")}});void load();const timer=setInterval(()=>void load(),60000);return()=>{live=false;clearInterval(timer)}},[active,session?.tenant.id,schoolProfile,overviewRetry]);
   const [assistantOpen, setAssistantOpen] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [sidebarCollapsed, setSidebarCollapsed] = useState(() => typeof window !== "undefined" && window.innerWidth < 981);
@@ -649,7 +651,7 @@ export default function HomePage() {
           })}
         </nav>
         <div className="sidebar-bottom">
-          <div className="sidebar-utilities"><button type="button" className="sidebar-collapse" aria-label={sidebarCollapsed ? "Expansir menu" : "Recolher menu"} onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}</button>{canConfigure?<button type="button" className="sidebar-icon" aria-label="Personalizar aparência" title="Personalizar aparência" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); openBrandPanel(rect.right - 320, rect.bottom + 8); }}><Palette size={18} aria-hidden="true" /></button>:null}<button type="button" className="sidebar-icon" aria-label="Instalar aplicativo" title="Instalar aplicativo" onClick={()=>window.dispatchEvent(new Event('vexora:install'))}><Download size={18}/></button></div>
+          <div className="sidebar-utilities"><button type="button" className="sidebar-collapse" aria-label={sidebarCollapsed ? "Expandir menu" : "Recolher menu"} onClick={() => setSidebarCollapsed(v => !v)}>{sidebarCollapsed ? <ChevronRight size={16} aria-hidden="true" /> : <ChevronLeft size={16} aria-hidden="true" />}</button>{canConfigure?<button type="button" data-testid="quick-brand-button" className="sidebar-icon" aria-label="Personalizar aparência" title="Personalizar aparência" onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); openBrandPanel(rect.right - 320, rect.bottom + 8); }}><Palette size={18} aria-hidden="true" /></button>:null}<button type="button" className="sidebar-icon" aria-label="Instalar aplicativo" title="Instalar aplicativo" onClick={()=>window.dispatchEvent(new Event('vexora:install'))}><Download size={18}/></button></div>
           {session&&<SidebarProfile user={session.user} canManage={canManage&&moduleVisible("Atendentes")} onUpdated={refreshProfile} onTeam={()=>{setActive('Atendentes');setMenuOpen(false)}}/>}
           {session&&<button type="button" data-testid="logout-sidebar" className="inline-flex min-h-control w-full items-center gap-profile-gap rounded-token-sm px-profile-row-x py-profile-row-y text-sidebar-muted transition-colors hover:bg-sidebar-on hover:text-sidebar-text" onClick={()=>void signOut()}><LogOut size={16} aria-hidden="true"/><span>Sair da conta</span></button>}
         </div>
@@ -759,10 +761,6 @@ export default function HomePage() {
         <div className={pageContentClass(active === "Atendimento")}><WorkspaceAlerts admin={session?.role==='OWNER'||session?.role==='ADMIN'}/>
           {isOverview && !schoolProfile ? <section className={pageHeadingTw}>
             <div className="bg-transparent"><h1>{greeting+", "+((session?.user?.name||"").trim().split(/\s+/)[0]||"você")+"!"}</h1></div>
-            <div className="flex flex-wrap items-center gap-2">
-              {canConfigure ? <button type="button" data-testid="quick-brand-button" className={secondaryButton} onClick={(event) => { const rect = event.currentTarget.getBoundingClientRect(); openBrandPanel(rect.right - 320, rect.bottom + 8); }}><Palette size={16} aria-hidden="true" /> Aparência</button> : null}
-              {inboxVisible ? <button className={primaryButton} onClick={() => setActive("Atendimento")}><Plus size={16} aria-hidden="true" /> Abrir atendimento</button> : null}
-            </div>
           </section> : null}
           {isOverview && !schoolProfile && session?.tenant.slug === "rastreabem" ? <section className={cardTw} aria-label="Site externo da Rastreabem">
             <h2 className="text-body-lg font-bold text-slate-950">Site da Rastreabem</h2>
@@ -785,8 +783,7 @@ export default function HomePage() {
               segmentId={segmentProfile?.id || ""}
             /> : (
               <>
-                {overviewError&&!overview&&<p role="status">{overviewError}</p>}
-                <OverviewIntelligence data={overview} onOpenQueue={() => setActive("Atendimento")} />
+                <OverviewIntelligence data={overview} status={overviewStatus} error={overviewError} onRetry={() => setOverviewRetry(value => value + 1)} canOpenQueue={inboxVisible} canSeeFinance={canOpenRoute("Financeiro", accessContext)} onOpenQueue={() => setActive("Atendimento")} />
               </>
             )
           ) : active === "Tarefas" ? (
@@ -874,19 +871,11 @@ export default function HomePage() {
               </button>
             ))}
           </>
-        ) : inboxVisible ? (
-          <>
-            <button type="button" className={dockItemClass(active === "Visão geral", false)} onPointerEnter={()=>preloadWorkspace("Atendimento")} onFocus={()=>preloadWorkspace("Atendimento")} onClick={() => { preloadWorkspace("Atendimento");setActive("Atendimento"); setMenuOpen(false); }}><Icon name="messages" size={20}/><span>Conversas</span></button>
-            {active !== "Visão geral" && <>
-            <button type="button" className={dockItemClass(active === "Visão geral", false)} onClick={() => { setActive("Atendimento"); setMenuOpen(false); window.dispatchEvent(new CustomEvent("vexora:mobile-transfer")); }}><Icon name="transfer" size={20}/><span>Transferir</span></button>
-            <button type="button" className={dockItemClass(active === "Visão geral", menuOpen)} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Icon name="more" size={20} className={dockIconClass(active === "Visão geral" && menuOpen) || undefined}/><span>Mais</span></button>
-            </>}
-          </>
         ) : (
           <>
-            <button type="button" className={dockItemClass(active === "Cadastros", false)} onPointerEnter={()=>preloadWorkspace("Cadastros")} onFocus={()=>preloadWorkspace("Gestão escolar")} onClick={() => { preloadWorkspace("Gestão escolar");setActive("Cadastros"); setMenuOpen(false); }}><Icon name="graduation-cap" size={20}/><span>Cadastros</span></button>
-            <button type="button" className={dockItemClass(active === "Financeiro", false)} onPointerEnter={()=>preloadWorkspace("Financeiro")} onFocus={()=>preloadWorkspace("Financeiro")} onClick={() => { preloadWorkspace(paymentProviderLabel);setActive(paymentProviderLabel); setMenuOpen(false); }}><Icon name="wallet" size={20}/><span>Financeiro</span></button>
-            <button type="button" className={dockItemClass(active === "Visão geral", menuOpen)} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Icon name="more" size={20} className={dockIconClass(active === "Visão geral" && menuOpen) || undefined}/><span>Mais</span></button>
+            <button type="button" className={dockItemClass(active === "Visão geral", false)} aria-current={active === "Visão geral" ? "page" : undefined} onClick={() => { setActive("Visão geral"); setMenuOpen(false); }}><Icon name="layout-dashboard" size={20}/><span>Início</span></button>
+            {inboxVisible ? <button type="button" className={dockItemClass(active === "Atendimento", false)} aria-current={active === "Atendimento" ? "page" : undefined} onPointerEnter={()=>preloadWorkspace("Atendimento")} onFocus={()=>preloadWorkspace("Atendimento")} onClick={() => { preloadWorkspace("Atendimento");setActive("Atendimento"); setMenuOpen(false); }}><Icon name="messages" size={20}/><span>Conversas</span></button> : null}
+            <button type="button" className={dockItemClass(false, menuOpen)} onClick={() => setMenuOpen(value => !value)} aria-expanded={menuOpen} aria-controls="mobile-navigation-menu" aria-label={menuOpen ? "Fechar menu" : "Abrir menu"}><Icon name="more" size={20} className={dockIconClass(menuOpen) || undefined}/><span>Mais</span></button>
           </>
         )}
       </nav>

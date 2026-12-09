@@ -73,11 +73,11 @@ export function FaeterHome({
   // ícone Lucide em tom suave — personalização só nos dados/identidade.
   const indicators = [
     { label: "Alunos ativos", value: activeStudents, hint: "Matrículas ativas nas turmas", icon: UsersRound, tone: "bg-blue-200 text-blue-700", cardTone: "border-blue-300 bg-blue-100 hover:border-blue-500", onClick: onOpenStudents },
-    { label: "Turmas", value: cohorts.length, hint: "Presencial, online, EJA e cursos teológicos", icon: BookOpen, tone: "bg-emerald-200 text-emerald-700", cardTone: "border-emerald-300 bg-emerald-100 hover:border-emerald-500", onClick: onOpenCohorts },
-    { label: "Matérias pendentes", value: pendingSubjects, hint: "Para concluir ou repor no prontuário", icon: ClipboardCheck, tone: "bg-violet-200 text-violet-700", cardTone: "border-violet-300 bg-violet-100 hover:border-violet-500", onClick: onOpenStudents },
+    { label: "Turmas", value: cohorts.length, hint: "Presencial, online, EJA e cursos teológicos", icon: BookOpen, tone: "bg-orange-200 text-orange-700", cardTone: "border-orange-300 bg-orange-100 hover:border-orange-500", onClick: onOpenCohorts },
+    { label: "Matérias pendentes", value: pendingSubjects, hint: "Para concluir ou repor no prontuário", icon: ClipboardCheck, tone: "bg-yellow-200 text-yellow-800", cardTone: "border-yellow-300 bg-yellow-100 hover:border-yellow-500", onClick: onOpenStudents },
     { label: "Provas registradas", value: exams, hint: "Avaliações lançadas dos alunos", icon: GraduationCap, tone: "bg-orange-200 text-orange-700", cardTone: "border-orange-300 bg-orange-100 hover:border-orange-500", onClick: onOpenStudents },
-    { label: "Desistentes", value: dropouts, hint: "Fila de recuperação (winback)", icon: UserX, tone: "bg-rose-200 text-rose-700", cardTone: "border-rose-300 bg-rose-100 hover:border-rose-500", onClick: onOpenStudents },
-    { label: "Mensalidades em atraso", value: overdueCharges, hint: `Cobranças vencidas via ${providerLabel}`, icon: Wallet, tone: "bg-sky-200 text-sky-700", cardTone: "border-sky-300 bg-sky-100 hover:border-sky-500", onClick: onOpenFinance },
+    { label: "Desistentes", value: dropouts, hint: "Fila de recuperação (winback)", icon: UserX, tone: "bg-red-200 text-red-700", cardTone: "border-red-300 bg-red-100 hover:border-red-500", onClick: onOpenStudents },
+    { label: "Mensalidades em atraso", value: overdueCharges, hint: `Cobranças vencidas via ${providerLabel}`, icon: Wallet, tone: "bg-blue-200 text-blue-700", cardTone: "border-blue-300 bg-blue-100 hover:border-blue-500", onClick: onOpenFinance },
   ];
 
   return (

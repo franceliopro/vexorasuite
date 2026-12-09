@@ -1,0 +1,55 @@
+# Auditoria e redesenho premium por empresa — 2026-12-09
+
+Direção aprovada por Francélio: menos cards decorativos, hierarquia clara com
+uma ação principal, prioridades reais, assistente com aprovação, janelas
+previsíveis (detalhe em painel lateral, formulário curto em modal, processo
+longo em página), estados loading/vazio/erro/sucesso polidos, mobile
+genuíno e cada empresa com personalidade e telas conforme suas ações reais
+e módulos contratados, sem vazamento entre empresas.
+
+## Personalidade por empresa (ações reais)
+- Véxora (agência): leads, atendimento, contratos, sites/Studio, tráfego.
+  Azul/branco. Studio/Traffic somente agência (PLATFORM).
+- Faeter: turmas/coortes, chamada coletiva, alunos/prontuário, mensalidades
+  InfinitePay, cursos teológicos/EJA, documentos, professor/aluno.
+  Azul/laranja/vermelho/amarelo/branco.
+- Fermata: aulas individuais, presença, aulas restantes, financeiro Asaas,
+  contratos. Somente preto/branco.
+- Rastreabem: atendimento, financeiro Asaas, chatbot e automações de
+  cobrança. Sem CRM/documentos/relatórios/catálogo/curso.
+  Laranja/azul/preto/branco.
+
+## Achados priorizados
+1. Home genérica compartilhada entre agência e Rastreabem, sem gating de
+   conteúdo por módulo (CTA de fila sem INBOX, receita sem FINANCE) e com
+   marca "Véxora Intelligence Engine" na home do cliente.
+2. Loading/vazio/erro indistinguíveis: home afirmava "Tudo atendido" e
+   escolas exibiam zeros/"nenhuma turma" antes da resposta ou após erro.
+3. Primárias concorrentes e cards demais nas três homes; processos longos
+   da Faeter (remarketing/EJA/certificado) dentro da home.
+4. Dock mobile genérico com um botão na home e fallback escolar
+   (Cadastros/Financeiro) para empresa sem SCHOOL/FINANCE.
+5. Paleta Faeter fora do aprovado (emerald/violet/rose/sky); propostas da
+   IA aguardando aprovação invisíveis fora de Agentes de IA.
+6. Janelas sem regra visível; assistente pessoal fora do padrão de diálogo.
+
+## Fatia 1 (esta PR)
+- Estados honestos na Visão geral e na home escolar: skeleton com
+  aria-busy, erro com "Tentar de novo" sem renderizar vazio falso, refresh
+  sem zerar dados já carregados, erro escolar com role=alert.
+- Uma ação principal na home genérica; Aparência só na sidebar; CTA da
+  fila só com INBOX e KPI de receita só com FINANCE; sem marca interna na
+  home do cliente.
+- Dock mobile genérico coerente: Início / Conversas (com inbox) / Mais.
+- Indicadores Faeter nos tons aprovados (azul/laranja/vermelho/amarelo).
+
+## Próximas fatias (ordem por impacto/risco)
+1. Propostas da IA pendentes como prioridade na home/shell com aprovação.
+2. Processos longos da Faeter fora da home (página própria) e redução de
+   cards/nav tiles duplicados em Faeter/Fermata; remover hero residual.
+3. Home por empresa: prioridades da agência (clientes/sites/tráfego) e da
+   Rastreabem (fila/cobrança) sem compartilhar conteúdo indevido.
+4. Janelas previsíveis: detalhe em painel lateral, formulário curto em
+   modal, processo longo em página; assistente como diálogo acessível.
+5. Remover arquivos mortos da home (dashboard-welcome/onboarding) e
+   consolidar tokens de paleta por empresa.

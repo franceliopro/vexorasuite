@@ -184,7 +184,7 @@ test("a área escolar unificada reúne widgets úteis, drive e documentos do ten
   assert.ok(!wahaSource.includes("Rastreabem"), "menu fixo Rastreabem ainda existe");
   assert.match(ui, /navTileIcon: "[^"]*size-14[^"]*sm:size-16"/);
   assert.ok(experience.includes('<Icon size={28} strokeWidth={2.2} />'), "o ícone dos cinco destinos não foi ajustado");
-  for (const tone of ["bg-blue-100", "bg-orange-100", "bg-emerald-100", "bg-violet-100", "bg-sky-100"]) {
+  for (const tone of ["bg-blue-100", "bg-emerald-100", "bg-rose-100", "bg-violet-100", "bg-neutral-900 text-white", "border-neutral-900 bg-white"]) {
     assert.ok(experience.includes(tone), "cor do ícone ausente: " + tone);
   }
 });

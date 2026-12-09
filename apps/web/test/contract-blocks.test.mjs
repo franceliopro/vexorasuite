@@ -143,3 +143,16 @@ test("colunas até 8: larguras somam 12, adicionar/mover/remover ao lado", async
   const removed = removeSegment("[4] A: 1 || [4] B: 2 || [4] C: 3", 0, 1);
   assert.equal(removed, "[6] A: 1 || [6] C: 3");
 });
+
+test('arrastar divisória redistribui proporcional e respeita mínimos', async () => {
+  const { resizeSegment, minWidthForSegment } = await import('../src/lib/contract-blocks.ts');
+  const row = '[6] Cidade: {{cidade}} || [3] UF: {{uf}} || [3] CEP: {{cep}}';
+  const out = resizeSegment(row, 0, 0, 8);
+  const widths = [...out.matchAll(/\[(\d+)\]/g)].map(m => Number(m[1]));
+  assert.equal(widths.reduce((a,b)=>a+b,0), 12);
+  assert.equal(widths[0], 8);
+  assert.ok(widths[1] >= 1 && widths[2] >= 2);
+  assert.equal(minWidthForSegment('UF:'), 1);
+  assert.equal(minWidthForSegment('Cidade:'), 3);
+  assert.equal(minWidthForSegment('CEP:'), 2);
+});

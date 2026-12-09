@@ -8,7 +8,7 @@ import {
 import {
   VARIABLE_CATALOG, VARIABLE_GROUPS, appendVariable, blocksToBody, exampleValues,
   extractVariableKeys, groupLabel, importTextToTemplate, inferVariable, moveBlock,
-  parseBodyToBlocks, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables, setBlockColumns, adjustSegmentWidth, addSegmentBeside, moveSegment, removeSegment, applyRich, applyColor,
+  parseBodyToBlocks, previewSegments, renderPreviewText, slugifyKey, sourceLabel, syncVariables, setBlockColumns, adjustSegmentWidth, resizeSegment, addSegmentBeside, moveSegment, removeSegment, applyRich, applyColor,
   DEFAULT_DOCUMENT_HEADER, type ContractBlock, type ContractBlockKind, type ContractVariable, type DocumentHeader,
 } from "../lib/contract-blocks";
 import { FaeterEnrollmentPreview, isFaeterEnrollmentContent } from "./faeter-enrollment-preview";
@@ -396,6 +396,7 @@ export function ContractBuilder({
                     <span key={`${row}-${segment}`} className="flex items-center gap-0.5 rounded-md border border-slate-200 px-1 py-0.5 text-xs text-slate-500">
                       Coluna {segment + 1}
                       <span className="flex h-2 w-10 overflow-hidden rounded bg-slate-100" aria-hidden="true"><span className="bg-blue-500" style={{ width: `${Math.min(100, (width / 12) * 100)}%` }} /></span>
+                      <input type="range" min={1} max={11} step={1} value={width} aria-label={`Arrastar divisória da coluna ${segment + 1}`} title="Arraste a divisória; as outras colunas se ajustam" className="w-16 cursor-ew-resize" onChange={(event) => updateBlock(block.id, { text: resizeSegment(block.text, row, segment, Number(event.target.value)) })} />
                       <button type="button" className={smallBtnTw} aria-label={`Mover coluna ${segment + 1} para a esquerda`} onClick={() => updateBlock(block.id, { text: moveSegment(block.text, row, segment, -1) })}><ArrowLeft size={12} /></button>
                       <button type="button" className={smallBtnTw} aria-label={`Mover coluna ${segment + 1} para a direita`} onClick={() => updateBlock(block.id, { text: moveSegment(block.text, row, segment, 1) })}><ArrowRight size={12} /></button>
                       <button type="button" className={smallBtnTw} aria-label={`Diminuir largura da coluna ${segment + 1}`} onClick={() => updateBlock(block.id, { text: adjustSegmentWidth(block.text, row, segment, -1) })}>-</button>

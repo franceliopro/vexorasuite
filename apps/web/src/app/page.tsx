@@ -28,6 +28,7 @@ import { Suspense, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { AuthScreen, type AuthSession, type SegmentNavigationItem } from "./auth-screen";
 import { SchoolExperience, type SchoolTab } from "./school-experience";
+const TeacherPanelWorkspace=dynamic(()=>import("./teacher-panel-workspace").then(module=>module.TeacherPanelWorkspace),{loading:()=> <p role="status">Carregando painel do professor…</p>});
 const SchoolRegistryWorkspace=dynamic(()=>import("./school-registry-workspace").then(module=>module.SchoolRegistryWorkspace),{loading:()=> <p role="status">Carregando cadastros…</p>});
 const SchoolEnrollmentsWorkspace=dynamic(()=>import("./school-enrollments-workspace").then(module=>module.SchoolEnrollmentsWorkspace),{loading:()=> <p role="status">Carregando matrículas…</p>});
 import { QuickBrandPanel } from "./quick-brand-panel";
@@ -792,6 +793,8 @@ export default function HomePage() {
             <CalendarWorkspace />
           ) : active === "Cadastros" || active === "Alunos" || active === "Cursos" || active === "Professores" ? (
             canConfigure ? <SchoolRegistryWorkspace key={active} paymentProvider={effectivePaymentProvider} schoolName={session?.tenant.name || ""} initialTab={active === "Alunos" ? "alunos" : active === "Cursos" ? "cursos" : active === "Professores" ? "professores" : "cadastros"} onOpenEnrollments={() => { preloadWorkspace("Matrículas"); setActive("Matrículas"); setMenuOpen(false); }} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar cadastros escolares.</p></section>
+          ) : active === "Painel do professor" ? (
+            canConfigure ? <TeacherPanelWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
           ) : active === "Matrículas" ? (
             canConfigure ? <SchoolEnrollmentsWorkspace paymentProvider={effectivePaymentProvider} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar matrículas.</p></section>
           ) : active === "CRM" ? (

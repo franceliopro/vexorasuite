@@ -69,6 +69,7 @@ export function routeModules(path: string, method: string): string[] {
   // Matrícula escolar pública: o token do link é a única credencial do visitante e
   // a assinatura usa token por signatário e o webhook legado é autenticado por segredo. Nenhuma sessão é necessária.
   if (/^school-enrollments\/(?:public(?:\/|$)|webhook(?:\/|$))/.test(p)) return [];
+  if (/^school-teacher\/presentation-public(?:\/|$)/.test(p)) return [];
   // Vitrine pública: o token substitui a sessão e limita o escopo ao catálogo do tenant.
   if (/^public\/storefront(?:\/|$)/.test(p)) return [];
   if (/^(auth\/|profile(?:\/|$))/.test(p)) return [];

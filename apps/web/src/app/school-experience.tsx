@@ -425,12 +425,12 @@ export function SchoolExperience({
         { id: "finance", label: "Mensalidades", icon: Wallet, tone: "bg-violet-200 text-violet-700", cardTone: "border-violet-300 bg-violet-100 hover:border-violet-500" },
       ]
     : [
-        { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-200 text-blue-700", cardTone: "border-blue-300 bg-blue-100 hover:border-blue-500" },
-        { id: "lesson", label: "Aula", icon: BookOpen, tone: "bg-orange-200 text-orange-700", cardTone: "border-orange-300 bg-orange-100 hover:border-orange-500" },
-        { id: "history", label: "Aulas", icon: CalendarDays, tone: "bg-emerald-200 text-emerald-700", cardTone: "border-emerald-300 bg-emerald-100 hover:border-emerald-500" },
-        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-200 text-rose-700", cardTone: "border-rose-300 bg-rose-100 hover:border-rose-500" },
-        { id: "finance", label: "Financeiro", icon: Wallet, tone: "bg-violet-200 text-violet-700", cardTone: "border-violet-300 bg-violet-100 hover:border-violet-500" },
-        { id: "enrollments", label: "Matrículas", icon: Link2, tone: "bg-sky-200 text-sky-700", cardTone: "border-sky-300 bg-sky-100 hover:border-sky-500" },
+        { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-neutral-900 text-white", cardTone: "border-neutral-900 bg-white hover:border-neutral-600" },
+        { id: "lesson", label: "Aula", icon: BookOpen, tone: "bg-neutral-900 text-white", cardTone: "border-neutral-900 bg-white hover:border-neutral-600" },
+        { id: "history", label: "Aulas", icon: CalendarDays, tone: "bg-neutral-900 text-white", cardTone: "border-neutral-900 bg-white hover:border-neutral-600" },
+        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-neutral-900 text-white", cardTone: "border-neutral-900 bg-white hover:border-neutral-600" },
+        { id: "finance", label: "Financeiro", icon: Wallet, tone: "bg-neutral-900 text-white", cardTone: "border-neutral-900 bg-white hover:border-neutral-600" },
+        { id: "enrollments", label: "Matrículas", icon: Link2, tone: "bg-neutral-900 text-white", cardTone: "border-neutral-900 bg-white hover:border-neutral-600" },
       ];
 
   // Mesmo formato de cards/ícones Lucide do branding original Véxora nas
@@ -511,10 +511,10 @@ export function SchoolExperience({
           <SchoolHomeWorkspace onOpenTeam={onOpenTeam} />
 
           <div className={schoolTw.metricGrid}>
-            <MetricTile icon={<ClipboardCheck size={20} />} label="Aulas restantes" value={remaining} hint="Saldo somado dos contratos" testId="metric-remaining" tone="orange" />
-            <MetricTile icon={<AlertTriangle size={20} />} label="Faltas" value={absences} hint="Ausências e justificadas" testId="metric-absences" tone="red" />
-            <MetricTile icon={<GraduationCap size={20} />} label="Aulas ministradas" value={heldLessons} hint="Sessões realizadas" testId="metric-held" tone="green" />
-            <MetricTile icon={<Wallet size={20} />} label="Mensalidades em atraso" value={overdue} hint="Matrículas com parcelas vencidas" testId="metric-overdue" tone="blue" />
+            <MetricTile icon={<ClipboardCheck size={20} />} label="Aulas restantes" value={remaining} hint="Saldo somado dos contratos" testId="metric-remaining" tone={academic ? "orange" : "mono"} />
+            <MetricTile icon={<AlertTriangle size={20} />} label="Faltas" value={absences} hint="Ausências e justificadas" testId="metric-absences" tone={academic ? "red" : "mono"} />
+            <MetricTile icon={<GraduationCap size={20} />} label="Aulas ministradas" value={heldLessons} hint="Sessões realizadas" testId="metric-held" tone={academic ? "green" : "mono"} />
+            <MetricTile icon={<Wallet size={20} />} label="Mensalidades em atraso" value={overdue} hint="Matrículas com parcelas vencidas" testId="metric-overdue" tone={academic ? "blue" : "mono"} />
           </div>
 
           <div className="grid gap-3 lg:grid-cols-2">
@@ -646,8 +646,8 @@ export function SchoolExperience({
                   <strong className="text-sm font-extrabold text-slate-950">{nameOf(people, form.studentId)}</strong>
                   <span className={schoolTw.note}>{courseOf(form.courseId)?.name || "Curso"} · {nameOf(people, form.teacherId)}</span>
                 </div>
-                <MetricTile icon={<Clock3 size={20} />} label="Aulas restantes" value={selectedBalance?.balance ?? "—"} hint={selectedBalance ? `De ${selectedBalance.contracted} contratadas` : "Matrícula não encontrada"} testId="lesson-selected-balance" tone="orange" />
-                <MetricTile icon={<AlertTriangle size={20} />} label="Faltas do aluno" value={attendances.filter((item) => item.personKind === "STUDENT" && item.personId === form.studentId && ["ABSENT", "JUSTIFIED"].includes(item.status)).length} hint="Ausências e justificadas" testId="lesson-selected-absences" tone="red" />
+                <MetricTile icon={<Clock3 size={20} />} label="Aulas restantes" value={selectedBalance?.balance ?? "—"} hint={selectedBalance ? `De ${selectedBalance.contracted} contratadas` : "Matrícula não encontrada"} testId="lesson-selected-balance" tone={academic ? "orange" : "mono"} />
+                <MetricTile icon={<AlertTriangle size={20} />} label="Faltas do aluno" value={attendances.filter((item) => item.personKind === "STUDENT" && item.personId === form.studentId && ["ABSENT", "JUSTIFIED"].includes(item.status)).length} hint="Ausências e justificadas" testId="lesson-selected-absences" tone={academic ? "red" : "mono"} />
                 {selectedEnrollment ? <button type="button" className={schoolTw.buttonSoft} onClick={() => openPayment(selectedEnrollment.id)}>Registrar pagamento</button> : null}
                 {!selectedEnrollment ? <p className={schoolTw.note}>Este aluno ainda não possui matrícula neste curso.</p> : null}
               </div>
@@ -665,10 +665,10 @@ export function SchoolExperience({
             </div>
           </div>
           <div className={schoolTw.metricGrid}>
-            <MetricTile icon={<GraduationCap size={20} />} label="Aulas ministradas" value={heldLessons} hint="Sessões realizadas" testId="history-held" tone="green" />
-            <MetricTile icon={<ClipboardCheck size={20} />} label="Presenças" value={presenceCount} hint="Alunos presentes" testId="history-present" tone="blue" />
-            <MetricTile icon={<AlertTriangle size={20} />} label="Faltas" value={absences} hint="Ausências e justificadas" testId="history-absences" tone="red" />
-            <MetricTile icon={<RefreshCw size={20} />} label="Reposições" value={makeupCount} hint="Aulas repostas" testId="history-makeups" tone="orange" />
+            <MetricTile icon={<GraduationCap size={20} />} label="Aulas ministradas" value={heldLessons} hint="Sessões realizadas" testId="history-held" tone={academic ? "green" : "mono"} />
+            <MetricTile icon={<ClipboardCheck size={20} />} label="Presenças" value={presenceCount} hint="Alunos presentes" testId="history-present" tone={academic ? "blue" : "mono"} />
+            <MetricTile icon={<AlertTriangle size={20} />} label="Faltas" value={absences} hint="Ausências e justificadas" testId="history-absences" tone={academic ? "red" : "mono"} />
+            <MetricTile icon={<RefreshCw size={20} />} label="Reposições" value={makeupCount} hint="Aulas repostas" testId="history-makeups" tone={academic ? "orange" : "mono"} />
           </div>
           <div className="grid gap-3 lg:grid-cols-2">
             <BarChart title="Aulas por aluno" values={classChart.map((item) => item.value)} captions={classChart.map((item) => item.caption)} testId="history-chart-classes" />
@@ -736,10 +736,10 @@ export function SchoolExperience({
               {financeSchool ? <>
                 <p className={schoolTw.note}>{financeSchool.caveat}</p>
                 <div className={schoolTw.metricGrid}>
-                  <MetricTile icon={<Wallet size={20} />} label="Recebido no período" value={money(financeSchool.summary.paidCents)} hint={`Faturado ${money(financeSchool.summary.billedCents)}`} testId="finance-period-paid" tone="green" />
-                  <MetricTile icon={<AlertTriangle size={20} />} label="Inadimplência" value={money(financeSchool.summary.overdueCents)} hint={`${financeSchool.summary.overdueStudentCount} aluno(s) · ${financeSchool.summary.overdueCount} cobrança(s)`} testId="finance-overdue-value" tone="red" />
-                  <MetricTile icon={<Link2 size={20} />} label="Links gerados" value={financeSchool.links.generated} hint={`${financeSchool.links.paid} pagos · ${financeSchool.links.pending} pendentes`} testId="finance-links" tone="blue" />
-                  <MetricTile icon={<ClipboardCheck size={20} />} label="Conversão em valor" value={financeSchool.summary.amountConversionRate === null ? "—" : `${financeSchool.summary.amountConversionRate}%`} hint="Cobranças vencidas até hoje" testId="finance-conversion" tone="orange" />
+                  <MetricTile icon={<Wallet size={20} />} label="Recebido no período" value={money(financeSchool.summary.paidCents)} hint={`Faturado ${money(financeSchool.summary.billedCents)}`} testId="finance-period-paid" tone={academic ? "green" : "mono"} />
+                  <MetricTile icon={<AlertTriangle size={20} />} label="Inadimplência" value={money(financeSchool.summary.overdueCents)} hint={`${financeSchool.summary.overdueStudentCount} aluno(s) · ${financeSchool.summary.overdueCount} cobrança(s)`} testId="finance-overdue-value" tone={academic ? "red" : "mono"} />
+                  <MetricTile icon={<Link2 size={20} />} label="Links gerados" value={financeSchool.links.generated} hint={`${financeSchool.links.paid} pagos · ${financeSchool.links.pending} pendentes`} testId="finance-links" tone={academic ? "blue" : "mono"} />
+                  <MetricTile icon={<ClipboardCheck size={20} />} label="Conversão em valor" value={financeSchool.summary.amountConversionRate === null ? "—" : `${financeSchool.summary.amountConversionRate}%`} hint="Cobranças vencidas até hoje" testId="finance-conversion" tone={academic ? "orange" : "mono"} />
                 </div>
                 <div className="grid gap-3 xl:grid-cols-2">
                   <section className={schoolTw.card} aria-label="Evolução mensal">
@@ -808,10 +808,10 @@ export function SchoolExperience({
             </section>
           ) : null}
           {!(academic && isInfinitePay) ? <><div className={schoolTw.metricGrid}>
-            <MetricTile icon={<Wallet size={20} />} label="Recebido" value={money(paidCents)} hint="Soma dos recebimentos" testId="finance-paid" tone="green" />
-            <MetricTile icon={<ClipboardCheck size={20} />} label="Valor contratado" value={money(contractCents)} hint="Soma dos contratos" testId="finance-contract" tone="blue" />
-            <MetricTile icon={<AlertTriangle size={20} />} label="Em atraso" value={overdue} hint="Matrículas com parcelas vencidas" testId="finance-overdue" tone="red" />
-            <MetricTile icon={<Clock3 size={20} />} label="Aulas restantes" value={remaining} hint="Saldo contratual" testId="finance-remaining" tone="orange" />
+            <MetricTile icon={<Wallet size={20} />} label="Recebido" value={money(paidCents)} hint="Soma dos recebimentos" testId="finance-paid" tone={academic ? "green" : "mono"} />
+            <MetricTile icon={<ClipboardCheck size={20} />} label="Valor contratado" value={money(contractCents)} hint="Soma dos contratos" testId="finance-contract" tone={academic ? "blue" : "mono"} />
+            <MetricTile icon={<AlertTriangle size={20} />} label="Em atraso" value={overdue} hint="Matrículas com parcelas vencidas" testId="finance-overdue" tone={academic ? "red" : "mono"} />
+            <MetricTile icon={<Clock3 size={20} />} label="Aulas restantes" value={remaining} hint="Saldo contratual" testId="finance-remaining" tone={academic ? "orange" : "mono"} />
           </div>
           <BarChart title="Recebido por aluno (R$)" values={financeChart.map((item) => item.value)} captions={financeChart.map((item) => item.caption)} testId="finance-chart-students" /></> : null}
           <div className={schoolTw.section}>

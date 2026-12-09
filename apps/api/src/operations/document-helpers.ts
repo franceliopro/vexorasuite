@@ -58,7 +58,21 @@ export interface DocumentHeaderConfig {
   companyText: string;
   numberLabel: string;
   showNumber: boolean;
+  backgroundColor: string;
+  textColor: string;
+  accentColor: string;
+  showLogo: boolean;
+  logoAlign: "left" | "center" | "right";
+  textAlign: "left" | "center" | "right";
+  showName: boolean;
+  showSubtitle: boolean;
+  showContacts: boolean;
+  showAddress: boolean;
+  fontScale: number;
 }
+
+const hexColor = (value: unknown) => typeof value === "string" && /^#[0-9a-f]{6}$/i.test(value.trim()) ? value.trim().toLowerCase() : "";
+const alignOf = (value: unknown): "left" | "center" | "right" => value === "center" || value === "right" ? value : "left";
 
 export function parseDocumentHeader(input: unknown): DocumentHeaderConfig | null {
   if (!input || typeof input !== "object" || Array.isArray(input)) return null;
@@ -78,6 +92,17 @@ export function parseDocumentHeader(input: unknown): DocumentHeaderConfig | null
     companyText: trim(raw.companyText, 600),
     numberLabel: trim(raw.numberLabel, 40),
     showNumber: raw.showNumber === true,
+    backgroundColor: hexColor(raw.backgroundColor),
+    textColor: hexColor(raw.textColor),
+    accentColor: hexColor(raw.accentColor),
+    showLogo: raw.showLogo !== false,
+    logoAlign: alignOf(raw.logoAlign),
+    textAlign: alignOf(raw.textAlign),
+    showName: raw.showName !== false,
+    showSubtitle: raw.showSubtitle !== false,
+    showContacts: raw.showContacts !== false,
+    showAddress: raw.showAddress !== false,
+    fontScale: Number.isFinite(Number(raw.fontScale)) ? Math.min(140, Math.max(80, Math.round(Number(raw.fontScale)))) : 100,
   };
 }
 
@@ -475,28 +500,68 @@ export function documentPalette(segment?: string) {
 /** Cabeçalho em faixa (mesmo padrão da ficha) + banner do título no PDF. */
 function drawSheetHeader(doc: any, name: string, header?: CompanyPdfHeader | null, headerConfig?: DocumentHeaderConfig | null, values?: Record<string, string>) {
   const palette = documentPalette(header?.segment || values?.empresa_segmento);
+  const cfg = headerConfig?.enabled ? headerConfig : null;
+  const bg = cfg?.backgroundColor || palette.from;
+  const bgTo = cfg?.backgroundColor || palette.to;
+  const fg = cfg?.textColor || "#ffffff";
+  const accent = cfg?.accentColor || palette.accent;
+  const scale = (cfg?.fontScale ?? 100) / 100;
+  const align = cfg?.textAlign ?? "left";
   const x = 36; const width = 523; const top = 36; const height = 92;
   try {
     const gradient = doc.linearGradient(x, top, x + width, top + height);
-    gradient.stop(0, palette.from).stop(1, palette.to);
+    gradient.stop(0, bg).stop(1, bgTo);
     doc.roundedRect(x, top, width, height, 14).fill(gradient);
-  } catch { doc.roundedRect(x, top, width, height, 14).fill(palette.from); }
-  doc.rect(x, top + height - 3, width, 3).fill(palette.accent);
-  const logo = headerConfig?.logoDataUrl || header?.logoDataUrl || "";
+  } catch { doc.roundedRect(x, top, width, height, 14).fill(bg); }
+  doc.rect(x, top + height - 3, width, 3).fill(accent);
+  const showLogo = cfg?.showLogo !== false;
+  const logo = showLogo ? (cfg?.logoDataUrl || header?.logoDataUrl || "") : "";
+  const logoSize = Math.min(72, Math.max(36, Math.round((cfg?.logoWidth ?? 120) / 2)));
+  const logoX = cfg?.logoAlign === "right" ? x + width - 24 - logoSize : cfg?.logoAlign === "center" ? x + (width - logoSize) / 2 : x + 24;
   let drewLogo = false;
   if (logo) {
-    try { doc.image(Buffer.from(logo.split(",")[1] ?? "", "base64"), x + 24, top + 18, { width: 54, height: 54 }); drewLogo = true; } catch { /* logo inválido não quebra */ }
+    try { doc.image(Buffer.from(logo.split(",")[1] ?? "", "base64"), logoX, top + 18, { width: logoSize, height: logoSize }); drewLogo = true; } catch { /* logo inválido não quebra */ }
   }
-  if (!drewLogo) {
-    doc.roundedRect(x + 24, top + 18, 54, 54, 12).fillOpacity(0.14).fill("#ffffff").fillOpacity(1);
-    doc.fillColor("#f8e3a1").font("Helvetica-Bold").fontSize(11).text("LOGO", x + 24, top + 38, { width: 54, align: "center" });
+  if (showLogo && !drewLogo) {
+    doc.roundedRect(logoX, top + 18, logoSize, logoSize, 12).fillOpacity(0.14).fill("#ffffff").fillOpacity(1);
+    doc.fillColor(accent).font("Helvetica-Bold").fontSize(11).text("LOGO", logoX, top + 18 + logoSize / 2 - 6, { width: logoSize, align: "center" });
   }
-  const title = values?.empresa_nome || header?.title || name;
-  doc.fillColor("#ffffff").font("Helvetica-Bold").fontSize(15).text(title, x + 92, top + 20, { width: width - 116 });
-  const sub = values?.empresa_endereco || header?.line || header?.subtitle || "";
-  if (sub) doc.fillColor("#cbd5e1").font("Helvetica").fontSize(8).text(sub.toUpperCase(), x + 92, doc.y + 2, { width: width - 116 });
-  const contacts = values?.empresa_contatos || header?.contacts || "";
-  if (contacts) doc.fillColor("#e2e8f0").fontSize(8.5).text(contacts, x + 24, top + height - 20, { width: width - 48 });
+  const textX = showLogo && cfg?.logoAlign !== "center" ? (cfg?.logoAlign === "right" ? x + 24 : x + 24 + logoSize + 14) : x + 24;
+  const textW = showLogo && cfg?.logoAlign !== "center" ? width - 48 - logoSize - 14 : width - 48;
+  const hiddenKeys = [
+    ...(cfg?.showName === false ? ["empresa_nome"] : []),
+    ...(cfg?.showSubtitle === false ? ["empresa_subtitulo"] : []),
+    ...(cfg?.showContacts === false ? ["empresa_contatos", "empresa_telefone", "empresa_celular", "empresa_email", "empresa_social", "empresa_site"] : []),
+    ...(cfg?.showAddress === false ? ["empresa_endereco"] : []),
+  ];
+  const companyLines = cfg?.companyText
+    ? renderTemplate(cfg.companyText, values ?? {}).split(/\n/).map((l) => l.trim()).filter(Boolean)
+        .filter((_, i) => !hiddenKeys.some((k) => (cfg.companyText.split(/\n/)[i] ?? "").includes(`{{${k}}}`)))
+    : [];
+  let ty = top + 16;
+  if (companyLines.length) {
+    companyLines.slice(0, 4).forEach((line, i) => {
+      const bold = i === 0 || /\*\*/.test(line);
+      const clean = line.replace(/\*\*([^*]+)\*\*/g, "$1").replace(/\*([^*]+)\*/g, "$1").replace(/\+\+([^\+]+)\+\+/g, "$1").replace(/^\[(left|center|right)\]\s*/i, "").replace(/^\[size:(sm|md|lg|xl)\]\s*/i, "").replace(/^\[color:#[0-9a-f]{6}\]\s*/i, "");
+      doc.fillColor(fg).font(bold ? "Helvetica-Bold" : "Helvetica").fontSize((i === 0 ? 15 : 8.5) * scale)
+        .text(i === 0 ? clean : clean, textX, ty, { width: textW, align });
+      ty = doc.y + 2;
+    });
+  } else {
+    if (cfg?.showName !== false) {
+      doc.fillColor(fg).font("Helvetica-Bold").fontSize(15 * scale).text(values?.empresa_nome || header?.title || name, textX, ty, { width: textW, align });
+      ty = doc.y + 2;
+    }
+    const sub = cfg?.showAddress === false ? (cfg?.showSubtitle === false ? "" : values?.empresa_subtitulo || header?.subtitle || "")
+      : values?.empresa_endereco || header?.line || (cfg?.showSubtitle === false ? "" : header?.subtitle || "");
+    if (sub) { doc.fillColor(fg).font("Helvetica").fontSize(8 * scale).text(sub.toUpperCase(), textX, ty, { width: textW, align }); ty = doc.y + 2; }
+    const contacts = cfg?.showContacts === false ? "" : values?.empresa_contatos || header?.contacts || "";
+    if (contacts) doc.fillColor(fg).fontSize(8.5 * scale).text(contacts, textX, Math.min(ty, top + height - 20), { width: textW, align });
+  }
+  if (cfg?.showNumber && (cfg.numberLabel || values?.documento)) {
+    doc.fillColor(fg).font("Helvetica-Bold").fontSize(8 * scale)
+      .text(`${cfg.numberLabel} ${values?.documento ?? ""}`.trim(), x + 24, top + height - 18, { width: width - 48, align: "right" });
+  }
   const bannerY = top + height;
   doc.rect(x, bannerY, width, 44).fill(palette.banner);
   doc.fillColor(palette.from).font("Helvetica-Bold").fontSize(14).text(name, x + 24, bannerY + 14, { width: width - 48, align: "center" });

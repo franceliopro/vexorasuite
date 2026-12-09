@@ -29,6 +29,19 @@ export type DocumentHeader = {
   companyText: string;
   numberLabel: string;
   showNumber: boolean;
+  /** Cores do cabeçalho; vazio = paleta da empresa vigente. */
+  backgroundColor?: string;
+  textColor?: string;
+  accentColor?: string;
+  showLogo?: boolean;
+  logoAlign?: "left" | "center" | "right";
+  textAlign?: "left" | "center" | "right";
+  showName?: boolean;
+  showSubtitle?: boolean;
+  showContacts?: boolean;
+  showAddress?: boolean;
+  /** Escala da fonte do cabeçalho em % (80–140). */
+  fontScale?: number;
 };
 
 export const DEFAULT_DOCUMENT_HEADER: DocumentHeader = {
@@ -39,6 +52,17 @@ export const DEFAULT_DOCUMENT_HEADER: DocumentHeader = {
   companyText: "{{empresa_nome}}\n{{empresa_subtitulo}}\n{{empresa_contatos}}\n{{empresa_endereco}}",
   numberLabel: "Documento n.º",
   showNumber: true,
+  backgroundColor: "",
+  textColor: "",
+  accentColor: "",
+  showLogo: true,
+  logoAlign: "left",
+  textAlign: "left",
+  showName: true,
+  showSubtitle: true,
+  showContacts: true,
+  showAddress: true,
+  fontScale: 100,
 };
 
 export type ContractBlockKind = "title" | "paragraph" | "section" | "signature";
@@ -379,13 +403,56 @@ export function parseFieldLine(line: string): { label: string; value: string } |
 }
 
 /** Layout/rich text seguro (sem HTML): [largura] segmento || segmento; **negrito** *itálico* ++sublinhado++ # título - lista [center] [size:lg] [color:#162a45] */
+/** Larguras que somam 12 para 1–8 colunas lado a lado (grade do preview/PDF/assinatura). */
+export function columnWidths(columns: number): number[] {
+  const cols = Math.min(8, Math.max(1, Math.round(columns) || 1));
+  const base = Math.floor(12 / cols);
+  const rest = 12 - base * cols;
+  return Array.from({ length: cols }, (_, i) => base + (i < rest ? 1 : 0));
+}
 export function setBlockColumns(text: string, columns: number): string {
   const items = text.split(/\n/).flatMap((line) => line.split(/\s*\|\|\s*/)).map((s) => s.replace(/^\[\d{1,2}\]\s*/, "").trim()).filter(Boolean);
-  const cols = Math.min(4, Math.max(1, columns));
-  const width = Math.floor(12 / cols);
+  const cols = Math.min(8, Math.max(1, Math.round(columns) || 1));
   const rows: string[] = [];
-  for (let i = 0; i < items.length; i += cols) rows.push(items.slice(i, i + cols).map((s) => `[${width}] ${s}`).join(" || "));
+  for (let i = 0; i < items.length; i += cols) {
+    const slice = items.slice(i, i + cols);
+    const widths = columnWidths(slice.length);
+    rows.push(slice.map((s, j) => `[${widths[j]}] ${s}`).join(" || "));
+  }
   return rows.join("\n");
+}
+/** Adiciona um elemento ao lado na última linha (máx. 8); se cheia, abre linha nova. */
+export function addSegmentBeside(text: string, label = "Novo campo: "): string {
+  const lines = text.split(/\n/).filter((l) => l.trim());
+  if (!lines.length) return `[12] ${label}`;
+  const last = lines[lines.length - 1]!;
+  const parts = last.split(/\s*\|\|\s*/).filter(Boolean);
+  if (parts.length >= 8) return [...lines, `[12] ${label}`].join("\n");
+  const clean = parts.map((s) => s.replace(/^\[\d{1,2}\]\s*/, "").trim());
+  const widths = columnWidths(clean.length + 1);
+  lines[lines.length - 1] = [...clean, label].map((s, j) => `[${widths[j]}] ${s}`).join(" || ");
+  return lines.join("\n");
+}
+export function moveSegment(text: string, row: number, segment: number, direction: -1 | 1): string {
+  const lines = text.split(/\n/);
+  const parts = (lines[row] ?? "").split(/\s*\|\|\s*/);
+  const target = segment + direction;
+  if (!parts[segment] || target < 0 || target >= parts.length) return text;
+  [parts[segment], parts[target]] = [parts[target]!, parts[segment]!];
+  lines[row] = parts.join(" || ");
+  return lines.join("\n");
+}
+export function removeSegment(text: string, row: number, segment: number): string {
+  const lines = text.split(/\n/);
+  const parts = (lines[row] ?? "").split(/\s*\|\|\s*/);
+  if (!parts[segment]) return text;
+  parts.splice(segment, 1);
+  if (!parts.length) lines.splice(row, 1);
+  else {
+    const widths = columnWidths(parts.length);
+    lines[row] = parts.map((s, j) => `[${widths[j]}] ${s.replace(/^\[\d{1,2}\]\s*/, "").trim()}`).join(" || ");
+  }
+  return lines.join("\n");
 }
 export function adjustSegmentWidth(text: string, row: number, segment: number, delta: number): string {
   const lines = text.split(/\n/);

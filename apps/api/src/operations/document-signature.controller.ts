@@ -448,9 +448,20 @@ export class DocumentSignatureController {
       where: { id: request.tenantId },
       select: { name: true },
     });
+    const document = await this.prisma.generatedDocument.findFirst({
+      where: { id: request.generatedDocumentId, tenantId: request.tenantId },
+      select: { values: true },
+    });
+    const docValues = (document?.values && typeof document.values === "object" && !Array.isArray(document.values))
+      ? document.values as Record<string, unknown> : {};
+    const companyValues = Object.fromEntries(
+      Object.entries(docValues).filter(([k, v]) => (k.startsWith("empresa_") || k === "documento") && typeof v === "string"),
+    );
     const state = signatureState(request);
     return {
       tenantName: tenant?.name || "",
+      header: docValues.__header ?? null,
+      companyValues,
       title: request.title,
       body: request.body,
       fields: normalizeSignatureFields(request.fields),

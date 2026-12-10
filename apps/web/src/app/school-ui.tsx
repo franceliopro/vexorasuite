@@ -1,6 +1,7 @@
 "use client";
 
-import { useEffect, type ReactNode } from "react";
+import { useRef, type ReactNode } from "react";
+import { useModalDialog } from "../lib/use-modal-dialog";
 import { createPortal } from "react-dom";
 import { ArrowRight, CalendarDays, Clock3, Music2, Sparkles, X } from "lucide-react";
 
@@ -76,7 +77,7 @@ export const schoolTw = {
   note: "m-0 text-xs leading-relaxed text-slate-500 dark:text-slate-400",
   badge: "inline-flex min-h-7 items-center gap-1.5 rounded-full px-2.5 text-[11px] font-extrabold uppercase tracking-wide",
   backdrop: "fixed inset-0 z-[80] bg-slate-950/60 backdrop-blur-sm",
-  panel: "fixed left-1/2 right-auto bottom-3 top-3 z-[81] grid w-[calc(100vw-1.5rem)] max-w-2xl -translate-x-1/2 grid-rows-[auto_1fr_auto] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl sm:top-6 sm:bottom-6 dark:border-slate-700 dark:bg-slate-900",
+  panel: "fixed right-3 bottom-3 top-3 z-[81] grid w-[min(42rem,calc(100vw-1.5rem))] grid-rows-[auto_1fr_auto] overflow-hidden rounded-2xl border border-gray-200 bg-white shadow-2xl sm:right-6 sm:top-6 sm:bottom-6 dark:border-slate-700 dark:bg-slate-900",
   panelHead: "flex items-center justify-between gap-3 border-b border-gray-200 bg-white px-4 py-3.5 sm:px-6 sm:py-4 dark:border-slate-700 dark:bg-slate-800",
   panelBody: "min-h-0 overflow-y-auto overscroll-contain px-4 py-4 sm:px-6 dark:bg-slate-900",
   panelFoot: "flex flex-wrap items-center justify-end gap-2 border-t border-gray-200 bg-zinc-100 px-4 py-3 sm:px-6 dark:border-slate-700 dark:bg-slate-800",
@@ -293,16 +294,13 @@ export function CourseCard({ course, classInfo, onOpen, onEnroll, segmentId }: {
   );
 }
 
-/** Modal único: o pai garante no máximo um `activeSheet` por vez. */
+/** Detalhe em painel lateral; formulário curto em modal (VexoraDialog); processo longo em página. Um por vez. */
 export function SchoolSheet({ title, subtitle, logo, onClose, children, footer, testId, segmentId }: {
   title: string; subtitle?: string; logo?: string | null; onClose: () => void; children: ReactNode; footer?: ReactNode; testId?: string; segmentId?: string;
 }) {
   const tw = schoolTwFor(segmentId);
-  useEffect(() => {
-    const onKey = (event: KeyboardEvent) => { if (event.key === "Escape") onClose(); };
-    window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [onClose]);
+  const panelRef = useRef<HTMLElement | null>(null);
+  useModalDialog(true, panelRef, onClose);
   if (typeof document === "undefined") return null;
   return createPortal(
     <div
@@ -312,8 +310,11 @@ export function SchoolSheet({ title, subtitle, logo, onClose, children, footer, 
       data-testid={`${testId || "sheet"}-backdrop`}
     >
       <section
+        ref={panelRef}
+        tabIndex={-1}
         role="dialog"
         aria-modal="true"
+        data-window="detail-panel"
         aria-label={title}
         className={tw.panel}
         style={{

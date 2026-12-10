@@ -1,8 +1,7 @@
 "use client";
 
-import { Award, BookOpen, ClipboardCheck, GraduationCap, UserX, UsersRound, Wallet } from "lucide-react";
+import { Award, BookOpen, UserX, UsersRound, Wallet } from "lucide-react";
 import { schoolTw } from "./school-ui";
-import { FaeterOps } from "./school-faeter-ops";
 
 /**
  * Home própria da escola acadêmica (Faeter): operação real de turmas,
@@ -44,11 +43,13 @@ export function FaeterHome({
   onOpenCohorts,
   onOpenStudents,
   onOpenFinance,
+  onOpenOps,
 }: {
   data: FaeterHomeData | null;
   onOpenCohorts: () => void;
   onOpenStudents: () => void;
   onOpenFinance: () => void;
+  onOpenOps: () => void;
 }) {
   const courses = data?.courses ?? [];
   const people = data?.people ?? [];
@@ -57,8 +58,6 @@ export function FaeterHome({
   const sessions = data?.sessions ?? [];
   const activeStudents = new Set(enrollments.filter((item) => item.status === "ACTIVE").map((item) => item.studentId)).size;
   const dropouts = enrollments.filter((item) => item.status === "DROPPED_OUT").length;
-  const pendingSubjects = (data?.subjectProgress ?? []).filter((item) => item.status === "PENDING").length;
-  const exams = data?.grades?.length ?? 0;
   const today = new Date().toISOString().slice(0, 10);
   const overdueCharges = (data?.balances ?? []).reduce(
     (sum, balance) => sum + (balance.tuitionCharges ?? []).filter(
@@ -74,15 +73,13 @@ export function FaeterHome({
   const indicators = [
     { label: "Alunos ativos", value: activeStudents, hint: "Matrículas ativas nas turmas", icon: UsersRound, tone: "bg-blue-200 text-blue-700", cardTone: "border-blue-300 bg-blue-100 hover:border-blue-500", onClick: onOpenStudents },
     { label: "Turmas", value: cohorts.length, hint: "Presencial, online, EJA e cursos teológicos", icon: BookOpen, tone: "bg-orange-200 text-orange-700", cardTone: "border-orange-300 bg-orange-100 hover:border-orange-500", onClick: onOpenCohorts },
-    { label: "Matérias pendentes", value: pendingSubjects, hint: "Para concluir ou repor no prontuário", icon: ClipboardCheck, tone: "bg-yellow-200 text-yellow-800", cardTone: "border-yellow-300 bg-yellow-100 hover:border-yellow-500", onClick: onOpenStudents },
-    { label: "Provas registradas", value: exams, hint: "Avaliações lançadas dos alunos", icon: GraduationCap, tone: "bg-orange-200 text-orange-700", cardTone: "border-orange-300 bg-orange-100 hover:border-orange-500", onClick: onOpenStudents },
     { label: "Desistentes", value: dropouts, hint: "Fila de recuperação (winback)", icon: UserX, tone: "bg-red-200 text-red-700", cardTone: "border-red-300 bg-red-100 hover:border-red-500", onClick: onOpenStudents },
     { label: "Mensalidades em atraso", value: overdueCharges, hint: `Cobranças vencidas via ${providerLabel}`, icon: Wallet, tone: "bg-blue-200 text-blue-700", cardTone: "border-blue-300 bg-blue-100 hover:border-blue-500", onClick: onOpenFinance },
   ];
 
   return (
     <div className="grid gap-3" data-testid="faeter-home">
-      <div className="grid grid-cols-2 gap-3 lg:grid-cols-3" aria-label="Indicadores acadêmicos">
+      <div className="grid grid-cols-2 gap-3 lg:grid-cols-4" aria-label="Indicadores acadêmicos">
         {indicators.map((item) => {
           const Icon = item.icon;
           return (
@@ -141,10 +138,10 @@ export function FaeterHome({
         <div className="flex flex-wrap gap-2">
           <button type="button" className={schoolTw.button} onClick={onOpenStudents}>Alunos e prontuário</button>
           <button type="button" className={schoolTw.button} onClick={onOpenFinance}>Mensalidades</button>
+          <button type="button" className={schoolTw.buttonSoft} onClick={onOpenOps}>Remarketing, EJA e certificados</button>
         </div>
       </section>
 
-      <FaeterOps people={people} courses={courses} classes={data?.classes ?? []} />
     </div>
   );
 }

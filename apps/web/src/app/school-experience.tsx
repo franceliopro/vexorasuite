@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from "react";
 import {
   AlertTriangle,
+  Award,
   BookOpen,
   CalendarDays,
   ClipboardCheck,
@@ -24,11 +25,11 @@ import { SchoolStudentRecord } from "./school-student-record";
 import { SchoolHomeWorkspace } from "./school-home-workspace";
 import { SchoolCohortWorkspace } from "./school-cohort-workspace";
 import { FaeterHome } from "./school-faeter-home";
+import { FaeterOps } from "./school-faeter-ops";
 import {
   ActionTile,
   BarChart,
   MetricTile,
-  QuickAction,
   SchoolSheet,
   dateLabel,
   money,
@@ -36,7 +37,7 @@ import {
   type Course,
 } from "./school-ui";
 
-export type SchoolTab = "home" | "lesson" | "history" | "students" | "finance" | "enrollments";
+export type SchoolTab = "home" | "lesson" | "history" | "students" | "finance" | "enrollments" | "ops";
 type Sheet = "course" | "payment" | null;
 
 type Person = { id: string; kind: "STUDENT" | "TEACHER"; name: string; active: boolean; email?: string | null; phone?: string | null };
@@ -123,7 +124,6 @@ export function SchoolExperience({
   onOpenAppearance,
   onOpenInbox,
   onOpenTeam,
-  onNavigate,
 }: {
   userName?: string;
   schoolName?: string;
@@ -424,9 +424,10 @@ export function SchoolExperience({
   const navigation: Array<{ id: SchoolTab; label: string; icon: typeof LayoutDashboard; tone: string; cardTone: string }> = academic
     ? [
         { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-blue-200 text-blue-700", cardTone: "border-blue-300 bg-blue-100 hover:border-blue-500" },
-        { id: "lesson", label: "Turmas", icon: BookOpen, tone: "bg-emerald-200 text-emerald-700", cardTone: "border-emerald-300 bg-emerald-100 hover:border-emerald-500" },
-        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-rose-200 text-rose-700", cardTone: "border-rose-300 bg-rose-100 hover:border-rose-500" },
-        { id: "finance", label: "Mensalidades", icon: Wallet, tone: "bg-violet-200 text-violet-700", cardTone: "border-violet-300 bg-violet-100 hover:border-violet-500" },
+        { id: "lesson", label: "Turmas", icon: BookOpen, tone: "bg-orange-200 text-orange-700", cardTone: "border-orange-300 bg-orange-100 hover:border-orange-500" },
+        { id: "students", label: "Alunos", icon: UsersRound, tone: "bg-red-200 text-red-700", cardTone: "border-red-300 bg-red-100 hover:border-red-500" },
+        { id: "finance", label: "Mensalidades", icon: Wallet, tone: "bg-blue-200 text-blue-700", cardTone: "border-blue-300 bg-blue-100 hover:border-blue-500" },
+        { id: "ops", label: "Operações", icon: Award, tone: "bg-yellow-200 text-yellow-800", cardTone: "border-yellow-300 bg-yellow-100 hover:border-yellow-500" },
       ]
     : [
         { id: "home", label: "Início", icon: LayoutDashboard, tone: "bg-neutral-900 text-white", cardTone: "border-neutral-900 bg-white hover:border-neutral-600" },
@@ -440,7 +441,7 @@ export function SchoolExperience({
   // Mesmo formato de cards/ícones Lucide do branding original Véxora nas
   // duas escolas; a acadêmica só tem menos destinos.
   const navTiles = (
-    <nav className={academic ? "hidden grid-cols-4 gap-3 lg:grid" : tw.navTiles} aria-label="Navegação principal">
+    <nav className={academic ? "hidden grid-cols-5 gap-3 lg:grid" : tw.navTiles} aria-label="Navegação principal">
       {navigation.map((item) => {
         const Icon = item.icon;
         return (
@@ -483,11 +484,11 @@ export function SchoolExperience({
       ) : tab === "home" ? (
         <>
           {academic ? null : (
-          <div className={tw.hero}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <p className={segmentClassName(segmentId, "text-xs font-extrabold uppercase tracking-widest text-orange-600")}>{schoolName || "Sua escola"}</p>
-              <h2 className={tw.heroTitle}>Olá, {shortName(userName || "professor")}.</h2>
-              <p className={tw.heroCopy}>Aulas, presença e mensalidades</p>
+              <p className={segmentClassName(segmentId, "text-xs font-extrabold uppercase tracking-widest text-neutral-500")}>{schoolName || "Sua escola"}</p>
+              <h2 className={tw.sectionTitle}>Olá, {shortName(userName || "professor")}.</h2>
+              <p className={tw.note}>Aulas, presença e mensalidades</p>
             </div>
             <div className="flex items-center gap-2">
               {canConfigureAppearance && onOpenAppearance ? (
@@ -518,8 +519,8 @@ export function SchoolExperience({
               onOpenCohorts={() => onTabChange("lesson")}
               onOpenStudents={() => onTabChange("students")}
               onOpenFinance={() => onTabChange("finance")}
+              onOpenOps={() => onTabChange("ops")}
             />
-            {navTiles}
             </>
           ) : (
             <>
@@ -538,21 +539,22 @@ export function SchoolExperience({
             <BarChart segmentId={segmentId} title="Presença e reposição" values={[presenceCount, absences, makeupCount]} captions={["Presentes", "Faltas", "Reposições"]} testId="school-chart-attendance" />
           </div>
 
-          <div className={tw.section}>
-            <div className="flex flex-wrap gap-2">
-              <QuickAction segmentId={segmentId} icon={<ClipboardCheck size={20} />} label="Cadastros" hint={academic ? "Alunos, professores e cursos da instituição" : "Alunos e cursos em janelas próprias"} onClick={() => onNavigate?.("Cadastros")} testId="school-quick-registry" />
-              <QuickAction segmentId={segmentId} icon={<BookOpen size={20} />} label={academic ? "Turmas e chamada" : "Nova aula"} hint={academic ? "Aula da turma, matéria numerada e presença coletiva" : "Aluno, curso, conteúdo e presença"} onClick={() => onTabChange("lesson")} testId="school-quick-lesson" />
-              <QuickAction segmentId={segmentId} icon={<CalendarDays size={20} />} label="Minhas aulas" hint="Histórico, faltas e gráficos" onClick={() => onTabChange("history")} testId="school-quick-history" />
-              <QuickAction segmentId={segmentId} icon={<UsersRound size={20} />} label="Alunos" hint="Prontuário, pendências e evasão" onClick={() => onTabChange("students")} testId="school-quick-students" />
-              <QuickAction segmentId={segmentId} icon={<Wallet size={20} />} label="Financeiro" hint="Por aluno e consolidado" onClick={() => onTabChange("finance")} testId="school-quick-finance" />
-            </div>
-          </div>
             </>
           )}
         </>
       ) : null}
 
       {tab !== "home" ? navTiles : null}
+
+      {tab === "ops" && academic ? (
+        <div className="grid gap-3" data-testid="faeter-ops-page">
+          <div>
+            <h2 className={tw.sectionTitle}>Cursos teológicos, EJA e certificados</h2>
+            <p className={tw.note}>Processos longos em página própria: remarketing de prospectos, recuperação de desistentes, aprovação EJA e certificado em lote.</p>
+          </div>
+          <FaeterOps people={people} courses={courses} classes={classes} />
+        </div>
+      ) : null}
 
       {(tab === "lesson" || tab === "history" || tab === "enrollments") && academic ? (
         <SchoolCohortWorkspace
@@ -674,10 +676,10 @@ export function SchoolExperience({
 
       {tab === "history" && !academic ? (
         <>
-          <div className={tw.hero}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className={tw.heroTitle}>Aulas, faltas e presença</h2>
-              <p className={tw.heroCopy}>Histórico do que foi ministrado e dos registros de presença — sem transformar configuração em envio confirmado.</p>
+              <h2 className={tw.sectionTitle}>Aulas, faltas e presença</h2>
+              <p className={tw.note}>Histórico do que foi ministrado e dos registros de presença — sem transformar configuração em envio confirmado.</p>
             </div>
           </div>
           <div className={tw.metricGrid}>
@@ -718,10 +720,10 @@ export function SchoolExperience({
 
       {tab === "finance" ? (
         <>
-          <div className={tw.hero}>
+          <div className="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <h2 className={tw.heroTitle}>{academic && isInfinitePay ? "Mensalidades InfinitePay" : "Financeiro por aluno e consolidado"}</h2>
-              <p className={tw.heroCopy}>{academic && isInfinitePay ? "Dashboard das mensalidades geradas nesta instituição: links InfinitePay reconciliados e baixas em espécie. Não é saldo nem extrato da conta InfinitePay." : "Valores informados por pessoas, com recebimentos registrados. Nenhuma cobrança é reivindicada como enviada sem confirmação."}</p>
+              <h2 className={tw.sectionTitle}>{academic && isInfinitePay ? "Mensalidades InfinitePay" : "Financeiro por aluno e consolidado"}</h2>
+              <p className={tw.note}>{academic && isInfinitePay ? "Dashboard das mensalidades geradas nesta instituição: links InfinitePay reconciliados e baixas em espécie. Não é saldo nem extrato da conta InfinitePay." : "Valores informados por pessoas, com recebimentos registrados. Nenhuma cobrança é reivindicada como enviada sem confirmação."}</p>
             </div>
             <button type="button" className={tw.buttonPrimary} disabled={!enrollments.length} onClick={() => openPayment()} data-testid="finance-register-receipt">
               <Wallet size={17} aria-hidden="true" /> Registrar recebimento

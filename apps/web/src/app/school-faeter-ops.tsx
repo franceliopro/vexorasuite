@@ -5,7 +5,7 @@ import { Award, Download, RefreshCw, Send, UserCheck, UserX, UsersRound } from "
 import { schoolTw } from "./school-ui";
 
 /**
- * Operação Faeter na home: audiência de cursos teológicos (remarketing de
+ * Operação Faeter em página própria (fora da home): audiência de cursos teológicos (remarketing de
  * prospectos e winback de desistentes, dos endpoints contacts/audiences),
  * aprovação EJA por WhatsApp e certificado em lote calibrado em mm.
  * Nenhum envio é dado como feito sem confirmação do servidor.

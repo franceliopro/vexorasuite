@@ -51,7 +51,7 @@ test("a Visão geral escolar concentra saudação, ações por ícone e seis blo
   assert.match(experience, /<Palette size=\{18\} aria-hidden="true" \/>/);
   assert.match(experience, /<MessageSquare size=\{18\} aria-hidden="true" \/>/);
 
-  assert.match(experience, /<nav className=\{academic \? "hidden grid-cols-4 gap-3 lg:grid" : tw\.navTiles\} aria-label="Navegação principal">/);
+  assert.match(experience, /<nav className=\{academic \? "hidden grid-cols-5 gap-3 lg:grid" : tw\.navTiles\} aria-label="Navegação principal">/);
   for (const label of ["Início", "Aula", "Aulas", "Alunos", "Financeiro", "Matrículas"]) {
     assert.ok(experience.includes(`label: "${label}"`), `destino ausente: ${label}`);
   }
@@ -184,7 +184,7 @@ test("a área escolar unificada reúne widgets úteis, drive e documentos do ten
   assert.ok(!wahaSource.includes("Rastreabem"), "menu fixo Rastreabem ainda existe");
   assert.match(ui, /navTileIcon: "[^"]*size-14[^"]*sm:size-16"/);
   assert.ok(experience.includes('<Icon size={28} strokeWidth={2.2} />'), "o ícone dos cinco destinos não foi ajustado");
-  for (const tone of ["bg-blue-100", "bg-emerald-100", "bg-rose-100", "bg-violet-100", "bg-neutral-900 text-white", "border-neutral-900 bg-white"]) {
+  for (const tone of ["bg-blue-100", "bg-orange-100", "bg-red-100", "bg-yellow-100", "bg-neutral-900 text-white", "border-neutral-900 bg-white"]) {
     assert.ok(experience.includes(tone), "cor do ícone ausente: " + tone);
   }
 });

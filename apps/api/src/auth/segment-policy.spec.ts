@@ -6,6 +6,7 @@ const academic = "school";
 describe("isolamento por segmento escolar", () => {
   it("Fermata (music-school) não chama turma, prova nem InfinitePay da Faeter", () => {
     for (const path of [
+      "school-library/materials",
       "school/cohorts",
       "school/cohorts/abc/enrollments",
       "school/cohort-lessons",
@@ -78,6 +79,7 @@ describe("isolamento por segmento escolar", () => {
 
   it("legado sem segmento com SCHOOL contratado resolve acadêmico; sem SCHOOL, nada muda", () => {
     expect(effectiveSegmentId("", ["SCHOOL", "FINANCE"])).toBe("school");
+    expect(effectiveSegmentId("segmento-removido", ["SCHOOL", "FINANCE"])).toBe("school");
     expect(effectiveSegmentId("", ["INBOX", "FINANCE"])).toBe("");
     expect(effectiveSegmentId("music-school", ["SCHOOL"])).toBe("music-school");
     expect(effectiveSegmentId("vehicle-tracking", ["SCHOOL"])).toBe("vehicle-tracking");

@@ -133,10 +133,20 @@ export function hasNoEntitlementRestrictions(raw: unknown): boolean {
   return !Array.isArray(modules) || modules.length === 0;
 }
 /** Quais módulos da Véxora a empresa pode ver/usar. PLATFORM é sempre total. */
-export function allowedModulesOf(kind: string, raw: unknown): string[] {
+export function allowedModulesOf(kind: string, raw: unknown, segmentId?: string): string[] {
   // A Véxora oferece SCHOOL aos clientes, mas não usa o módulo na própria empresa.
   if (kind === "PLATFORM") return ALL_MODULE_IDS.filter((module) => module !== "SCHOOL" && module !== "PLANS");
-  return resolveEntitlements(raw).modules;
+  // Marketing/Studio/Traffic/Browser são operação da agência: nem snapshot
+  // antigo nem legado sem snapshot concede MARKETING a empresa cliente.
+  const withoutAgency = (modules: string[]) => modules.filter((module) => module !== "MARKETING");
+  // Legado sem snapshot de segmento conhecido não herda o pacote genérico:
+  // vale o teto contratado do segmento (Rastreabem/Fermata/Faeter), sem
+  // precisar materializar entitlements nem trancar os módulos reais.
+  if (hasNoEntitlementRestrictions(raw) && segmentId) {
+    const segmentModules = modulesForSegment(segmentId);
+    if (segmentModules.length) return withoutAgency([...new Set([...segmentModules, "SETTINGS"])]);
+  }
+  return withoutAgency(resolveEntitlements(raw).modules);
 }
 /**
  * PLANOS é um módulo de plataforma, desligado por padrão para clientes.

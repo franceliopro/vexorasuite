@@ -804,7 +804,7 @@ export default function HomePage() {
           ) : active === "Matrículas" ? (
             canConfigure ? <SchoolEnrollmentsWorkspace paymentProvider={effectivePaymentProvider} segmentId={segmentProfile?.id || ""} /> : <section className={cardTw}><h2>Acesso restrito</h2><p>Somente responsáveis pela escola podem gerenciar matrículas.</p></section>
           ) : active === "CRM" ? (
-            <CrmWorkspace key={(session?.tenant.id||"")+":"+crmSearch} initialSearch={crmSearch} />
+            <CrmWorkspace key={(session?.tenant.id||"")+":"+crmSearch} initialSearch={crmSearch} canSeeReports={(session?.allowedModules||[]).includes("REPORTS")} />
           ) : (active === "Asaas" && effectivePaymentProvider === "ASAAS") || ((active === "Financeiro" || active === "Gestão") && effectivePaymentProvider === "ASAAS") ? (
             canManage ? <FinanceWorkspace initialTab={financeInitialTab} /> : <section className={placeholderTw}><h2>Acesso restrito</h2><p>Somente a administração pode consultar dados financeiros.</p></section>
           ) : (active === paymentProviderLabel && effectivePaymentProvider !== "ASAAS") || ((active === "Financeiro" || active === "Gestão") && effectivePaymentProvider !== "ASAAS") ? (
@@ -812,9 +812,9 @@ export default function HomePage() {
           ) : active === "Documentos" ? (
             <DocumentsWorkspace />
           ) : active === "Curso" ? (
-            <CourseWorkspace companyName={session?.tenant?.name || "Sua empresa"} />
+            <CourseWorkspace companyName={session?.tenant?.name || "Sua empresa"} tenantId={session?.tenant?.id || ""} />
           ) : active === "Agentes de IA" ? (
-            canConfigure ? <AiAgentsWorkspace /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
+            canConfigure ? <AiAgentsWorkspace platformTenant={session?.tenant.kind==="PLATFORM"} /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
           ) : active === "Chatbots" ? (
             canConfigure ? <ChatbotWorkspace key={session?.tenant.id} tenantId={session?.tenant.id||""} paymentProvider={effectivePaymentProvider} /> : <section className={cardTw}><h2>Acesso restrito</h2></section>
           ) : active === "Biblioteca de referências" || active === "Referências criativas" || active === "Google Drive" ? (

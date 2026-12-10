@@ -113,7 +113,7 @@ describe("browser-queue", () => {
   });
 });
 
-describe("BrowserTasksService (tenant + acesso Studio)", () => {
+describe("BrowserTasksService (tenant + acesso somente agência)", () => {
   const actor = { sub: "u1", tenantId: "tenant-a", role: "OWNER" };
 
   function serviceWith(tenant: unknown, task: unknown = null) {
@@ -130,17 +130,18 @@ describe("BrowserTasksService (tenant + acesso Studio)", () => {
     return { service: new BrowserTasksService(prisma), prisma };
   }
 
-  it("PLATFORM sempre pode; cliente só com MARKETING contratado", () => {
+  it("somente PLATFORM pode; cliente com MARKETING ou legado não pode", () => {
     expect(browserAgentAllowed("PLATFORM", { modules: [] })).toBe(true);
-    expect(browserAgentAllowed("COMPANY", { modules: ["INBOX", "MARKETING"] })).toBe(true);
-    expect(browserAgentAllowed("COMPANY", { modules: ["INBOX"] })).toBe(false);
+    expect(browserAgentAllowed("CLIENT", { modules: ["INBOX", "MARKETING"] })).toBe(false);
+    expect(browserAgentAllowed("CLIENT", null)).toBe(false);
+    expect(browserAgentAllowed("CLIENT", { modules: ["INBOX"] })).toBe(false);
   });
 
-  it("nega criação para empresa sem o módulo", async () => {
-    const { service } = serviceWith({ kind: "COMPANY", entitlements: { modules: ["INBOX"] } });
+  it("nega criação para empresa cliente mesmo com MARKETING legado", async () => {
+    const { service } = serviceWith({ kind: "CLIENT", entitlements: { modules: ["INBOX", "MARKETING"] } });
     await expect(
       service.create(actor, { objective: "ler", url: "https://exemplo.com.br/" }),
-    ).rejects.toThrow(/Studio\/Marketing/);
+    ).rejects.toThrow(/exclusivo da agência/);
   });
 
   it("lista sempre escopada ao tenant da sessão", async () => {

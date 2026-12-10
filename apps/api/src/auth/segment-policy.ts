@@ -21,7 +21,10 @@ export const ACADEMIC_SCHOOL_SEGMENT = "school";
 /** Segmento efetivo: o gravado; legado sem segmento com SCHOOL contratado é acadêmico (mesma regra de resolveSegmentProfile). */
 export function effectiveSegmentId(segmentId: string, tenantModules: readonly string[]): string {
   if (segmentId === MUSIC_SCHOOL_SEGMENT || segmentId === ACADEMIC_SCHOOL_SEGMENT) return segmentId;
-  if (!segmentId && tenantModules.includes("SCHOOL")) return ACADEMIC_SCHOOL_SEGMENT;
+  // SCHOOL contratado é explícito: segmento ausente/desconhecido resolve
+  // acadêmico em vez de liberar os dois segmentos escolares. Segmentos
+  // conhecidos não escolares preservam o próprio perfil.
+  if (tenantModules.includes("SCHOOL") && !["vehicle-tracking", "generic"].includes(segmentId)) return ACADEMIC_SCHOOL_SEGMENT;
   return segmentId;
 }
 
@@ -55,6 +58,7 @@ const ACADEMIC_ONLY_PATHS: RegExp[] = [
   // Painel do professor/provas/apresentação são da escola acadêmica.
   // presentation-public é público por código e nem chega ao guard autenticado.
   /^school-teacher\/(?!presentation-public(?:\/|$))/,
+  /^school-library(?:\/|$)/,
   /^integrations\/infinitepay(?:\/|$)/,
 ];
 

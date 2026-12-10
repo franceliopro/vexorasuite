@@ -147,7 +147,7 @@ const DEFAULT_COMPANY_PROHIBITIONS = [
   "Nunca envie mensagens fora do horário ou com tom de venda agressiva quando isso não foi autorizado.",
 ].join("\n");
 const starter: Agent[] = [{ id: "1", name: "Assistente pessoal", role: "Consultas e relatórios", tier: "Econômico", enabled: false, personalAssistant: true, instructions: "Consulte apenas dados autorizados. Priorize regras e consultas determinísticas. Peça confirmação antes de ações sensíveis." }];
-export function AiAgentsWorkspace() {
+export function AiAgentsWorkspace({ platformTenant = false }: { platformTenant?: boolean } = {}) {
   const [customSkills, setCustomSkills] = useState<{id:string;name:string;description:string;instructions:string;status?:string}[]>([]);
   const [skillDraft, setSkillDraft] = useState({id:"",name:"",description:"",instructions:""});
   const [skillNotice,setSkillNotice] = useState("");
@@ -382,7 +382,7 @@ export function AiAgentsWorkspace() {
         { name: "Assistentes", icon: Sparkles },
         { name: "Conexões de IA", icon: Plug },
         { name: "Configurações de IA", icon: Cpu },
-        { name: "Navegador", icon: Globe },
+        ...(platformTenant ? [{ name: "Navegador", icon: Globe } as const] : []),
         { name: "Testar", icon: Zap },
       ] as const).map(({ name: item, icon: Icon }) => {
         const tabId="ai-workspace-tab-"+item.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g,"").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"");
@@ -679,7 +679,7 @@ export function AiAgentsWorkspace() {
       </section>
     </div>}
 
-    {workspaceTab==="Navegador"&&<BrowserTasksPanel />}
+    {platformTenant&&workspaceTab==="Navegador"&&<BrowserTasksPanel />}
     {workspaceTab==="Testar"&&<section className={adminCardTw} style={{marginTop:16}}>
       <h2><Sparkles size={19}/> Teste privado do agente</h2>
       <p className={adminNoteTw}>Converse com o modelo configurado, revise a resposta e teste a voz. A prévia não altera conversas nem envia mensagens a clientes. Os testes de texto e áudio usam o limite diário de IA.</p>

@@ -554,11 +554,11 @@ export function SchoolRegistryWorkspace({
       {error ? <p role="alert" className={segmentClassName(segmentId, "rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600")}>{error}</p> : null}
       {notice ? <p role="status" className={segmentClassName(segmentId, "rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-700")}>{notice}</p> : null}
 
-      <div className={tw.hero}>
+      <div className={tw.pageHeader}>
         <div className="grid min-w-0 gap-1">
           <p className={segmentClassName(segmentId, "text-xs font-extrabold uppercase tracking-widest text-orange-600")}>{schoolName || "Sua escola"}</p>
-          <h2 className={tw.heroTitle}>{title}</h2>
-          <p className={tw.heroCopy}>{subtitle}</p>
+          <h2 className={tw.pageHeaderTitle}>{title}</h2>
+          <p className={tw.pageHeaderCopy}>{subtitle}</p>
         </div>
         <div className="flex items-center gap-2">
           {logo ? <img src={logo} alt="Logo da escola" className="max-h-12 max-w-40 object-contain" /> : <span className={segmentClassName(segmentId, "grid size-11 place-items-center rounded-xl bg-blue-600 text-sm font-extrabold text-white")}>{(schoolName.trim()[0]||"E").toUpperCase()}</span>}

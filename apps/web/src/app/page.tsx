@@ -45,6 +45,7 @@ const TasksWorkspace=dynamic(()=>import("./tasks-workspace").then(module=>module
 const ChatbotWorkspace=dynamic(()=>import("./chatbot-workspace").then(module=>module.ChatbotWorkspace),{loading:()=> <p role="status">Carregando módulo…</p>});
 const AiAgentsWorkspace=dynamic(()=>import("./ai-agents-workspace").then(module=>module.AiAgentsWorkspace));
 const PersonalAssistantPanel=dynamic(()=>import("./ai-agents-workspace").then(module=>module.PersonalAssistantPanel));
+const AiActionProposalsPanel=dynamic(()=>import("./ai-action-proposals-panel").then(module=>module.AiActionProposalsPanel));
 
 const workspacePreloaders:Partial<Record<string,()=>Promise<unknown>>>={
   "Atendimento":()=>import("./inbox-workspace"),
@@ -108,7 +109,6 @@ import {
   Image,
   Package,
   Globe,
-  ExternalLink,
   Menu,
   Search,
   Plus,
@@ -260,6 +260,7 @@ const ACADEMIC_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typ
   { id: "lesson", label: "Turmas", icon: "book-open" },
   { id: "students", label: "Alunos", icon: "users" },
   { id: "finance", label: "Mensalidades", icon: "wallet" },
+  { id: "ops", label: "Operações", icon: "graduation-cap" },
 ];
 const SCHOOL_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typeof iconMap }> = [
   { id: "home", label: "Início", icon: "layout-dashboard" },
@@ -748,7 +749,7 @@ export default function HomePage() {
             {moduleVisible("Atendimento")&&session&&<MentionNotifications key={session.tenant.id+":"+session.user.id} tenantId={session.tenant.id} userId={session.user.id}/>}
             <PwaControls tenantId={session?.tenant.id||""} userId={session?.user.id||""}/>
             {/* ReminderCenter and AlarmCenter are rendered at the app root so their fixed overlays escape the topbar stacking context. */}
-            <button type="button" className="ai-assistant-trigger" aria-label="Abrir assistente pessoal" title="Assistente pessoal (sob demanda)" onClick={() => setAssistantOpen(v => !v)}><Sparkles size={17}/><span>Assistente</span></button>
+            <button type="button" className="ai-assistant-trigger" aria-label="Abrir assistente pessoal" aria-haspopup="dialog" aria-expanded={assistantOpen} title="Assistente pessoal (sob demanda)" onClick={() => setAssistantOpen(v => !v)}><Sparkles size={17}/><span>Assistente</span></button>
             {session?.role==="OWNER"&&<CompanySwitcher current={session.tenant} canCreate={session.user.isPlatformAdmin===true}/>}
             {moduleVisible("CRM") ? <label className="search-box"><span><Search size={18} aria-hidden="true" /></span><input ref={searchInputRef} aria-label="Buscar contatos" placeholder="Buscar contatos…" value={globalSearch} onChange={e=>setGlobalSearch(e.target.value)} onKeyDown={e=>{if(e.key==="Enter"&&!e.nativeEvent.isComposing&&globalSearch.trim()){preloadWorkspace("CRM");setCrmSearch(globalSearch.trim());setActive("CRM");e.currentTarget.blur()}}} /><kbd>⌘ K</kbd></label> : null}
             {canConfigure ? <button className={themeToggleTw} onClick={toggleCompanyTheme} aria-label={"Tema atual: "+({light:"Claro",dark:"Escuro"}[theme])+". Clique para alternar."} title={"Tema: "+({light:"Claro",dark:"Escuro"}[theme])+" · clique para alternar"}>{theme==="light"?<Sun size={17}/>:<Moon size={17}/>}</button> : null}
@@ -762,12 +763,8 @@ export default function HomePage() {
           {isOverview && !schoolProfile ? <section className={pageHeadingTw}>
             <div className="bg-transparent"><h1>{greeting+", "+((session?.user?.name||"").trim().split(/\s+/)[0]||"você")+"!"}</h1></div>
           </section> : null}
-          {isOverview && !schoolProfile && session?.tenant.slug === "rastreabem" ? <section className={cardTw} aria-label="Site externo da Rastreabem">
-            <h2 className="text-body-lg font-bold text-slate-950">Site da Rastreabem</h2>
-            <p className="text-sm text-slate-600">Acesso ao site externo da empresa. A Véxora não hospedou nem publicou esta página.</p>
-            <a className={primaryButton} href="https://rastreabem.com.br" target="_blank" rel="noreferrer">Abrir rastreabem.com.br em nova janela <ExternalLink size={16} aria-hidden="true" /></a>
-          </section> : null}
 
+          {isOverview && canConfigure ? <AiActionProposalsPanel variant="priority" /> : null}
           {!canOpenRoute(active, accessContext)?<section className={cardTw}><h2>Acesso não permitido</h2><p>Este módulo não está habilitado para sua empresa.</p><button type="button" className={secondaryButton} onClick={() => setActive("Visão geral")}>Ir para Visão geral</button></section>:isOverview ? (
             schoolProfile ? <SchoolExperience
               userName={session?.user?.name || ""}
@@ -783,7 +780,13 @@ export default function HomePage() {
               segmentId={segmentProfile?.id || ""}
             /> : (
               <>
-                <OverviewIntelligence data={overview} status={overviewStatus} error={overviewError} onRetry={() => setOverviewRetry(value => value + 1)} canOpenQueue={inboxVisible} canSeeFinance={canOpenRoute("Financeiro", accessContext)} onOpenQueue={() => setActive("Atendimento")} />
+                <OverviewIntelligence data={overview} status={overviewStatus} error={overviewError} onRetry={() => setOverviewRetry(value => value + 1)} canOpenQueue={inboxVisible} canSeeFinance={canManage && canOpenRoute("Financeiro", accessContext)} onOpenQueue={() => setActive("Atendimento")} variant={platformPanel ? "agency" : "client"} actions={[
+                  ...(platformPanel ? [{ label: "Clientes", hint: "Empresas atendidas pela agência", onClick: () => { preloadWorkspace("Clientes"); setActive("Clientes"); } }] : []),
+                  ...(canOpenRoute("CRM", accessContext) ? [{ label: platformPanel ? "Leads e contratos" : "CRM", hint: "Contatos e oportunidades desta empresa", onClick: () => { preloadWorkspace("CRM"); setActive("CRM"); } }] : []),
+                  ...(canManage && canOpenRoute("Financeiro", accessContext) ? [{ label: paymentProviderLabel, hint: "Cobrança e recebimentos contratados", onClick: () => { preloadWorkspace(paymentProviderLabel); setActive(paymentProviderLabel); } }] : []),
+                  ...(canConfigure && canOpenRoute("Chatbots", accessContext) ? [{ label: "Chatbot", hint: "Automação de atendimento contratada", onClick: () => { preloadWorkspace("Chatbots"); setActive("Chatbots"); } }] : []),
+                  ...(canConfigure && canOpenRoute("Workflows", accessContext) ? [{ label: "Automações", hint: "Fluxos e cobranças automatizadas", onClick: () => { preloadWorkspace("Workflows"); setActive("Workflows"); } }] : []),
+                ]} />
               </>
             )
           ) : active === "Tarefas" ? (

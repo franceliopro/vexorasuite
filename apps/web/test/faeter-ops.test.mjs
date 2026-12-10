@@ -4,9 +4,12 @@ import test from "node:test";
 
 const ops = readFileSync(new URL("../src/app/school-faeter-ops.tsx", import.meta.url), "utf8");
 const home = readFileSync(new URL("../src/app/school-faeter-home.tsx", import.meta.url), "utf8");
+const experience = readFileSync(new URL("../src/app/school-experience.tsx", import.meta.url), "utf8");
 
-test("home Faeter monta audiência, EJA e certificado", () => {
-  assert.match(home, /<FaeterOps people=\{people\} courses=\{courses\}/);
+test("página Operações monta audiência, EJA e certificado fora da home", () => {
+  assert.doesNotMatch(home, /<FaeterOps/);
+  assert.match(experience, /tab === "ops" && academic/);
+  assert.match(experience, /<FaeterOps people=\{people\} courses=\{courses\}/);
 });
 
 test("audiência consome endpoints existentes de remarketing/winback e opt-out", () => {

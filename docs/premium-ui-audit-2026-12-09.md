@@ -33,7 +33,7 @@ e módulos contratados, sem vazamento entre empresas.
    IA aguardando aprovação invisíveis fora de Agentes de IA.
 6. Janelas sem regra visível; assistente pessoal fora do padrão de diálogo.
 
-## Fatia 1 (esta PR)
+## Fatia 1
 - Estados honestos na Visão geral e na home escolar: skeleton com
   aria-busy, erro com "Tentar de novo" sem renderizar vazio falso, refresh
   sem zerar dados já carregados, erro escolar com role=alert.
@@ -44,14 +44,15 @@ e módulos contratados, sem vazamento entre empresas.
 - Indicadores Faeter nos tons aprovados (azul/laranja/vermelho/amarelo).
 
 ## Próximas fatias (ordem por impacto/risco)
-1. Propostas da IA pendentes como prioridade na home/shell com aprovação.
-2. Processos longos da Faeter fora da home (página própria) e redução de
-   cards/nav tiles duplicados em Faeter/Fermata; remover hero residual.
-3. Home por empresa: prioridades da agência (clientes/sites/tráfego) e da
-   Rastreabem (fila/cobrança) sem compartilhar conteúdo indevido.
-4. Janelas previsíveis: detalhe em painel lateral, formulário curto em
-   modal, processo longo em página; assistente como diálogo acessível.
-5. Remover arquivos mortos da home (dashboard-welcome/onboarding) e
-   consolidar tokens de paleta por empresa.
 
 Fatia 1 implementada na PR #1644 (primeira tela confiável).
+
+Fatia 2: propostas pendentes da IA como prioridade decidível na home (só para quem decide; some sem pendência, erro com retry).
+
+Fatia 3: processos longos da Faeter em página Operações, home Faeter com 4 indicadores, Fermata sem hero/quick actions duplicadas e paleta Faeter só azul/laranja/vermelho/amarelo.
+
+Fatia 4: home por empresa (agência x cliente) com ações gated por módulo/rota, KPI de contatos/agentes só na agência e fim do card externo por slug.
+
+Fatia 5: janelas previsíveis — detalhe escolar em painel lateral com foco preso/retorno, formulário curto em modal descrito, processo longo em página (Operações) e assistente pessoal como painel acessível com Escape/foco.
+
+Fatia 6: removidos dashboard-welcome/onboarding-checklist mortos, tokens hero escolares renomeados para pageHeader compacto e testes atualizados para ausência. Fatias premium concluídas; deploy/Dokploy e smoke por empresa seguem pendentes de evidência.

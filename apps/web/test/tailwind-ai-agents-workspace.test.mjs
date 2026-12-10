@@ -129,7 +129,7 @@ test("a navegação interna de IA separa Agentes, Assistentes, Conexões e Confi
 });
 
 test("o painel da Véxora fica fora do clique externo e tem tema de HUD", () => {
-  assert.ok(ai.includes('<aside data-assistant-panel="true" aria-label="Assistente pessoal"'));
+  assert.ok(ai.includes('<aside data-assistant-panel="true" data-window="assistant-panel" role="dialog" aria-modal="false" aria-label="Assistente pessoal"'));
   assert.ok(ai.includes("jarvisKeyframes"));
   assert.ok(ai.includes('aria-label="Solicitação para a assistente"'));
   assert.ok(ai.includes('aria-label="Fechar assistente"'));

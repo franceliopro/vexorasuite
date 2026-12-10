@@ -747,6 +747,8 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
   const [viewer,setViewer]=useState<FileViewer | null>(null);
   const [viewerError,setViewerError]=useState("");
   const recognitionRef=useRef<{stop:()=>void}|null>(null);
+  const questionRef=useRef<HTMLInputElement|null>(null);
+  useEffect(()=>{questionRef.current?.focus();const onKey=(event:KeyboardEvent)=>{if(event.key==="Escape")onClose()};window.addEventListener("keydown",onKey);return()=>window.removeEventListener("keydown",onKey)},[onClose]);
   const endRef=useRef<HTMLDivElement|null>(null);
   useEffect(()=>()=>{recognitionRef.current?.stop()},[]);
   useEffect(()=>{endRef.current?.scrollIntoView({block:"end"})},[requests,busy]);
@@ -802,7 +804,7 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
     ? { right: 16, bottom: 16, width: "calc(100vw - 32px)", height: "calc(100dvh - 32px)" }
     : { right: 16, bottom: 16, width: "min(440px, calc(100vw - 32px))", height: "min(720px, calc(100dvh - 32px))" };
   const iconButton = { width: 32, height: 32, display: "grid", placeItems: "center", borderRadius: 10, border: `1px solid ${jarvis.line}`, background: "transparent", color: jarvis.cyan, cursor: "pointer", fontSize: 14 } as const;
-  return <aside data-assistant-panel="true" aria-label="Assistente pessoal" style={{position:"fixed",right:size.right,bottom:size.bottom,zIndex:60,display:"flex",flexDirection:"column",width:size.width,height:size.height,borderRadius:18,border:`1px solid ${jarvis.line}`,background:jarvis.panel,color:jarvis.ink,boxShadow:`0 0 0 1px rgba(34,211,238,.06), 0 30px 90px -20px rgba(34,211,238,.45)`,overflow:"hidden"}}>
+  return <aside data-assistant-panel="true" data-window="assistant-panel" role="dialog" aria-modal="false" aria-label="Assistente pessoal" style={{position:"fixed",right:size.right,bottom:size.bottom,zIndex:60,display:"flex",flexDirection:"column",width:size.width,height:size.height,borderRadius:18,border:`1px solid ${jarvis.line}`,background:jarvis.panel,color:jarvis.ink,boxShadow:`0 0 0 1px rgba(34,211,238,.06), 0 30px 90px -20px rgba(34,211,238,.45)`,overflow:"hidden"}}>
     <style>{jarvisKeyframes}</style>
     <div aria-hidden="true" style={{position:"absolute",inset:0,pointerEvents:"none",backgroundImage:"repeating-linear-gradient(0deg, rgba(34,211,238,.035) 0 1px, transparent 1px 3px)"}}/>
     <div aria-hidden="true" style={{position:"absolute",left:0,right:0,height:90,pointerEvents:"none",background:"linear-gradient(180deg, transparent, rgba(34,211,238,.06), transparent)",animation:"vxScan 6s linear infinite"}}/>
@@ -859,7 +861,7 @@ export function PersonalAssistantPanel({ onClose }: { onClose: () => void }) {
     </section>}
     <form onSubmit={e=>{e.preventDefault();submit();}} style={{position:"relative",display:"grid",gap:8,padding:12,borderTop:`1px solid ${jarvis.line}`}}>
       <div style={{display:"flex",gap:8,alignItems:"center"}}>
-        <input aria-label="Solicitação para a assistente" value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Diga algo, chefe…" disabled={busy} style={{flex:1,minWidth:0,height:40,padding:"0 12px",borderRadius:12,border:`1px solid ${jarvis.line}`,background:"rgba(2,10,18,.8)",color:jarvis.ink,fontSize:14,outline:"none"}}/>
+        <input ref={questionRef} aria-label="Solicitação para a assistente" value={question} onChange={e=>setQuestion(e.target.value)} placeholder="Diga algo, chefe…" disabled={busy} style={{flex:1,minWidth:0,height:40,padding:"0 12px",borderRadius:12,border:`1px solid ${jarvis.line}`,background:"rgba(2,10,18,.8)",color:jarvis.ink,fontSize:14,outline:"none"}}/>
         <button type="button" aria-label={micOn?"Parar ditado":"Ditado por voz"} aria-pressed={micOn} onClick={dictate} disabled={busy} style={{width:40,height:40,borderRadius:12,border:`1px solid ${micOn?jarvis.cyan:jarvis.line}`,background:micOn?"rgba(34,211,238,.25)":"transparent",color:jarvis.cyan,cursor:"pointer",animation:micOn?"vxPulse 1s ease-in-out infinite":"none"}}>●</button>
         <button type="submit" disabled={!question.trim()||busy} style={{height:40,padding:"0 14px",borderRadius:12,border:`1px solid ${jarvis.cyan}`,background:jarvis.cyan,color:"#02111a",fontWeight:800,letterSpacing:".06em",cursor:!question.trim()||busy?"not-allowed":"pointer",opacity:!question.trim()||busy?.5:1}}>ENVIAR</button>
       </div>

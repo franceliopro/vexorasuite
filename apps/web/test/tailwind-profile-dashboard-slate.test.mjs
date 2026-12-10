@@ -7,7 +7,6 @@ const read = (file) => fs.readFileSync(new URL(`../${file}`, import.meta.url), "
 
 const paths = {
   profile: "src/app/contact-profile-panel.tsx",
-  onboarding: "src/app/onboarding-checklist.tsx",
   quote: "src/app/catalog-quote-panel.tsx",
 };
 const sources = Object.fromEntries(
@@ -159,19 +158,7 @@ test("o perfil preserva testids, abas, endpoints e ações", () => {
   assert.equal((source.match(/role="alert"/g) ?? []).length, 1);
 });
 
-test("checklist e orçamento preservam contratos e textos e2e", () => {
-  const onboarding = sources.onboarding;
-  for (const marker of [
-    'aria-label="Primeiros passos na Véxora"',
-    'aria-label="Dispensar checklist"', 'stepIconTw',
-    'vexora:onboarding-dismissed', 'doneCount', 'allDone',
-    'onNavigate(step.target)', 'disabled={step.loading}', 'Configurar',
-    'Complete os Dados da empresa', 'Conecte seu WhatsApp ou Instagram',
-    'Convide sua equipe', 'Gere o primeiro orçamento',
-    'Bem-vindo à Véxora — primeiros passos',
-  ]) {
-    assert.ok(onboarding.includes(marker), `onboarding-checklist perdeu ${marker}`);
-  }
+test("orçamento preserva contratos e textos e2e", () => {
 
   const quote = sources.quote;
   for (const marker of [

@@ -245,7 +245,7 @@ try{
  const dock=page.locator("[data-testid='ov-dock'], .mobile-bottom-nav");
  await expect(dock.getByRole("button")).toHaveCount(3);
  await expect(dock.getByRole("button",{name:"Início",exact:true})).toBeVisible();
- await expect(dock.getByRole("button",{name:"Mais",exact:true})).toBeVisible();
+ await expect(dock.getByRole("button",{name:"Abrir menu",exact:true})).toBeVisible();
  const shortcut=dock.getByRole("button",{name:"Conversas",exact:true});
  const position=await shortcut.boundingBox();
  assert(position && Math.abs(position.x+position.width/2-195)<2,"mobile conversation shortcut is centered: "+JSON.stringify(position));

@@ -124,7 +124,6 @@ export function SchoolExperience({
   onOpenAppearance,
   onOpenInbox,
   onOpenTeam,
-  onNavigate,
 }: {
   userName?: string;
   schoolName?: string;

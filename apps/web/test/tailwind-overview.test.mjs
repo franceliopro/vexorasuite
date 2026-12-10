@@ -156,11 +156,7 @@ test("o layout da Visão geral usa larguras cheias e colunas equilibradas", () =
 
 test("a Visão geral usa apenas a paleta documentada mapeada no preset", () => {
   const aliases = /\b(?:bg|text|border|from|to|via|stroke|fill)-(?:surface(?:-\d+)?|ink(?:-secondary|-muted)?|line(?:-strong|-soft|-footer|-hover)?|brand(?:-soft|-ink|-strong|-contrast)?|danger|accent|focus|selection|overlay(?:-soft)?|topbar|hover|sidebar(?:-on|-line|-muted|-text|-thumb)?|success(?:-soft)?|warning(?:-soft)?)\b/;
-  // Os alias semânticos são permitidos no cartão dos Primeiros passos, que segue
-  // o padrão .card/.tool-box com tokens de superfície, borda e texto.
   assert.doesNotMatch(overview, aliases);
-  for (const token of ["rounded-lg border border-line bg-surface", "bg-surface-2", "text-ink", "p-3.5", "dark:bg-slate-800", "dark:bg-sky-400/15 dark:text-sky-400"]) {
-    }
 
   const escopo = `${components}\n${page}`;
   for (const token of [

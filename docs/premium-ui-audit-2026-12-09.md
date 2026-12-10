@@ -44,7 +44,6 @@ e módulos contratados, sem vazamento entre empresas.
 - Indicadores Faeter nos tons aprovados (azul/laranja/vermelho/amarelo).
 
 ## Próximas fatias (ordem por impacto/risco)
-1. Propostas da IA pendentes como prioridade na home/shell com aprovação.
 2. Processos longos da Faeter fora da home (página própria) e redução de
    cards/nav tiles duplicados em Faeter/Fermata; remover hero residual.
 3. Home por empresa: prioridades da agência (clientes/sites/tráfego) e da
@@ -55,3 +54,5 @@ e módulos contratados, sem vazamento entre empresas.
    consolidar tokens de paleta por empresa.
 
 Fatia 1 implementada na PR #1644 (primeira tela confiável).
+
+Fatia 2: propostas pendentes da IA como prioridade decidível na home (só para quem decide; some sem pendência, erro com retry).

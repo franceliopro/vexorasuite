@@ -53,3 +53,5 @@ e módulos contratados, sem vazamento entre empresas.
    modal, processo longo em página; assistente como diálogo acessível.
 5. Remover arquivos mortos da home (dashboard-welcome/onboarding) e
    consolidar tokens de paleta por empresa.
+
+Fatia 1 implementada na PR #1644 (primeira tela confiável).

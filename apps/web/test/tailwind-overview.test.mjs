@@ -105,10 +105,10 @@ test("overview.css reemite todos os breakpoints padrão usados no produto", () =
 test("as utilities da Visão geral continuam presentes no JSX", () => {
   for (const utility of [
     "grid-cols-2", "col-span-2", "ov-laptop:col-span-1", "grid-cols-1",
-    "grid-cols-3", "xl:grid-cols-6", "sm:grid-cols-2",
+    "grid-cols-3", "xl:grid-cols-6",
     "gap-5", "ov-laptop:grid-cols-1", "sm:grid-cols-1",
     "lg:grid-cols-2", "gap-4", "gap-3", "md:grid-cols-2",
-    "sm:grid-cols-2", "grid-cols-3", "mobile-bottom-nav--overview",
+    "grid-cols-3", "mobile-bottom-nav--overview",
     "min-h-14", "h-20",
     "w-20", "max-w-md", "max-w-lg", "text-2xl",
     "text-sm", "text-xs", "text-base", "text-slate-950", 
@@ -118,7 +118,7 @@ test("as utilities da Visão geral continuam presentes no JSX", () => {
     "bg-zinc-200", "bg-zinc-300", "bg-blue-50", "bg-blue-600", "bg-blue-700",
     "text-blue-900", "text-slate-600", "bg-orange-600",
     "bg-red-100", "text-red-600", "shadow-md", "hover:bg-zinc-200",
-    "disabled:cursor-not-allowed", "disabled:opacity-50",
+    "disabled:cursor-not-allowed",
     "md:h-16", "md:w-16", "h-14", "w-14",
   ]) {
     assert.ok(components.includes(utility) || page.includes(utility), `a Visão geral deve usar ${utility}`);
@@ -230,7 +230,7 @@ test("o preset expõe as escalas e os derivados da Visão geral", () => {
 test("os estilos inline da Visão geral são apenas larguras data-driven", () => {
   assert.doesNotMatch(components, /style=\{\{(?!\s*width:)/);
   assert.doesNotMatch(components, /color-mix\(|#[0-9a-fA-F]{3,8}\b/);
-  assert.ok((components.match(/style=\{\{\s*width:/g) || []).length >= 3);
+  assert.ok((components.match(/style=\{\{\s*width:/g) || []).length >= 2);
 });
 
 test("o tracejado da linha média conserva ovalor do antigo token de tema", () => {

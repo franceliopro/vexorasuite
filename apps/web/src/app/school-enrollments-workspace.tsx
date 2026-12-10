@@ -347,7 +347,7 @@ export function SchoolEnrollmentsWorkspace({ paymentProvider = "", segmentId = "
     <section className={tw.shell} aria-label="Matrículas e documentos">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="grid gap-1">
-          <h2 className={tw.heroTitle}>Matrículas</h2>
+          <h2 className={tw.pageHeaderTitle}>Matrículas</h2>
           <p className={tw.note}>Crie links públicos e gerencie os documentos enviados pelos alunos.</p>
         </div>
         <button type="button" className={tw.buttonSoft} onClick={() => void load()}><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>

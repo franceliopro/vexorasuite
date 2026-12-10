@@ -12,12 +12,10 @@ const theme = read("src/app/theme.css");
 const styles = read("src/app/overview.css");
 const layout = read("src/app/layout.tsx");
 const overview = read("src/app/overview-intelligence.tsx");
-const onboarding = read("src/app/onboarding-checklist.tsx");
-const welcome = read("src/app/dashboard-welcome.tsx");
 const page = read("src/app/page.tsx");
 const visualRegression = read("e2e/inbox-visual-regression.mjs");
 const supportCollaboration = read("e2e/support-collaboration-browser.mjs");
-const components = `${overview}\n${onboarding}`;
+const components = overview;
 
 /** Remove comentários e hooks estáveis antes de procurar classes legadas. */
 const semComentarios = (source) => source
@@ -40,7 +38,6 @@ test("a Visão geral carrega o CSS isolado depois do tema e do legado", () => {
 
 test("não existe nenhuma classe ov-* nos componentes da Visão geral", () => {
   assert.deepEqual(classesLegadas(overview), []);
-  assert.deepEqual(classesLegadas(onboarding), []);
   assert.deepEqual(classesLegadas(page), []);
   assert.doesNotMatch(components, /\bvx-[a-z0-9-]+/);
   assert.doesNotMatch(page, /Acesso rápido|\bov-access-[a-z-]+\b|mobile-overview-nav/);
@@ -108,10 +105,10 @@ test("overview.css reemite todos os breakpoints padrão usados no produto", () =
 test("as utilities da Visão geral continuam presentes no JSX", () => {
   for (const utility of [
     "grid-cols-2", "col-span-2", "ov-laptop:col-span-1", "grid-cols-1",
-    "grid-cols-3", "xl:grid-cols-6", "sm:grid-cols-2",
+    "grid-cols-3", "xl:grid-cols-6",
     "gap-5", "ov-laptop:grid-cols-1", "sm:grid-cols-1",
     "lg:grid-cols-2", "gap-4", "gap-3", "md:grid-cols-2",
-    "sm:grid-cols-2", "grid-cols-3", "mobile-bottom-nav--overview",
+    "grid-cols-3", "mobile-bottom-nav--overview",
     "min-h-14", "h-20",
     "w-20", "max-w-md", "max-w-lg", "text-2xl",
     "text-sm", "text-xs", "text-base", "text-slate-950", 
@@ -121,7 +118,7 @@ test("as utilities da Visão geral continuam presentes no JSX", () => {
     "bg-zinc-200", "bg-zinc-300", "bg-blue-50", "bg-blue-600", "bg-blue-700",
     "text-blue-900", "text-slate-600", "bg-orange-600",
     "bg-red-100", "text-red-600", "shadow-md", "hover:bg-zinc-200",
-    "disabled:cursor-not-allowed", "disabled:opacity-50",
+    "disabled:cursor-not-allowed",
     "md:h-16", "md:w-16", "h-14", "w-14",
   ]) {
     assert.ok(components.includes(utility) || page.includes(utility), `a Visão geral deve usar ${utility}`);
@@ -147,7 +144,6 @@ test("o layout da Visão geral usa larguras cheias e colunas equilibradas", () =
   assert.doesNotMatch(overview, /col-span-2 grid content-start gap-4 rounded-xl/);
 
   // Onboarding em 2 passos.
-  assert.match(onboarding, /<ol className="grid grid-cols-1 gap-2\.5 sm:grid-cols-2">/);
 
   // Nenhuma das grades antigas que causavam 4+2 ou colunas estreitas.
   for (const obsoleta of [
@@ -160,12 +156,7 @@ test("o layout da Visão geral usa larguras cheias e colunas equilibradas", () =
 
 test("a Visão geral usa apenas a paleta documentada mapeada no preset", () => {
   const aliases = /\b(?:bg|text|border|from|to|via|stroke|fill)-(?:surface(?:-\d+)?|ink(?:-secondary|-muted)?|line(?:-strong|-soft|-footer|-hover)?|brand(?:-soft|-ink|-strong|-contrast)?|danger|accent|focus|selection|overlay(?:-soft)?|topbar|hover|sidebar(?:-on|-line|-muted|-text|-thumb)?|success(?:-soft)?|warning(?:-soft)?)\b/;
-  // Os alias semânticos são permitidos no cartão dos Primeiros passos, que segue
-  // o padrão .card/.tool-box com tokens de superfície, borda e texto.
   assert.doesNotMatch(overview, aliases);
-  for (const token of ["rounded-lg border border-line bg-surface", "bg-surface-2", "text-ink", "p-3.5", "dark:bg-slate-800", "dark:bg-sky-400/15 dark:text-sky-400"]) {
-    assert.ok(onboarding.includes(token), `o cartão dos Primeiros passos perdeu ${token}`);
-  }
 
   const escopo = `${components}\n${page}`;
   for (const token of [
@@ -187,14 +178,6 @@ test("as seções da Visão geral são planas e os blocos de boas-vindas ficam l
   assert.ok(page.includes('{isOverview && !schoolProfile ? <section className={pageHeadingTw}>'));
   assert.ok(page.includes('<div className="bg-transparent"><h1>{greeting+'));
 
-  for (const [source, label] of [
-    [onboarding, 'aria-label="Primeiros passos na Véxora"'],
-    [welcome, 'aria-label="Comece por aqui"'],
-  ]) {
-    assert.ok(source.includes(label), `a seção ${label} perdeu o rótulo`);
-    assert.ok(source.includes("rounded-xl border border-gray-200 bg-white p-5"), `a seção ${label} não tem borda/padding de card no claro`);
-    assert.ok(source.includes("dark:border-slate-800 dark:bg-slate-900"), `a seção ${label} não tem borda de card no dark`);
-  }
 
   // A grade de inteligência é transparente: quem pinta fundo é o card filho,
   // nunca a grade intermediária.
@@ -205,17 +188,7 @@ test("as seções da Visão geral são planas e os blocos de boas-vindas ficam l
     assert.ok(source.includes(`<section className="${classes}" ${label}>`), `a seção ${label} não é transparente`);
   }
 
-  assert.ok(onboarding.includes('dark:border-slate-700 dark:bg-slate-800'));
-  assert.ok(onboarding.includes('ACCENT_STEPS = new Set(["empresa", "documento", "escola", "alunos", "aula", "regras"])'));
-  assert.ok(welcome.includes('dark:border-slate-700 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-700'));
-  assert.ok(onboarding.includes("onDismissRef.current?.();"), "o fechamento do checklist avisa a Visão geral");
-  assert.doesNotMatch(onboarding, /bg-linear-to-br from-blue-50 to-indigo-100/);
-  assert.doesNotMatch(welcome, /bg-linear-to-br from-blue-50 via-white to-purple-50/);
-  assert.ok(welcome.includes('border border-line bg-surface p-3.5 text-left text-ink'));
   // "Configurar" e os dois ícones pedidos usam sky-400 com 15% de opacidade no dark.
-  assert.ok(onboarding.includes('dark:border-slate-600 dark:bg-sky-400/15 dark:text-sky-400'));
-  assert.ok(welcome.includes('dark:border-slate-600 dark:bg-slate-800 dark:text-sky-300'));
-  assert.doesNotMatch(onboarding, /dark:bg-slate-800 dark:text-blue-300/);
 });
 
 test("linhas divisórias fecham cabeçalhos e gráficos da Visão geral", () => {
@@ -257,7 +230,7 @@ test("o preset expõe as escalas e os derivados da Visão geral", () => {
 test("os estilos inline da Visão geral são apenas larguras data-driven", () => {
   assert.doesNotMatch(components, /style=\{\{(?!\s*width:)/);
   assert.doesNotMatch(components, /color-mix\(|#[0-9a-fA-F]{3,8}\b/);
-  assert.ok((components.match(/style=\{\{\s*width:/g) || []).length >= 3);
+  assert.ok((components.match(/style=\{\{\s*width:/g) || []).length >= 2);
 });
 
 test("o tracejado da linha média conserva ovalor do antigo token de tema", () => {

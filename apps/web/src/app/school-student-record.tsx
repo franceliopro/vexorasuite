@@ -131,10 +131,10 @@ export function SchoolStudentRecord({
 
   return (
     <section className={tw.section} aria-label="Prontuário do aluno">
-      <div className={tw.hero}>
+      <div className={tw.pageHeader}>
         <div>
-          <h2 className={tw.heroTitle}>Alunos e prontuário</h2>
-          <p className={tw.heroCopy}>
+          <h2 className={tw.pageHeaderTitle}>Alunos e prontuário</h2>
+          <p className={tw.pageHeaderCopy}>
             Presença, faltas, matérias estudadas, pendências de reposição e evasão — sem apagar histórico nem financeiro.
           </p>
         </div>

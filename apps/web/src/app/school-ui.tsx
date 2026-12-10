@@ -14,9 +14,9 @@ import { ArrowRight, CalendarDays, Clock3, Music2, Sparkles, X } from "lucide-re
  */
 export const schoolTw = {
   shell: "mx-auto grid w-full max-w-[1400px] gap-4 px-4 pb-28 pt-4 sm:px-6 lg:pb-4",
-  hero: "grid gap-4 rounded-2xl border border-gray-200 bg-white p-5 shadow-token-sm sm:grid-cols-[1fr_auto] sm:items-center dark:border-slate-700 dark:bg-slate-900",
-  heroTitle: "m-0 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white",
-  heroCopy: "mt-1 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400",
+  pageHeader: "grid gap-3 rounded-2xl border border-gray-200 bg-white p-4 shadow-token-sm sm:grid-cols-[1fr_auto] sm:items-center dark:border-slate-700 dark:bg-slate-900",
+  pageHeaderTitle: "m-0 text-2xl font-extrabold tracking-tight text-slate-950 dark:text-white",
+  pageHeaderCopy: "mt-1 max-w-2xl text-sm leading-relaxed text-slate-600 dark:text-slate-400",
   section: "grid gap-3",
   sectionHead: "flex flex-wrap items-center justify-between gap-2",
   sectionTitle: "m-0 flex items-center gap-2 text-lg font-bold text-slate-950 dark:text-white",

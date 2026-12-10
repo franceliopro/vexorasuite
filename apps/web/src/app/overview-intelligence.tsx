@@ -231,7 +231,8 @@ function recentLabel(item: OverviewRecentItem): string {
   return `Nova ${relativeTime(item.createdAt || item.updatedAt)}`;
 }
 
-export function OverviewIntelligence({ data, onOpenQueue, status = "ready", error = "", onRetry, canOpenQueue = true, canSeeFinance = true }: { data: OverviewSnapshot | null; onOpenQueue: () => void; status?: "loading" | "error" | "ready"; error?: string; onRetry?: () => void; canOpenQueue?: boolean; canSeeFinance?: boolean }) {
+export type OverviewAction = { label: string; hint: string; onClick: () => void };
+export function OverviewIntelligence({ data, onOpenQueue, status = "ready", error = "", onRetry, canOpenQueue = true, canSeeFinance = true, variant = "client", actions = [] }: { data: OverviewSnapshot | null; onOpenQueue: () => void; status?: "loading" | "error" | "ready"; error?: string; onRetry?: () => void; canOpenQueue?: boolean; canSeeFinance?: boolean; variant?: "agency" | "client"; actions?: OverviewAction[] }) {
   if (!data && status === "loading") {
     return (
       <section className="grid gap-5" aria-label="Inteligência da operação" aria-busy="true">
@@ -277,6 +278,7 @@ export function OverviewIntelligence({ data, onOpenQueue, status = "ready", erro
       <article className="relative col-span-2 grid gap-5 overflow-hidden rounded-xl border border-gray-200 bg-white p-5 text-slate-950 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50 ov-laptop:col-span-1" data-testid="ov-hero">
         <div className="grid grid-cols-1 items-start gap-5 lg:grid-cols-2">
           <div className="grid min-w-0 content-start gap-4">
+            <p className="text-xs font-extrabold uppercase tracking-widest text-blue-700 dark:text-sky-400">{variant === "agency" ? "Prioridades da agência" : "Prioridades do atendimento"}</p>
             <h2 className="max-w-md text-2xl font-semibold text-slate-950 dark:text-slate-50 sm:text-xl">{waitingTotal ? `${waitingTotal} ${waitingTotal === 1 ? "conversa espera" : "conversas esperam"} por uma pessoa` : "Nenhuma conversa esperando agora"}</h2>
             <p className="max-w-lg text-sm text-slate-600 dark:text-slate-400">
               {waitingTotal
@@ -286,6 +288,7 @@ export function OverviewIntelligence({ data, onOpenQueue, status = "ready", erro
                 : "A fila está em dia. Quando alguém precisar de uma pessoa, a conversa aparece aqui com o tempo de espera."}
             </p>
             {canOpenQueue ? <button type="button" className="inline-flex min-h-9 items-center justify-center gap-2 rounded-lg border border-transparent bg-blue-600 px-4 text-xs font-bold text-blue-900 shadow-sm transition-colors hover:bg-blue-700 disabled:cursor-not-allowed disabled:opacity-60 justify-self-start" onClick={onOpenQueue}>Abrir a fila <ArrowRight size={15} aria-hidden="true" /></button> : null}
+            {actions.length ? <div className="flex flex-wrap gap-2" aria-label={variant === "agency" ? "Ações da agência" : "Ações da empresa"}>{actions.map((action) => <button key={action.label} type="button" title={action.hint} className="inline-flex min-h-9 items-center gap-2 rounded-lg border border-gray-200 bg-white px-3 text-xs font-bold text-slate-700 transition-colors hover:border-blue-400 hover:text-blue-700 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200" onClick={action.onClick}>{action.label}<ArrowRight size={13} aria-hidden="true" /></button>)}</div> : null}
           </div>
           <div className="flex flex-wrap items-start justify-end gap-2 md:justify-start">
             {(waiting?.items || []).slice(0, 3).map((item) => (
@@ -319,16 +322,16 @@ export function OverviewIntelligence({ data, onOpenQueue, status = "ready", erro
           <strong className="text-2xl font-semibold tabular-nums text-slate-950 dark:text-slate-50">{data?.openConversations ?? "—"}</strong>
           <em className={`inline-flex items-center gap-1.5 text-xs font-semibold ${outOfSlaNote ? "text-red-600 dark:text-red-300" : "text-slate-600 dark:text-slate-400"}`}>{outOfSlaNote ? <><span className="inline-block h-2 w-2 rounded-full bg-red-600 dark:bg-red-400" aria-hidden="true" />{outOfSlaNote} fora do SLA</> : <><span className="inline-block h-2 w-2 rounded-full bg-blue-700 dark:bg-blue-400" aria-hidden="true" />Nenhuma fora do SLA</>}</em>
         </article>
-        <article className="grid min-w-0 content-start gap-2 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
+        {variant === "agency" ? <article className="grid min-w-0 content-start gap-2 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
           <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Contatos</span>
           <strong className="text-2xl font-semibold tabular-nums text-slate-950 dark:text-slate-50">{data?.contacts ?? "—"}</strong>
           <em className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400"><span className="inline-block h-2 w-2 rounded-full bg-blue-700 dark:bg-blue-400" aria-hidden="true" />{data?.contactsNewWeek ? `${data.contactsNewWeek} novos esta semana` : "Cadastros desta empresa"}</em>
-        </article>
-        <article className="grid min-w-0 content-start gap-2 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
+        </article> : null}
+        {variant === "agency" ? <article className="grid min-w-0 content-start gap-2 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
           <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Agentes ativos</span>
           <strong className="text-2xl font-semibold tabular-nums text-slate-950 dark:text-slate-50">{agentsTotal !== null ? <>{data?.activeAgents ?? 0}<small className="text-xs font-semibold text-slate-600"> de {agentsTotal}</small></> : (data?.activeAgents ?? "—")}</strong>
           <em className="inline-flex items-center gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400"><span className="inline-block h-2 w-2 rounded-full bg-slate-400 dark:bg-slate-500" aria-hidden="true" />{agentsPaused === 1 ? "1 em pausa" : agentsPaused > 1 ? `${agentsPaused} em pausa` : "Todos ativos"}</em>
-        </article>
+        </article> : null}
         <article className="grid min-w-0 content-start gap-2 rounded-xl border border-gray-200 bg-white p-5 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-50">
           <span className="text-xs font-semibold text-slate-600 dark:text-slate-400">Atendimentos finalizados</span>
           <strong className="text-2xl font-semibold tabular-nums text-slate-950 dark:text-slate-50">{data?.completedConversations ?? "-"}</strong>

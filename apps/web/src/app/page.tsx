@@ -109,7 +109,6 @@ import {
   Image,
   Package,
   Globe,
-  ExternalLink,
   Menu,
   Search,
   Plus,
@@ -764,11 +763,6 @@ export default function HomePage() {
           {isOverview && !schoolProfile ? <section className={pageHeadingTw}>
             <div className="bg-transparent"><h1>{greeting+", "+((session?.user?.name||"").trim().split(/\s+/)[0]||"você")+"!"}</h1></div>
           </section> : null}
-          {isOverview && !schoolProfile && session?.tenant.slug === "rastreabem" ? <section className={cardTw} aria-label="Site externo da Rastreabem">
-            <h2 className="text-body-lg font-bold text-slate-950">Site da Rastreabem</h2>
-            <p className="text-sm text-slate-600">Acesso ao site externo da empresa. A Véxora não hospedou nem publicou esta página.</p>
-            <a className={primaryButton} href="https://rastreabem.com.br" target="_blank" rel="noreferrer">Abrir rastreabem.com.br em nova janela <ExternalLink size={16} aria-hidden="true" /></a>
-          </section> : null}
 
           {isOverview && canConfigure ? <AiActionProposalsPanel variant="priority" /> : null}
           {!canOpenRoute(active, accessContext)?<section className={cardTw}><h2>Acesso não permitido</h2><p>Este módulo não está habilitado para sua empresa.</p><button type="button" className={secondaryButton} onClick={() => setActive("Visão geral")}>Ir para Visão geral</button></section>:isOverview ? (
@@ -786,7 +780,13 @@ export default function HomePage() {
               segmentId={segmentProfile?.id || ""}
             /> : (
               <>
-                <OverviewIntelligence data={overview} status={overviewStatus} error={overviewError} onRetry={() => setOverviewRetry(value => value + 1)} canOpenQueue={inboxVisible} canSeeFinance={canOpenRoute("Financeiro", accessContext)} onOpenQueue={() => setActive("Atendimento")} />
+                <OverviewIntelligence data={overview} status={overviewStatus} error={overviewError} onRetry={() => setOverviewRetry(value => value + 1)} canOpenQueue={inboxVisible} canSeeFinance={canManage && canOpenRoute("Financeiro", accessContext)} onOpenQueue={() => setActive("Atendimento")} variant={platformPanel ? "agency" : "client"} actions={[
+                  ...(platformPanel ? [{ label: "Clientes", hint: "Empresas atendidas pela agência", onClick: () => { preloadWorkspace("Clientes"); setActive("Clientes"); } }] : []),
+                  ...(canOpenRoute("CRM", accessContext) ? [{ label: platformPanel ? "Leads e contratos" : "CRM", hint: "Contatos e oportunidades desta empresa", onClick: () => { preloadWorkspace("CRM"); setActive("CRM"); } }] : []),
+                  ...(canManage && canOpenRoute("Financeiro", accessContext) ? [{ label: paymentProviderLabel, hint: "Cobrança e recebimentos contratados", onClick: () => { preloadWorkspace(paymentProviderLabel); setActive(paymentProviderLabel); } }] : []),
+                  ...(canConfigure && canOpenRoute("Chatbots", accessContext) ? [{ label: "Chatbot", hint: "Automação de atendimento contratada", onClick: () => { preloadWorkspace("Chatbots"); setActive("Chatbots"); } }] : []),
+                  ...(canConfigure && canOpenRoute("Workflows", accessContext) ? [{ label: "Automações", hint: "Fluxos e cobranças automatizadas", onClick: () => { preloadWorkspace("Workflows"); setActive("Workflows"); } }] : []),
+                ]} />
               </>
             )
           ) : active === "Tarefas" ? (

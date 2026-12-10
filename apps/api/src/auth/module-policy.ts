@@ -137,6 +137,7 @@ export function routeModules(path: string, method: string): string[] {
   if (/^storefront\/share$/.test(p)) return ["INBOX", "SETTINGS"];
   if (/^finance|^asaas|^integrations\/(?:asaas|stripe|infinitepay)(?:\/|$)/.test(p)) return ["FINANCE"];
   if (/^studio(?:\/|$)/.test(p)) return ["MARKETING"];
+  if (/^assistant\/reports(?:\/|$)/.test(p)) return ["REPORTS"];
   if (/^assistant\/automations|^marketing/.test(p)) return ["MARKETING"];
   // Referências e Drive foram realocados para Configurações; MARKETING fica apenas
   // como compatibilidade com sessões antigas.

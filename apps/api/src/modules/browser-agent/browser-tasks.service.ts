@@ -7,7 +7,6 @@ import {
 } from "@nestjs/common";
 import { PrismaService } from "../../prisma/prisma.service";
 import { assertPublicHttpsUrl } from "../../common/fetch-guarded";
-import { hasNoEntitlementRestrictions, resolveEntitlements } from "../../auth/entitlements";
 import {
   BROWSER_TASK_LIMITS,
   canTransition,
@@ -19,15 +18,11 @@ import {
 export type BrowserTaskActor = { sub: string; tenantId: string; role: string };
 
 /**
- * Acesso segue o padrão Studio: a rota vive sob `studio/` (módulo MARKETING no
- * AuthGuard) e aqui reforçamos — agência PLATFORM sempre pode; empresa cliente
- * só com MARKETING contratado (snapshot materializado). Legado sem snapshot
- * mantém a regra global de acesso total já vigente no produto.
+ * O agente de navegador é ferramenta da agência: somente a empresa PLATFORM.
+ * Cliente com MARKETING legado/snapshot e legado sem snapshot não acessam.
  */
-export function browserAgentAllowed(kind: string, entitlements: unknown): boolean {
-  if (kind === "PLATFORM") return true;
-  if (hasNoEntitlementRestrictions(entitlements)) return true;
-  return resolveEntitlements(entitlements).modules.includes("MARKETING");
+export function browserAgentAllowed(kind: string, _entitlements?: unknown): boolean {
+  return kind === "PLATFORM";
 }
 
 @Injectable()
@@ -41,7 +36,7 @@ export class BrowserTasksService {
     });
     if (!tenant || !browserAgentAllowed(tenant.kind, tenant.entitlements))
       throw new ForbiddenException(
-        "O agente de navegador está disponível para a agência Véxora ou empresas com o módulo Studio/Marketing contratado.",
+        "O agente de navegador é exclusivo da agência Véxora.",
       );
   }
 

@@ -187,7 +187,7 @@ async function api<T>(url: string, init?: RequestInit): Promise<T> {
 }
 
 
-export function CrmWorkspace({initialSearch=""}:{initialSearch?:string}={}) {
+export function CrmWorkspace({initialSearch="",canSeeReports=false}:{initialSearch?:string;canSeeReports?:boolean}={}) {
   const [pipelines,setPipelines]=useState<any[]>([]),[pipelineId,setPipelineId]=useState(''),[pipelineReady,setPipelineReady]=useState(false),[isAdmin,setIsAdmin]=useState(false);
   const salesPipeline=!pipelineId||pipelines.find(p=>p.id===pipelineId)?.template==='SALES';
   const stages=(pipelines.find(p=>p.id===pipelineId)?.stages||defaultStages) as typeof defaultStages;
@@ -239,7 +239,7 @@ export function CrmWorkspace({initialSearch=""}:{initialSearch?:string}={}) {
     }
   }, [pipelineId, pipelineReady, isAdmin, view]);
 
-  useEffect(() => { void loadContacts(initialSearch);if(initialSearch){setQuery(initialSearch);setView("contacts")} void api<{fields:CrmFieldDefinition[]}>("/api/backend/contacts/profile-config").then(v=>setFieldDefinitions(v.fields||[])).catch(()=>{}); if(!initialSearch&&new URLSearchParams(window.location.search).get("crmTab")==="reports") setView("reports"); }, [loadContacts,initialSearch]);
+  useEffect(() => { void loadContacts(initialSearch);if(initialSearch){setQuery(initialSearch);setView("contacts")} void api<{fields:CrmFieldDefinition[]}>("/api/backend/contacts/profile-config").then(v=>setFieldDefinitions(v.fields||[])).catch(()=>{}); if(canSeeReports&&!initialSearch&&new URLSearchParams(window.location.search).get("crmTab")==="reports") setView("reports"); }, [loadContacts,initialSearch,canSeeReports]);
 
   useEffect(()=>{if(!pipelineReady)return;const source=new EventSource("/api/backend/events",{withCredentials:true});const onStage=(event:Event)=>{try{const data=JSON.parse((event as MessageEvent<string>).data) as {pipelineId?:string};if(data.pipelineId===pipelineId)void loadContacts(queryRef.current)}catch{}};const onContact=()=>{void loadContacts(queryRef.current)};source.addEventListener("contact.stage_changed",onStage);source.addEventListener("contact.updated",onContact);source.addEventListener("contact.created",onContact);return()=>{source.removeEventListener("contact.stage_changed",onStage);source.removeEventListener("contact.updated",onContact);source.removeEventListener("contact.created",onContact);source.close()}},[loadContacts,pipelineId,pipelineReady]);
 
@@ -427,7 +427,7 @@ export function CrmWorkspace({initialSearch=""}:{initialSearch?:string}={}) {
           <button id="crm-tab-customers" role="tab" aria-controls="crm-tabpanel" aria-selected={view === "customers"} className={"inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-small font-bold transition-colors duration-control " + (view === "customers" ? "bg-blue-600 text-blue-900" : "text-slate-600 hover:bg-zinc-300 hover:text-slate-950")} onClick={() => setView("customers")}><UsersRound size={15}/> Clientes <span className={(view === "customers" ? "bg-blue-50 text-blue-800" : "bg-zinc-300 text-slate-600") + " inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-2xs font-extrabold"}>{contacts.filter(isCustomer).length}</span></button>
           <button id="crm-tab-contacts" role="tab" aria-controls="crm-tabpanel" aria-selected={view === "contacts"} className={"inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-small font-bold transition-colors duration-control " + (view === "contacts" ? "bg-blue-600 text-blue-900" : "text-slate-600 hover:bg-zinc-300 hover:text-slate-950")} onClick={() => setView("contacts")}><List size={15}/> Contatos <span className={(view === "contacts" ? "bg-blue-50 text-blue-800" : "bg-zinc-300 text-slate-600") + " inline-grid h-5 min-w-5 place-items-center rounded-full px-1.5 text-2xs font-extrabold"}>{contacts.filter((contact) => !isCustomer(contact)).length}</span></button>
           <button id="crm-tab-origins" role="tab" aria-controls="crm-tabpanel" aria-selected={view === "origins"} className={"inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-small font-bold transition-colors duration-control " + (view === "origins" ? "bg-blue-600 text-blue-900" : "text-slate-600 hover:bg-zinc-300 hover:text-slate-950")} onClick={() => setView("origins")}><ChartNoAxesCombined size={15}/> Inteligência Comercial</button>
-          <button id="crm-tab-reports" role="tab" aria-controls="crm-tabpanel" aria-selected={view === "reports"} className={"inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-small font-bold transition-colors duration-control " + (view === "reports" ? "bg-blue-600 text-blue-900" : "text-slate-600 hover:bg-zinc-300 hover:text-slate-950")} onClick={() => setView("reports")}><ChartNoAxesCombined size={15}/> Inteligência Operacional</button>
+          {canSeeReports ? <button id="crm-tab-reports" role="tab" aria-controls="crm-tabpanel" aria-selected={view === "reports"} className={"inline-flex min-h-9 items-center gap-2 rounded-full px-3.5 text-small font-bold transition-colors duration-control " + (view === "reports" ? "bg-blue-600 text-blue-900" : "text-slate-600 hover:bg-zinc-300 hover:text-slate-950")} onClick={() => setView("reports")}><ChartNoAxesCombined size={15}/> Inteligência Operacional</button> : null}
         </div>
         {view !== "origins" && view !== "reports" ? <label className="ml-0 flex w-full max-w-crm-search items-center gap-2.5 rounded-token-sm border border-gray-200 bg-zinc-100 px-3.5 md:ml-auto"><Search size={17} aria-hidden="true" /><input aria-label="Buscar contatos" value={query} onChange={(event) => setQuery(event.target.value)} placeholder="Buscar contato, telefone, tag…" className="min-h-0 min-w-0 flex-1 border-0 bg-transparent p-0 text-body text-slate-950 shadow-none outline-hidden" />{query ? <button type="button" className="grid h-4 w-4 flex-none place-items-center rounded-token-sm text-slate-600 hover:bg-zinc-300" onClick={() => setQuery("")} aria-label="Limpar busca"><X size={14}/></button> : null}</label> : null}
       </div>
@@ -511,7 +511,7 @@ export function CrmWorkspace({initialSearch=""}:{initialSearch?:string}={}) {
             </div>;
           })}
         </section>
-      ) : view === "origins" ? <LeadOriginsWorkspace /> : view === "reports" ? <ReportsWorkspace /> : (() => {
+      ) : view === "origins" ? <LeadOriginsWorkspace /> : view === "reports" && canSeeReports ? <ReportsWorkspace /> : (() => {
         const customerView = view === "customers";
         const rows = visibleContacts.filter((contact) => customerView ? isCustomer(contact) : !isCustomer(contact));
         const heading = customerView ? "Clientes" : "Contatos";

@@ -83,23 +83,24 @@ export class AuthGuard implements CanActivate {
     if(membership.user?.mustChangePassword&&!["auth/me","auth/change-password"].includes(path))throw new ForbiddenException("Altere sua senha temporária para continuar.");
     const departments=administrative(membership.role)?[]:await this.prisma.departmentMember.findMany({where:{tenantId:payload.tenantId,userId:payload.sub,department:{isActive:true}},select:{department:{select:{id:true,modules:true,isActive:true}}}});
     // Teto da empresa: os módulos contratados (entitlements) limitam todos os papéis, inclusive OWNER/ADMIN.
-    const tenantModules=allowedModulesOf(membership.tenant?.kind||"CLIENT", membership.tenant?.entitlements);
+    const storedSegmentId=segmentIdFromIntegrations(membership.tenant?.integrations);
+    const tenantModules=allowedModulesOf(membership.tenant?.kind||"CLIENT", membership.tenant?.entitlements, storedSegmentId);
     const effective=effectiveModules(membership.role,membership.modules||[],departments.map(d=>d.department),patternModules(membership.tenant?.integrations,payload.sub,departments.map(d=>d.department.id)),membership.deniedModules||[]).filter(m=>tenantModules.includes(m));
     const allowedModules=effective;
     const needed=typeof request.path==='string'?routeModules(request.path,request.method||'GET'):[];
-    const agencyOnly=/^(?:studio(?:\/|$)|api\/(?:traffic|creatives|instagram)(?:\/|$))/.test(path)&&!/^api\/traffic\/webhooks(?:\/|$)/.test(path);
-    if(agencyOnly&&membership.tenant?.kind!=="PLATFORM")throw new ForbiddenException('Studio e Traffic são exclusivos da agência Véxora.');
+    const agencyOnly=/^(?:studio|marketing|assistant\/automations|(?:api\/)?(?:traffic|creatives|instagram))(?:\/|$)/.test(path)&&!/^(?:api\/)?traffic\/webhooks(?:\/|$)/.test(path);
+    if(agencyOnly&&membership.tenant?.kind!=="PLATFORM")throw new ForbiddenException('Marketing, Studio, Traffic e o agente de navegador são exclusivos da agência Véxora.');
     if(needed.length&&!needed.some(m=>allowedModules.includes(m)))throw new ForbiddenException('Este módulo não está habilitado para seu perfil e departamento.');
     assertProductRoute(path,request.method||'GET');
     // Isolamento por segmento escolar: SCHOOL é compartilhado, mas endpoint
     // exclusivo do outro segmento (turma/prova/InfinitePay x plano
     // individual/catálogo de música/Asaas) é negado no backend, não só no menu.
-    if(!membership.user?.isPlatformAdmin){
-      const segmentId=effectiveSegmentId(segmentIdFromIntegrations(membership.tenant?.integrations),tenantModules);
+    if(membership.tenant?.kind!=="PLATFORM"){
+      const segmentId=effectiveSegmentId(storedSegmentId,tenantModules);
       const denial=segmentRouteDenial(segmentId,{path,method:request.method||'GET',recordKind:request.body?.kind,pairedAttendance:request.body?.paired,financeProvider:request.query?.provider});
       if(denial)throw new ForbiddenException(denial);
     }
-    request.user = { ...payload, role: membership.role, isPlatformAdmin:membership.user?.isPlatformAdmin===true,mustChangePassword:membership.user?.mustChangePassword===true, allowedModules, segmentId:effectiveSegmentId(segmentIdFromIntegrations(membership.tenant?.integrations),tenantModules), departmentIds:departments.map(d=>d.department.id) };
+    request.user = { ...payload, role: membership.role, isPlatformAdmin:membership.user?.isPlatformAdmin===true,mustChangePassword:membership.user?.mustChangePassword===true, allowedModules, segmentId:effectiveSegmentId(storedSegmentId,tenantModules), departmentIds:departments.map(d=>d.department.id) };
     return true;
   }
 }

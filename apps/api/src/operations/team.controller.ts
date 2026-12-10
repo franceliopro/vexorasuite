@@ -27,6 +27,7 @@ import { PrismaService } from "../prisma/prisma.service";
 import { EventsService } from "./events.service";
 import { MailService } from "../mail/mail.service";
 import { allowedModulesOf } from "../auth/entitlements";
+import { segmentIdFromIntegrations } from "./business-templates";
 import { teamPasswordMessage } from "./team-password-message";
 import { assertPasswordResetTargetAllowed } from "../auth/password-reset-policy";
 import { mutateTenantSetting } from "../prisma/tenant-settings";
@@ -193,7 +194,7 @@ export class TeamController {
       select: { departmentId: true, userId: true,department:{select:{modules:true,isActive:true}} },
     });
     const tenant=await this.prisma.tenant.findUniqueOrThrow({where:{id:req.user.tenantId},select:{integrations:true,kind:true,entitlements:true}});
-    const allowed = allowedModulesOf(tenant.kind, tenant.entitlements);
+    const allowed = allowedModulesOf(tenant.kind, tenant.entitlements, segmentIdFromIntegrations(tenant.integrations));
     return rows.map((r) => ({
       ...r.user,
       isActive: r.isActive && r.user.isActive,

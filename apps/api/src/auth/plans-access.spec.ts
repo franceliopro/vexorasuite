@@ -51,7 +51,18 @@ describe("módulos independentes por empresa", () => {
   });
   it("relatórios/catálogo são rotas próprias, não herdadas de INBOX/SETTINGS", () => {
     expect(routeModules("/reports", "GET")).toEqual(["REPORTS"]);
+    expect(routeModules("/api/assistant/reports/abc/pdf", "GET")).toEqual(["REPORTS"]);
     expect(routeModules("/catalog", "GET")).toContain("CATALOG");
+  });
+  it("legado de segmento conhecido usa o teto do segmento, sem CRM/Marketing/Sites", () => {
+    expect(allowedModulesOf("CLIENT", null, "vehicle-tracking")).toEqual(["INBOX","FINANCE","AUTOMATION","CHANNELS","SETTINGS"]);
+    expect(allowedModulesOf("CLIENT", {}, "music-school")).toEqual(["SCHOOL","CALENDAR","FINANCE","AUTOMATION","SETTINGS"]);
+    expect(allowedModulesOf("CLIENT", null, "school")).not.toEqual(expect.arrayContaining(["CRM","MARKETING","SITES"]));
+  });
+  it("cliente nunca recebe MARKETING, nem legado nem snapshot antigo", () => {
+    expect(allowedModulesOf("CLIENT", null)).not.toContain("MARKETING");
+    expect(allowedModulesOf("CLIENT", { modules: ["INBOX","MARKETING","SETTINGS"] })).toEqual(["INBOX","SETTINGS"]);
+    expect(allowedModulesOf("PLATFORM", null)).toContain("MARKETING");
   });
 });
 

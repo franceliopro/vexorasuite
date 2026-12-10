@@ -88,24 +88,24 @@ const LESSONS = [
   },
 ] as const;
 
-const STORAGE_KEY = "vexora:course-progress";
+const storageKeyFor = (tenantId: string) => `vexora:course-progress:${tenantId || "sem-empresa"}`;
 
-export function CourseWorkspace({ companyName = "Sua empresa" }: { companyName?: string }) {
+export function CourseWorkspace({ companyName = "Sua empresa", tenantId = "" }: { companyName?: string; tenantId?: string }) {
   const [done, setDone] = useState<string[]>([]);
   const [loaded, setLoaded] = useState(false);
 
   useEffect(() => {
     try {
-      const raw = localStorage.getItem(STORAGE_KEY);
+      const raw = localStorage.getItem(storageKeyFor(tenantId));
       if (raw) { const parsed = JSON.parse(raw); setDone(Array.isArray(parsed) ? parsed.filter((v): v is string => typeof v === "string") : []); }
     } catch {}
     setLoaded(true);
-  }, []);
+  }, [tenantId]);
 
   const toggle = (id: string) => {
     setDone((current) => {
       const next = current.includes(id) ? current.filter((v) => v !== id) : [...current, id];
-      try { localStorage.setItem(STORAGE_KEY, JSON.stringify(next)); } catch {}
+      try { localStorage.setItem(storageKeyFor(tenantId), JSON.stringify(next)); } catch {}
       return next;
     });
   };

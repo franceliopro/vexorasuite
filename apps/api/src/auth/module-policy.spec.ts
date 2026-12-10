@@ -76,3 +76,25 @@ it('nega rota autenticada desconhecida em vez de cair em SETTINGS, preservando p
 });
 
 it('Studio/Traffic exigem MARKETING no backend (além da trava PLATFORM no guard)',()=>{expect(routeModules('/api/studio/projects','GET')).toEqual(['MARKETING']);expect(routeModules('/api/api/traffic/campaigns','GET')).toEqual(['MARKETING']);expect(routeModules('/api/api/creatives','GET')).toEqual(['MARKETING']);expect(routeModules('/api/api/instagram/automations','GET')).toEqual(['MARKETING']);});
+
+describe('AuthGuard agência e segmento',()=>{
+ const prior=process.env.JWT_ACCESS_SECRET;
+ const contextFor=(path:string)=>{const req:any={headers:{authorization:'Bearer test'},path,method:'GET',query:{},body:{}};return {req,context:any=>context,ctx:{switchToHttp:()=>({getRequest:()=>req})}}};
+ const guardFor=(tenant:any,user:any={isPlatformAdmin:false,mustChangePassword:false,authVersion:0})=>{
+  process.env.JWT_ACCESS_SECRET='test-value-that-has-more-than-thirty-two-bytes';
+  const prisma:any={membership:{findFirst:jest.fn().mockResolvedValue({role:'OWNER',modules:[],deniedModules:[],authVersion:0,user,tenant})},departmentMember:{findMany:jest.fn().mockResolvedValue([])}};
+  const jwt:any={verifyAsync:jest.fn().mockResolvedValue({sub:'user',tenantId:'company',tenantSlug:'company',role:'OWNER'})};
+  return new AuthGuard(jwt,prisma);
+ };
+ afterAll(()=>{if(prior===undefined)delete process.env.JWT_ACCESS_SECRET;else process.env.JWT_ACCESS_SECRET=prior;});
+ it.each(['/api/marketing/manual-drafts/1/publish','/api/assistant/automations/1/publish','/api/studio/browser-tasks','/api/api/traffic/campaigns'])('nega %s para cliente legado sem snapshot',async(path)=>{
+  const guard=guardFor({slug:'company',kind:'CLIENT',integrations:{onboarding:{segmentId:'vehicle-tracking'}},entitlements:null});
+  const {ctx}=contextFor(path);
+  await expect(guard.canActivate(ctx as any)).rejects.toThrow('exclusivos da agência');
+ });
+ it('platform admin dentro de cliente continua preso ao segmento da empresa',async()=>{
+  const guard=guardFor({slug:'company',kind:'CLIENT',integrations:{onboarding:{segmentId:'music-school'}},entitlements:{modules:['SCHOOL','FINANCE','SETTINGS']}},{isPlatformAdmin:true,mustChangePassword:false,authVersion:0});
+  const {ctx}=contextFor('/api/school-library/materials');
+  await expect(guard.canActivate(ctx as any)).rejects.toThrow('escola acadêmica');
+ });
+});

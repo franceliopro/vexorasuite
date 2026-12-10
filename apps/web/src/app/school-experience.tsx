@@ -142,6 +142,7 @@ export function SchoolExperience({
   const academic = segmentId === "school";
   const tw = schoolTwFor(segmentId);
   const [snapshot, setSnapshot] = useState<Snapshot | null>(null);
+  const [snapshotLoading, setSnapshotLoading] = useState(true);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   const [busy, setBusy] = useState(false);
@@ -180,6 +181,8 @@ export function SchoolExperience({
       setError("");
     } catch (loadError) {
       setError(loadError instanceof Error ? loadError.message : "Não foi possível carregar os dados da escola.");
+    } finally {
+      setSnapshotLoading(false);
     }
   }, [userName]);
 
@@ -459,13 +462,25 @@ export function SchoolExperience({
 
   return (
     <section className={tw.shell} aria-label="Sistema escolar móvel">
-      {error ? <p role="status" className={segmentClassName(segmentId, "rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600")}>{error}</p> : null}
+      {error ? <p role="alert" className={segmentClassName(segmentId, "rounded-xl border border-red-100 bg-red-100 px-4 py-3 text-sm font-semibold text-red-600")}>{error}</p> : null}
       {notice ? <p role="status" className={segmentClassName(segmentId, "rounded-xl border border-emerald-100 bg-emerald-100 px-4 py-3 text-sm font-semibold text-emerald-600")}>{notice}</p> : null}
       {(snapshot?.warnings || []).map((warning) => (
         <p key={warning} role="status" className={segmentClassName(segmentId, "rounded-xl border border-orange-100 bg-orange-100 px-4 py-3 text-sm font-semibold text-orange-700")}>{warning}</p>
       ))}
 
-      {tab === "home" ? (
+      {tab === "home" && !snapshot && snapshotLoading ? (
+        <div className="grid gap-3" aria-busy="true" aria-label="Carregando a escola">
+          <p role="status" className={tw.note}>Carregando as prioridades da escola…</p>
+          <span className="h-24 animate-pulse rounded-xl bg-zinc-200 dark:bg-slate-800" aria-hidden="true" />
+          <span className="h-24 animate-pulse rounded-xl bg-zinc-200 dark:bg-slate-800" aria-hidden="true" />
+        </div>
+      ) : tab === "home" && !snapshot && error ? (
+        <div className={tw.section}>
+          <h2 className={tw.sectionTitle}>Não foi possível carregar a escola</h2>
+          <p className={tw.note}>Nenhum dado foi alterado. Tente de novo; se continuar, verifique a conexão.</p>
+          <button type="button" className={tw.button} onClick={() => { setSnapshotLoading(true); void load(); }}>Tentar de novo</button>
+        </div>
+      ) : tab === "home" ? (
         <>
           {academic ? null : (
           <div className={tw.hero}>

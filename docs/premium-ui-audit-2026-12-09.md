@@ -44,8 +44,6 @@ e módulos contratados, sem vazamento entre empresas.
 - Indicadores Faeter nos tons aprovados (azul/laranja/vermelho/amarelo).
 
 ## Próximas fatias (ordem por impacto/risco)
-2. Processos longos da Faeter fora da home (página própria) e redução de
-   cards/nav tiles duplicados em Faeter/Fermata; remover hero residual.
 3. Home por empresa: prioridades da agência (clientes/sites/tráfego) e da
    Rastreabem (fila/cobrança) sem compartilhar conteúdo indevido.
 4. Janelas previsíveis: detalhe em painel lateral, formulário curto em
@@ -56,3 +54,5 @@ e módulos contratados, sem vazamento entre empresas.
 Fatia 1 implementada na PR #1644 (primeira tela confiável).
 
 Fatia 2: propostas pendentes da IA como prioridade decidível na home (só para quem decide; some sem pendência, erro com retry).
+
+Fatia 3: processos longos da Faeter em página Operações, home Faeter com 4 indicadores, Fermata sem hero/quick actions duplicadas e paleta Faeter só azul/laranja/vermelho/amarelo.

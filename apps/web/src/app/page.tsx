@@ -261,6 +261,7 @@ const ACADEMIC_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typ
   { id: "lesson", label: "Turmas", icon: "book-open" },
   { id: "students", label: "Alunos", icon: "users" },
   { id: "finance", label: "Mensalidades", icon: "wallet" },
+  { id: "ops", label: "Operações", icon: "graduation-cap" },
 ];
 const SCHOOL_DOCK_ITEMS: Array<{ id: SchoolTab; label: string; icon: keyof typeof iconMap }> = [
   { id: "home", label: "Início", icon: "layout-dashboard" },

@@ -33,7 +33,7 @@ e módulos contratados, sem vazamento entre empresas.
    IA aguardando aprovação invisíveis fora de Agentes de IA.
 6. Janelas sem regra visível; assistente pessoal fora do padrão de diálogo.
 
-## Fatia 1 (esta PR)
+## Fatia 1
 - Estados honestos na Visão geral e na home escolar: skeleton com
   aria-busy, erro com "Tentar de novo" sem renderizar vazio falso, refresh
   sem zerar dados já carregados, erro escolar com role=alert.

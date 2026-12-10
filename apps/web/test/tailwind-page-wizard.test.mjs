@@ -93,7 +93,7 @@ test("os contratos funcionais da home permanecem", () => {
     'role="dialog"', 'role="menu"', 'role="menuitem"', 'role="status"', 'role="alert"',
     "aria-expanded={item.children ? expanded : undefined}",
     'aria-current="page"',
-    'aria-label={sidebarCollapsed ? "Expansir menu" : "Recolher menu"}',
+    'aria-label={sidebarCollapsed ? "Expandir menu" : "Recolher menu"}',
     'aria-label="Instalar aplicativo"',
     'className="sidebar-collapse"',
     'className="persistent-module-tabs"',

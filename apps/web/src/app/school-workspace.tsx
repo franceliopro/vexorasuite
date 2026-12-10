@@ -136,11 +136,11 @@ export function SchoolWorkspace() {
 
   return (
     <section className={schoolTw.shell} aria-label="Gestão escolar">
-      <div className={schoolTw.hero}>
+      <div className={schoolTw.pageHeader}>
         <div>
           <p className="text-xs font-extrabold uppercase tracking-widest text-orange-600">Escola de música e instrumentos</p>
-          <h2 className={schoolTw.heroTitle}>Cadastros da escola</h2>
-          <p className={schoolTw.heroCopy}>Cursos, professores com formação, alunos e matrículas individuais. Cobranças, lembretes e notificações ficam configurados — nenhum envio é afirmado sem evidência.</p>
+          <h2 className={schoolTw.pageHeaderTitle}>Cadastros da escola</h2>
+          <p className={schoolTw.pageHeaderCopy}>Cursos, professores com formação, alunos e matrículas individuais. Cobranças, lembretes e notificações ficam configurados — nenhum envio é afirmado sem evidência.</p>
         </div>
         <button type="button" className={schoolTw.buttonSoft} onClick={() => void load(false)}><RefreshCw size={16} aria-hidden="true" /> Atualizar</button>
       </div>

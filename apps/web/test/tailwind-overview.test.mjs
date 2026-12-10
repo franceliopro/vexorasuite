@@ -12,12 +12,10 @@ const theme = read("src/app/theme.css");
 const styles = read("src/app/overview.css");
 const layout = read("src/app/layout.tsx");
 const overview = read("src/app/overview-intelligence.tsx");
-const onboarding = read("src/app/onboarding-checklist.tsx");
-const welcome = read("src/app/dashboard-welcome.tsx");
 const page = read("src/app/page.tsx");
 const visualRegression = read("e2e/inbox-visual-regression.mjs");
 const supportCollaboration = read("e2e/support-collaboration-browser.mjs");
-const components = `${overview}\n${onboarding}`;
+const components = overview;
 
 /** Remove comentários e hooks estáveis antes de procurar classes legadas. */
 const semComentarios = (source) => source
@@ -40,7 +38,6 @@ test("a Visão geral carrega o CSS isolado depois do tema e do legado", () => {
 
 test("não existe nenhuma classe ov-* nos componentes da Visão geral", () => {
   assert.deepEqual(classesLegadas(overview), []);
-  assert.deepEqual(classesLegadas(onboarding), []);
   assert.deepEqual(classesLegadas(page), []);
   assert.doesNotMatch(components, /\bvx-[a-z0-9-]+/);
   assert.doesNotMatch(page, /Acesso rápido|\bov-access-[a-z-]+\b|mobile-overview-nav/);
@@ -147,7 +144,6 @@ test("o layout da Visão geral usa larguras cheias e colunas equilibradas", () =
   assert.doesNotMatch(overview, /col-span-2 grid content-start gap-4 rounded-xl/);
 
   // Onboarding em 2 passos.
-  assert.match(onboarding, /<ol className="grid grid-cols-1 gap-2\.5 sm:grid-cols-2">/);
 
   // Nenhuma das grades antigas que causavam 4+2 ou colunas estreitas.
   for (const obsoleta of [
@@ -164,8 +160,7 @@ test("a Visão geral usa apenas a paleta documentada mapeada no preset", () => {
   // o padrão .card/.tool-box com tokens de superfície, borda e texto.
   assert.doesNotMatch(overview, aliases);
   for (const token of ["rounded-lg border border-line bg-surface", "bg-surface-2", "text-ink", "p-3.5", "dark:bg-slate-800", "dark:bg-sky-400/15 dark:text-sky-400"]) {
-    assert.ok(onboarding.includes(token), `o cartão dos Primeiros passos perdeu ${token}`);
-  }
+    }
 
   const escopo = `${components}\n${page}`;
   for (const token of [
@@ -187,14 +182,6 @@ test("as seções da Visão geral são planas e os blocos de boas-vindas ficam l
   assert.ok(page.includes('{isOverview && !schoolProfile ? <section className={pageHeadingTw}>'));
   assert.ok(page.includes('<div className="bg-transparent"><h1>{greeting+'));
 
-  for (const [source, label] of [
-    [onboarding, 'aria-label="Primeiros passos na Véxora"'],
-    [welcome, 'aria-label="Comece por aqui"'],
-  ]) {
-    assert.ok(source.includes(label), `a seção ${label} perdeu o rótulo`);
-    assert.ok(source.includes("rounded-xl border border-gray-200 bg-white p-5"), `a seção ${label} não tem borda/padding de card no claro`);
-    assert.ok(source.includes("dark:border-slate-800 dark:bg-slate-900"), `a seção ${label} não tem borda de card no dark`);
-  }
 
   // A grade de inteligência é transparente: quem pinta fundo é o card filho,
   // nunca a grade intermediária.
@@ -205,17 +192,7 @@ test("as seções da Visão geral são planas e os blocos de boas-vindas ficam l
     assert.ok(source.includes(`<section className="${classes}" ${label}>`), `a seção ${label} não é transparente`);
   }
 
-  assert.ok(onboarding.includes('dark:border-slate-700 dark:bg-slate-800'));
-  assert.ok(onboarding.includes('ACCENT_STEPS = new Set(["empresa", "documento", "escola", "alunos", "aula", "regras"])'));
-  assert.ok(welcome.includes('dark:border-slate-700 dark:bg-slate-800 dark:text-slate-50 dark:hover:bg-slate-700'));
-  assert.ok(onboarding.includes("onDismissRef.current?.();"), "o fechamento do checklist avisa a Visão geral");
-  assert.doesNotMatch(onboarding, /bg-linear-to-br from-blue-50 to-indigo-100/);
-  assert.doesNotMatch(welcome, /bg-linear-to-br from-blue-50 via-white to-purple-50/);
-  assert.ok(welcome.includes('border border-line bg-surface p-3.5 text-left text-ink'));
   // "Configurar" e os dois ícones pedidos usam sky-400 com 15% de opacidade no dark.
-  assert.ok(onboarding.includes('dark:border-slate-600 dark:bg-sky-400/15 dark:text-sky-400'));
-  assert.ok(welcome.includes('dark:border-slate-600 dark:bg-slate-800 dark:text-sky-300'));
-  assert.doesNotMatch(onboarding, /dark:bg-slate-800 dark:text-blue-300/);
 });
 
 test("linhas divisórias fecham cabeçalhos e gráficos da Visão geral", () => {

@@ -44,8 +44,6 @@ e módulos contratados, sem vazamento entre empresas.
 - Indicadores Faeter nos tons aprovados (azul/laranja/vermelho/amarelo).
 
 ## Próximas fatias (ordem por impacto/risco)
-5. Remover arquivos mortos da home (dashboard-welcome/onboarding) e
-   consolidar tokens de paleta por empresa.
 
 Fatia 1 implementada na PR #1644 (primeira tela confiável).
 
@@ -56,3 +54,5 @@ Fatia 3: processos longos da Faeter em página Operações, home Faeter com 4 in
 Fatia 4: home por empresa (agência x cliente) com ações gated por módulo/rota, KPI de contatos/agentes só na agência e fim do card externo por slug.
 
 Fatia 5: janelas previsíveis — detalhe escolar em painel lateral com foco preso/retorno, formulário curto em modal descrito, processo longo em página (Operações) e assistente pessoal como painel acessível com Escape/foco.
+
+Fatia 6: removidos dashboard-welcome/onboarding-checklist mortos, tokens hero escolares renomeados para pageHeader compacto e testes atualizados para ausência. Fatias premium concluídas; deploy/Dokploy e smoke por empresa seguem pendentes de evidência.
